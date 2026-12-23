@@ -1,0 +1,92 @@
+{
+  "about": "Guild Street's own reference table: the kinds of work package, the three sizes, and a typical range of hours for each kind at each size. It is an editorial table, not anyone's quote. The desk shows a range as a typical range; each member quotes from their own hours. tools/gen-shared.mjs copies this file into each site as a generated module.",
+  "sizes": [
+    {
+      "id": "small",
+      "label": "Small",
+      "hint": "one page, one asset or a few changes"
+    },
+    {
+      "id": "standard",
+      "label": "Standard",
+      "hint": "a typical piece for a small business, such as a landing page or a logo"
+    },
+    {
+      "id": "large",
+      "label": "Large",
+      "hint": "several pages, screens or assets, or a full set"
+    }
+  ],
+  "kinds": [
+    {
+      "id": "design",
+      "label": "Design",
+      "hint": "visual and UI design",
+      "referenceHours": {
+        "small": [8, 16],
+        "standard": [16, 32],
+        "large": [32, 64]
+      }
+    },
+    {
+      "id": "logo",
+      "label": "Logo",
+      "hint": "a logo or brand mark",
+      "referenceHours": {
+        "small": [4, 8],
+        "standard": [8, 16],
+        "large": [16, 32]
+      }
+    },
+    {
+      "id": "frontend",
+      "label": "Front-end development",
+      "hint": "building the pages",
+      "referenceHours": {
+        "small": [8, 20],
+        "standard": [20, 40],
+        "large": [40, 80]
+      }
+    },
+    {
+      "id": "backend",
+      "label": "Back-end development",
+      "hint": "servers, data and integrations",
+      "referenceHours": {
+        "small": [8, 20],
+        "standard": [20, 48],
+        "large": [48, 100]
+      }
+    },
+    {
+      "id": "copy",
+      "label": "Copywriting",
+      "hint": "writing the words",
+      "referenceHours": {
+        "small": [2, 6],
+        "standard": [6, 12],
+        "large": [12, 24]
+      }
+    },
+    {
+      "id": "translation",
+      "label": "Translation",
+      "hint": "translating text",
+      "referenceHours": {
+        "small": [2, 6],
+        "standard": [6, 16],
+        "large": [16, 40]
+      }
+    },
+    {
+      "id": "illustration",
+      "label": "Illustration",
+      "hint": "drawings and artwork",
+      "referenceHours": {
+        "small": [4, 10],
+        "standard": [10, 24],
+        "large": [24, 48]
+      }
+    }
+  ]
+}

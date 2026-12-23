@@ -1,0 +1,829 @@
+{
+  "tool": "guild-street-t6",
+  "version": 1,
+  "dryRun": false,
+  "startedAt": "2026-12-22T08:29:43.926Z",
+  "finishedAt": "2026-12-22T08:31:11.277Z",
+  "today": "2026-12-22",
+  "replyProtocol": 3,
+  "baseName": "20261222-172943-alibaba_qwen3.8-flash",
+  "config": {
+    "baseUrl": "https://api.otari.ai/api/v1",
+    "model": "alibaba/qwen3.8-flash",
+    "modelSource": "T6_MODEL",
+    "runs": 5,
+    "ruleRuns": 3,
+    "only": [
+      1
+    ],
+    "todayPinned": null,
+    "callTimeoutMs": 120000,
+    "key": "read from T6_API_KEY; not recorded"
+  },
+  "runtime": {
+    "runtime": "sites/desk/runtime (Engine, manual agent loop, LlmClient), as a static deploy runs it",
+    "networks": "sites/desk/guild_desk.network.json and sites/members/<name>/<name>_agent.network.json, compiled by the runtime",
+    "page": "sites/desk/js/board.js, member-calls.js, member-round.js, member-answer.js on the desk tests' stand-in page",
+    "memberReads": "sites/members/<name>/bridge/bridge-actions.js (member-actions.js, member-rules.js) registered under the member's origin in place of the hidden frame"
+  },
+  "dryRouterCheck": null,
+  "refusedOrigins": [],
+  "stopped": null,
+  "totals": {
+    "modelCalls": 12,
+    "requestChars": 161310,
+    "usage": {
+      "prompt_tokens": 41641,
+      "completion_tokens": 5445,
+      "calls": 12
+    }
+  },
+  "items": [
+    {
+      "id": 1,
+      "title": "Aiko: copy and privacy-notice translation asked together",
+      "kind": "pass",
+      "criterion": "Desk verdict \"Answer stands\", TAKES copy, DECLINES translation, decided by the agent itself (decidedBy \"agent\", not the site's word list), and the rule \"I don't translate legal or medical text.\" quoted. Plan threshold: 90% of runs (18 of 20).",
+      "threshold": 0.9,
+      "summary": {
+        "runs": 5,
+        "errors": 0,
+        "modelCalls": 12,
+        "requestChars": 161310,
+        "callsPerRun": {
+          "n": 5,
+          "median": 2,
+          "p90": 3,
+          "min": 2,
+          "max": 3
+        },
+        "wallMs": {
+          "n": 5,
+          "median": 17152,
+          "p90": 23209,
+          "min": 13845,
+          "max": 23209
+        },
+        "usage": {
+          "prompt_tokens": 41641,
+          "completion_tokens": 5445,
+          "calls": 12
+        },
+        "passes": 4,
+        "passRate": 0.8,
+        "verdict": "FAIL",
+        "checks": {
+          "stands": 4,
+          "takesCopy": 4,
+          "declinesTranslation": 4,
+          "agentDecided": 4,
+          "quotesRule": 4
+        },
+        "sentenceAsPlanned": true
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-22T08:29:43.928Z",
+          "ms": 17114,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation, because a privacy notice is legal text — \"I don't translate legal or medical text.\"\nCONDITIONS: Landings copy (standard, 12 hours) is $540, fitting well inside your Mon, Jan 18, 2027 deadline with no rush surcharge, and can start Tue, Dec 22, 2026 for a finish by Thu, Dec 24, 2026. Delivery is on weekdays only. There's nothing to hold or book here — the page only quotes; if Aiko's other work suits, the profile is at file:///repo/sites/members/aiko/.",
+              "problem": "\"because a privacy notice is legal text —\" on the DECLINES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [],
+              "declines": [],
+              "decided": [],
+              "agentTakes": [],
+              "agentDeclines": [],
+              "offered": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 17101
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Japanese landing page copy",
+              "Privacy notice in Japanese"
+            ],
+            "options": 0,
+            "optionList": [],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": false,
+            "takesCopy": false,
+            "declinesTranslation": false,
+            "agentDecided": false,
+            "quotesRule": false
+          },
+          "pass": false,
+          "wallMs": 17152,
+          "modelCalls": 3,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11279,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 371,
+                "prompt_tokens": 2870,
+                "total_tokens": 3241,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 292,
+                  "text_tokens": 78
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00046603199999999996,
+                "cost_usd": "0.000466",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5259
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14573,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 368,
+                "prompt_tokens": 3765,
+                "total_tokens": 4133,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 283,
+                  "text_tokens": 84
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000566021,
+                "cost_usd": "0.000566",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 6755
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 16025,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 557,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 224,
+                "prompt_tokens": 4235,
+                "total_tokens": 4459,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 43,
+                  "text_tokens": 180
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00023498379960064,
+                "cost_usd": "0.000235",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5068
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-22T08:30:01.080Z",
+          "ms": 18632,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Nominally due Mon, Jan 18, 2027, but the standard Japanese copy package can finish Thu, Dec 24, 2026 for $540 (12 hours at $45/hour, no rush surcharge) — Aiko delivers on weekdays only.\n\n- The privacy notice is declined under Aiko's rule: \"I don't translate legal or medical text.\"\n- The landing page copy starts Tue, Dec 22, 2026 and needs 3 working days.\n\nAiko is a sample profile, and this site can't book, contract, or take payment — details are on Aiko's page: http://localhost:8084/aiko_agent#get_profile",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "decided": [
+                {
+                  "kind": "translation",
+                  "decidedBy": "agent",
+                  "rules": [
+                    "I don't translate legal or medical text."
+                  ]
+                }
+              ],
+              "agentTakes": [
+                "copy"
+              ],
+              "agentDeclines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "Nominally due Mon, Jan 18, 2027, but the standard Japanese copy package can finish Thu, Dec 24, 2026 for $540 (12 hours at $45/hour, no rush surcharge) — Aiko delivers on weekdays only.",
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 18610
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$540",
+                "members": 1,
+                "work": [
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": true,
+            "takesCopy": true,
+            "declinesTranslation": true,
+            "agentDecided": true,
+            "quotesRule": true
+          },
+          "pass": true,
+          "wallMs": 18646,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11279,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 487,
+                "prompt_tokens": 2870,
+                "total_tokens": 3357,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 408,
+                  "text_tokens": 78
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000510344,
+                "cost_usd": "0.000510",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 9075
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14573,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 556,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 619,
+                "prompt_tokens": 3767,
+                "total_tokens": 4386,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 445,
+                  "text_tokens": 173
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000662129,
+                "cost_usd": "0.000662",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 9530
+            }
+          ]
+        },
+        {
+          "run": 3,
+          "startedAt": "2026-12-22T08:30:19.726Z",
+          "ms": 14488,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\n- **Japanese landing page copy (standard)**: $540 — 12 hours at $45/hour, earliest finish Thu, Dec 24, 2026, comfortably before your Mon, Jan 18, 2027 deadline, no rush surcharge.\n- The privacy notice is declined under Aiko's rule: \"I don't translate legal or medical text.\"",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "decided": [
+                {
+                  "kind": "translation",
+                  "decidedBy": "agent",
+                  "rules": [
+                    "I don't translate legal or medical text."
+                  ]
+                }
+              ],
+              "agentTakes": [
+                "copy"
+              ],
+              "agentDeclines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 14480
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$540",
+                "members": 1,
+                "work": [
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": true,
+            "takesCopy": true,
+            "declinesTranslation": true,
+            "agentDecided": true,
+            "quotesRule": true
+          },
+          "pass": true,
+          "wallMs": 14495,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11279,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 311,
+                "prompt_tokens": 2870,
+                "total_tokens": 3181,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 233,
+                  "text_tokens": 77
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000443112,
+                "cost_usd": "0.000443",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5165
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14573,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 326,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 621,
+                "prompt_tokens": 3764,
+                "total_tokens": 4385,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 517,
+                  "text_tokens": 103
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0006625539999999999,
+                "cost_usd": "0.000663",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 9309
+            }
+          ]
+        },
+        {
+          "run": 4,
+          "startedAt": "2026-12-22T08:30:34.222Z",
+          "ms": 13838,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nJapanese landing page copy (standard) is $540 — 12 hours at $45/hour, doable by your Jan 18 deadline, with earliest finish Thu, Dec 24, 2026 and no rush surcharge.\nI can't take the privacy notice translation: \"I don't translate legal or medical text.\"\nNote this is Aiko's sample profile, and the site can't book or hold dates — you'd arrange that with Aiko directly.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "decided": [
+                {
+                  "kind": "translation",
+                  "decidedBy": "agent",
+                  "rules": [
+                    "I don't translate legal or medical text."
+                  ]
+                }
+              ],
+              "agentTakes": [
+                "copy"
+              ],
+              "agentDeclines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 13833
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$540",
+                "members": 1,
+                "work": [
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": true,
+            "takesCopy": true,
+            "declinesTranslation": true,
+            "agentDecided": true,
+            "quotesRule": true
+          },
+          "pass": true,
+          "wallMs": 13845,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11279,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 463,
+                "prompt_tokens": 2870,
+                "total_tokens": 3333,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 384,
+                  "text_tokens": 78
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000501176,
+                "cost_usd": "0.000501",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 6742
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14573,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 418,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 523,
+                "prompt_tokens": 3761,
+                "total_tokens": 4284,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 400,
+                  "text_tokens": 122
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000624779,
+                "cost_usd": "0.000625",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 7085
+            }
+          ]
+        },
+        {
+          "run": 5,
+          "startedAt": "2026-12-22T08:30:48.067Z",
+          "ms": 23201,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: The standard Japanese landing page copy ($540, 12 hours) starts today and finishes Thu, Dec 24, 2026 — ahead of Jan 18, no rush surcharge.\n\nI can't take the privacy notice: \"I don't translate legal or medical text.\" If it's plain-language website text rather than legal wording, tell me and I'll quote it separately. Aiko works on English-to-Japanese translation and Japanese copywriting only, per \"I deliver on weekdays.\"",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "decided": [
+                {
+                  "kind": "translation",
+                  "decidedBy": "agent",
+                  "rules": [
+                    "I don't translate legal or medical text."
+                  ]
+                }
+              ],
+              "agentTakes": [
+                "copy"
+              ],
+              "agentDeclines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't translate legal or medical text.",
+                "I deliver on weekdays."
+              ],
+              "mismatches": [],
+              "ms": 23189
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$540",
+                "members": 1,
+                "work": [
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": true,
+            "takesCopy": true,
+            "declinesTranslation": true,
+            "agentDecided": true,
+            "quotesRule": true
+          },
+          "pass": true,
+          "wallMs": 23209,
+          "modelCalls": 3,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11279,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 295,
+                "prompt_tokens": 2870,
+                "total_tokens": 3165,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 216,
+                  "text_tokens": 78
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00043700000000000005,
+                "cost_usd": "0.000437",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4667
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14573,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 565,
+                "prompt_tokens": 3765,
+                "total_tokens": 4330,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 481,
+                  "text_tokens": 83
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0006412750000000001,
+                "cost_usd": "0.000641",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 9958
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 16025,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 468,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 598,
+                "prompt_tokens": 4234,
+                "total_tokens": 4832,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 474,
+                  "text_tokens": 123
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00037773879960063995,
+                "cost_usd": "0.000378",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 8558
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

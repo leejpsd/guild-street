@@ -1,0 +1,48 @@
+{
+  "about": "The public keys of Guild Street's arbiter. Sellers and members seal their private terms to the enc key (tools/gen-member.mjs and tools/gen-arbiter-site.mjs do it for the sites in this repository); anyone checks a receipt with the sig key. The arbiter publishes the same set at GET /keys. At the top: the development keys, made by npm run keys:arbiter, used when \"use\" is \"local\". Under \"production\": the production keys, made by services/arbiter/scripts/production-keys.mjs outside the repository, used when \"use\" (or GUILD_USE) is \"production\". The private halves are never in the repository.",
+  "issuer": "http://127.0.0.1:8090/",
+  "keys": [
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "t60uANEDH2249AS7rOo2msdZQbyViHND8Gz839Mawy8",
+      "y": "DniZdSlX1-fB7gmH2c7xOBlWVtKio_FIUUUDthslAiM",
+      "kid": "8GTjc77OpmC0Q9aaUiiNCOZrBRx4EE8OYOgbfv8HZTQ",
+      "use": "enc",
+      "alg": "ECDH-ES-P256+HKDF-SHA256+A256GCM"
+    },
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "PUNB3YD7gu--LD6w9u90s14PqOwtGxyiQctyNRb4hyI",
+      "y": "NRjwI_QBUqWNzvg2OTmqAu4fhj2WIs7HX9vm4-8F9qM",
+      "kid": "7QhRWWQW6nQgaLN2LJ2Qwco28Qz6kIGbmg7t_ugSPFQ",
+      "use": "sig",
+      "alg": "ES256"
+    }
+  ],
+  "production": {
+    "about": "The production arbiter's public keys, made by services/arbiter/scripts/production-keys.mjs. Its private halves are only in the production secret (ARBITER_PRIVATE_KEY) and the folder the script wrote, never in the repository.",
+    "issuer": "https://arbiter.guildstreet.site/",
+    "keys": [
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "P25PkGHda2FMFAZN8AELO_yZm_6i6UKQMjwTuY-7J10",
+        "y": "Qsj5BT7PRdach68D2lObrdXPdyqZ4i_JF6IvJwMsCXQ",
+        "kid": "e6GDMUmIsQInTHt5ew_spruiCTRDJOg40taEiYBinZg",
+        "use": "enc",
+        "alg": "ECDH-ES-P256+HKDF-SHA256+A256GCM"
+      },
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "tpbKmUfXsIU0y0m5l6DrJ8hEOeI-VP_uU9mFbHugh_0",
+        "y": "AZOGdlDr5BxLRHg6nCwDz1TCILwDoEWWaONclJNObME",
+        "kid": "lFcefTEURDTSlKeh0kP5f-gRLJRo6jL6G8mSp5QCj0o",
+        "use": "sig",
+        "alg": "ES256"
+      }
+    ]
+  }
+}

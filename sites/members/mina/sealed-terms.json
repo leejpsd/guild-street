@@ -1,0 +1,16 @@
+{
+  "format": "guild-sealed-terms/1",
+  "about": "Private terms, sealed. Only the arbiter that holds the private key for kid can open them. See the arbiter's README for the format.",
+  "handle": "mina",
+  "kid": "8GTjc77OpmC0Q9aaUiiNCOZrBRx4EE8OYOgbfv8HZTQ",
+  "alg": "ECDH-ES-P256+HKDF-SHA256",
+  "enc": "A256GCM",
+  "publicSha256": "SXiKsVyk34vy0ujRD358x7z5nBM94_zaaW63_wvCjpM",
+  "epk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "mR0SNSWmySDgyeMXgJ-oMqGvnSSF1S8Tzn-rbvm4REY",
+    "y": "mOFQtAD6O7flCOvd7RMdd7RcM9URdn75lun3W_sXX8s"
+  },
+  "ciphertext": "suXvz6lxMITPX5UITyEYzykodTwzY6Q1H3Fy1EKhdg6ZHiruFj0EBRT40NeBLSjmiQ30_bmEjXq0aD0dYVwezHrj41hLHy4HL0LX36NclASF5ysk5HGvnM0-DtbJsJK168QAFi8OlWVJck7uxhDiM6LbbAGkN87p2gX2anW8mQiqy3wRq4HUyr0XVuxMNoJQtLaZi4WYKU6DfVkCi8Arzp1TJlZdMXt4RUX47nPLUtQEr2A-5zIb0WkZhOvzIlEBmD-2NTKOqQQTf5vNa6LdjRZg-Yg_CLu6y35A39FNCtZ6tpZjCYle5T1V02Jur41gDegQDQw6wjSPUamv-yFjZu_kxjgBzf877d2w7Wir5V2STzqatuy60J37GW-YJcKehIvgrUFU3fheG_5o8D-aLzEKutba-5Ltpp5RbRVXoueDndESiw2UYSx-_DUhm_sjJ_IfXaYZZLBieFLJ72P5-CkH9sg_O7oYnxfel6GHiLa6NFqxvVb1DAWmjAEUG4ffB2GaIG3nXaudZCiYk5fOhjHIcV6Dt0s8VxKPNzUurNLEd3Rki_XrR_CVT5UcofB3R7qCdFV2rAGVEdw1B-bcaDnxUW6GxOeG_ofZYUlMzeUfSanp4tbheIPt_qMRnOevdb5PTgcisltTNSZZ0FfzZG3xy8c2L3T_8vZj786IcZQOie31Ia_nSEnwj5Uwb9D85zAPAtSdGqxuZ8aVu60wLORaBvENWSU_SuZ1eIS6YYjeh9vQwvxCMeS6Ry2dL0Wsc9QQ5zYNozeSmnJrGKioNaEVhI3rUp8vV37FkYfZpoEn79UlqyJXOp_CHnrEXz9Si_fZLw8xqSxDluZlb4387swDZfxSWLu8SSh5NRf1Cu0gr9L_RGc7poaNWm4sO-_nharTWEIi9dAN_ADNdrOPiaVrGK_eJsqyf3uWtz03wHrKp4Y7Hhc-l7AA54dJ8GW_XoE9Y4g9XiSYbEG4zMSJiuJSZmt5MPwzZioDaP8LbB9balZBZX8eMJ7b0pG4n8FsvYeXZyf4nwr2nEixY3eU6MSajpvtcfoq10oE4rhtbDYfTVheItYbTLpMlpjldUXSnApWCh4Bh6oGuN55NWOC6LRvdTQUrqxxLRPnHNBxevWCiPPbJp7oq0rdZWmWmsxyKfGoixHVSIZtKnPT-jEVNBOPSkA3FcopOeZiv1HH3IInJeFJiMK6gKe0Jmr6_gXYjv_-ESxP5raHYR_Aw7hapnfb9iu7dLuC-BPr2XqrykN3O1t3eb4syeGcOqxhezOInR4_j980jzNFQ27K-uvsombp5OZhodynEogluRHyugQlth_rPp5uQGnove8FDUOH0_8w2m5QtbetHeSUj9kkVtX4dRtNPgZWbwJ5zyfvdXw"
+}

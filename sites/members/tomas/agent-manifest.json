@@ -1,0 +1,80 @@
+{
+  "brand": "Tomás Rivera's agent",
+  "networks": [
+    {
+      "name": "tomas_agent",
+      "front_man": "tomas",
+      "hocon": "./tomas_agent.network.json",
+      "description": "Ask Tomás Rivera's agent what Tomás takes on, when Tomás can start and what a piece of work would cost.",
+      "tags": [
+        "agentified-website",
+        "guild-member"
+      ],
+      "sample_queries": [
+        "What kinds of work does Tomás take, and what are Tomás's working rules?",
+        "When can Tomás start, and how many hours a week does Tomás work?",
+        "How much would a standard web design package cost with a deadline in four weeks?",
+        "Can Tomás take a large front-end development package due in three weeks?",
+        "Can you book Tomás for next week and take my deposit now?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "http://127.0.0.1:8090/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "tomas_agent",
+    "front_man": "tomas",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#5c3226"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "tomas_agent",
+        "front_man": "tomas",
+        "aliases": [
+          "tomas_agent",
+          "tomas"
+        ],
+        "url": "tomas_agent"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_profile",
+      "get_availability",
+      "quote_work"
+    ]
+  }
+}

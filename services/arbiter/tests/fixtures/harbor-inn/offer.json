@@ -1,0 +1,15 @@
+{
+  "format": "guild-arbiter-offer/1",
+  "id": "harbor-inn",
+  "name": "Harbor Inn",
+  "sample": true,
+  "page": "https://harbor-inn.example/",
+  "currency": "EUR",
+  "timezone": "Europe/Lisbon",
+  "terms": ["upfront", "nonRefundable"],
+  "items": [
+    {"id": "room-night", "label": "Double room, one night", "price": 120, "maxQuantity": 7},
+    {"id": "breakfast", "label": "Breakfast for one", "price": 14, "maxQuantity": 28}
+  ],
+  "validUntil": "2027-01-31"
+}

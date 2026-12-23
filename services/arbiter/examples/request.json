@@ -1,0 +1,19 @@
+{
+  "scope": [
+    {"packageId": "design", "size": "standard", "label": "Landing page design", "follows": null},
+    {"packageId": "frontend", "size": "standard", "label": "Landing page build", "follows": "design"},
+    {"packageId": "copy", "size": "standard", "label": "Japanese landing page copy", "follows": null},
+    {"packageId": "translation", "size": "small", "label": "Privacy notice in Japanese", "follows": null}
+  ],
+  "notCovered": ["translation"],
+  "deadline": "2027-01-14",
+  "team": [
+    {"site": "http://localhost:8081/", "packages": ["design"]},
+    {"site": "http://[::1]:8085/", "packages": ["frontend"]},
+    {"site": "http://localhost:8084/", "packages": ["copy"]}
+  ],
+  "mandate": {
+    "budgetCap": {"amount": 4500, "currency": "USD"},
+    "canGive": {"extraDays": 7, "upfrontUpToPct": 50, "oneRevisionRound": false, "showInPortfolio": false}
+  }
+}

@@ -1,0 +1,14 @@
+/* "Add a member by address" on the board's Members step (js/add-member.js). Only layout: the
+   board's skin (styles.css, skin.css) styles the field, the button, the notes and the links. */
+.add-member { margin: 20px 0 0; }
+.add-member h4 { margin: 0 0 4px; }
+.add-member-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.add-member-row input { flex: 1 1 16rem; min-width: 0; width: auto; }
+.add-member-row button { flex: none; }
+.added-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.added-list[hidden] { display: none; }
+.added-item { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.added-item .added-who { margin: 0; }
+.added-item .member-roles { font-weight: 400; }
+.added-item button { margin-left: auto; }
+.member-added, .added-recorded { margin: 4px 0 0; font-size: .875rem; }

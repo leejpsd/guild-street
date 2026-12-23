@@ -1,0 +1,1448 @@
+// The keyless recorded run (T31, docs/11 section 1): the same board, run by its own code,
+// replaying only the AI's words from a recorded real run of the video scene
+// (recordings/scene-one.json, written by recordings/make-recording.mjs).
+//
+// What is replayed: the request and deadline as the desk recorded them, the splitter's work
+// packages, and each member agent's answer to the exact sentence the board writes. What runs
+// live: the board's code (the checks, the sentences, the team options, the Settle summary),
+// a read of each asked member's own site through its bridge, and Tally House, which settles
+// the request today and signs it.
+//
+// The member checks. A replayed answer states that day's dates ("start Thu, Dec 10"). A
+// member's site quotes from today, so the board checks each answer against the site's reads
+// for the recording's day, kept in the recording (the site's own code at that moment), and
+// this connector reads the site live and refuses to use a recorded read unless every figure
+// that does not depend on the day (hours, rate, price, currency, rules, start rules, label
+// refusals) is the same today. A site that changed since leaves its answer "Not checked",
+// with the reason.
+//
+// Which reply protocol the answers were recorded under is in the recording (replyProtocol,
+// docs/08-member-reply-protocol.md). Under version 2 each member's site had refused a label
+// before their agent answered, so the board does not say who decided such an answer's
+// declines (MemberRound.tellsWhoDecided()); a recording made under the current one says it.
+//
+// The visitor steps through with "Next step"; nothing plays on its own. Chat is off: no AI
+// model is called on a recorded run.
+//
+// Page code: it reads and fills the page's own fields as a visitor does. It never imports
+// the settle step or the private budget (tests/private-budget.test.mjs); the recorded
+// client's terms reach the settle step only through the settle step's own fields.
+import { App } from "./board.js";
+import { Directory } from "./directory.js";
+import { Figures } from "./figures.js";
+import { ModelAccess } from "./model-access.js";
+
+/**
+ * The board's connector during a recorded run: ask() replays recorded answers, read() reads
+ * each member's site live and gives the board the recording day's read when the two agree.
+ */
+export class RecordedCalls {
+  /**
+   * :param recording: The recording (recordings/scene-one.json).
+   * :param live: The live connector (js/member-calls.js) that reads members' sites through
+   *   their bridges, or null when the runtime did not load.
+   */
+  constructor(recording, live) {
+    this.recording = recording;
+    this.live = live;
+    // Live reads already made, by member, action and arguments, so one read serves every
+    // recorded read it confirms.
+    this.liveReads = new Map();
+    // Called with each recorded member whose answer is replayed.
+    this.onReplay = null;
+    // What the live check of each member's site found, by handle: {state, detail}, where
+    // state is "matched", "unreachable" (their site could not be read now), "changed" (it
+    // was read and differs from the recording) or "unrecorded" (the recording has no such
+    // read). The first failure stays: the round stops reading a member at it.
+    this.siteChecks = new Map();
+    // Whether the board's request is still the recorded one (RecordedRun sets it). Under
+    // another request nothing is replayed.
+    this.requestOk = () => true;
+  }
+
+  /**
+   * The answer to a sentence when the board's request is no longer the recorded one.
+   */
+  static OTHER_REQUEST = "The request on the board is not the recorded one, so no recorded answer is replayed. Put back the recorded request, or use your own AI to ask them live.";
+
+  /**
+   * What the live check of a member's site found, for the board's labels.
+   *
+   * :param handle: The member.
+   * :return: {state, detail}, or null when their site was not read.
+   */
+  siteCheck(handle) {
+    const check = this.siteChecks.get(handle);
+    return check ? {...check} : null;
+  }
+
+  /**
+   * Keep what the check of a member's site found. A failure is kept over a match, and the
+   * first failure over a later one.
+   *
+   * :param handle: The member.
+   * :param state: "matched", "unreachable", "changed" or "unrecorded".
+   * :param detail: What it found, in words, or "".
+   */
+  noteCheck(handle, state, detail) {
+    const before = this.siteChecks.get(handle);
+    if (before && before.state !== "matched") {
+      return;
+    }
+    if (before && state === "matched") {
+      return;
+    }
+    this.siteChecks.set(handle, {state: state, detail: detail});
+  }
+
+  /**
+   * What this connector sent: only the live reads of members' sites. A replayed answer
+   * sends nothing; the page lists it apart, as replayed (js/settle-step.js).
+   *
+   * :return: The live connector's log, or an empty list.
+   */
+  get sent() {
+    return this.live && Array.isArray(this.live.sent) ? this.live.sent : [];
+  }
+
+  /**
+   * Nothing stops a recorded round: it needs no AI model.
+   *
+   * :return: null.
+   */
+  problem() {
+    return null;
+  }
+
+  /**
+   * Replay each member's recorded answer, when the board's sentence to them is the recorded
+   * one byte for byte, and let the live connector read their sites.
+   *
+   * :param list: Up to four {handle, networkUrl, requestText}.
+   * :return: One promise per member of {ok: true, text, replayed} or {ok: false, problem,
+   *   replayed}.
+   */
+  ask(list) {
+    if (this.live && typeof this.live.approveReads === "function") {
+      this.live.approveReads(list);
+    }
+    return list.map((call) => Promise.resolve(this.answerFor(call)));
+  }
+
+  /**
+   * The recorded answer for one call, word for word, or why there is none.
+   *
+   * :param call: {handle, requestText}.
+   * :return: {ok: true, text, replayed: {recordedOn, replyProtocol}}, or {ok: false,
+   *   problem, replayed: {recordedOn, missing: true}}.
+   */
+  answerFor(call) {
+    const recordedOn = this.recording.recordedOn;
+    if (!this.requestOk()) {
+      return {ok: false, problem: RecordedCalls.OTHER_REQUEST, replayed: {recordedOn: recordedOn, missing: true}};
+    }
+    const member = this.recording.members.find((entry) => entry.handle === call.handle);
+    if (!member || member.sentence !== call.requestText) {
+      return {
+        ok: false,
+        problem: "This recording has no answer from their agent to this sentence, so nothing is replayed for them. Use your own AI to ask them live.",
+        replayed: {recordedOn: recordedOn, missing: true},
+      };
+    }
+    if (typeof this.onReplay === "function") {
+      this.onReplay(member);
+    }
+    return {ok: true, text: member.answer, replayed: {recordedOn: recordedOn, replyProtocol: RecordedCalls.replyProtocol(this.recording)}};
+  }
+
+  /**
+   * The version of the member reply protocol a recording's answers were made under. A
+   * recording that names none is from before the field: version 2.
+   *
+   * :param recording: The recording.
+   * :return: The version.
+   */
+  static replyProtocol(recording) {
+    return Number.isInteger(recording.replyProtocol) ? recording.replyProtocol : 2;
+  }
+
+  /**
+   * Read one of a member's shared reads for the board: the recording day's read, once the
+   * member's site, read now, gives the same figures for everything that does not depend on
+   * the day.
+   *
+   * :param member: The member, with handle and networkUrl.
+   * :param name: get_profile or quote_work.
+   * :param args: The arguments the board asks with.
+   * :return: A promise of {ok: true, result} or {ok: false, reason}.
+   */
+  async read(member, name, args) {
+    const recorded = this.recording.siteReads.find((entry) => entry.handle === member.handle && entry.name === name && RecordedCalls.sameArgs(entry.args, args));
+    if (!recorded) {
+      this.noteCheck(member.handle, "unrecorded", "");
+      return {ok: false, reason: "the recording has no read of their site for this, so the recorded answer cannot be checked."};
+    }
+    if (!this.live) {
+      this.noteCheck(member.handle, "unreachable", "");
+      return {ok: false, reason: "the assistant's runtime did not load, so this page cannot read their site now."};
+    }
+    const plain = RecordedCalls.plainArgs(name, args);
+    const key = `${member.handle}|${name}|${JSON.stringify(plain)}`;
+    if (!this.liveReads.has(key)) {
+      this.liveReads.set(key, this.live.read(member, name, plain));
+    }
+    const now = await this.liveReads.get(key);
+    if (!now || !now.ok) {
+      this.noteCheck(member.handle, "unreachable", "");
+      return {ok: false, reason: (now && now.reason) || "no answer."};
+    }
+    const changed = RecordedCalls.changes(name, recorded.result, now.result);
+    if (changed.length) {
+      const who = RecordedCalls.firstName(member);
+      const detail = RecordedCalls.changeText(who, name, changed, recorded.result, now.result);
+      this.noteCheck(member.handle, "changed", detail);
+      // Whole sentences, said as they are: their site was read, and it differs.
+      return {ok: false, changed: true, reason: detail};
+    }
+    this.noteCheck(member.handle, "matched", "");
+    return {ok: true, result: JSON.parse(JSON.stringify(recorded.result))};
+  }
+
+  /**
+   * A member's first name, from the round's member or the directory.
+   *
+   * :param member: The member, with handle and maybe name.
+   * :return: The first name, such as "Mina".
+   */
+  static firstName(member) {
+    const name = member.name || RecordedRun.memberName(member.handle);
+    return String(name).split(" ")[0];
+  }
+
+  /**
+   * Say what differs between a recorded read and today's, with the figures where there is
+   * one to give, such as "Mina's site now gives a rate of $80 per hour; the recording's was
+   * $70 per hour."
+   *
+   * :param who: The member's first name.
+   * :param name: The read's action.
+   * :param changed: What differs, from changes().
+   * :param recorded: The recording day's result.
+   * :param now: Today's result.
+   * :return: One or more sentences.
+   */
+  static changeText(who, name, changed, recorded, now) {
+    const money = (amount, currency) => (Number.isFinite(amount) && typeof currency === "string" ? Figures.money(Math.round(amount * 100), currency) : null);
+    const rate = (profile) => (profile && profile.rate ? money(profile.rate.amount, profile.rate.currency) : null);
+    const per = (profile) => (profile && profile.rate && profile.rate.per ? ` per ${profile.rate.per}` : "");
+    const rush = (profile) => (profile && profile.rush && Number.isFinite(profile.rush.surchargePct) ? `+${profile.rush.surchargePct}% when the deadline is less than ${Figures.count(profile.rush.whenDeadlineWithinDays, "day", "days")} away` : "none");
+    const what = name === "quote_work" ? ` for ${(recorded && recorded.package) || "this package"}` : "";
+    const sentences = [];
+    for (const field of changed) {
+      if (field === "rate" && rate(recorded) && rate(now)) {
+        sentences.push(`${who}'s site now gives a rate of ${rate(now)}${per(now)}; the recording's was ${rate(recorded)}${per(recorded)}.`);
+      } else if (field === "rush surcharge") {
+        sentences.push(`${who}'s site now gives a rush surcharge of ${rush(now)}; the recording's was ${rush(recorded)}.`);
+      } else if (field === "minimum hours" && Number.isFinite(now.minHours) && Number.isFinite(recorded.minHours)) {
+        sentences.push(`${who}'s site now gives a minimum of ${Figures.hours(now.minHours)}; the recording's was ${Figures.hours(recorded.minHours)}.`);
+      } else if (field === "price" && money(now.basePrice, now.currency) && money(recorded.basePrice, recorded.currency)) {
+        sentences.push(`${who}'s site now quotes ${money(now.basePrice, now.currency)}${what}; the recording's quote was ${money(recorded.basePrice, recorded.currency)}.`);
+      } else if (field === "hours" && Number.isFinite(now.hours) && Number.isFinite(recorded.hours)) {
+        sentences.push(`${who}'s site now quotes ${Figures.hours(now.hours)}${what}; the recording's quote was ${Figures.hours(recorded.hours)}.`);
+      } else {
+        sentences.push(`${who}'s site now gives other ${field}${what} than the recording's.`);
+      }
+    }
+    return sentences.join(" ");
+  }
+
+  /**
+   * Join words as a list, such as "rate and packages".
+   *
+   * :param words: The words.
+   * :return: The list.
+   */
+  static listText(words) {
+    return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+  }
+
+  /**
+   * Say whether two argument objects are the same, whatever the order of their keys.
+   *
+   * :param left: One.
+   * :param right: The other.
+   * :return: True when they hold the same values.
+   */
+  static sameArgs(left, right) {
+    const sorted = (value) => JSON.stringify(Object.keys(value || {}).sort().map((key) => [key, value[key]]));
+    return sorted(left) === sorted(right);
+  }
+
+  /**
+   * The arguments of the live read that confirms a recorded one: the same, without the
+   * dates (deadline, notBefore), which the recording's day sets and which may have passed.
+   *
+   * :param name: The read's action.
+   * :param args: The board's arguments.
+   * :return: The arguments for the live read.
+   */
+  static plainArgs(name, args) {
+    if (name !== "quote_work") {
+      return {...args};
+    }
+    const plain = {};
+    for (const key of ["packageId", "size", "hours", "label"]) {
+      if (args[key] !== undefined) {
+        plain[key] = args[key];
+      }
+    }
+    return plain;
+  }
+
+  /**
+   * The figures that differ between a recorded read and today's, among those that do not
+   * depend on the day.
+   *
+   * :param name: The read's action.
+   * :param recorded: The recording day's result.
+   * :param now: Today's result.
+   * :return: The names of what differs, such as ["price"]; empty when nothing does.
+   */
+  static changes(name, recorded, now) {
+    const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+    const differ = [];
+    if (!now || typeof now !== "object") {
+      return ["answer"];
+    }
+    if (name === "get_profile") {
+      const packages = (profile) => (Array.isArray(profile.packages) ? profile.packages : []).map((item) => [item.id, item.label, item.hours, item.startsAfter]);
+      const rate = (profile) => profile.rate ? [profile.rate.amount, profile.rate.currency, profile.rate.per] : null;
+      const rush = (profile) => profile.rush ? [profile.rush.surchargePct, profile.rush.whenDeadlineWithinDays] : null;
+      for (const [what, read] of [["name", (profile) => [profile.name, profile.handle]], ["rate", rate], ["rush surcharge", rush], ["minimum hours", (profile) => profile.minHours], ["packages", packages], ["working rules", (profile) => profile.workingRules]]) {
+        if (!same(read(recorded), read(now))) {
+          differ.push(what);
+        }
+      }
+      return differ;
+    }
+    if (recorded.ok !== now.ok) {
+      return ["quote"];
+    }
+    if (!recorded.ok) {
+      // A refusal by a working rule read against the label is the same whatever the day.
+      return recorded.field === "label" && (recorded.field !== now.field || recorded.rule !== now.rule || recorded.reason !== now.reason) ? ["refusal"] : [];
+    }
+    for (const [what, fields] of [["package", ["packageId", "package", "size"]], ["hours", ["hours", "hoursFrom", "daysNeeded"]], ["price", ["currency", "basePrice"]]]) {
+      if (fields.some((field) => !same(recorded[field], now[field]))) {
+        differ.push(what);
+      }
+    }
+    // Without a deadline the live quote has no rush: its basis matches a recorded quote
+    // that had none.
+    if (!recorded.rush && !same(recorded.priceBasis, now.priceBasis) && !differ.includes("price")) {
+      differ.push("price");
+    }
+    return differ;
+  }
+}
+
+/**
+ * A recorded run on the desk's board: its banner, its "Next step", its labels, and the
+ * chat turned off.
+ */
+export class RecordedRun {
+  /**
+   * The recording, beside the page.
+   */
+  static URL = "recordings/scene-one.json";
+
+  /**
+   * The recording format this page replays.
+   */
+  static FORMAT = "guild-desk-recording/1";
+
+  /**
+   * The chat's one line while a recorded run is on: the chat's column folds to it
+   * (chatOff()). Why the chat is off is in the band above the board.
+   */
+  static CHAT_OFF = "Chat is off during the recorded run.";
+
+  /**
+   * Read the recording and check its shape.
+   *
+   * :param fetchJson: (url) => a promise of the parsed JSON.
+   * :param url: Where it is.
+   * :return: A promise of the recording.
+   * :raises Error: When it cannot be read or is not a recording this page replays.
+   */
+  static async load(fetchJson, url = RecordedRun.URL) {
+    const recording = await fetchJson(url);
+    const problem = RecordedRun.problem(recording);
+    if (problem) {
+      throw new Error(problem);
+    }
+    return recording;
+  }
+
+  /**
+   * Say what is wrong with a recording, if anything.
+   *
+   * :param recording: The parsed file.
+   * :return: The problem, or null.
+   */
+  static problem(recording) {
+    if (!recording || recording.format !== RecordedRun.FORMAT) {
+      return "The recording is not one this page can replay.";
+    }
+    if (!Figures.isDate(recording.recordedOn) || typeof recording.model !== "string" || typeof recording.request !== "string") {
+      return "The recording has no date, model or request.";
+    }
+    if (!recording.deadline || !Figures.isDate(recording.deadline.date) || !Number.isInteger(recording.deadline.days)) {
+      return "The recording has no deadline.";
+    }
+    if (!recording.scope || !Array.isArray(recording.scope.packages) || !Array.isArray(recording.members) || !Array.isArray(recording.siteReads)) {
+      return "The recording has no packages, answers or site reads.";
+    }
+    for (const member of recording.members) {
+      if (typeof member.handle !== "string" || typeof member.sentence !== "string" || typeof member.answer !== "string" || !Array.isArray(member.packages)) {
+        return "An answer in the recording has no member, sentence or text.";
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Make the run. Nothing changes on the board until begin().
+   *
+   * :param page: The board, App.page.
+   * :param recording: The recording.
+   * :param options: {live, onOwnAi}: the live connector (js/member-calls.js) or null, and
+   *   what "Use your own AI" does.
+   */
+  constructor(page, recording, options = {}) {
+    this.page = page;
+    this.recording = recording;
+    this.calls = new RecordedCalls(recording, options.live || null);
+    this.calls.onReplay = this.onReplay.bind(this);
+    this.onOwnAi = options.onOwnAi || null;
+    this.started = false;
+    this.facts = null;
+    this.message = "";
+    // Whether "Next step" has filled in the recorded client's terms, and pressed Settle:
+    // it never fills them in twice, so it never overwrites what the visitor changed.
+    this.termsFilled = false;
+    this.settleTried = false;
+    // The note this run puts in AI model settings, once it is there.
+    this.settingsNoteNode = null;
+    this.calls.requestOk = () => this.onRecordedRequest();
+  }
+
+  /**
+   * Say whether the board's request is the recorded one. The recording has the AI's words
+   * for that request only, so under any other nothing is replayed.
+   *
+   * :return: True before the run begins, and while the board's request is the recorded one.
+   */
+  onRecordedRequest() {
+    return !this.started || this.page.request === this.recording.request;
+  }
+
+  /**
+   * The replay facts the board labels its steps with (App.page.replay). They never hold the
+   * recorded client's terms.
+   *
+   * :return: {recordedOn, model, deadline, deadlineDays, log}.
+   */
+  replayFacts() {
+    return {
+      recordedOn: this.recording.recordedOn,
+      model: this.recording.model,
+      deadline: this.recording.deadline.date,
+      deadlineDays: this.recording.deadline.days,
+      log: [],
+    };
+  }
+
+  /**
+   * The line under the conversation during a recorded run: that no model runs now. The
+   * chat's column folds to one line during the run, so this shows only once the visitor
+   * opens it with "Use your own AI"; the model and the day are under "How it was recorded".
+   *
+   * :param recording: The recording.
+   * :return: The line.
+   */
+  static modelLine(recording) {
+    return `Recorded run: no AI model runs now. The replayed words came from ${recording.model}.`;
+  }
+
+  /**
+   * The band's one line: the AI's words are a recording, and what runs live. The day, the
+   * model and the recording's own deadline are under "How it was recorded" (howText()), the
+   * one place the recording's dates show (blind review 12/15: two deadlines on one screen).
+   */
+  static WHAT = "The AI's words are a recording. Member sites and Tally House answer live.";
+
+  /**
+   * What "How it was recorded" says, from the recording file: its day, and the model of each
+   * of its two runs (sources.browser, which split the request in a browser, and
+   * sources.trial, which asked the members' agents), named once when they are the same and
+   * each by its run when they are not. A source without a model counts as the recording's.
+   *
+   * :param recording: The recording.
+   * :return: The text.
+   */
+  static howText(recording) {
+    const sources = recording.sources || {};
+    const model = (source) => (source && typeof source.model === "string" && source.model ? source.model : recording.model);
+    const day = Figures.dayText(recording.recordedOn);
+    const browser = model(sources.browser);
+    const trial = model(sources.trial);
+    const live = "Live now: each member's site is read to check the answers, the team options are worked out, and your terms go to Tally House.";
+    // The recording's own deadline is said here, and only here: the board shows the deadline
+    // the same number of days from today, the one Tally House is sent.
+    const deadline = recording.deadline && Figures.isDate(recording.deadline.date)
+      ? ` The recorded request was due ${recording.deadline.when ? `${recording.deadline.when}, ` : ""}on ${Figures.dayText(recording.deadline.date)}: that date is in the sentences its members were asked. This run's deadline is the same ${Figures.count(recording.deadline.days, "day", "days")} from today.`
+      : "";
+    if (browser === trial) {
+      return `Two real runs on ${day}, both on ${browser}. One, in a browser, split this request into the packages on the board. The other asked each member's agent about the same packages; their answers are replayed here word for word.${deadline} ${live}`;
+    }
+    return `Two real runs on ${day}. One, in a browser on ${browser}, split this request into the packages on the board. The other, on ${trial}, asked each member's agent about the same packages; their answers are replayed here word for word.${deadline} ${live}`;
+  }
+
+  /**
+   * The note at the top of AI model settings during a recorded run, in place of the
+   * runtime's "In use" line, which names the model the page would use live and who pays.
+   */
+  static SETTINGS_NOTE = "In use: no AI model. This is the recorded run: no model runs now, and no key is used. To run the board live on your own AI, paste your API key below, then choose Save and start.";
+
+  /**
+   * "How your data moves" during a recorded run, by paragraph: no model runs, so nothing
+   * goes to an AI provider or through Guild Street's relay.
+   */
+  static DATA_NOTES = {
+    "#relay-note": "Recorded run: no AI model runs now, so nothing you do here goes to an AI provider or through Guild Street's relay. This page reads each asked member's site and, when you settle, sends the request to Tally House; What left this browser lists each request.",
+    "#own-ai-note": "With your own AI account connected in AI model settings, the board runs live: your messages and the board's data go straight to your provider, on your key.",
+    "#cap-note": "Your private budget cap never goes to an AI model. In this run it goes only to Tally House, in the settle request, when you settle terms.",
+  };
+
+  /**
+   * The button's word when the replay can go on, and when it stopped for another request.
+   */
+  static NEXT = "Next step";
+
+  /**
+   * The next step's words longer than this many characters wrap on the folded banner instead of
+   * ending in an ellipsis: they say why the replay stopped or why Settle did not go through,
+   * and must be readable in full.
+   */
+  static LONG_WORDS = 80;
+  static PUT_BACK = "Put back the recorded request";
+
+  /**
+   * Note one replayed item in the board's replay log.
+   *
+   * :param what: What it is.
+   * :param text: Its exact words.
+   */
+  log(what, text) {
+    if (this.facts) {
+      this.facts.log.push({at: Date.now(), what: what, text: text});
+      this.page.notify();
+    }
+  }
+
+  /**
+   * Log a member's answer as the connector replays it.
+   *
+   * :param member: The recorded member: {handle, sentence, answer}.
+   */
+  onReplay(member) {
+    const name = RecordedRun.memberName(member.handle);
+    this.log(`Replayed: ${name}'s agent's answer to “${member.sentence}”`, member.answer);
+  }
+
+  /**
+   * A member's name from the directory, or the handle.
+   *
+   * :param handle: The handle.
+   * :return: The name.
+   */
+  static memberName(handle) {
+    const member = Directory.MEMBERS.find((entry) => entry.handle === handle);
+    return member ? member.name : handle;
+  }
+
+  /**
+   * Start the run on the board: the recording's day for the board's dates, this connector,
+   * the labels, the chat off, and the recorded request and deadline, through the same
+   * check the assistant's website_set_request goes through. Runs once.
+   *
+   * :return: {ok: true} or the board's refusal.
+   */
+  begin() {
+    if (this.started) {
+      return {ok: true};
+    }
+    this.started = true;
+    App.recordedDay = this.recording.boardClock || `${this.recording.recordedOn}T12:00:00`;
+    this.facts = this.replayFacts();
+    this.page.connectMembers(this.calls);
+    this.page.setReplay(this.facts);
+    this.page.setModelInUse(null, RecordedRun.modelLine(this.recording));
+    const result = this.page.recordVisitorRequest({request: this.recording.request, deadline: this.recording.deadline.date});
+    if (!result.ok) {
+      this.message = `The board refused the recorded request: ${result.reason}`;
+    } else {
+      // The recording's own date is said only under "How it was recorded".
+      this.log("Replayed: the request and its deadline, as the desk recorded them", `${this.recording.request}\nDeadline: ${this.recording.deadline.when} (${Figures.count(this.recording.deadline.days, "day", "days")} from the request)`);
+    }
+    this.chatOff();
+    this.settingsNote();
+    this.dataNotes();
+    this.render();
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("resize", () => RecordedRun.measureBar());
+    }
+    RecordedRun.watchBar();
+    return result;
+  }
+
+  /**
+   * Put the recorded run's note at the top of AI model settings, in place of the runtime's
+   * "In use" line, which would name the model a live run uses and who pays for it. The
+   * runtime's line is hidden, not changed: the runtime only ever sets its text. Nothing
+   * happens when the runtime did not load.
+   */
+  settingsNote() {
+    const inUse = RecordedRun.find("#ns-in-use");
+    if (!inUse) {
+      return;
+    }
+    inUse.hidden = true;
+    // With the relay off, the street's own note (FrontDoor.settingsNote()) gives way to this one.
+    const relayOff = RecordedRun.find("#relay-off-in-use");
+    if (relayOff) {
+      relayOff.hidden = true;
+    }
+    let note = this.settingsNoteNode || RecordedRun.find("#recorded-in-use");
+    if (!note) {
+      note = document.createElement("p");
+      note.id = "recorded-in-use";
+      note.className = "ns-in-use recorded-in-use";
+      if (typeof inUse.before === "function") {
+        inUse.before(note);
+      }
+    }
+    note.textContent = RecordedRun.SETTINGS_NOTE;
+    this.settingsNoteNode = note;
+  }
+
+  /**
+   * Say in "How your data moves" what moves during a recorded run.
+   */
+  dataNotes() {
+    for (const [selector, text] of Object.entries(RecordedRun.DATA_NOTES)) {
+      const node = RecordedRun.find(selector);
+      if (node) {
+        node.textContent = text;
+      }
+    }
+  }
+
+  /**
+   * A moment in the visitor's own time, for the relay's notice: "5:15 AM" today, "9:00 AM
+   * tomorrow", or "9:00 AM on Wed, Dec 16, 2026" further on. The clock shows minutes, so the moment
+   * is rounded up to the next whole minute: trying again at the time shown always works
+   * (rounding down would show a minute at which the relay still refuses).
+   *
+   * :param at: The moment, in milliseconds.
+   * :param now: Now, in milliseconds.
+   * :return: The text.
+   */
+  static timeText(at, now) {
+    const when = new Date(Math.ceil(at / 60000) * 60000);
+    const time = when.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+    const today = new Date(now);
+    const days = Math.round((new Date(when.getFullYear(), when.getMonth(), when.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+    if (days <= 0) {
+      return time;
+    }
+    return days === 1 ? `${time} tomorrow` : `${time} on ${when.toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric", year: "numeric"})}`;
+  }
+
+  /**
+   * How long to wait, in words, for the burst limit's notice: counted to the minute the notice
+   * shows (timeText()), so "in about N minutes" and the time say the same thing, and never
+   * "under a minute" when the time shown is the minute after the current one.
+   *
+   * :param seconds: The relay's Retry-After.
+   * :param now: Now, in milliseconds.
+   * :return: The words, such as "in about 6 minutes".
+   */
+  static waitText(seconds, now) {
+    const minutes = Math.ceil((Math.ceil((now + seconds * 1000) / 60000) * 60000 - now) / 60000);
+    return minutes <= 1 ? "in about a minute" : `in about ${Figures.count(minutes, "minute", "minutes")}`;
+  }
+
+  /**
+   * The board's one notice when Guild Street's relay refused a model call: which limit, and
+   * when to try again, from the relay's Retry-After (seconds) added to now; never a time the
+   * relay did not give. None of the relay's limits (it has no key, its provider failed): that
+   * the AI cannot be reached, and no time. Each goes on with the two ways on, the recorded run
+   * and the visitor's own AI (offerSwitch()).
+   *
+   * :param detail: The runtime's trace event for the failed call.
+   * :param now: Now, in milliseconds.
+   * :return: {limit, lead, after, see}: the limit (or null), the sentence in bold, the words
+   *   after it up to the recorded run's link, and the link's words.
+   */
+  static relayNotice(detail, now = Date.now()) {
+    const limit = ModelAccess.relayLimit(detail);
+    const lead = ModelAccess.relayLead(limit);
+    const seconds = Number(detail && detail.retryAfter);
+    const known = Number.isFinite(seconds) && seconds > 0;
+    const at = known ? RecordedRun.timeText(now + seconds * 1000, now) : "";
+    const until = " Until then, ";
+    const see = "see the recorded run";
+    switch (limit) {
+      case "burst": {
+        const wait = !known ? "" : RecordedRun.waitText(seconds, now);
+        return {limit: limit, lead: lead, after: known ? ` Try again at ${at}, ${wait}.${until}` : ` Try again in a few minutes.${until}`, see: see};
+      }
+      case "day":
+      case "address-cap":
+      case "daily-cap":
+        return {limit: limit, lead: lead, after: known ? ` It resets at ${at}.${until}` : " For now, ", see: see};
+      case "busy":
+        return {limit: limit, lead: lead, after: " Try again in a few seconds, ", see: see};
+      default:
+        return {limit: null, lead: lead, after: " ", see: "See the recorded run"};
+    }
+  }
+
+  /**
+   * Offer the recorded run when Guild Street's relay took the visitor's run at its
+   * /models read but refused a model call (its limit per address, a busy provider), in one
+   * notice on the board: which limit and when to try again (relayNotice()), a link that
+   * opens the recorded run in a new tab, so the board here stays as it is, and "use your own
+   * AI". The notice is a polite live region (index.html), so it is read out when it appears.
+   * The runtime's own line in the chat ("⚠️ Too many messages…") is a second notice for the
+   * same refusal: pointChatAtNotice() puts a pointer to this one in its place.
+   *
+   * :param href: This page's address.
+   * :param detail: The runtime's trace event for the failed call, or {} when not known.
+   * :param options: {onOwnAi, now}: what "use your own AI" does, and now in milliseconds.
+   */
+  static offerSwitch(href, detail = {}, options = {}) {
+    const url = ModelAccess.recordedUrl(href);
+    const node = RecordedRun.find("#relay-down");
+    if (!node) {
+      return;
+    }
+    const notice = RecordedRun.relayNotice(detail, options.now === undefined ? Date.now() : options.now);
+    // Shown before its words are set, so a screen reader's live region reads them.
+    node.hidden = false;
+    const link = document.createElement("a");
+    link.id = "relay-down-link";
+    link.className = "relay-down-link";
+    link.setAttribute("href", url);
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener");
+    link.textContent = notice.see;
+    const lead = document.createElement("strong");
+    lead.textContent = notice.lead;
+    // Offered for every refusal: the visitor's own AI does not go through the relay.
+    const own = document.createElement("button");
+    own.type = "button";
+    own.setAttribute("type", "button");
+    own.className = "relay-own";
+    own.textContent = "use your own AI";
+    if (typeof options.onOwnAi === "function") {
+      own.addEventListener("click", options.onOwnAi);
+    }
+    node.replaceChildren(lead, notice.after, link, " in a new tab, or ", own, ".");
+    node.setAttribute("data-limit", notice.limit || "");
+    node.hidden = false;
+  }
+
+  /**
+   * What the chat says in place of the runtime's own refusal line, which repeats the board's
+   * notice in other words ("⚠️ Too many messages from this address…").
+   */
+  static CHAT_POINTER = "No answer. See the notice at the top of your board.";
+
+  /**
+   * Replace one chat bubble that is the runtime's own error line ("⚠️ …", from the relay's
+   * refusal) by a pointer to the board's notice, so a refusal shows one notice with its
+   * time, not two. Any other bubble is left as it is.
+   *
+   * :param node: A node the chat added.
+   * :return: True when it was replaced.
+   */
+  static pointAtNotice(node) {
+    if (!node || typeof node.textContent !== "string" || !/\bns-msg\b/.test(String(node.className || "")) || !/\bbot\b/.test(String(node.className || "")) || !node.textContent.trim().startsWith("\u26A0")) {
+      return false;
+    }
+    node.textContent = RecordedRun.CHAT_POINTER;
+    if (typeof node.setAttribute === "function") {
+      node.setAttribute("data-relay-pointer", "");
+    }
+    return true;
+  }
+
+  /**
+   * After a refusal by Guild Street's relay, watch the chat for the line the runtime is about
+   * to add for it, and put a pointer to the board's notice in its place (pointAtNotice()). The
+   * watch ends with that line, or after a short while. The runtime's code is not touched.
+   *
+   * :param messages: The chat's message list (#ns-msgs), or null when the runtime did not load.
+   * :param observer: The MutationObserver class; the page's own by default.
+   * :param wait: How long to watch, in milliseconds.
+   * :return: The observer, or null when nothing is watched.
+   */
+  static pointChatAtNotice(messages, observer = globalThis.MutationObserver, wait = 20000) {
+    if (!messages || typeof observer !== "function") {
+      return null;
+    }
+    if (RecordedRun.chatWatch) {
+      RecordedRun.chatWatch.disconnect();
+    }
+    let timer = null;
+    const watch = new observer((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (RecordedRun.pointAtNotice(node)) {
+            watch.disconnect();
+            clearTimeout(timer);
+            return;
+          }
+        }
+      }
+    });
+    watch.observe(messages, {childList: true});
+    timer = setTimeout(() => watch.disconnect(), wait);
+    if (typeof timer.unref === "function") {
+      // Under Node (the tests) the watch never keeps the process alive.
+      timer.unref();
+    }
+    RecordedRun.chatWatch = watch;
+    return watch;
+  }
+
+  /**
+   * Turn the chat off for the run: the input and Send cannot be used, and the column says
+   * why. The runtime's elements may be missing when it did not load.
+   */
+  chatOff() {
+    for (const selector of ["#ns-input", "#ns-send"]) {
+      const node = RecordedRun.find(selector);
+      if (node) {
+        node.disabled = true;
+        if (selector === "#ns-input") {
+          // Short enough not to be cut off in the field.
+          node.setAttribute("placeholder", "Chat is off");
+        }
+      }
+    }
+    const note = document.querySelector("#chat-off");
+    document.querySelector("#chat-off-text").textContent = RecordedRun.CHAT_OFF;
+    note.hidden = false;
+    // The chat's column folds to that one line (skin.css, .assistant.is-recorded) until the
+    // visitor chooses "Use your own AI" (js/front-door.js ownAi()).
+    const assistant = RecordedRun.find("#assistant");
+    if (assistant) {
+      App.setClass(assistant, "is-recorded", true);
+    }
+  }
+
+  /**
+   * Find an element the runtime makes, or null when it is not there.
+   *
+   * :param selector: An id selector.
+   * :return: The element, or null.
+   */
+  static find(selector) {
+    try {
+      return document.querySelector(selector);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * The recorded members' ticks: one {handle, kind} per package each was asked about.
+   *
+   * :return: The ticks, in the recording's order.
+   */
+  ticks() {
+    const list = [];
+    for (const member of this.recording.members) {
+      for (const kind of member.packages) {
+        list.push({handle: member.handle, kind: kind});
+      }
+    }
+    return list;
+  }
+
+  /**
+   * The next thing the recorded visitor did, from the board as it is now, so the board's own
+   * buttons and this one stay in step.
+   *
+   * :return: {id, label}, where id is split, find, tick, ask, wait, teams, choose, settle-step,
+   *   terms, settle or done.
+   */
+  nextStep() {
+    const page = this.page;
+    const step = page.currentStep();
+    if (!page.agreementShown && !this.onRecordedRequest()) {
+      const replayedHere = page.packages.length
+        ? " The packages and answers on the board were replayed for the recorded request."
+        : "";
+      return {id: "other-request", label: `The replay stopped: the request on the board is not the recorded one, and the recording has the AI's words for the recorded request only.${replayedHere} Put back the recorded request to go on, or use your own AI to run yours live`};
+    }
+    if (!page.packages.length) {
+      return {id: "split", label: "Replay the packages the AI made from this request"};
+    }
+    if (!page.candidates.length) {
+      return {id: "find", label: "Find members for each package"};
+    }
+    const round = page.round;
+    if (round !== null && round.status !== "done") {
+      return {id: "wait", label: "Their recorded answers are being replayed and checked against their sites…"};
+    }
+    const ticked = this.ticks().every((tick) => page.isTicked(tick.handle, tick.kind)) && page.selected.length === this.recording.members.length;
+    if (!ticked && (round === null || step === "members" || step === "scope")) {
+      return {id: "tick", label: `Tick the members the recording asked: ${this.tickText()}`};
+    }
+    if (round === null || round.scope !== page.scopeText()) {
+      return {id: "ask", label: "Replay their recorded answers"};
+    }
+    if (!round.chosen) {
+      if (step !== "teams") {
+        return {id: "teams", label: "See teams"};
+      }
+      return {id: "choose", label: "Choose the team the recording chose"};
+    }
+    if (step !== "settle" && step !== "agreement") {
+      return {id: "settle-step", label: "Settle with this team"};
+    }
+    if (page.agreementShown) {
+      return {id: "done", label: "Tally House answered live. The recorded run ends here."};
+    }
+    const button = document.querySelector("#settle-button");
+    // The recorded terms are filled in once, and only into an empty form: never over what
+    // the visitor typed or changed.
+    if (!this.termsFilled && !document.querySelector("#settle-cap").value) {
+      return {id: "terms", label: "Fill in the private terms the client gave in the recording"};
+    }
+    const said = String(document.querySelector("#settle-message").textContent || "").trim();
+    if (!button.disabled) {
+      return this.settleTried && said
+        ? {id: "settle", label: "Settle did not go through: the reason is under Settle terms. Try Tally House again, live"}
+        : {id: "settle", label: "Settle terms with Tally House, live"};
+    }
+    const needs = String(document.querySelector("#settle-needs").textContent || "").trim();
+    return {id: "blocked", label: `Settle terms is off for now. ${needs || said || "The Settle step says why."}`.trim()};
+  }
+
+  /**
+   * The recorded ticks in words, such as "Mina (Landing page design), Tomás (Landing page
+   * build), Aiko (Japanese landing page copy, Privacy notice in Japanese)".
+   *
+   * :return: The text.
+   */
+  tickText() {
+    return this.recording.members.map((member) => {
+      const name = RecordedRun.memberName(member.handle).split(" ")[0];
+      const labels = member.packages.map((kind) => {
+        const item = this.page.packageOf(kind);
+        return item ? item.label : kind;
+      });
+      return `${name} (${labels.join(", ")})`;
+    }).join(", ");
+  }
+
+  /**
+   * Do the next thing the recorded visitor did, with the board's own operations and
+   * buttons, then show the banner again.
+   *
+   * :return: The step that was done: {id, label}.
+   */
+  next() {
+    const step = this.nextStep();
+    const page = this.page;
+    this.message = "";
+    switch (step.id) {
+      case "split": {
+        const result = page.recordWorkPackages(this.recording.scope.packages);
+        if (!result.ok) {
+          this.message = `The board refused the recorded packages: ${result.reason}`;
+        } else {
+          this.log(`Replayed: the ${Figures.count(this.recording.scope.packages.length, "work package", "work packages")} the AI made from this request`, JSON.stringify(this.recording.scope.packages, null, 2));
+          // D7: focus stays on Next step (keepFocus())
+        }
+        break;
+      }
+      case "find":
+        page.onFindClick();
+        break;
+      case "tick":
+        page.goToStep("members");
+        for (const tick of this.ticks()) {
+          const result = page.selectMember(tick.handle, true, tick.kind);
+          if (!result.ok) {
+            this.message = result.reason;
+          }
+        }
+        // D7: focus stays on Next step (keepFocus()); Ask is what the next press does
+        break;
+      case "ask":
+        page.goToStep("members");
+        page.onAskClick();
+        if (page.finished && typeof page.finished.then === "function") {
+          page.finished.then(() => this.render(), () => this.render());
+        }
+        break;
+      case "teams":
+        page.onStepClick("teams");
+        break;
+      case "choose": {
+        const id = this.chosenOption();
+        if (id === null) {
+          this.message = "The board has no team option made of the team the recording chose.";
+        } else {
+          page.onChooseClick(id);
+        }
+        break;
+      }
+      case "settle-step":
+        page.onStepClick("settle");
+        break;
+      case "terms":
+        this.fillTerms();
+        // What goes to Tally House, its approval line and the button are in view before the
+        // last step sends it.
+        this.showSend();
+        break;
+      case "settle":
+        this.settleTried = true;
+        this.showSend();
+        RecordedRun.press("#settle-button");
+        break;
+      case "other-request": {
+        // Put the recorded request back on the board, as it was recorded; the replay goes
+        // on from where the board is.
+        const result = page.recordRequest({request: this.recording.request});
+        if (!result.ok) {
+          this.message = `The board refused the recorded request: ${result.reason}`;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    this.render();
+    this.keepFocus(step);
+    return step;
+  }
+
+  /**
+   * Bring what goes to Tally House into the window before the recorded run settles: the
+   * sentence under "What goes to Tally House", the approval line and the Settle button, so the
+   * visitor sees what Settle terms sends before the last Next step sends it. The page scrolls
+   * the least it must, at once (so reduced motion is the same), moves no focus, and leaves
+   * room for the bar a phone fixes at the foot for "Next step".
+   *
+   * :return: True when the page scrolled.
+   */
+  showSend() {
+    const head = RecordedRun.find("#arbiter-heading");
+    const button = RecordedRun.find("#settle-button");
+    if (typeof window === "undefined" || typeof window.scrollTo !== "function" || !head || !button
+      || typeof head.getBoundingClientRect !== "function" || typeof button.getBoundingClientRect !== "function") {
+      return false;
+    }
+    const actions = RecordedRun.find("#replay .replay-actions");
+    const bar = actions && typeof window.getComputedStyle === "function" && window.getComputedStyle(actions).position === "fixed" ? actions.getBoundingClientRect().height : 0;
+    const gap = App.TABS_GAP;
+    const down = button.getBoundingClientRect().bottom - (window.innerHeight - bar - gap);
+    // On desktop the banner sticks to the window's top: the heading goes below it.
+    const up = head.getBoundingClientRect().top - App.stickyInset() - gap;
+    // Between "the button is in view" and "the heading is in view"; when both cannot be, the
+    // button, which is what the last step presses.
+    const move = down <= up ? Math.min(Math.max(0, down), up) : down;
+    if (Math.round(move) === 0) {
+      return false;
+    }
+    App.trip = null;
+    window.scrollTo({top: Math.max(0, Math.round(window.scrollY + move)), left: 0, behavior: "instant"});
+    App.tuckTabs();
+    return true;
+  }
+
+  /**
+   * Keep the visitor on "Next step" after a step, so the next press is one key away, while
+   * the page shows what the step did. After Settle the settle step moves focus to Tally
+   * House's answer, and it stays there.
+   *
+   * :param step: The step just done.
+   */
+  keepFocus(step) {
+    if (step.id === "settle" || step.id === "done") {
+      // R6 (pre-deploy QA recheck 12/17): the run is over and focus has gone to the agreement; the
+      // last step's sentence ("Filled in the private terms...") no longer describes the page
+      const said = RecordedRun.find("#replay-said");
+      if (said) {
+        said.textContent = "";
+      }
+      return;
+    }
+    // Step 4b, second pass (design/quest-board/p2b2): what the step showed goes to the top of
+    // the window, under the band where it sticks (on a phone, under the window's top: "Next
+    // step" is in the bar at the foot), so the eye lands on what changed (blind review 12/16: at
+    // the video's size the answers and the team's price were left under the fold). The steps
+    // that open Settle and fill its terms have placed the page themselves (board.js
+    // showSettle(), showSend()): what Settle terms sends is in view.
+    // D7 (pre-deploy QA 12/17): focus no longer moves to the step's heading (or, on Settle, to
+    // its heading and to Settle terms): from there "Next step" was 8 presses of Shift+Tab back,
+    // 17 after the private terms. It comes back to "Next step", which is always in view (the
+    // band sticks to the window's top; on a phone it is the bar at the foot), so the next press
+    // is Enter again; a screen reader hears what the step showed from #replay-said (said()), a
+    // polite live region, and the board's own line (#board-status), and reaches the new step by
+    // its heading.
+    if (step.id !== "settle-step" && step.id !== "terms" && step.id !== "choose" && !this.revealResult(step)
+      && typeof this.page.revealSteps === "function") {
+      this.page.revealSteps();
+    }
+    const button = RecordedRun.find("#replay-next");
+    if (button && !button.hidden && typeof button.focus === "function") {
+      button.focus({preventScroll: true});
+    }
+    this.said(step);
+  }
+
+  /**
+   * D7: what the step put on the page, in words, for a screen reader (#replay-said, a polite
+   * live region): "Shown: 1. Scope, 4 packages." The words are the page's own: the step's
+   * heading and the step list's summary of it.
+   *
+   * :param step: The step just done.
+   * :return: The words said, or "".
+   */
+  said(step) {
+    const node = RecordedRun.find("#replay-said");
+    if (!node) {
+      return "";
+    }
+    const heading = RecordedRun.find(RecordedRun.SAID[step.id] || "");
+    const name = heading ? String(heading.textContent || "").trim() : "";
+    const current = typeof this.page.currentStep === "function" ? this.page.currentStep() : "";
+    const summary = name && /^\d\./.test(name) && typeof this.page.stepSummary === "function" ? this.page.stepSummary(current) : "";
+    let words = "";
+    if (step.id === "terms") {
+      words = "Filled in the private terms the client gave in the recording.";
+    } else if (name) {
+      words = `Shown: ${name}${summary ? `, ${summary}` : ""}.`;
+    }
+    node.textContent = words;
+    return words;
+  }
+
+  /**
+   * D7: the heading of what each step showed, whose words said() reads out.
+   */
+  static SAID = {
+    "split": "#scope-heading",
+    "find": "#members-heading",
+    "tick": "#ask-heading",
+    "ask": "#answers-heading",
+    "teams": "#teams-heading",
+    "choose": "#settle-heading",
+    "settle-step": "#settle-heading",
+    "other-request": "#scope-heading",
+  };
+
+  /**
+   * What each step shows, by the step's id: the heading the page goes to after it.
+   */
+  static RESULTS = {
+    "split": "#scope-heading",
+    "find": "#members-heading",
+    "tick": "#ask-heading",
+    "ask": "#answers-heading",
+    "teams": "#teams-heading",
+    "other-request": "#scope-heading",
+  };
+
+  /**
+   * Put what the step showed at the top of the window: on a phone, where "Next step" is in the
+   * bar fixed at the window's foot, at the window's top (blind review 12/15); on a wider window,
+   * just under the band that sticks there (design/quest-board/p2b2; blind review 12/16: at the
+   * video's size the answers and the team's price were left under the fold). Smoothly, or at
+   * once with reduced motion. Nothing happens when neither a bar nor a sticking band is there.
+   *
+   * :param step: The step just done.
+   * :return: True when this placed the page, false otherwise.
+   */
+  revealResult(step) {
+    const selector = RecordedRun.RESULTS[step.id];
+    const actions = RecordedRun.find("#replay .replay-actions");
+    if (!selector || !actions || typeof window === "undefined" || typeof window.getComputedStyle !== "function"
+      || typeof window.scrollTo !== "function") {
+      return false;
+    }
+    // A phone: the bar is fixed at the foot, the heading goes to the window's top. A wider
+    // window: the band sticks to the top (App.stickyInset()), the heading goes just under it.
+    const atFoot = window.getComputedStyle(actions).position === "fixed";
+    const inset = atFoot ? 0 : App.stickyInset();
+    if (!atFoot && !(inset > 0)) {
+      return false;
+    }
+    const node = RecordedRun.find(selector);
+    if (!node || typeof node.getBoundingClientRect !== "function" || (typeof node.getClientRects === "function" && !node.getClientRects().length)) {
+      return false;
+    }
+    // The step's own heading right above it ("2. Members" over "Answers") comes along.
+    const context = RecordedRun.CONTEXT[step.id] ? RecordedRun.find(RecordedRun.CONTEXT[step.id]) : null;
+    // While the members' answers come in, the request above them still changes height.
+    App.travel(() => App.placeUnderBand(node, context, inset), () => step.id === "ask" && Boolean(this.page) && this.page.answersComing());
+    return true;
+  }
+
+  /**
+   * The step's heading over what a step showed, brought along when it sits right above it.
+   */
+  static CONTEXT = {
+    "ask": "#members-heading",
+  };
+
+  /**
+   * Keep the page's room for the phone's bar at the bar's own height: skin.css reads
+   * --replay-bar-h for the space under the page's last line and for scroll-padding-bottom,
+   * so nothing ends under the bar (blind review 12/15: it covered "Agreed $3,726").
+   */
+  static measureBar() {
+    const actions = RecordedRun.find("#replay .replay-actions");
+    const root = typeof document !== "undefined" ? document.documentElement : null;
+    if (!actions || !root || !root.style || typeof root.style.setProperty !== "function" || typeof window === "undefined"
+      || typeof window.getComputedStyle !== "function" || typeof actions.getBoundingClientRect !== "function") {
+      return;
+    }
+    if (window.getComputedStyle(actions).position === "fixed") {
+      // R4 (pre-deploy QA recheck 12/17): a bar not laid out yet (the street's view is on, the board's
+      // is not) is 0 high; that was kept as the room under the page until the first Next step, and
+      // the bar covered the footer's notice. No measure, no property: skin.css's own 150px holds.
+      const height = Math.ceil(actions.getBoundingClientRect().height);
+      if (height > 0) {
+        root.style.setProperty("--replay-bar-h", `${height}px`);
+      } else if (typeof root.style.removeProperty === "function") {
+        root.style.removeProperty("--replay-bar-h");
+      }
+    }
+  }
+
+  /**
+   * R4: the bar's room is measured again whenever the bar's own size changes: when the board's view
+   * comes up after the run began, when its words wrap differently, when the window turns. A window
+   * resize alone missed the first of these.
+   */
+  static watchBar() {
+    const actions = RecordedRun.find("#replay .replay-actions");
+    if (!actions || typeof ResizeObserver !== "function") {
+      return;
+    }
+    new ResizeObserver(() => RecordedRun.measureBar()).observe(actions);
+  }
+
+  /**
+   * The team option made of the recorded team, by id, or null.
+   *
+   * :return: The option's id.
+   */
+  chosenOption() {
+    const round = this.page.round;
+    if (!round || round.status !== "done" || !round.teams) {
+      return null;
+    }
+    const wanted = (this.recording.chosenTeam ? this.recording.chosenTeam.members : this.recording.members)
+      .flatMap((member) => member.packages.filter((kind) => !this.recording.clientTerms || !(this.recording.clientTerms.settleWithout || []).includes(kind)).map((kind) => `${kind}:${member.handle}`)).sort();
+    const options = round.teamsState().options;
+    const found = options.find((option) => JSON.stringify(option.work.map((entry) => `${entry.kind}:${entry.handle}`).sort()) === JSON.stringify(wanted));
+    return found ? found.id : null;
+  }
+
+  /**
+   * Fill the settle step's fields with the private terms the client gave in the recording,
+   * as a visitor types them: each field's own events, so the settle step reads them itself.
+   */
+  fillTerms() {
+    const terms = this.recording.clientTerms;
+    if (!terms) {
+      this.message = "The recording has no client terms: type your own.";
+      return;
+    }
+    RecordedRun.fill("#settle-cap", String(terms.budgetCap), ["input", "change"]);
+    RecordedRun.fill("#settle-extra-days", String(terms.extraDays), ["change"]);
+    RecordedRun.fill("#settle-upfront", String(terms.upfrontUpToPct), ["change"]);
+    RecordedRun.tick("#settle-revisions", Boolean(terms.oneRevisionRound));
+    RecordedRun.tick("#settle-portfolio", Boolean(terms.showInPortfolio));
+    const without = document.querySelector("#settle-uncovered");
+    if (without && !without.hidden) {
+      RecordedRun.tick("#settle-without", true);
+    }
+    this.termsFilled = true;
+    this.renderTermsNote();
+    // D7: focus stays on Next step (keepFocus()), whose next press is Settle terms
+  }
+
+  /**
+   * The note under the private terms once "Next step" filled them in: they are the
+   * recorded visitor's inputs, not model output, and the visitor can change them. Once
+   * changed, it says the fields hold the visitor's own.
+   */
+  renderTermsNote() {
+    const note = RecordedRun.find("#settle-recorded-terms");
+    const terms = this.recording.clientTerms;
+    if (!note) {
+      return;
+    }
+    if (!this.termsFilled || !terms) {
+      note.hidden = true;
+      note.textContent = "";
+      return;
+    }
+    const cap = Figures.money(Math.round(terms.budgetCap * 100), terms.currency || "USD");
+    const what = `a ${cap} cap and up to ${terms.upfrontUpToPct}% upfront`;
+    note.hidden = false;
+    note.textContent = this.termsAsRecorded()
+      ? `Filled in from the recording: the recorded visitor's own inputs, ${what}. You can change them.`
+      : `You changed the terms filled in from the recording (${what}): these are yours now.`;
+  }
+
+  /**
+   * Say whether the private terms on the page are still the recorded visitor's.
+   *
+   * :return: True when every field holds what "Next step" filled in.
+   */
+  termsAsRecorded() {
+    const terms = this.recording.clientTerms;
+    const value = (selector) => String(document.querySelector(selector).value || "");
+    const digits = (text) => text.replace(/[^0-9.]/g, "");
+    return digits(value("#settle-cap")) === String(terms.budgetCap)
+      && value("#settle-extra-days") === String(terms.extraDays)
+      && value("#settle-upfront") === String(terms.upfrontUpToPct)
+      && Boolean(document.querySelector("#settle-revisions").checked) === Boolean(terms.oneRevisionRound)
+      && Boolean(document.querySelector("#settle-portfolio").checked) === Boolean(terms.showInPortfolio);
+  }
+
+  /**
+   * Put a value in a field and send the events typing would.
+   *
+   * :param selector: The field.
+   * :param value: The value.
+   * :param events: The events, in order.
+   */
+  static fill(selector, value, events) {
+    const field = document.querySelector(selector);
+    field.value = value;
+    for (const name of events) {
+      RecordedRun.fire(field, name);
+    }
+  }
+
+  /**
+   * Tick or untick a box and send its change event when it changes.
+   *
+   * :param selector: The box.
+   * :param on: True to tick it.
+   */
+  static tick(selector, on) {
+    const box = document.querySelector(selector);
+    if (Boolean(box.checked) !== on) {
+      box.checked = on;
+      RecordedRun.fire(box, "change");
+    }
+  }
+
+  /**
+   * Press a button as a visitor does.
+   *
+   * :param selector: The button.
+   */
+  static press(selector) {
+    const button = document.querySelector(selector);
+    if (button.disabled) {
+      return;
+    }
+    if (typeof button.click === "function") {
+      button.click();
+    } else {
+      RecordedRun.fire(button, "click");
+    }
+  }
+
+  /**
+   * Send one event to an element: a real one in a browser, the stand-in's in tests.
+   *
+   * :param node: The element.
+   * :param name: The event's name.
+   */
+  static fire(node, name) {
+    if (typeof node.dispatchEvent === "function" && typeof Event === "function") {
+      node.dispatchEvent(new Event(name, {bubbles: true}));
+    } else if (typeof node.dispatch === "function") {
+      node.dispatch(name, {target: node});
+    }
+  }
+
+  /**
+   * Show the banner as the board is now: the date and model, what is replayed and what is
+   * live, the next step, and any refusal.
+   */
+  render() {
+    const banner = document.querySelector("#replay");
+    banner.hidden = !this.started;
+    if (!this.started) {
+      return;
+    }
+    document.querySelector("#replay-what").textContent = RecordedRun.WHAT;
+    // R5 (pre-deploy QA recheck 12/17): the same sentence once more at the agreement, for a phone,
+    // where the run's end puts the bar back in the band at the top, out of the window (skin.css
+    // shows this one only there)
+    const atAgreement = RecordedRun.find("#result-recorded");
+    if (atAgreement) {
+      atAgreement.textContent = RecordedRun.WHAT;
+    }
+    const how = RecordedRun.find("#replay-how-text");
+    if (how) {
+      how.textContent = RecordedRun.howText(this.recording);
+    }
+    // The band has one shape at every step, so "Next step" stays in one place: the title,
+    // the one line and the buttons, then "How it was recorded" and the next step's words
+    // (skin.css, .replay.is-folded; on desktop widths it sticks to the window's top, on a
+    // phone its buttons are a bar at the foot). It used to fold only once the board had
+    // packages, which moved "Next step" after the first step (blind review 12/15).
+    App.setClass(banner, "is-folded", true);
+    const step = this.nextStep();
+    const button = document.querySelector("#replay-next");
+    const done = step.id === "done";
+    button.hidden = done;
+    button.textContent = step.id === "other-request" ? RecordedRun.PUT_BACK : RecordedRun.NEXT;
+    // While answers are replayed and checked, or while Settle is off, the button stays
+    // focusable and does nothing.
+    button.setAttribute("aria-disabled", step.id === "wait" || step.id === "blocked" ? "true" : "false");
+    const what = document.querySelector("#replay-next-what");
+    const words = this.message || (done || /[.!?…]$/.test(step.label) ? step.label : `${step.label}.`);
+    what.textContent = words;
+    // On the folded banner the words take one line or two beside the button, which is as tall
+    // (board-world.css), so its height stays the same from step to step. Only a long refusal
+    // makes it taller.
+    what.setAttribute("title", words);
+    App.setClass(what, "is-long", words.length > RecordedRun.LONG_WORDS);
+    // Once Tally House has answered, the run is over: on a phone the bar leaves the window's
+    // foot and covers nothing (skin.css, #replay.is-done).
+    App.setClass(banner, "is-done", done);
+    RecordedRun.measureBar();
+    this.renderTermsNote();
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "handle": "mina",
+  "name": "Mina Park",
+  "headline": "Brand and web design for small food and lifestyle businesses",
+  "location": "Seoul, South Korea",
+  "timezone": "Asia/Seoul",
+  "languages": ["Korean", "English"],
+  "roles": ["Brand designer", "Web designer"],
+  "skills": ["Brand identity", "Web design", "Figma"],
+  "sample": true,
+  "rate": {
+    "amount": 70,
+    "currency": "USD",
+    "per": "hour"
+  },
+  "rushSurchargePct": 20,
+  "rushWithinDays": 7,
+  "weeklyHours": 20,
+  "workDays": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  "availableFrom": "2026-12-03",
+  "minHours": 6,
+  "packages": [
+    {
+      "id": "design",
+      "label": "Brand and web design",
+      "hours": {
+        "small": 10,
+        "standard": 20,
+        "large": 36
+      }
+    },
+    {
+      "id": "logo",
+      "label": "Logo design",
+      "hours": {
+        "small": 6,
+        "standard": 10,
+        "large": 16
+      }
+    }
+  ],
+  "workingRules": [
+    "I start after 50% is paid upfront.",
+    "I don't write copy.",
+    "Two rounds of revisions are included."
+  ],
+  "portfolio": [
+    {
+      "title": "Harbor Bakery: brand identity and website"
+    },
+    {
+      "title": "Seoul Tea House: logo and menu design"
+    },
+    {
+      "title": "Bloom Florist: landing page"
+    }
+  ]
+}

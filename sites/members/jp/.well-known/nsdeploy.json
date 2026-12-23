@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "jp_agent",
+      "front_man": "jp",
+      "aliases": [
+        "jp_agent",
+        "jp"
+      ],
+      "url": "jp_agent"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

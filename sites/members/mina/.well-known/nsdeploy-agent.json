@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "mina_agent",
+  "front_man": "mina",
+  "available": false,
+  "reason": "This is a static bundle; a public MCP facade requires an application host."
+}

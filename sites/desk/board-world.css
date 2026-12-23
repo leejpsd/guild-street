@@ -1,0 +1,1746 @@
+/* Guild Street, step 4b (design/quest-board/p2b): the board, up close, in A's world.
+
+   After "Pin it" the visitor stands at the street's own quest board: the same oak, the same tiled
+   roof and lamp, the same paper, pins and string as on the first screen. Everything the board
+   does is an object on it:
+   - the request is the quest sheet, pinned with two red pins; its packages are slips along its
+     foot that members tear off; a slip nobody took stays on the sheet;
+   - the steps are five numbered notes; a red pin is the step you are on, brass a step you can
+     go back to, a bare hole a step not reached;
+   - members are their own bills (portrait, name, the address of their own site on a brass
+     plate); an answer is the torn slip pinned on that bill with the answer's slip under it;
+   - a party is its members' slips tied with twine; prices and dates stay a plain table;
+   - public is pinned, private is sealed: the private terms are a folded letter with a wax wafer;
+   - the agreement is a chirograph: your half and Tally House's half, cut through Tally House's
+     name, with the tally stick; the seal hangs only when the signature checks;
+   - the recorded run is one colophon line; the guildmaster stands at his counter with the
+     conversation in his ledger.
+
+   Every picture and frame is a whole multiple of --px, the street's own art pixel (street.js sets
+   it on the board view's roots; 2px is the fallback), drawn pixelated; js/board-grid.js keeps the
+   frames on whole art pixels and paints the lamp's light. One light, from the board's top left;
+   shadows are in the pictures, never a filter. No gradients, no glow, no rotation, no scaling. */
+
+/* ------------------------------------------------------------------ tokens
+   On the body (not the page's root): street.js sets --px on the board view's roots. */
+body[data-view] {
+  --px: 2px;
+  --qb-ink: #1e1419;
+  --qb-ink-2: #3e2a2f;
+  --qb-ink-3: #5a4044;
+  --qb-paper: #ecdcb4;
+  --qb-paper-fresh: #f7ecd0;
+  --qb-paper-old: #dcc59c;
+  --qb-cream: #f7ecd0;
+  --qb-cream-2: #e8d6b0;
+  --qb-oak-dark: #21141f;
+  --qb-oak: #5c3226;
+  --qb-madder: #943537;
+  --qb-wax: #8d1f2e;
+  --qb-green: #2b5b2a;
+  --qb-brass: #6e4419;
+  --qb-flame: #ffd36b;
+  --qb-sky: #cfe5e2;
+  --qb-stone: #2a2735;
+  --qb-coping: #d3ccb6;       /* the header wall's pale stone; ink on it 11:1, green 4.9:1, wax 5.6:1 */
+  --qb-lettering: var(--gs-lettering);
+  --qb-lettering-7: var(--gs-lettering-7);
+  --qb-name: var(--gs-name);
+  --qb-font: var(--gs-font);
+}
+.site-header, #desk, .site-footer, #shop-view { --u: var(--px); }
+
+/* ------------------------------------------------------------------ the page: the street's cobbles
+   The board view stands on the street: the houses' row over it, the cobbles under the board and
+   the guildmaster's counter. */
+body[data-view="board"], body[data-view="shop"] {
+  overflow-x: clip;
+  background: var(--qb-stone) url("assets/qb/stone.png") 0 0 / calc(96 * var(--qb-root-u, 2px)) calc(48 * var(--qb-root-u, 2px)) repeat;
+  image-rendering: pixelated;
+}
+body[data-view="board"] ::selection, body[data-view="shop"] ::selection { background: var(--qb-flame); color: var(--qb-ink); }
+html:has(body[data-view="board"]), html:has(body[data-view="shop"]) { background: var(--qb-stone); scrollbar-color: var(--qb-oak) var(--qb-stone); }
+body[data-view="board"] :focus-visible, body[data-view="shop"] :focus-visible { outline: 3px solid var(--qb-ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--qb-flame); }
+#desk *, .site-header *, #shop-view * { image-rendering: pixelated; }
+
+/* the frame: whole art pixels wide, on a whole device pixel (js/board-grid.js) */
+body[data-view] .site-header, body[data-view] main#desk, body[data-view] .site-footer, body[data-view] #shop-view {
+  box-sizing: border-box;
+  width: var(--qb-w, auto);
+  max-width: none;
+  margin-left: var(--qb-x, auto);
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* ------------------------------------------------------------------ the street over the board
+   The board hangs on a wall, and over the wall you see the street: each house of the first screen,
+   whole, standing apart from the next on the grass by the lane, at half its size there. Drawn by
+   the first screen's own code (tools/street-row.mjs: assets/cast-*.png are the houses,
+   assets/row-street.png the ground and the trees, assets/row-coping*.png the wall's coping). The
+   coping carries each house's name and what its site has done. The street's name only, small: the
+   tagline belongs to the first screen. */
+body[data-view] .site-header {
+  --row: 68;                                             /* the pictures' height, art pixels */
+  position: relative;
+  padding-top: calc(2 * var(--u));
+  padding-bottom: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "brand cast";
+  column-gap: calc(12 * var(--u));
+  align-items: end;
+}
+body[data-view] .site-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--qb-x, 0px));
+  right: calc(-1 * var(--qb-r, var(--qb-x, 0px)));   /* N1: the window's own right margin (board-grid.js), never a pixel past it */
+  background: var(--qb-sky);
+}
+body[data-view] .site-header .brand {
+  align-self: start;
+  font: 700 calc(27 * var(--px))/calc(19 * var(--px)) var(--qb-name);
+  letter-spacing: 0;
+  color: var(--qb-ink);
+  padding-top: calc(5 * var(--u));
+}
+/* beside the houses the name hangs over the trees: its foot stays clear of the tallest one's top */
+@media (min-width: 900px) { body[data-view] .site-header .brand { padding-top: calc(1 * var(--u)); } }
+body[data-view] .site-header .tagline { display: none; }
+body[data-view] .cast {
+  --gap: 8;
+  position: relative;
+  justify-self: stretch;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: calc(var(--gap) * var(--u));
+  padding: 0;
+  background: none;
+}
+/* the coping: slabs of pale stone the window's width, a lit edge over them and a foot under */
+body[data-view] .cast::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--row) * var(--u));
+  bottom: 0;
+  left: -100vw;
+  right: calc(-1 * var(--qb-r, var(--qb-x, 0px)));
+  background:
+    url("assets/row-coping.png") 0 0 / calc(1 * var(--u)) calc(5 * var(--u)) repeat-x,
+    url("assets/row-coping-foot.png") 0 100% / calc(1 * var(--u)) calc(3 * var(--u)) repeat-x,
+    var(--qb-coping);
+}
+/* a slab for each house: a joint halfway to the house before it, and a run of slabs up to the first */
+body[data-view] .cast li { position: relative; }
+body[data-view] .cast li::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc((var(--row) + 4) * var(--u));
+  bottom: calc(3 * var(--u));
+  left: calc((var(--gap) / -2 - 1) * var(--u));
+  width: calc(2 * var(--u));
+  background: url("assets/row-coping-joint.png") 0 0 / calc(2 * var(--u)) var(--u) repeat-y;
+}
+body[data-view] .cast li:first-child::after {
+  left: auto;
+  right: calc(100% + (var(--gap) / 2 - 1) * var(--u));
+  width: 100vw;
+  background: url("assets/row-coping-run.png") 100% 0 / calc(48 * var(--u)) calc(24 * var(--u)) repeat;
+}
+/* on a phone "Tally House" is as wide as its slab: that slab begins a little nearer to the short name before it */
+@media (max-width: 640px) {
+  body[data-view] .cast:not(:has(> :nth-child(6))) li:last-child::after { left: calc((var(--gap) / -2 - 4) * var(--u)); }
+}
+/* behind the houses the street, laid from the row's right end; under the coping, its shadow on the wall */
+body[data-view] .cast::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: calc(-3 * var(--u));
+  left: -100vw;
+  right: calc(-1 * var(--qb-r, var(--qb-x, 0px)));
+  background:
+    url("assets/row-street.png") right var(--qb-r, var(--qb-x, 0px)) top 0 / calc(1280 * var(--u)) calc(68 * var(--u)) repeat-x,
+    url("assets/row-coping-shade.png") 0 100% / calc(1 * var(--u)) calc(3 * var(--u)) repeat-x;
+}
+/* Each house stands in the middle of its own plot, over its own name, with grass either side
+   (--air) where the window has room. Where it has not, the plots narrow, whole art pixels and
+   always an even number of them, so a house stays on the pixel grid; the last plot is a little
+   wider, for Tally House. */
+body[data-view] .cast { --n: 5; --last: 60; --air: 24; --more: 1.2; }
+body[data-view] .cast:has(> :nth-child(6)) { --n: 6; }
+body[data-view] .cast:has(> :nth-child(7)) { --n: 7; }
+body[data-view] .cast:has(> :nth-child(8)) { --n: 8; }
+body[data-view] .cast:has(> :nth-child(9)) { --n: 9; }
+body[data-view] .cast:has(> [data-handle="lot"], > [data-handle="yours"]) { --last: 44; }
+body[data-view] .cast {
+  --room: 100% - var(--gap) * (var(--n) - 1) * var(--u);
+  --end: min((var(--last) + var(--air)) * var(--u), round(down, (var(--room)) * var(--more) / (var(--n) + var(--more) - 1), 2 * var(--u)));
+}
+body[data-view] .cast li {
+  flex: none;
+  gap: 0;
+  align-content: start;
+  width: min((var(--w) + var(--air)) * var(--u), round(down, (var(--room) - var(--end)) / (var(--n) - 1), 2 * var(--u)));
+  /* two lines of words and the coping's edges, a whole number of art pixels */
+  min-height: calc(var(--row) * var(--u) + round(up, 2.125rem + 9 * var(--u), var(--u)));
+  padding-bottom: calc(4 * var(--u));
+  box-sizing: border-box;
+}
+body[data-view] .cast li:last-child { width: var(--end); }
+/* the house in the middle of its plot; its picture runs on to the right for its shadow, under the
+   next house, and the last one's stops at the window's edge */
+body[data-view] .cast li::before {
+  justify-self: start;
+  width: calc(var(--pic) * var(--u));
+  height: calc(var(--row) * var(--u));
+  margin: 0 0 calc(5 * var(--u)) calc((100% - var(--w) * var(--u)) / 2);
+  background: var(--img) 0 0 / calc(var(--pic) * var(--u)) 100% no-repeat;
+}
+body[data-view] .cast li:last-child::before { width: min(var(--pic) * var(--u), 50% + var(--w) / 2 * var(--u) + var(--qb-r, 0px)); }
+body[data-view] .cast-name { font: 700 .9375rem/1.1 var(--qb-font); color: var(--qb-ink); }
+body[data-view] .cast-state { color: var(--qb-ink-2); font-size: .8125rem; }
+body[data-view] .cast [data-state="answered"] .cast-state { color: var(--qb-green); font-weight: 700; }
+body[data-view] .cast [data-state="no-answer"] .cast-state, body[data-view] .cast [data-state="unverified"] .cast-state { color: var(--qb-wax); font-weight: 700; }
+
+/* ------------------------------------------------------------------ the quest board and the counter */
+body[data-view] main#desk {
+  position: relative;
+  z-index: 0;
+  padding-top: calc(44 * var(--u));
+  padding-bottom: calc(26 * var(--u));
+  margin-top: calc(6 * var(--u));
+}
+@media (min-width: 1100px) {
+  body[data-view] main#desk {
+    grid-template-columns: var(--qb-c1, minmax(0, 1fr)) var(--qb-c2, 360px);
+    column-gap: var(--qb-gap, 40px);
+  }
+}
+/* The board: oak planks under a tiled roof, iron straps at its corners, the lamp at its top left
+   and its light (--qb-light, painted by js/board-grid.js) falling off in steps. A grid item behind
+   the board's column, reaching into the page's padding for the roof and the foot rail. */
+#desk::before {
+  content: "";
+  grid-column: 1;
+  grid-row: 1 / span 5;
+  align-self: stretch;
+  margin: calc(-44 * var(--u)) 0 calc(-26 * var(--u));
+  z-index: -1;
+  --roof: calc(34 * var(--u));
+  background:
+    url("assets/qb/lantern.png") calc(4 * var(--u)) calc(26 * var(--u)) / calc(24 * var(--u)) calc(36 * var(--u)) no-repeat,
+    url("assets/qb/strap-tl.png") 0 calc(30 * var(--u)) / calc(20 * var(--u)) calc(20 * var(--u)) no-repeat,
+    url("assets/qb/strap-tr.png") 100% calc(30 * var(--u)) / calc(20 * var(--u)) calc(20 * var(--u)) no-repeat,
+    url("assets/qb/strap-bl.png") 0 100% / calc(20 * var(--u)) calc(20 * var(--u)) no-repeat,
+    url("assets/qb/strap-br.png") 100% 100% / calc(20 * var(--u)) calc(20 * var(--u)) no-repeat,
+    url("assets/qb/roof.png") 0 0 / calc(192 * var(--u)) var(--roof) repeat-x,
+    var(--qb-light, none) 0 var(--roof) / auto calc(420 * var(--u)) no-repeat,
+    url("assets/qb/oak-dark.png") 0 calc(var(--roof) + 420 * var(--u)) / 100% 100% no-repeat,
+    url("assets/qb/oak.png") 0 var(--roof) / calc(60 * var(--u)) calc(96 * var(--u)) repeat;
+  background-color: var(--qb-oak);
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat-x, no-repeat, no-repeat, repeat;
+  background-clip: border-box;
+}
+/* the lamp's light is a band 420 art pixels deep: it is the canvas's own width */
+#desk::before { background-size: calc(24 * var(--u)) calc(36 * var(--u)), calc(20 * var(--u)) calc(20 * var(--u)), calc(20 * var(--u)) calc(20 * var(--u)), calc(20 * var(--u)) calc(20 * var(--u)), calc(20 * var(--u)) calc(20 * var(--u)), calc(192 * var(--u)) var(--roof), calc(var(--qb-c1-art, 440) * var(--u)) calc(420 * var(--u)), 100% 100%, calc(60 * var(--u)) calc(96 * var(--u)); }
+@media (max-width: 1099px) {
+  #desk::before { grid-row: 1 / span 5; }
+  /* placed by hand: auto-placement would move them out of the cells the board's picture holds */
+  body[data-view] #desk > * { grid-column: 1; }
+  body[data-view] #replay { grid-row: 1; }
+  body[data-view] #request { grid-row: 2; }
+  body[data-view] #board { grid-row: 3; }
+  body[data-view] #settle { grid-row: 4; }
+  body[data-view] #sent-panel { grid-row: 5; }
+  /* the guildmaster's plank hangs under the board's lower rail, clear of the slip above it */
+  body[data-view] #desk > #assistant { grid-row: 6; margin-top: calc(34 * var(--u)); }
+  body[data-view] main#desk { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+/* what stands on the board keeps clear of its frame */
+body[data-view] #desk > #replay, body[data-view] #desk > #request, body[data-view] #desk > #board,
+body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel {
+  margin-left: calc(14 * var(--u));
+  margin-right: calc(14 * var(--u));
+  max-width: none;
+}
+
+/* ------------------------------------------------------------------ paper, letters, slips, planks
+   9-slices (js/board-grid.js paints each whole once it is on the grid; until then, and without
+   scripts, the border-image shows). */
+.qb-frame-parch, #desk .request-summary, #desk .request-panel:not(.is-folded) .request-form-sheet,
+#desk .member-card, #desk .ask-panel, #desk .answers-board .shop-front, #desk .team-options > li.option,
+#desk .team-summary, #desk .result.sheet, #desk .package-form, #desk .next-steps, #desk .no-taker,
+#desk #team-chart, #desk .send-strip, #desk .activity, #desk .packages-note, #desk .relay-down,
+#desk #add-member, #desk .answers-alone-note,
+#shop-view .shop-form, #shop-view .shop-preview {
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("assets/qb/parch.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--qb-ink);
+}
+#desk .request-summary, #desk .answers-board .shop-front { border-image-source: url("assets/qb/parch-fresh.png"); }
+#desk .member-card, #desk .ask-panel, #desk .no-taker, #desk #add-member, #desk .send-strip, #desk .activity,
+#desk .packages-note, #desk .relay-down { border-image-source: url("assets/qb/parch-old.png"); }
+/* painted: the frame is the element's background, its border's width already in its padding */
+#desk .is-painted, #shop-view .is-painted {
+  background-image: var(--qb-frame) !important;
+  background-position: 0 0 !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
+  border-image: none !important;
+}
+#desk .is-painted[data-frame-hover]:hover, #shop-view .is-painted[data-frame-hover]:hover { background-image: var(--qb-frame-hover) !important; }
+#desk .is-painted[data-frame-down]:active, #shop-view .is-painted[data-frame-down]:active { background-image: var(--qb-frame-down) !important; }
+/* the colophon sticks over what scrolls: through its torn edge shows the board, not the words under it */
+#desk .replay.is-folded.is-painted { background-color: var(--qb-oak); }
+
+/* slips: the tear-off slips of the quest sheet, the steps' notes, an answer's slip */
+#desk .quest-tabs > li, #desk .step-link, #desk .package-card, #desk .claims > li, #desk .candidate-package,
+#desk .replay {
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  border-image: url("assets/qb/tab.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--qb-ink);
+}
+#desk .step-link[aria-disabled="true"], #desk .claims > li.is-decline, #desk .quest-tabs > li[data-state="nobody"],
+#desk .quest-tabs > li[data-state="not-asked"] { border-image-source: url("assets/qb/tab-old.png"); }
+
+/* the sealed letter: private terms; folded, a wax wafer at its top */
+#desk .private-box, #shop-view .shop-remove .shop-confirm {
+  position: relative;
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("assets/qb/letter.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--qb-ink);
+}
+
+/* planks: every button. p2b2: one weight per job (blind review 12/16: every button was the same
+   plank, an off one looked on, Settle terms looked like Back).
+   - the step's one way on: a madder plank, larger;
+   - anything else that does something: an oak plank;
+   - Back: not a plank, words on the board, underlined;
+   - off: the plank taken down, bleached and sunk, its nails pulled.
+   The base is :where()d to one id, an attribute and a type, so each weight below wins by its
+   own selector, and the skin's button rules (one id at most) lose to it. */
+body[data-view] #desk :where(button:not(.step-link, .request-edit, .linkish, .replay-own, .gm-fold, [class*="ns-"], #ns-send, #ns-newchat, .pin-close, .step-back), a.btn, .replay-next),
+body[data-view] #shop-view :where(button:not(.linkish, [data-day], .add-more)) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 calc(6 * var(--u));
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
+  border-image: url("assets/qb/plank.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+  filter: none;
+  color: var(--qb-cream);
+  font: 600 1rem/1.15 var(--qb-font);
+  text-shadow: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+/* a phone's: the longest of them ("Download the signed sheet (JSON)") keeps to one line at 390 */
+@media (max-width: 640px) {
+  body[data-view] #desk :where(a.btn-sm) { font-size: .9375rem; padding: 0 calc(3 * var(--u)); }
+}
+body[data-view] #desk :where(button:not(.step-link, .step-back, [class*="ns-"])):hover { border-image-source: url("assets/qb/plank-hover.png"); }
+body[data-view] #desk :where(button:not(.step-link, .step-back, [class*="ns-"])):active,
+body[data-view] #shop-view :where(button):active { border-image-source: url("assets/qb/plank-down.png"); transform: translateY(var(--u)); }
+/* the way on, one per step: madder, a size up */
+body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button),
+body[data-view] #shop-view :is(#shop-submit, #move-button) {
+  border-image-source: url("assets/qb/plank-red.png");
+  color: var(--qb-cream);
+  min-height: 52px;
+  padding: 0 calc(4 * var(--u));
+  font: 700 calc(10 * var(--px))/calc(10 * var(--px)) var(--qb-lettering-7);
+  letter-spacing: 0;
+  white-space: nowrap;
+  justify-content: flex-start;   /* the plank is cut to its words (js/board-grid.js): centred, an odd art pixel left over would put them half a one off */
+}
+/* Where an art pixel is small (a phone's: js/board-grid.js), 7 of them are too low to read: the planks
+   take the headings' 11, and a long one stands on two lines in a plank of the same height. */
+body[data-view] #desk[data-fine] :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button),
+body[data-view] #shop-view[data-fine] :is(#shop-submit, #move-button) {
+  font: 700 calc(16 * var(--px))/calc(14 * var(--px)) var(--qb-lettering);
+  white-space: normal;
+  text-wrap: balance;
+  justify-content: center;
+}
+body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button):hover,
+body[data-view] #shop-view :is(#shop-submit, #move-button):hover { border-image-source: url("assets/qb/plank-red-hover.png"); }
+body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button):active,
+body[data-view] #shop-view :is(#shop-submit, #move-button):active { border-image-source: url("assets/qb/plank-red-down.png"); }
+/* the recorded run's band keeps its one line */
+body[data-view] #desk .replay.is-folded .replay-next { min-height: 44px; }
+/* off: the plank taken down. Its words stay readable (5:1 on the bleached wood). */
+body[data-view] #desk :is(button:not(.step-link, .step-back, [class*="ns-"]), #find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #add-member-button, .replay-next, .option-foot > button):is(:disabled, [aria-disabled="true"]),
+body[data-view] #shop-view :is(#shop-submit, #move-button):disabled {
+  border-image-source: url("assets/qb/plank-off.png");
+  color: var(--qb-ink-3);
+  cursor: not-allowed;
+  transform: none;
+}
+/* the recorded run's Next step while answers are replayed: off, and it says it is waiting */
+body[data-view] #desk .replay-next[aria-disabled="true"] { cursor: progress; }
+/* Back: words, not a plank. Cream on the oak, ink on paper. */
+body[data-view] #desk .step-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 calc(2 * var(--u));
+  border: 0;
+  border-image: none;
+  background: none;
+  box-shadow: none;
+  color: var(--qb-cream);
+  font: 600 1rem/1.2 var(--qb-font);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+body[data-view] #desk .step-back:hover { text-decoration-thickness: 2px; background: none; }
+body[data-view] #desk :is(.result, .send-strip, .package-form, .team-summary, .private-box, #add-member) .step-back { color: var(--qb-ink); }   /* D4 (pre-deploy QA 12/17): #add-member's Remove, 1.43:1 in cream */
+/* fields: fresh parchment pressed into the sheet */
+#desk input:not([type="checkbox"]):not([type="radio"]), #desk select, #desk textarea,
+#shop-view input:not([type="checkbox"]):not([type="radio"]), #shop-view select, #shop-view textarea {
+  border: solid transparent;
+  border-width: calc(3 * var(--u));
+  border-image: url("assets/qb/field.png") 3 fill / calc(3 * var(--u)) repeat;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--qb-ink);
+  font-size: max(16px, 1rem);
+  min-height: 44px;
+}
+#desk select, #shop-view select {
+  appearance: none;
+  padding-right: calc(12 * var(--u));
+  background: url("assets/qb/caret.png") calc(100% - 4 * var(--u)) 50% / calc(5 * var(--u)) calc(3 * var(--u)) no-repeat;
+}
+#desk input::placeholder, #desk textarea::placeholder, #shop-view input::placeholder { color: var(--qb-ink-3); font-style: italic; opacity: 1; }
+#desk input:focus-visible, #desk select:focus-visible, #desk textarea:focus-visible { outline: 3px solid var(--qb-ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--qb-flame); }
+
+/* a step note stands on the dark oak: its focus ring goes round it, in the lantern's light
+   (skin.css draws it inside the note, where only its dark line showed, against the wood) */
+#desk #board-steps .step-link:focus-visible { outline: 3px solid var(--qb-flame); outline-offset: 2px; box-shadow: none; }
+
+/* a pin: public, pinned to the board. Red is the step you are on and the quest's own pins. */
+#desk .qb-pin, #desk .request-summary::before, #desk .request-summary::after {
+  content: "";
+  position: absolute;
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-red.png") 0 0 / 100% 100% no-repeat;
+  box-shadow: none;   /* the drawn pin stands by itself: skin.css's square one has a box round it */
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ type on the board
+   On paper: ink. On the oak: cream; what names a thing is the text font's bold. */
+body[data-view] #desk, body[data-view] #shop-view { color: var(--qb-cream); font-family: var(--qb-font); }
+#desk :where(h2, h3, h4, h5) { color: inherit; }
+#desk .ask-panel > h4, #desk #add-member > h4 {
+  font: 700 1.625rem/1.1 var(--qb-font);
+  letter-spacing: -.005em;
+}
+/* A heading painted on the oak itself, and the two that title a sheet as the first screen does ("What
+   needs doing?", "Open a shop"), are lettering, on the art pixels of the wood; every other heading on
+   parchment is written, like the rest of its sheet. */
+#desk .board-column > h3, #desk #settle > .page-title, #desk .answers > h4, #desk .teams > h3,
+#desk #request-heading, #shop-view .shop-form #shop-title {
+  font: 700 calc(16 * var(--px))/calc(16 * var(--px)) var(--qb-lettering);
+  letter-spacing: 0;
+}
+#desk .board-column > h3, #desk #settle > .page-title { color: var(--qb-cream); margin: 0 0 calc(6 * var(--u)); }
+#desk .board-column > h3:focus-visible, #desk #settle > .page-title:focus-visible { outline-color: var(--qb-cream); }
+#desk .column-note, #desk .field-note, #desk .page-lede, #desk .section-sub, #desk .placeholder, #desk .empty {
+  color: var(--qb-cream-2);
+  font-size: .9375rem;
+  line-height: 1.45;
+  max-width: 68ch;
+}
+#desk :is(.member-card, .ask-panel, .request-summary, .team-options, .team-summary, .result, .package-form, .next-steps,
+  .no-taker, #team-chart, .send-strip, .activity, .uncovered, .private-box, #add-member, .claims, .shop-front, .packages-note, .relay-down)
+  :is(.column-note, .field-note, .section-sub, .placeholder, .empty, p, li, dt, dd, td, th, label, legend, summary, caption, h4, h5) { color: var(--qb-ink); }
+#desk :is(.member-card, .ask-panel, .team-options, .result, .package-form, .send-strip, .activity, .private-box, #add-member, .no-taker)
+  :is(.column-note, .field-note) { color: var(--qb-ink-2); }
+#desk a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+#desk a:hover { text-decoration-thickness: 2px; }
+#desk summary { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+#desk summary:hover { text-decoration-thickness: 2px; }
+#desk .field-message, #desk .step-reason { color: #ffd0bd; font-weight: 700; }
+#desk :is(.private-box, .send-strip, .package-form, #add-member, .ask-panel) .field-message { color: var(--qb-madder); }
+/* N2 (pre-deploy QA 12/17): under "Add a member by address" the line is red only for a failure
+   (js/add-member.js sets data-kind); "Reading…", "Found…" and "Removed…" are in the sheet's ink */
+#desk #add-member .field-message:not([data-kind]) { color: var(--qb-ink); }
+#desk .money, #desk .figure, #desk td, #desk .option-total { font-variant-numeric: tabular-nums lining-nums; }
+
+/* ------------------------------------------------------------------ the recorded run: one colophon line */
+body[data-view] #replay.replay {
+  margin-bottom: calc(6 * var(--u));
+  padding: 0 calc(3 * var(--u)) 0 calc(13 * var(--u));
+  row-gap: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--qb-ink);
+}
+body[data-view] #replay.replay::before {
+  /* an iron pin holds the strip */
+  content: "";
+  position: absolute;
+  left: calc(3 * var(--u));
+  top: round(down, calc(50% - 4 * var(--u)), var(--u));
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-iron.png") 0 0 / 100% 100% no-repeat;
+}
+body[data-view] #replay { position: relative; }
+@media (min-width: 760px) {
+  body[data-view] #replay.replay.is-folded { position: sticky; top: 0; z-index: 15; box-shadow: none; }
+}
+#desk .replay-title { font: 700 1.0625rem/1.2 var(--qb-font); color: var(--qb-ink); }
+#desk .replay-title::after { content: "."; }
+#desk .replay-what { font-style: italic; color: var(--qb-ink); font-size: .9375rem; }
+#desk .replay-how > summary { color: var(--qb-ink); font-weight: 600; }
+#desk .replay-how > p { color: var(--qb-ink); }
+#desk .replay-own { color: var(--qb-ink); font-weight: 600; }
+@media (min-width: 760px) {
+  /* a whole number of art pixels wide, so Next step beside it starts on the grid */
+  #desk .replay.is-folded .replay-own { width: round(up, 7.5rem, var(--u)); text-align: right; }
+}
+#desk .replay-next-what { color: var(--qb-ink-2); font-weight: 600; }
+/* p2b2: one line. Title, the fold, the next step's words, Next step, Use your own AI. What is
+   replayed and what is live hangs under the band as a slip when the fold opens. */
+#desk .replay-how-sheet { display: grid; gap: calc(2 * var(--u)); }
+#desk .replay-how-sheet > p { margin: 0; max-width: 72ch; color: var(--qb-ink); }
+/* The honest sentence (the AI's words are a recording; the members and Tally House answer live)
+   is not folded away: it stays on the band, always visible. */
+@media (min-width: 760px) {
+  body[data-view] #desk #replay.replay.is-folded {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(44px, auto) auto;
+    column-gap: calc(6 * var(--u));
+    row-gap: 0;
+    align-items: center;
+  }
+  #desk .replay.is-folded .replay-head { grid-column: 1; grid-row: 1; }
+  /* the pin stays on the first row, beside the title */
+  body[data-view] #replay.replay.is-folded::before { top: round(down, calc(26px - 4 * var(--u)), var(--u)); }
+  #desk .replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; margin: calc(-2 * var(--u)) 0 calc(3 * var(--u)); font-size: .8125rem; line-height: 1.25; font-style: italic; font-weight: 600; }
+  #desk .replay.is-folded .replay-how { grid-column: 2; grid-row: 1; align-self: center; }
+  /* whole, on two lines where one is too short: the row is a button high, so the band stays as tall */
+  #desk .replay.is-folded .replay-next-what { grid-column: 3; grid-row: 1; align-self: center; text-align: right; white-space: normal; overflow: visible; text-wrap: balance; }
+  /* why the replay stopped: a paragraph, on a row of its own */
+  body[data-view] #desk .replay.is-folded .replay-next-what.is-long { grid-column: 1 / -1; grid-row: 4; max-width: 72ch; margin: 0 0 calc(3 * var(--u)); text-align: left; text-wrap: pretty; }
+  #desk .replay.is-folded .replay-next { grid-column: 4; grid-row: 1; }
+  #desk .replay.is-folded .replay-own { grid-column: 5; grid-row: 1; }
+  #desk .replay.is-folded .replay-how > summary, #desk .replay.is-folded .replay-next-what { font-size: .875rem; }
+  #desk .replay.is-folded .replay-how-sheet {
+    position: absolute;
+    z-index: 2;
+    left: calc(13 * var(--u));
+    top: calc(100% - 2 * var(--u));
+    width: min(calc(300 * var(--u)), calc(100% - 26 * var(--u)));
+    padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+    border: solid transparent;
+    border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+    border-image: url("assets/qb/parch-fresh.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  }
+}
+/* a narrower board: "Use your own AI" goes under Next step, so the next step's words have the room
+   for two lines (they were cut, or took a third line and the band changed its height) */
+@media (min-width: 760px) and (max-width: 1339px) {
+  body[data-view] #desk #replay.replay.is-folded { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  #desk .replay.is-folded .replay-title { white-space: nowrap; }
+  #desk .replay.is-folded .replay-own { grid-column: 4; grid-row: 2; width: auto; min-height: 24px; margin-bottom: calc(3 * var(--u)); }
+}
+/* a tablet, a laptop zoomed to 200%, or the board just after the counter moves beside it: three rows,
+   each on one line. "Use your own AI" shares the last one, so the next step's words leave it its place */
+@media (min-width: 760px) and (max-width: 899px), (min-width: 1100px) and (max-width: 1219px) {
+  #desk .replay.is-folded .replay-what { grid-column: 1 / -1; margin-top: 0; margin-bottom: 0; }
+  #desk .replay.is-folded .replay-next-what { grid-column: 1 / -1; grid-row: 3; margin-bottom: calc(3 * var(--u)); padding-right: 8rem; text-align: left; }
+  #desk .replay.is-folded .replay-own { grid-row: 3; }
+}
+@media (max-width: 759px) {
+  #desk #replay .replay-actions {
+    background: var(--qb-paper-fresh);
+    border-top: calc(2 * var(--u)) solid var(--qb-oak-dark);
+    box-shadow: none;
+    color: var(--qb-ink);
+  }
+  #desk #replay.is-done .replay-actions { background: none; border-top: 0; }
+}
+
+/* ------------------------------------------------------------------ the quest sheet: what you asked */
+body[data-view] #desk .request-panel {
+  position: relative;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-bottom: calc(10 * var(--u));
+}
+#desk .request-summary {
+  position: relative;
+  padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(3 * var(--u));
+  column-gap: calc(8 * var(--u));
+  row-gap: 0;
+}
+#desk .request-summary::before { left: calc(4 * var(--u)); top: calc(-3 * var(--u)); }
+#desk .request-summary::after { right: calc(8 * var(--u)); top: calc(-3 * var(--u)); }
+#desk .request-summary-text { font-size: 1.125rem; line-height: 1.35; color: var(--qb-ink); font-weight: 500; margin: 0; }
+#desk .request-summary-due { color: var(--qb-ink); font-weight: 700; white-space: nowrap; }
+#desk .request-edit {
+  background: none; border: 0; padding: 0 calc(2 * var(--u)); min-height: 44px;
+  color: var(--qb-ink); font: 600 .9375rem/1 var(--qb-font); text-decoration: underline; text-underline-offset: .2em; cursor: pointer;
+}
+/* the full form, before the board starts and after Edit */
+#desk .request-panel:not(:has(.request-summary:not([hidden]))) { color: var(--qb-cream); }
+#desk #request:not([data-folded]) > #request-heading { color: var(--qb-cream); }
+/* The board's lantern hangs at its top left, 28 art pixels in: where the open form is first on the
+   board (no banner over it), its heading and the line under it stand beside the lantern, not on it */
+body[data-view] #desk:has(> #replay[hidden]) #request:not([data-folded], .is-editing) > :is(#request-heading, .lead) { padding-left: calc(16 * var(--u)); }
+#desk #request .lead { color: var(--qb-cream-2); }
+#desk #request .field > label { color: var(--qb-cream); font-weight: 700; }
+
+/* Edit opens the form on the sheet itself: one parchment, the request's line and Done at its head,
+   the fields under them in ink (skin.css draws a white panel here, under the board's cream). */
+body[data-view] #desk[data-started] .request-panel.is-editing {
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("assets/qb/parch-fresh.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  background: none;
+  padding: 0;
+  color: var(--qb-ink);
+}
+/* the line at its head is part of the sheet, ruled off from the form: no frame or box of its own */
+#desk[data-started] .request-panel.is-editing > .request-summary { border: 0; border-image: none; background: none; box-shadow: 0 var(--u) 0 var(--qb-paper-old); margin: 0 0 calc(5 * var(--u)); padding: calc(2 * var(--u)) 0 calc(1 * var(--u)); }
+#desk[data-started] .request-panel.is-editing > .request-summary::before { left: calc(-5 * var(--u)); top: calc(-12 * var(--u)); }
+#desk[data-started] .request-panel.is-editing > .request-summary::after { right: calc(-4 * var(--u)); top: calc(-12 * var(--u)); }
+#desk[data-started] #request.is-editing > #request-heading,
+#desk[data-started] #request.is-editing .field > label { color: var(--qb-ink); }
+#desk[data-started] #request.is-editing :is(.optional, .field-note) { color: var(--qb-ink-2); }
+
+/* the packages along the sheet's foot: slips to tear off. A slip a member took leaves its stub;
+   one nobody took hangs on, and says so. */
+#desk .quest-tabs {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, calc(94 * var(--u)));
+  gap: calc(2 * var(--u)) calc(3 * var(--u));
+  margin: calc(3 * var(--u)) calc(-4 * var(--u)) calc(-9 * var(--u)) calc(-4 * var(--u));
+  padding: 0;
+  list-style: none;
+}
+#desk .quest-tabs[hidden], #desk[data-step="scope"] .quest-tabs { display: none; }
+#desk .quest-tabs > li {
+  position: relative;
+  padding: 0 calc(2 * var(--u)) 0;
+  font: 600 .8125rem/1.3 var(--qb-font);
+  color: var(--qb-ink);
+}
+#desk .quest-tabs .tab-label, #desk .quest-tabs .tab-state { display: block; }
+#desk .quest-tabs .tab-state { font-weight: 400; font-size: .8125rem; color: var(--qb-ink-2); }
+#desk .quest-tabs > li[data-state="taken"] {
+  border-image: none;
+  border-width: 0;
+  /* the stub's torn edge is 6 art pixels deep (stub.png): the words start under it, never in it */
+  padding: calc(7 * var(--u)) calc(4 * var(--u)) calc(1 * var(--u));
+  background: url("assets/qb/stub.png") 0 0 / calc(16 * var(--u)) calc(6 * var(--u)) repeat-x;
+  color: var(--qb-ink-2);
+}
+#desk .quest-tabs > li[data-state="taken"] .tab-label { font-weight: 400; color: var(--qb-ink-3); }
+#desk .quest-tabs > li[data-state="nobody"] .tab-state { color: var(--qb-madder); font-weight: 700; font-style: italic; }
+
+/* ------------------------------------------------------------------ the steps: five notes, pinned or not */
+body[data-view] #board-steps { margin: calc(2 * var(--u)) 0 calc(6 * var(--u)); border: 0; }
+body[data-view] #board-steps .step-where { color: var(--qb-cream-2); }
+body[data-view] .step-list {
+  display: grid;
+  /* whole art pixels each, so every note starts on the grid */
+  grid-template-columns: repeat(5, round(down, calc((100% - 16 * var(--u)) / 5), var(--u)));
+  gap: calc(4 * var(--u));
+  border: 0;
+  margin: 0;
+  padding: calc(5 * var(--u)) 0 0;
+}
+body[data-view] .step-list::after, body[data-view] .step-list::before { display: none; }
+#desk .step-link {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: calc(3 * var(--u));
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  padding: calc(1 * var(--u)) calc(3 * var(--u)) 0 calc(4 * var(--u));
+  text-align: left;
+  color: var(--qb-ink);
+  background-color: transparent;
+  cursor: pointer;
+}
+#desk .step-link::before {
+  /* no icon: the pin says where you are */
+  content: "";
+  position: absolute;
+  left: round(down, calc(50% - 4 * var(--u)), var(--u));
+  top: calc(-8 * var(--u));
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-brass.png") 0 0 / 100% 100% no-repeat;
+  grid-column: auto;
+  margin: 0;
+}
+#desk .step-link::after { display: none; }
+#desk .step-link[aria-current="step"]::before { background-image: url("assets/qb/pin-red.png"); }
+#desk .step-link[aria-disabled="true"]::before {
+  left: round(down, calc(50% - 1 * var(--u)), var(--u));
+  top: calc(-4 * var(--u));
+  width: calc(3 * var(--u));
+  height: calc(3 * var(--u));
+  background-image: url("assets/qb/hole.png");
+}
+#desk .step-link[aria-current="step"] { border-image-source: url("assets/qb/tab.png"); }
+#desk .step-number { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; display: block; grid-row: 1 / span 2; font: 700 1.375rem/1 var(--qb-font); color: var(--qb-ink); }
+#desk .step-link[aria-current="step"] .step-number { color: var(--qb-madder); }
+#desk .step-name { font: 700 1rem/1.15 var(--qb-font); color: var(--qb-ink); }
+#desk .step-summary { grid-column: 2; font-size: .8125rem; line-height: 1.25; color: var(--qb-ink-2); }
+#desk .step-link[aria-disabled="true"] { cursor: not-allowed; }
+#desk .step-link[aria-disabled="true"] :is(.step-number, .step-name) { color: var(--qb-ink-3); }
+#desk .step-link:hover:not([aria-disabled="true"]) .step-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+@media (max-width: 640px) {
+  body[data-view] .step-list { grid-template-columns: repeat(5, round(down, calc((100% - 8 * var(--u)) / 5), var(--u))); gap: calc(2 * var(--u)); }
+  #desk .step-link { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; min-height: 48px; padding: calc(2 * var(--u)) 0; }
+  #desk .step-link .step-number { grid-row: auto; }
+  #desk .step-link[aria-current="step"] { grid-template-columns: minmax(0, 1fr); }
+  /* a phone shows the notes' numbers; the step's own heading below names it */
+  #desk .step-link .step-name, #desk .step-link .step-summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body[data-view] .step-list li:has([aria-current="step"]) { grid-column: span 1; }
+}
+
+/* A note too narrow for "5 Agreement" side by side (boards around 660, 790 and 1100px wide
+   windows) sets the number over the name, and the name and its line take the note's width. */
+body[data-view] .step-list li { container-type: inline-size; }
+@media (min-width: 641px) {
+  @container (max-width: 143px) {
+    #desk .step-link { grid-template-columns: minmax(0, 1fr); align-content: start; padding: calc(1 * var(--u)) 0 0 calc(1 * var(--u)); }
+    #desk .step-link .step-name { font-size: .9375rem; }
+    #desk .step-link .step-number { grid-row: auto; }
+    #desk .step-link :is(.step-name, .step-summary) { grid-column: 1; }   /* skin.css puts both in the second */
+  }
+  @container (max-width: 99px) {
+    #desk .step-link .step-name { font-size: .875rem; }
+  }
+}
+
+/* ------------------------------------------------------------------ a step: on the oak, no panel */
+body[data-view] #desk .board-column, body[data-view] #desk .settle-panel, body[data-view] #desk .board {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+body[data-view] #desk .board-columns { gap: 0; }
+#desk .step-actions { gap: calc(6 * var(--u)); margin-top: calc(8 * var(--u)); }
+#desk .step-status, #desk .split-line { color: var(--qb-cream); }
+
+/* ---- 1 Scope: the slips, each a package */
+#desk .package-list { display: grid; grid-template-columns: repeat(auto-fill, calc(132 * var(--u))); gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: 0; border: 0; }
+#desk .package-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 calc(4 * var(--u));
+  padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u)) calc(6 * var(--u));
+  border-top-width: calc(5 * var(--u));
+}
+#desk .package-card::before {
+  content: "";
+  position: absolute;
+  left: round(down, calc(50% - 4 * var(--u)), var(--u));
+  top: calc(-9 * var(--u));
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-brass.png") 0 0 / 100% 100% no-repeat;
+}
+#desk .package-head { display: grid; gap: 0; }
+#desk .package-label { font: 700 1.0625rem/1.25 var(--qb-font); color: var(--qb-ink); }
+#desk .package-kind, #desk .package-hours, #desk .package-follows { color: var(--qb-ink-2); font-size: .875rem; margin: 0; }
+#desk .package-actions button { background: none; border: 0; padding: 0 calc(2 * var(--u)); min-height: 44px; color: var(--qb-ink); font: 600 .9375rem/1 var(--qb-font); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+#desk .package-more > summary { color: var(--qb-cream); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+#desk :is(summary, .step-actions, .quest-tabs, .answers-grid, button, p, li)[hidden] { display: none !important; }
+#desk .package-form { padding: calc(4 * var(--u)) calc(6 * var(--u)); margin-top: calc(4 * var(--u)); }
+#desk .package-form fieldset { border: 0; padding: 0; margin: 0; }
+#desk .package-form label { color: var(--qb-ink); font-weight: 700; }
+#desk .packages-note { padding: calc(3 * var(--u)) calc(5 * var(--u)); margin: 0 0 calc(6 * var(--u)); color: var(--qb-ink); }
+
+/* ---- 2 Members: bills under each package's slip */
+#desk .who-asked > summary { color: var(--qb-cream); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+#desk .who-asked > summary[hidden] { display: none; }
+#desk .candidate-list { display: grid; grid-template-columns: repeat(auto-fill, calc(150 * var(--u))); gap: calc(10 * var(--u)) calc(8 * var(--u)); margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); padding: 0; list-style: none; }
+#desk .candidate-group { display: grid; align-content: start; gap: calc(4 * var(--u)); padding-top: calc(5 * var(--u)); }
+#desk .candidate-package {
+  position: relative;
+  justify-self: start;
+  white-space: nowrap;
+  margin: 0;
+  padding: calc(1 * var(--u)) calc(4 * var(--u)) 0;
+  font: 700 1rem/1.25 var(--qb-font);
+  color: var(--qb-ink);
+}
+#desk .candidate-package::before {
+  content: "";
+  position: absolute;
+  left: calc(4 * var(--u));
+  top: calc(-8 * var(--u));
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-brass.png") 0 0 / 100% 100% no-repeat;
+}
+#desk .member-list { display: grid; gap: calc(4 * var(--u)); margin: 0; padding: 0; list-style: none; }
+#desk .member-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr);
+  grid-auto-flow: row dense;
+  column-gap: calc(5 * var(--u));
+  row-gap: calc(1 * var(--u));
+  padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(1 * var(--u)) calc(3 * var(--u));
+  outline: 0;
+}
+#desk .member-card > * { grid-column: 2; }
+#desk .member-card > .bill-bust { grid-column: 1; grid-row: 1 / span 3; }
+#desk .member-head .member-name { font: 700 1.125rem/1.15 var(--qb-font); color: var(--qb-ink); }
+#desk .member-roles { margin: 0; font-size: .875rem; color: var(--qb-ink-2); }
+#desk .member-card .ask-pick, #desk .member-card .member-request, #desk .member-card .added-recorded, #desk .member-card .member-added { grid-column: 1 / -1; }
+#desk .member-card.not-this-size { border-image-source: url("assets/qb/parch-old.png"); }
+
+/* a member's own address: engraved on a brass plate */
+#desk .site-address, #desk .shop-sign .addr, #desk .bill-address {
+  justify-self: start;
+  display: inline-block;
+  padding: calc(1 * var(--u)) calc(3 * var(--u));
+  border: solid transparent;
+  border-width: calc(3 * var(--u));
+  border-image: url("assets/qb/plate.png") 3 fill / calc(3 * var(--u)) repeat;
+  color: #2a1608;
+  font: 700 .875rem/1.2 var(--qb-font);
+  letter-spacing: .01em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#desk a.site-address:hover { text-decoration: underline; }
+
+/* the portrait on a bill: drawn, never a photo */
+#desk .bill-bust {
+  display: block;
+  width: calc(30 * var(--u));
+  height: calc(32 * var(--u));
+  background: var(--bust, url("assets/qb/bust-empty.png")) 0 0 / 100% 100% no-repeat;
+}
+#desk [data-handle="mina"] .bill-bust { --bust: url("assets/qb/bust-mina.png"); }
+#desk [data-handle="tomas"] .bill-bust { --bust: url("assets/qb/bust-tomas.png"); }
+#desk [data-handle="aiko"] .bill-bust { --bust: url("assets/qb/bust-aiko.png"); }
+#desk [data-handle="jp"] .bill-bust { --bust: url("assets/qb/bust-eddy.png"); }
+
+/* asking: a pin through the bill. No pin, a bare hole: not asked. */
+#desk .ask-pick {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  min-height: 44px;
+  margin: 0;
+  color: var(--qb-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+#desk .ask-pick input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  margin: 0;
+  border: 0;
+  background: url("assets/qb/hole.png") calc(4 * var(--u)) calc(4 * var(--u)) / calc(3 * var(--u)) calc(3 * var(--u)) no-repeat;
+  cursor: pointer;
+}
+#desk .ask-pick input[type="checkbox"]:checked { background: url("assets/qb/pin-red.png") var(--u) var(--u) / calc(9 * var(--u)) calc(9 * var(--u)) no-repeat; }
+#desk .ask-pick input[type="checkbox"]:disabled { cursor: not-allowed; }
+#desk .ask-pick:has(input:checked) > span { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--qb-madder); text-underline-offset: .25em; }
+
+/* add a member by address: an empty bill, its portrait only pencilled in */
+#desk #add-member {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr);
+  column-gap: calc(6 * var(--u));
+  margin: calc(6 * var(--u)) 0 calc(8 * var(--u));
+  padding: calc(3 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
+  max-width: calc(320 * var(--u));
+}
+#desk #add-member::before {
+  content: "";
+  grid-row: 1 / span 3;
+  width: calc(30 * var(--u));
+  height: calc(32 * var(--u));
+  background: url("assets/qb/bust-empty.png") 0 0 / 100% 100% no-repeat;
+}
+#desk #add-member > * { grid-column: 2; }
+#desk #add-member > h4 { font-size: 1.25rem; color: var(--qb-ink); margin: 0; }
+#desk #add-member label { color: var(--qb-ink); font-weight: 700; }
+#desk .add-member-row { gap: calc(4 * var(--u)); }
+#desk .added-list { grid-column: 1 / -1; }
+
+/* the approval: who will be asked, and the exact words each gets */
+#desk .ask-panel { padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)); margin: calc(4 * var(--u)) 0; }
+#desk .ask-panel > h4 { color: var(--qb-ink); margin: 0 0 calc(2 * var(--u)); font-size: 1.375rem; }
+#desk .ask-list > li { border-color: var(--qb-paper-old); }
+#desk .ask-note, #desk .ask-default { color: var(--qb-ink); }
+
+/* ---- the answers: each member's bill (portrait, name, the address of their own site on a brass
+   plate), the slip they tore from the quest pinned on it, their answer's slip under it. Bills hang
+   in a row at slightly different heights, as they were pinned; a member this run did not ask
+   hangs a blank bill. */
+#desk .answers > h4 { color: var(--qb-cream); margin: 0 0 calc(3 * var(--u)); }
+#desk .answers > .section-sub { color: var(--qb-cream-2); margin-bottom: calc(12 * var(--u)); }
+#desk .answers-board {
+  --bill: var(--qb-bill, calc(96 * var(--u)));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(10 * var(--u)) calc(7 * var(--u));
+  margin: 0 0 calc(10 * var(--u));
+}
+#desk .answers-board > .answers-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(10 * var(--u)) calc(7 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#desk .answers-board > .answers-grid[hidden] { display: none; }
+#desk .answers-board .answers-grid > li { width: var(--bill); }
+#desk .answers-board .answers-grid > li:nth-child(2n) { margin-top: calc(6 * var(--u)); }
+#desk .answers-board .answers-grid > li:nth-child(3n) { margin-top: calc(3 * var(--u)); }
+#desk .answers-board .not-asked-list > li { margin-top: calc(4 * var(--u)); }
+#desk .answers-board .shop { display: grid; gap: 0; background: none; border: 0; box-shadow: none; padding: 0; clip-path: none; }
+#desk .answers-board .shop-front {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  row-gap: calc(2 * var(--u));
+  text-align: center;
+  padding: calc(4 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+}
+#desk .answers-board .shop-front::before {
+  content: "";
+  position: absolute;
+  left: round(down, calc(50% - 4 * var(--u)), var(--u));
+  top: calc(-6 * var(--u));
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-iron.png") 0 0 / 100% 100% no-repeat;
+  box-shadow: none;
+}
+/* the hanging sign's chains (skin.css) drew two ticks on the parchment, and its arm a line over and
+   under the pin: a bill is pinned, it does not hang */
+#desk .answers-board .shop-front::after { display: none; }
+#desk .answers-board .shop-sign { display: grid; justify-items: center; gap: calc(2 * var(--u)); background: none; border: 0; box-shadow: none; padding: 0; clip-path: none; color: var(--qb-ink); min-width: 0; max-width: 100%; }
+#desk .answers-board .shop-sign::before, #desk .answers-board .shop-sign::after { display: none; }
+#desk .answers-board .shop-name { font: 700 1.25rem/1.1 var(--qb-font); color: var(--qb-ink); margin: -.1em 0; padding: .1em 0; text-shadow: none; }
+#desk .answers-board .shop-body { margin: 0; background: none; border: 0; padding: calc(3 * var(--u)) 0 0; display: grid; gap: calc(3 * var(--u)); color: var(--qb-cream); }
+#desk .answers-board .verdict { margin: 0; text-align: center; font: 700 .875rem/1.3 var(--qb-font); color: #c6e8ad; }
+#desk .answers-board .shop.is-left-out .verdict { color: #ffd0bd; }
+#desk .answers-board .shop.is-declined .verdict { color: var(--qb-cream); }
+#desk .answers-board .shop.is-waiting .verdict { color: var(--qb-cream); font-style: italic; }
+#desk .claims { display: grid; gap: calc(8 * var(--u)); margin: 0; padding: calc(5 * var(--u)) 0 0; list-style: none; }
+#desk .claims > li {
+  position: relative;
+  padding: calc(3 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)) calc(4 * var(--u));
+}
+#desk .claims > li::before {
+  content: "";
+  position: absolute;
+  left: round(down, calc(50% - 4 * var(--u)), var(--u));
+  top: calc(-9 * var(--u));
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-red.png") 0 0 / 100% 100% no-repeat;
+}
+#desk .claims > li.is-decline::before { background-image: url("assets/qb/pin-iron.png"); }
+#desk .claim-line { display: flex; flex-wrap: wrap; gap: 0 .35em; align-items: baseline; margin: 0; color: var(--qb-ink); }
+#desk .claim-verb { font-weight: 400; font-size: .875rem; color: var(--qb-ink-2); }
+/* side by side, every slip starts the same way: the verb, then what */
+@media (min-width: 641px) { #desk .answers-board .claim-verb { flex-basis: 100%; } }
+#desk .claim-what { font: 700 1rem/1.25 var(--qb-font); color: var(--qb-ink); }
+#desk .is-decline .claim-verb { color: var(--qb-madder); font-weight: 700; }
+#desk .claims .figures { display: flex; flex-direction: column; gap: 0; margin: calc(2 * var(--u)) 0 0; color: var(--qb-ink-2); font-size: .9375rem; line-height: 1.35; }
+#desk .claims .figures .money { order: -1; font: 700 1.875rem/1.1 var(--qb-font); color: var(--qb-ink); letter-spacing: -.01em; }
+#desk .claims .rule-quoted { margin: calc(2 * var(--u)) 0 0; padding: 0; background: none; border: 0; font-style: italic; color: var(--qb-ink); font-size: .9375rem; }
+#desk .claims .claim-decided { margin: var(--u) 0 0; color: var(--qb-ink-2); font-size: .875rem; line-height: 1.35; }   /* who decided a refusal (js/board.js, declineLines) */
+#desk .answers-board .shop-body > :is(.rule-quoted, .claim-cond, .agent-note) {
+  margin: 0;
+  padding: 0 calc(2 * var(--u));
+  color: var(--qb-cream);
+  background: none;
+  border: 0;
+  font-style: italic;
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+#desk .answers-board .agent-note .agent-label { font-style: normal; font-weight: 700; color: var(--qb-cream); }
+#desk .answers-board .agent-words { padding: 0 calc(2 * var(--u)); color: var(--qb-cream); font-size: .875rem; }
+#desk .answers-board .agent-words > summary { color: var(--qb-cream); min-height: 32px; display: flex; align-items: center; }
+#desk .answers-board .agent-words p { color: var(--qb-cream-2); }
+#desk .answers-board :is(.figures-source, .answer-problem, .left-out, .try-again, .mismatches, .agent-text, .claim-offered, .claim-late, .claim-rush) { color: var(--qb-cream); padding: 0 calc(2 * var(--u)); margin: 0; }
+#desk .answers-board .mismatches { padding-left: calc(2 * var(--u) + 18px); }   /* room for the list markers, inside the card */
+#desk .answers-board .shop.is-left-out .shop-front, #desk .answers-board .shop.is-not-asked .shop-front { border-image-source: url("assets/qb/parch-old.png"); }
+#desk .answers-board .shop.is-not-asked .bill-bust { opacity: .5; }
+#desk .not-asked-line { margin: calc(3 * var(--u)) 0 0; text-align: center; color: var(--qb-cream-2); font-style: italic; font-size: .9375rem; }
+#desk .answers > .column-note, #desk .answers-alone { color: var(--qb-cream-2); }
+@media (max-width: 640px) {
+  #desk .answers-board, #desk .answers-board > .answers-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+  #desk .answers-board .answers-grid > li { width: auto; margin-top: 0 !important; }
+  #desk .answers-board .shop-front { grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(5 * var(--u)); }
+  #desk .answers-board .shop-sign { justify-items: start; }
+  #desk .answers-board .verdict, #desk .not-asked-line { text-align: left; }
+}
+
+/* ---- 3 Teams: a party is its members' slips tied with twine */
+#desk .teams .section-sub, #desk #teams-summary { color: var(--qb-cream); font-size: 1rem; text-wrap: balance; }
+#desk .next-steps { padding: calc(3 * var(--u)) calc(6 * var(--u)); margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); }
+#desk .next-steps button { margin-top: calc(2 * var(--u)); }
+#desk .team-options { display: grid; gap: calc(12 * var(--u)); margin: 0; padding: 0; list-style: none; }
+#desk .team-options > li.option {
+  position: relative;
+  padding: calc(5 * var(--u)) calc(8 * var(--u)) calc(5 * var(--u)) calc(16 * var(--u));
+  margin-left: calc(4 * var(--u));
+}
+/* the twine down the bundle's left and its knot */
+#desk .team-options > li.option::before {
+  content: "";
+  position: absolute;
+  left: calc(4 * var(--u));
+  top: calc(-12 * var(--u));
+  bottom: calc(-6 * var(--u));
+  width: calc(4 * var(--u));
+  background: url("assets/qb/twine.png") 0 0 / calc(4 * var(--u)) calc(4 * var(--u)) repeat-y;
+}
+#desk .team-options > li.option::after {
+  content: "";
+  position: absolute;
+  left: calc(1 * var(--u));
+  top: calc(-14 * var(--u));
+  width: calc(13 * var(--u));
+  height: calc(12 * var(--u));
+  background: url("assets/qb/knot.png") 0 0 / 100% 100% no-repeat;
+}
+#desk .option-name { display: inline-block; margin: 0 0 calc(1 * var(--u)); font: 700 1.375rem/1.15 var(--qb-font); color: var(--qb-ink); }
+#desk .option-team { margin: 0; color: var(--qb-ink-2); font-weight: 600; }
+#desk .option-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(6 * var(--u)); margin: calc(2 * var(--u)) 0 calc(4 * var(--u)); }
+#desk .option-total .money { font: 700 2.25rem/1.05 var(--qb-font); color: var(--qb-ink); letter-spacing: -.01em; }
+#desk .option-total .days { font-weight: 700; color: var(--qb-ink); }
+#desk .option.is-chosen { border-image-source: url("assets/qb/parch-fresh.png"); }
+#desk .option-chosen { font: 700 1.125rem/1 var(--qb-font); color: var(--qb-madder); }
+#desk .option-not-covered { font-weight: 700; }
+#desk .team-options .option :is(.option-meta, .option-conditions-note) { color: var(--qb-ink-2); font-size: .875rem; }
+#desk .option-conditions { padding-left: 1.1em; }
+#desk .option-conditions li { font-style: italic; }
+#desk .option-foot { margin-top: calc(4 * var(--u)); }
+#desk .team-notes { color: var(--qb-cream); }
+#desk .team-group-heading { color: var(--qb-cream); font: 700 1.25rem/1.2 var(--qb-font); }
+
+/* tables on paper: plain, ruled in the paper's own shade */
+#desk table { border-collapse: collapse; }
+#desk :is(.schedule, .term-table, .log-table) :is(th, td) { border-color: var(--qb-paper-old); color: var(--qb-ink); background: none; }
+#desk :is(.schedule, .term-table) th { font-size: .8125rem; color: var(--qb-ink-2); font-weight: 700; }
+#desk .schedule, #desk .term-table { width: 100%; }
+
+/* ---- 4 Settle: the team pinned; your terms sealed; what goes to Tally House addressed */
+#desk #settle > .page-lede { color: var(--qb-cream-2); }
+#desk .team-summary { padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(3 * var(--u)); position: relative; }
+#desk .team-summary .label, #desk .team-summary .money { color: var(--qb-ink); }
+#desk .uncovered .check { color: var(--qb-ink); }
+#desk .private-box { margin: calc(8 * var(--u)) 0 calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u)); }
+#desk .private-box::before {
+  /* sealed, not pinned: a wafer of wax where the flaps meet */
+  content: "";
+  position: absolute;
+  left: round(down, calc(50% - 8 * var(--u)), var(--u));
+  top: calc(-8 * var(--u));
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  background: url("assets/qb/wafer.png") 0 0 / 100% 100% no-repeat;
+}
+#desk .private-head { background: none; border: 0; padding: 0; margin: 0 0 calc(4 * var(--u)); }
+#desk .private-head h3 { font: 700 1.375rem/1.15 var(--qb-font); color: var(--qb-ink); margin: 0; }
+#desk .private-head h3::before, #desk .private-head::before { display: none; }
+#desk .private-body { padding: 0; background: none; border: 0; }
+#desk .private-box :is(.field-label, label, legend, .unit) { color: var(--qb-ink); }
+#desk .private-note { color: var(--qb-ink-2); font-size: .875rem; }
+#desk .private-note .sent-only { color: var(--qb-ink); font-weight: 700; }
+#desk .is-private { border-image-source: url("assets/qb/field-private.png"); }
+#desk .money-field { position: relative; display: inline-flex; align-items: center; }
+#desk .money-field .money-sign { position: absolute; left: calc(5 * var(--u)); color: var(--qb-ink); font-weight: 700; }
+#desk .money-field input { padding-left: calc(10 * var(--u)); }
+#desk .give-list { border: 0; padding: 0; margin: 0; }
+#desk .check { color: var(--qb-ink); }
+#desk .check input[type="checkbox"], #desk .uncovered input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--qb-madder); }
+#desk .send-strip { padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(4 * var(--u)); background: none; }
+/* the board just after the counter moves beside it: the strip's own margins give its button the room */
+@media (min-width: 1100px) and (max-width: 1239px) {
+  #desk .send-strip { column-gap: calc(3 * var(--u)); padding-left: calc(4 * var(--u)); padding-right: calc(4 * var(--u)); }
+}
+#desk .send-strip h3 { color: var(--qb-ink); }
+#desk .send-strip .settle-sentence { color: var(--qb-ink); }
+#desk .send-strip .ask-note, #desk .send-strip .settle-needs { color: var(--qb-ink); }
+#desk .request-body { background: var(--qb-paper-fresh); border: var(--u) solid var(--qb-paper-old); color: var(--qb-ink); }
+
+/* ---- 5 Agreement: the chirograph. Your half (the sheet), the cut through "Tally House",
+   Tally House's half: the tally stick, and the seal hanging only when the signature checks. */
+#desk .result.sheet { position: relative; padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); margin-bottom: calc(8 * var(--u)); }
+#desk .result .result-from { color: var(--qb-ink-2); }
+#desk .tally-mark { width: calc(16 * var(--u)) !important; height: calc(13 * var(--u)) !important; background-size: 100% 100% !important; }
+@media (min-width: 900px) { #desk .result-body { column-gap: calc(14 * var(--u)); } }
+#desk button, #desk button:hover { filter: none; }
+#desk .result .result-title { font: 700 calc(27 * var(--px))/calc(19 * var(--px)) var(--qb-name); color: var(--qb-ink); letter-spacing: 0; width: fit-content; }
+#desk .result .result-id { color: var(--qb-ink-2); }
+/* p2b2: the head on two lines, "Deal" beside who it is from and when, so the figures and the
+   stick come up into the video's window */
+@media (min-width: 641px) {
+  #desk .result .result-head { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title from" "title id"; column-gap: calc(10 * var(--u)); align-items: end; }
+  #desk .result .result-head > .result-from { justify-self: end; margin: 0; }
+  /* the issuer is a site's address, longer published than here: it wraps inside its own column,
+     under who the sheet is from, and never reaches back over the heading */
+  #desk .result .result-head > .result-id { margin: 0; white-space: normal; text-wrap: balance; }
+}
+/* a tablet's sheet is narrower and "Deal" is lettered larger there: closer together, the issuer's
+   address stays on one line */
+@media (min-width: 641px) and (max-width: 899px) {
+  #desk .result .result-head { column-gap: calc(5 * var(--u)); }
+  #desk .result .result-head > .result-id { font-size: .8125rem; }
+}
+/* stacked, the three lines keep apart, the heading's focus ring included */
+@media (max-width: 640px) {
+  #desk .result .result-head > .result-from { margin-bottom: 8px; }
+  #desk .result .result-head > .result-id { margin-top: 8px; }
+}
+#desk .result .price-why { font: 600 1.0625rem/1.4 var(--qb-font); color: var(--qb-ink); max-width: 72ch; }
+#desk .chiro-theirs > h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#desk .result .term-amounts .total :is(th, td) { border-top: calc(2 * var(--u)) solid var(--qb-ink); }
+#desk .result .moved-to { font-weight: 800; }
+#desk .result .term-amounts .total td:last-child .moved-to { font-size: 2rem; line-height: 1.05; }
+#desk .result .trade { border-color: var(--qb-paper-old); }
+#desk .result .verify .verified { color: var(--qb-green); font: 700 1.0625rem/1.3 var(--qb-font); }
+#desk .result .verify .unverified { color: var(--qb-wax); }
+#desk .result .verify-more > summary { color: var(--qb-ink); }
+#desk .result.is-unverified { border-image-source: url("assets/qb/parch-old.png"); }
+/* the cut: a chirograph's. TALLY HOUSE is written across both halves in capitals, thin and in an
+   ink gone brown, and the zigzag goes through every letter: the heads on your half, the feet on
+   Tally House's, which lies 3 art pixels lower with the board between them
+   (design/quest-board/p3-video-path/chiro_cut.py). Quieter than "Deal" and the price: it is where
+   the two halves meet, not a heading.
+   Rows, in art pixels: your half to 12, the teeth 12 to 18, Tally House's from 15 to 27, all
+   multiples of 3, so every layer lands on whole CSS pixels at a phone's 4/3 too. */
+#desk .chiro-cut {
+  /* the cut runs right across the sheet: the board shows through the zigzag between the halves */
+  height: calc(27 * var(--u));
+  margin: 0 calc(-17 * var(--u)) 0;
+  background-image:
+    url("assets/qb/chiro-word-yours.png"), url("assets/qb/chiro-edge-top.png"),
+    url("assets/qb/chiro-word-theirs.png"), url("assets/qb/chiro-edge.png"),
+    url("assets/qb/oak.png");
+  background-position:
+    50% 0, 50% calc(12 * var(--u)),
+    50% calc(15 * var(--u)), 50% calc(15 * var(--u)),
+    0 calc(12 * var(--u));
+  background-size:
+    calc(204 * var(--u)) calc(18 * var(--u)), calc(12 * var(--u)) calc(12 * var(--u)),
+    calc(204 * var(--u)) calc(12 * var(--u)), calc(12 * var(--u)) calc(12 * var(--u)),
+    calc(60 * var(--u)) calc(96 * var(--u));
+  background-repeat: no-repeat, repeat-x, no-repeat, repeat-x, repeat-x;
+}
+/* in forced colours the sheet has no parchment under the letters' heads: the strip brings its own */
+@media (forced-colors: active) { #desk .chiro-cut { forced-color-adjust: none; background-color: var(--qb-paper); } }
+#desk .chiro[hidden] { display: none; }
+/* Tally House's half, under the cut: the stick, and beside it the seal when the signature checks */
+#desk .chiro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "cut cut" "theirs seal";
+  column-gap: calc(8 * var(--u));
+  align-items: start;
+}
+#desk .chiro > .chiro-cut { grid-area: cut; }
+#desk .chiro > .chiro-theirs { grid-area: theirs; min-width: 0; }
+#desk .chiro-theirs { padding: 0; }
+#desk .chiro-theirs > h4 { font: 700 1.125rem/1.2 var(--qb-font); color: var(--qb-ink); margin: 0 0 calc(2 * var(--u)); }
+/* the stick, with its amounts written on it: over it, the public quotes and the cut; under it,
+   the cap and the wax. A notch every 2.5%, 32 art pixels (20 on a phone, the smaller stick). */
+#desk .tally-figure {
+  --cell: calc(32 * var(--u));
+  --cap: calc(8 * var(--u));
+  --stick-h: calc(21 * var(--u));
+  --over: 3.75rem;
+  --under: 2.75rem;
+  position: relative;
+  margin: 0;
+  padding: var(--over) 0 var(--under);
+}
+#desk .tally-stick {
+  position: relative;
+  box-sizing: content-box;
+  width: calc(min(var(--cols) * var(--cell), round(down, 100% - 2 * var(--cap), var(--cell))) + 2 * var(--cap));
+  height: var(--stick-h);
+  background:
+    url("assets/qb/tally-cap-l-l.png") 0 0 / calc(8 * var(--u)) var(--stick-h) no-repeat,
+    url("assets/qb/tally-cap-r-l.png") 100% 0 / calc(10 * var(--u)) var(--stick-h) no-repeat,
+    url("assets/qb/tally-notch-l.png") calc(var(--cap) - 16 * var(--u)) 0 / var(--cell) var(--stick-h) repeat-x;
+  background-clip: border-box;
+}
+#desk .tally-wax {
+  /* past the cut: the team's limit is theirs, sealed under wax */
+  position: absolute;
+  top: calc(-1 * var(--u));
+  left: calc(var(--cap) + var(--cut-n) * var(--cell) + 1 * var(--u));
+  right: calc(6 * var(--u));
+  height: calc(20 * var(--u));
+  background: url("assets/qb/wax-strip-l.png") 0 0 / calc(24 * var(--u)) calc(20 * var(--u)) repeat-x;
+}
+#desk .tally-cut {
+  /* the knife's cut where the price was agreed, its lit edge to the lamp */
+  position: absolute;
+  top: calc(-6 * var(--u));
+  left: calc(var(--cap) + var(--cut-n) * var(--cell) - 1 * var(--u));
+  width: calc(2 * var(--u));
+  height: calc(var(--stick-h) + 8 * var(--u));
+  background: var(--qb-oak-dark);
+  border-left: var(--u) solid #e2b46c;
+}
+#desk .tally-string {
+  /* the visitor's cap: a string tied round the stick */
+  position: absolute;
+  top: calc(-2 * var(--u));
+  left: calc(var(--cap) + round(var(--need-n) * var(--cell), var(--u)) - 1 * var(--u));
+  width: calc(4 * var(--u));
+  height: calc(var(--stick-h) + 2 * var(--u));
+  background: url("assets/qb/twine.png") 0 0 / calc(4 * var(--u)) calc(4 * var(--u)) repeat-y;
+}
+#desk .tally-marks { margin: 0; padding: 0; list-style: none; }
+#desk .tally-at {
+  position: absolute;
+  display: grid;
+  gap: 0;
+  white-space: nowrap;
+  color: var(--qb-ink);
+}
+#desk .tally-amount { font: 700 1.25rem/1.15 var(--qb-font); font-variant-numeric: tabular-nums lining-nums; }
+#desk .tally-words { font: 600 .8125rem/1.3 var(--qb-font); color: var(--qb-ink-2); }
+/* over the stick: the public quotes at its left end, the cut at the cut (the deal, the largest) */
+#desk .tally-at.is-public { left: 0; bottom: calc(var(--under) + var(--stick-h) + 4 * var(--u)); }
+#desk .tally-at.is-cut {
+  left: calc(var(--cap) + var(--cut-n) * var(--cell) + 3 * var(--u));
+  bottom: calc(var(--under) + var(--stick-h) + 2 * var(--u));
+}
+#desk .tally-at.is-cut .tally-amount { font-size: 1.75rem; line-height: 1.05; }
+#desk .tally-at.is-cut .tally-words { color: var(--qb-ink); }
+/* under it: the cap, ending at its string; the wax's words beyond the cut */
+#desk .tally-at.is-need {
+  right: calc(100% - var(--cap) - round(var(--need-n) * var(--cell), var(--u)) + 3 * var(--u));
+  top: calc(var(--over) + var(--stick-h) + 3 * var(--u));
+  text-align: right;
+  justify-items: end;
+}
+#desk .tally-at.is-wax {
+  left: calc(var(--cap) + var(--cut-n) * var(--cell) + 3 * var(--u));
+  top: calc(var(--over) + var(--stick-h) + 3 * var(--u));
+}
+#desk .tally-at.is-wax .tally-words { color: var(--qb-wax); font-weight: 700; }
+#desk .chiro-seal {
+  /* Tally House's seal, its cord tied into the cut: only on a sheet whose signature checks (settle-step.js) */
+  grid-area: seal;
+  align-self: start;
+  margin-top: calc(-10 * var(--u));
+  width: calc(32 * var(--u));
+  height: calc(40 * var(--u));
+  background: url("assets/qb/seal.png") 0 0 / 100% 100% no-repeat;
+}
+/* the one-column board (a phone, a tablet, a laptop zoomed to 200%): the smaller stick, long enough
+   for its cut, and the seal under it, clear of every amount and word */
+@media (max-width: 899px) {
+  #desk .chiro { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cut" "theirs" "seal"; }
+  #desk .chiro-seal {
+    justify-self: end;
+    margin-top: calc(-1 * round(down, 1.5rem - 3 * var(--u), var(--u)));
+    /* away from the cut, its cord goes through a slit in the parchment */
+    background:
+      url("assets/qb/seal-slit.png") calc(10 * var(--u)) 0 / calc(12 * var(--u)) calc(3 * var(--u)) no-repeat,
+      url("assets/qb/seal.png") 0 0 / 100% 100% no-repeat;
+  }
+  #desk .tally-figure { --cell: calc(20 * var(--u)); --cap: calc(6 * var(--u)); --stick-h: calc(15 * var(--u)); }
+  #desk .tally-stick {
+    background:
+      url("assets/qb/tally-cap-l.png") 0 0 / calc(6 * var(--u)) var(--stick-h) no-repeat,
+      url("assets/qb/tally-cap-r.png") 100% 0 / calc(8 * var(--u)) var(--stick-h) no-repeat,
+      url("assets/qb/tally-notch.png") calc(var(--cap) - 10 * var(--u)) 0 / var(--cell) var(--stick-h) repeat-x;
+  }
+  #desk .tally-wax { height: calc(14 * var(--u)); background: url("assets/qb/wax-strip.png") 0 0 / calc(20 * var(--u)) calc(14 * var(--u)) repeat-x; }
+}
+@media (max-width: 640px) {
+  #desk .tally-figure { --over: 3.5rem; }
+  #desk .tally-at.is-cut .tally-amount { font-size: 1.375rem; }
+}
+/* the narrowest windows: the wax's words take two lines, inside the sheet */
+@media (max-width: 340px) { #desk .tally-at.is-wax { right: 0; white-space: normal; } }
+#desk .result .fineprint { color: var(--qb-ink-2); }
+
+/* ------------------------------------------------------------------ what left this browser: the ledger slip under the board */
+#desk .sent-panel { background: none; border: 0; padding: 0; margin-top: calc(10 * var(--u)); }
+#desk .activity { padding: calc(3 * var(--u)) calc(6 * var(--u)); }
+#desk .activity summary { text-decoration: none; }
+#desk .activity-title { font: 700 1.125rem/1.2 var(--qb-font); color: var(--qb-ink); }
+#desk .activity .facts li { color: var(--qb-ink-2); }
+#desk .activity .toggle { color: var(--qb-ink); text-decoration: underline; }
+
+/* ------------------------------------------------------------------ the guildmaster's counter
+   He stands behind his counter, the conversation in his ledger. The runtime is themed through
+   --ns-*: ink on parchment, the visitor's lines on fresh paper, Send a madder plank. */
+body[data-view] #desk .assistant {
+  margin-top: calc(-10 * var(--u));
+  padding: calc(6 * var(--u)) calc(6 * var(--u)) calc(8 * var(--u));
+  border: solid transparent;
+  border-width: calc(6 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u));
+  border-image: url("assets/qb/board.png") 6 9 10 6 fill / calc(6 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)) repeat;
+  color: var(--qb-cream);
+}
+body[data-view] #desk .assistant > h2 { font: 700 1.375rem/1.1 var(--qb-font); color: var(--qb-cream); margin: 0 0 calc(4 * var(--u)); }
+body[data-view] #desk .assistant > h2::before {
+  width: calc(28 * var(--u));
+  height: calc(30 * var(--u));
+  background-size: 100% 100%;
+}
+body[data-view] #desk .assistant > p, body[data-view] #desk .data-notes p { color: var(--qb-cream-2); }
+body[data-view] #desk .assistant .gm-fold { color: var(--qb-cream); background: none; border: 0; text-decoration: underline; min-height: 44px; cursor: pointer; font-weight: 600; }
+body[data-view] #desk .data-notes > summary { color: var(--qb-cream); }
+body[data-view] #desk .assistant > .chat-off {
+  margin: calc(2 * var(--u)) 0;
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  background: none;
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  border-image: url("assets/qb/tab-old.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
+}
+body[data-view] #desk .assistant > .chat-off p { color: var(--qb-ink); }
+body[data-view] #desk .assistant > .model-line { color: var(--qb-cream); }
+#desk #agent-app {
+  --ns-font: var(--qb-font);
+  --ns-bg: var(--qb-paper-fresh);
+  --ns-fg: var(--qb-ink);
+  --ns-primary: var(--qb-madder);
+  --ns-accent: var(--qb-madder);
+  --ns-border: var(--qb-paper-old);
+  --ns-panelbg: var(--qb-paper-fresh);
+  --ns-msgbg: transparent;
+  --ns-muted: var(--qb-ink-2);
+  --ns-radius: 0;
+  --ns-user-bg: var(--qb-paper);
+  --ns-user-fg: var(--qb-ink);
+}
+#desk #agent-app .ns-chat {
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(12 * var(--u)) calc(13 * var(--u)) calc(18 * var(--u));
+  border-image: url("assets/qb/ledger.png") 9 12 13 18 fill / calc(9 * var(--u)) calc(12 * var(--u)) calc(13 * var(--u)) calc(18 * var(--u)) repeat;
+  background: none;
+}
+#desk #agent-app .ns-msgs { padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); }
+#desk #agent-app .ns-msg { color: var(--qb-ink); }
+#desk #agent-app .ns-msg.user { background: var(--qb-paper); box-shadow: none; border-left: calc(2 * var(--u)) solid var(--qb-paper-old); }
+#desk #agent-app .ns-inputbar { border-top: var(--u) solid var(--qb-paper-old); padding: calc(4 * var(--u)) calc(3 * var(--u)); }
+#desk #agent-app .ns-input {
+  border: solid transparent;
+  border-width: calc(3 * var(--u));
+  border-image: url("assets/qb/field.png") 3 fill / calc(3 * var(--u)) repeat;
+  background: none;
+  color: var(--qb-ink);
+  font-size: max(16px, 1rem);
+}
+#desk #agent-app #ns-send {
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
+  border-image: url("assets/qb/plank-red.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  background: none;
+  color: var(--qb-cream);
+  font: 700 1rem/1 var(--qb-font);
+  padding: 0 calc(4 * var(--u));
+}
+#desk #agent-app #ns-newchat { color: var(--qb-ink) !important; }
+#desk #agent-app .ns-settings > summary { color: var(--qb-cream); }
+/* "Use your own AI": the scribe's drawer under the counter, the model in use said plainly */
+#desk #agent-app .ns-settings[open] {
+  margin-top: calc(4 * var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("assets/qb/parch-old.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  color: var(--qb-ink);
+}
+#desk #agent-app .ns-settings[open] > summary { color: var(--qb-ink); }
+#desk #agent-app .ns-settings[open] :is(p, label, span, legend, small) { color: var(--qb-ink); }
+
+/* The model settings open make the plank taller than the window: held to the window, it cut its own
+   settings paper off at its foot. So then the plank grows with what is on it and scrolls with the
+   page; the row under the board takes the extra height, so nothing on the board moves apart. */
+@media (min-width: 1100px) {
+  body[data-view] main#desk:has(> .assistant .ns-settings[open]) { grid-template-rows: repeat(5, auto) 1fr; }
+  body[data-view] #desk > .assistant:has(.ns-settings[open]) { grid-row: 1 / span 6; position: relative; top: auto; max-height: none; overflow: visible; }
+  body[data-view] #desk .assistant:has(.ns-settings[open]) > #assistant-heading { scroll-margin-top: calc(12 * var(--u)); }
+}
+
+/* ==================================================================== p3 wall: BEGIN
+   The wall beside the board (design/quest-board/p3-video-path/wall). Where the page has two
+   columns the stone is a shade darker, so it steps back behind the sheet, and stands still while
+   the board scrolls: the guildmaster's plank is held there, so its wall is too. From the plank
+   hang his lantern and, on chains, the tools the hall settles with: tally sticks, ink, the
+   seal's stamp, shears, twine, the wax ladle, closed ledgers and rolled blank sheets. No words.
+   js/board-grid.js WallTools measures the plank and says how much there is room for (data-tools):
+   full, short (the upper shelf) or lamp; with none, as with the conversation open, the wall is
+   plain. The lantern's light and every shadow are in the pictures; nothing moves. */
+@media (min-width: 1100px) {
+  body[data-view="board"] { background: none; }
+  body[data-view="board"]::before {
+    --tile: calc(96 * var(--qb-root-u, 2px)) calc(48 * var(--qb-root-u, 2px));
+    /* past the lantern's reach, about the lower shelf, the stone is a shade darker again: the
+       padding ends at --low, a whole number of tiles down, and there the darker tile's box
+       begins, its first tile dithered (stone-dusk-band) */
+    --low: calc(16px + round(down, calc(var(--qb-plank, 224px) + 140 * var(--qb-root-u, 2px)), calc(48 * var(--qb-root-u, 2px))));
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    box-sizing: border-box;
+    padding-top: var(--low);
+    /* the courses start at the plank's own corner, so the light on them shares their pixels */
+    background-color: var(--qb-stone);
+    background-image: url("assets/qb/stone-dusk-band.png"), url("assets/qb/stone-dusk-low.png"), url("assets/qb/stone-dusk.png");
+    background-position: var(--qb-wall-x, 0px) var(--low), var(--qb-wall-x, 0px) 16px, var(--qb-wall-x, 0px) 16px;
+    background-size: var(--tile);
+    background-repeat: repeat-x, repeat, repeat;
+    background-clip: border-box, content-box, border-box;
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+  /* the slate stands in front of the wall and what hangs on it */
+  body[data-view="board"] .site-footer { position: relative; z-index: 1; }
+  /* one whole picture on one box of its own size, so its pixels fall on the device grid at any
+     ratio; 216 x 246 art pixels, the shelves 54 in and 56 down, the rest of it the light. Under
+     the board (-2), which the light reaches past. */
+  #desk[data-tools]::after {
+    --rack-y: calc(var(--qb-plank) - 62 * var(--u));   /* the chains start 6 up behind the plank */
+    content: "";
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: start;
+    justify-self: start;
+    position: sticky;
+    top: calc(16px + var(--rack-y));
+    z-index: -2;
+    width: calc(216 * var(--u));
+    height: calc(246 * var(--u));
+    margin-top: calc(var(--rack-y) - 10 * var(--u));
+    margin-bottom: calc(-246 * var(--u));   /* no height of its own: the board's column sets the page's */
+    margin-left: calc(round(down, calc((var(--qb-c2) - 139 * var(--u)) / 2), var(--u)) - 54 * var(--u));
+    background: url("assets/qb/gm-rack.png") 0 0 / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+  #desk[data-tools="short"]::after { background-image: url("assets/qb/gm-rack-short.png"); }
+  #desk[data-tools="lamp"]::after { background-image: url("assets/qb/gm-lamp.png"); }
+}
+@media (forced-colors: active) {
+  body[data-view="board"]::before, #desk[data-tools]::after { display: none; }
+}
+/* ==================================================================== p3 wall: END */
+
+/* ------------------------------------------------------------------ footer: the one sample notice, chalked on the stone */
+body[data-view] .site-footer {
+  color: var(--qb-cream-2);
+  margin-top: calc(10 * var(--u));
+  margin-bottom: calc(10 * var(--u));
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u));
+  /* the notice on a dark slate, so its words keep their contrast over the lighter stones */
+  background: var(--qb-stone);
+}
+body[data-view] .site-footer .sample-notice { color: var(--qb-cream); }
+body[data-view] .site-footer a, body[data-view] .site-footer summary { color: var(--qb-cream); }
+
+/* ------------------------------------------------------------------ motion: paper and string only
+   A slip comes down onto the board one art pixel at a time; nothing turns, grows or bounces. */
+@media (prefers-reduced-motion: no-preference) {
+  #desk .answers-board .answers-grid > li, #desk .team-options > li.option, #desk .result.sheet {
+    animation: qb-settle 240ms steps(4, end) both;
+  }
+  #desk .answers-board .answers-grid > li:nth-child(2) { animation-delay: 60ms; }
+  #desk .answers-board .answers-grid > li:nth-child(3) { animation-delay: 120ms; }
+  #desk .answers-board .not-asked-list > li { animation-delay: 180ms; }
+  #desk .chiro-theirs { animation: qb-meet 320ms steps(4, end) 200ms backwards; }
+}
+@keyframes qb-settle {
+  from { transform: translateY(calc(-4 * var(--u))); opacity: 0; }
+  25% { opacity: 1; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes qb-meet {
+  from { transform: translateY(calc(8 * var(--u))); }
+  to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #desk *, #desk *::before, #desk *::after { animation: none !important; transition: none !important; }
+}
+
+/* ------------------------------------------------------------------ the cast under 960 px
+   Pre-deploy QA 12/17 (N1): the houses do not fit beside the name, so the header stacks: the name,
+   then the row, the frame wide. */
+@media (max-width: 959px) {
+  body[data-view] .site-header { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "cast"; row-gap: calc(4 * var(--u)); }
+  body[data-view] .cast { --gap: 4; justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  body[data-view] .cast { --gap: 2; }
+  /* skin.css shows one of the two, Tally House or your lot, on a phone: it is the row's last */
+  body[data-view] .cast li:is([data-handle="arbiter"], [data-handle="lot"], [data-handle="yours"]) { width: var(--end); }
+  body[data-view] .cast li:is([data-handle="arbiter"], [data-handle="lot"], [data-handle="yours"])::before { width: min(var(--pic) * var(--u), 50% + var(--w) / 2 * var(--u) + var(--qb-r, 0px)); }
+  body[data-view] .cast:has([data-handle="lot"], [data-handle="yours"]) { --n: 5; }
+  body[data-view] .cast:has([data-handle="lot"], [data-handle="yours"]):has(> :nth-child(7)) { --n: 6; }
+  body[data-view] .cast:has([data-handle="lot"], [data-handle="yours"]):has(> :nth-child(8)) { --n: 7; }
+}
+/* six slabs across a phone, or five across the narrowest: the words keep to their own slab */
+@media (max-width: 640px) {
+  body[data-view] .cast:has([data-house="sign"]) .cast-state { font-size: .6875rem; }
+}
+/* the last name, "Tally House" or "Your shop", stays on one line */
+body[data-view] .cast [data-handle="arbiter"] .cast-name { white-space: nowrap; }
+@media (max-width: 374px) {
+  body[data-view] .cast .cast-name { font-size: .75rem; }
+}
+@media (max-width: 340px) {
+  body[data-view] .cast { --more: 1.5; }
+  body[data-view] .cast .cast-state { font-size: .6875rem; }
+  /* seven buildings (your shop and one more member): the last plot gives up a little, and the
+     states are set smaller, so "answered" keeps to its own slab. Their roofs still meet. */
+  body[data-view] .cast:has(> :nth-child(7)) { --more: 1.25; }
+  body[data-view] .cast:has(> :nth-child(7)) .cast-state { font-size: .625rem; letter-spacing: -.01em; }
+}
+
+/* ------------------------------------------------------------------ phones */
+@media (max-width: 640px) {
+  body[data-view] #desk > #replay, body[data-view] #desk > #request, body[data-view] #desk > #board,
+  body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel { margin-left: calc(10 * var(--u)); margin-right: calc(10 * var(--u)); }
+  #desk .candidate-list { grid-template-columns: minmax(0, 1fr); }
+  #desk .team-options > li.option { padding-left: calc(14 * var(--u)); }
+  #desk .candidate-package { white-space: normal; max-width: 100%; }
+}
+@media (forced-colors: active) {
+  #desk .is-painted, #shop-view .is-painted { background: Canvas !important; border: 1px solid CanvasText !important; }
+  #desk::before { background: Canvas; }
+}
+
+/* ------------------------------------------------------------------ p2b2: the finish
+   Blind review 12/16, section 5 item 7, and the team's slips (item 4). */
+
+/* the step notes: no white behind the paper (the skin's panel colour showed through the torn
+   edge), and the skin's bar under the current note off: its red pin says it */
+#desk #board-steps .step-link, #desk #board-steps .step-link[aria-current="step"] { background-color: transparent; }
+#desk #board-steps .step-link[aria-current="step"]::after { display: none; }
+/* a heading that takes focus after a step: its ring hugs its words */
+#desk :is(.board-column > h3, .answers > h4, .ask-panel > h4, #settle > .page-title, .replay-title) { width: fit-content; }
+
+/* private terms are sealed by their own fields: each stitched in madder round its edge. The
+   bead of wax on the letter read as a pin; it is gone. */
+#desk .private-box::before { display: none; }
+body[data-view] #desk :is(input, select).is-private { border-image-source: url("assets/qb/field-private.png"); }
+
+/* asking or not: a pinned bill is fresh paper and says so; one left with a bare hole is old
+   paper and says so too (the words are drawn, not read: the box's own state is) */
+#desk .member-card:has(.ask-pick input:checked) { border-image-source: url("assets/qb/parch-fresh.png"); }
+#desk .ask-pick > span::after {
+  content: "Not asking" / "";
+  display: inline-block;
+  margin-left: .6em;
+  font: italic 500 .8125rem/1.2 var(--qb-font);
+  color: var(--qb-ink-2);
+  text-decoration: none;
+}
+#desk .ask-pick:has(input:checked) > span::after { content: "Asking" / ""; color: var(--qb-madder); font-style: normal; font-weight: 700; }
+#desk .ask-pick:not(:has(input:checked)) > span { color: var(--qb-ink-2); font-weight: 600; }
+
+/* a member's own address: an aged bronze plaque nailed to the bill, its letters engraved in
+   cream. On an answer's bill it runs the bill's width, a nameplate, not a button. */
+#desk .site-address, #desk .shop-sign .addr, #desk .bill-address {
+  padding: 0 calc(3 * var(--u));
+  border-width: calc(3 * var(--u)) calc(4 * var(--u));
+  border-image: url("assets/qb/plaque.png") 3 4 fill / calc(3 * var(--u)) calc(4 * var(--u)) repeat;
+  color: var(--qb-cream);
+  font: 700 .875rem/1.4 var(--qb-font);
+  letter-spacing: .02em;
+}
+#desk .answers-board .shop-sign { justify-items: stretch; width: 100%; }
+#desk .answers-board .shop-sign .shop-name { justify-self: center; }
+#desk .answers-board .shop-sign .addr { display: block; justify-self: stretch; text-align: center; }
+@media (max-width: 640px) {
+  /* beside the portrait: the name over its plate, both from the left */
+  #desk .answers-board .shop-sign .shop-name, #desk .answers-board .shop-sign .addr { justify-self: start; }
+}
+#desk .site-address:focus-visible { outline-color: var(--qb-ink); }
+
+/* the guildmaster's counter: "Hide the conversation" under his name, never over it; the
+   message field takes the ledger's width, Send and New chat under it */
+body[data-view] #desk .assistant > h2 { grid-column: 1 / -1; }
+body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; justify-self: end; margin: calc(-3 * var(--u)) 0 calc(2 * var(--u)); }
+#desk #agent-app .ns-inputbar { flex-wrap: wrap; row-gap: calc(3 * var(--u)); }
+#desk #agent-app .ns-input { flex: 1 1 100%; min-height: 48px; }
+/* "(optional)" on the oak: cream, like its label */
+#desk #request .optional { color: var(--qb-cream-2); }
+
+/* ---- 3 Teams: who does what, as slips tied into the party's bundle, each a little further
+   right, as they were tied: the work and its member, the price, the dates, what it waits for.
+   The table stays a table for a screen reader; only its look changes. */
+#desk .option-schedule { display: block; width: 100%; margin: calc(4 * var(--u)) 0 calc(4 * var(--u)) calc(-6 * var(--u)); border: 0; }
+#desk .option-schedule tbody { display: grid; gap: calc(3 * var(--u)); }
+#desk .option-schedule .head-row { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#desk .option-schedule tr:not(.head-row) {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "work start done price" "member waits waits price";
+  column-gap: calc(8 * var(--u));
+  align-items: baseline;
+  max-width: calc(380 * var(--u));
+  padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u)) calc(8 * var(--u));
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  border-image: url("assets/qb/tab.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
+}
+#desk .option-schedule tr:not(.head-row):nth-child(3) { margin-left: calc(4 * var(--u)); }
+#desk .option-schedule tr:not(.head-row):nth-child(4) { margin-left: calc(8 * var(--u)); }
+#desk .option-schedule td { display: block; padding: 0; border: 0; color: var(--qb-ink); background: none; text-align: left; }
+#desk .option-schedule td:nth-child(1) { grid-area: work; font: 600 1rem/1.25 var(--qb-font); }
+#desk .option-schedule td:nth-child(2) { grid-area: member; color: var(--qb-ink-2); font-weight: 600; font-size: .9375rem; }
+#desk .option-schedule td:nth-child(3) { grid-area: price; align-self: center; font: 700 1.375rem/1.1 var(--qb-font); font-variant-numeric: tabular-nums lining-nums; text-align: right; }
+#desk .option-schedule td:nth-child(4), #desk .option-schedule td:nth-child(5) { font-size: .9375rem; white-space: nowrap; }
+#desk .option-schedule td:nth-child(4) { grid-area: start; }
+#desk .option-schedule td:nth-child(5) { grid-area: done; }
+#desk .option-schedule td:nth-child(4)::after { content: " to" / ""; color: var(--qb-ink-2); }
+#desk .option-schedule td:nth-child(6) { grid-area: waits; color: var(--qb-ink-2); font-size: .875rem; }
+#desk .option-schedule td:nth-child(6)::before { content: "Waits for: " / ""; }
+#desk .option-recorded { margin: 0 0 calc(2 * var(--u)); color: var(--qb-ink-2); font-size: .875rem; font-style: italic; }
+#desk .team-recorded { color: var(--qb-ink-2); }   /* N4: as Teams' line, on the team's parchment */
+@media (max-width: 760px) {
+  #desk .option-schedule tr:not(.head-row) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "work work price" "member member price" "start done done" "waits waits waits";
+    column-gap: calc(3 * var(--u));
+  }
+  #desk .option-schedule tr:not(.head-row):nth-child(n) { margin-left: 0; }
+  #desk .option-schedule td:nth-child(4), #desk .option-schedule td:nth-child(5) { white-space: normal; }
+}
+
+/* ---- phones */
+@media (max-width: 640px) {
+  /* the step notes: the current one wide enough for its name, the rest their numbers */
+  body[data-view] .step-list { grid-template-columns: repeat(6, round(down, calc((100% - 10 * var(--u)) / 6), var(--u))); gap: calc(2 * var(--u)); justify-content: start; }
+  body[data-view] .step-list li:has([aria-current="step"]) { grid-column: span 2; }
+  #desk .step-link[aria-current="step"] { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(3 * var(--u)); padding: calc(2 * var(--u)) calc(3 * var(--u)); }
+  #desk .step-link[aria-current="step"] .step-number { grid-row: auto; }
+  #desk .step-link[aria-current="step"] .step-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: nowrap; font-size: .9375rem; }
+  /* the scope's slips take the board's width */
+  #desk .package-list { grid-template-columns: minmax(0, 1fr); }
+}
+/* where the current step's note is too narrow for that (the smallest phones), its name goes under
+   its number (after the rule above, which sets them side by side) */
+@media (max-width: 640px) {
+  @container (max-width: 103px) {
+    #desk .step-link[aria-current="step"] { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: calc(2 * var(--u)) 0; }
+    #desk .step-link[aria-current="step"] .step-name { grid-column: 1; font-size: .875rem; }
+  }
+}
+
+/* p2b2, after the first look: the slips keep their own words on a phone (the narrow table's
+   column names are not drawn on them), the address never splits, and the agreement's amounts
+   stay three columns on a phone, so the total is a row, not a fourth list. */
+#desk .option-schedule td { position: static; }
+#desk .option-schedule td::before { content: none; }
+#desk .option-schedule td:nth-child(6)::before { content: "Waits for: " / ""; position: static; width: auto; color: inherit; }
+@media (min-width: 761px) {
+  #desk .option-schedule tr:not(.head-row) { grid-template-columns: minmax(0, 1fr) 10.25em 8.75em 5.25em; }
+}
+#desk :is(.site-address, .shop-sign .addr, .bill-address) { white-space: nowrap; overflow-wrap: normal; font-size: .8125rem; letter-spacing: 0; }
+@media (max-width: 640px) {
+  #desk .result .term-amounts { display: table; }
+  #desk .result .term-amounts tbody { display: table-row-group; }
+  #desk .result .term-amounts tr { display: table-row; padding: 0; }
+  #desk .result .term-amounts :is(th, td) { display: table-cell; padding: calc(2 * var(--u)) 0 calc(2 * var(--u)) calc(3 * var(--u)); }
+  #desk .result .term-amounts :is(th, td):first-child { padding-left: 0; }
+  #desk .result .term-amounts .head-row { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+  #desk .result .term-amounts td[data-label] { position: static; padding-left: calc(3 * var(--u)); }
+  #desk .result .term-amounts td[data-label]::before { content: none; }
+  #desk .result .term-amounts td:nth-child(n+2), #desk .result .term-amounts .head-row th:nth-child(n+2) { text-align: right; }
+  #desk .result .term-amounts .total td:last-child .moved-to { font-size: 1.5rem; }
+}
+/* A tablet, and the board just after the counter moves beside it: a team's sheet is too narrow for the
+   four columns above, which left the first one a letter wide (820 and 1100: the work's name stood one
+   letter to a line). The dates go under the work there, on one line. */
+@media (min-width: 761px) and (max-width: 959px), (min-width: 1100px) and (max-width: 1259px) {
+  #desk .option-schedule tr:not(.head-row) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "work work price" "member member price" "start done done" "waits waits waits";
+    column-gap: calc(3 * var(--u));
+  }
+}
+@media (max-width: 760px) {
+  #desk .option-schedule tr:not(.head-row) { grid-template-areas: "work work price" "member member price" "start start start" "done done done" "waits waits waits"; }
+  #desk .option-schedule td:nth-child(4), #desk .option-schedule td:nth-child(5) { white-space: nowrap; }
+}
+/* the chat's Send, off while there is no model: the plank taken down, like every off button */
+#desk #agent-app #ns-send:disabled { border-image-source: url("assets/qb/plank-off.png"); color: var(--qb-ink-3); cursor: not-allowed; }
+
+/* p2b2: Settle in one window at 1440 x 900, its heading clear of the band (WCAG 2.4.11): the
+   pieces closer together, the letter less padded, the way on just under the approval line.
+   12/23: and at 1536 x 864 (a 1920 x 1080 video at 125%), in a recorded run too: "Settle without" on
+   the team's own sheet, the note beside the letter's title, the button beside the fold. */
+#desk[data-step="settle"] .settle-col { gap: calc(5 * var(--u)); }
+#desk .private-box { margin: 0; padding-top: calc(6 * var(--u)); padding-bottom: calc(2 * var(--u)); }
+#desk .private-head { margin-bottom: calc(2 * var(--u)); }
+#desk .private-box #settle-terms-note { margin-bottom: calc(3 * var(--u)); }
+#desk .send-strip > .settle-go { margin-top: calc(2 * var(--u)); }
+#desk #settle > .page-lede { margin: 0 0 calc(4 * var(--u)); }
+@media (min-width: 1100px) {
+  /* the step's one line beside its heading, where both fit; else under it */
+  #desk[data-step="settle"] #settle > .page-title { display: inline-block; margin: 0 calc(7 * var(--u)) calc(4 * var(--u)) 0; }
+  #desk[data-step="settle"] #settle > .page-lede { display: inline-block; margin: 0 0 calc(4 * var(--u)); }
+}

@@ -1,0 +1,22 @@
+{
+  "handle": "aiko",
+  "floorRate": {
+    "amount": 38,
+    "currency": "USD",
+    "per": "hour"
+  },
+  "concessions": {
+    "deadlineSlack": {
+      "minDays": 5,
+      "discountPct": 8
+    },
+    "upfrontPayment": {
+      "minPct": 30,
+      "discountPct": 4
+    },
+    "fewerRevisions": {
+      "discountPct": 4
+    }
+  },
+  "sealSecret": "B6WEynVSvxCUdRxyLLod09TSj_mrx9HELzZgtwsQMIQ"
+}

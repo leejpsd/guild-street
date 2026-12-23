@@ -1,0 +1,45 @@
+Guild Street
+Copyright 2026 Eddy Lee
+
+This repository is licensed under the Apache License, Version 2.0 (see LICENSE), except for
+the material listed below, which keeps its own copyright and licence.
+
+
+1. The organizers' agentify kit (Apache License 2.0)
+
+tools/agentify/ holds the agentify-website skill, runtime, templates, scripts and
+specification from https://github.com/cognizant-ai-labs/agentic-web, at commit
+117275be06031ec80ff33ae895d6046b4ac1b0e5, copied unchanged. Its licence is
+tools/agentify/LICENSE and its history tools/agentify/VENDORED.md. The kit's example sites,
+which VENDORED.md also lists, are not included here.
+
+Each site's runtime/ folder is a copy of that runtime, and some other site files are made from
+its templates and scripts. Changes to the runtime copies are listed in
+shared/runtime-fixes/README.md and in each site's README.
+
+The runtime includes a prebuilt bundle (runtime/generated/agent-runner.bundle.js) that
+contains third-party libraries, among them LangChain (@langchain/core, @langchain/openai,
+@langchain/anthropic), LangSmith, zod and uuid, each under its own licence. It is distributed
+as the upstream project built it.
+
+
+2. Fonts (SIL Open Font License, Version 1.1; not under the Apache License)
+
+The fonts and the files made from them stay under the SIL Open Font License. Each licence
+text is beside the font, in the *-OFL.txt files.
+
+- Jersey 15
+  Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+
+- Pinboard Eleven and Pinboard Seven, Guild Street's lettering: modified versions of
+  Pixelify Sans, under new names. The original authors have not endorsed them.
+  Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
+  Their sources are shared/type/pinboard-eleven.mjs and pinboard-seven.mjs; the built fonts
+  are in the sites' fonts/ folders.
+
+- Atkinson Hyperlegible Next
+  Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors
+  (https://github.com/googlefonts/atkinson-hyperlegible-next)
+
+- Nunito
+  Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)

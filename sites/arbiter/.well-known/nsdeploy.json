@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "guild_arbiter",
+      "front_man": "arbiter_desk",
+      "aliases": [
+        "guild_arbiter",
+        "arbiter_desk"
+      ],
+      "url": "guild_arbiter"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

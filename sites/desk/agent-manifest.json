@@ -1,0 +1,118 @@
+{
+  "brand": "Guild Street",
+  "networks": [
+    {
+      "name": "guild_desk",
+      "front_man": "desk",
+      "hocon": "./guild_desk.network.json",
+      "description": "Describe your project. I split it into work packages and find independent members who take each kind of work. On Guild Street's page you approve asking up to four members' own agents, and code turns their checked answers into team options.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+        "Who on Guild Street takes translation work?",
+        "Explain the answers and team options on my board.",
+        "Pay the team now."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "http://127.0.0.1:8090/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls no fixed partner. The page binds link slots member_1 to member_4 to the members the visitor approves on the board, for one round, and the runtime allows only those origins while they are bound. Every other origin is refused, and any contact still needs the visitor's approval first."
+  },
+  "partner_sites": {
+    "note": "For information only: the sites this desk works with. The list opens no call: peer_policy stays closed, a member's agent is asked only after the visitor approves it on the board, and Tally House settles only when the visitor presses Settle terms.",
+    "sites": [
+      {
+        "name": "Aiko Tanaka",
+        "url": "http://localhost:8084/",
+        "network": "aiko_agent",
+        "about": "Aiko Tanaka's own site and agent: English-to-Japanese translator and copywriter for shops, studios and small brands.",
+        "note": "This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person."
+      },
+      {
+        "name": "Eddy Lee",
+        "url": "http://[::1]:8085/",
+        "network": "jp_agent",
+        "about": "Eddy Lee's own site and agent: front-end developer who builds finished designs into fast, accessible websites."
+      },
+      {
+        "name": "Mina Park",
+        "url": "http://localhost:8081/",
+        "network": "mina_agent",
+        "about": "Mina Park's own site and agent: brand and web design for small food and lifestyle businesses.",
+        "note": "This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person."
+      },
+      {
+        "name": "Tomás Rivera",
+        "url": "http://[::1]:8083/",
+        "network": "tomas_agent",
+        "about": "Tomás Rivera's own site and agent: designer and front-end developer who builds fast, accessible websites.",
+        "note": "This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person."
+      },
+      {
+        "name": "Tally House",
+        "url": "http://127.0.0.1:8090/",
+        "network": "guild_arbiter",
+        "about": "Guild Street's arbiter: code, not a model, settles one price and set of terms from each side's private limits by published rules, and signs the result."
+      }
+    ]
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "guild_desk",
+    "front_man": "desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2f5a27"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "guild_desk",
+        "front_man": "desk",
+        "aliases": [
+          "guild_desk",
+          "desk"
+        ],
+        "url": "guild_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_board_state",
+      "set_request",
+      "set_work_packages",
+      "find_members",
+      "choose_team_option"
+    ]
+  }
+}

@@ -1,0 +1,122 @@
+{
+ "format": "guild-headline-material/1",
+ "about": "The real-model result files answer-check.mjs reads, from qa/t6/results, as they were on 2026-12-22 (commit 0ff1789). Files added there later are left out, so the numbers stay the same; add them here to take them in. In this copy the author's local folder in file:// addresses reads file:///repo, and each sha256 is of the file as published.",
+ "files": [
+  {
+   "file": "20261209-005313-gpt-5.4-mini.json",
+   "sha256": "3115a53eb52b8901b3f1db09ae8e885ef2257888dfd8dce68c7193f067015c03"
+  },
+  {
+   "file": "20261209-005733-claude-haiku-5-5.json",
+   "sha256": "80c921f59f6df72d15d91028e60ed9f3f8a9a4fcd30601017b10208f341896f6"
+  },
+  {
+   "file": "20261209-012553-gpt-5.4-mini.json",
+   "sha256": "e4e18f58aaf7ed3103ee2b8e800d2da8e275784c334fc6409ac152a9eb42859b"
+  },
+  {
+   "file": "20261209-012627-claude-haiku-5-5.json",
+   "sha256": "c23e0dc2f102b1f76a6abff9aebb6902f485fd2507b4f429f6ef1e7d297724d0"
+  },
+  {
+   "file": "20261209-013000-gpt-5.4-mini.json",
+   "sha256": "d42dfbf9917d9a3abc0f978680baea9c6405f27a2f87d04138136574b60946be"
+  },
+  {
+   "file": "20261209-013022-claude-haiku-5-5.json",
+   "sha256": "8991fe0d7da7537da7d280c05b53fc4ccb467f1ed548144514a6c547e59dea5c"
+  },
+  {
+   "file": "20261209-014928-gpt-5.4-mini.json",
+   "sha256": "4ff3027912c779d5ef5e906a1f1fce64f387daaee6593744766fe959b9a80adf"
+  },
+  {
+   "file": "20261209-015022-claude-haiku-5-5.json",
+   "sha256": "3042beba1ed2a0f43902f0bd568f9d9d3cae0d60f192e7f065dbe926334bce06"
+  },
+  {
+   "file": "20261209-022314-gpt-5.4-mini.json",
+   "sha256": "b56f885f10c2e9fee77379dc24a8426b9de552acdf9320cd7213c39ee619b550"
+  },
+  {
+   "file": "20261209-022400-claude-haiku-5-5.json",
+   "sha256": "f57a83428da39d8020cdc2228b3c9b85085d4fd94eafc111a9ec683a1193068f"
+  },
+  {
+   "file": "20261210-133542-gpt-5.4-mini.json",
+   "sha256": "7c6024f29013d4006fe98c7fc94c0c694497b5f558ee037864118f73c7d0d97f"
+  },
+  {
+   "file": "20261210-133609-claude-haiku-5-5.json",
+   "sha256": "39e0679fdb921821cd10dc55ee69ea1938de18daf313b6ce475fcc384e8957c7"
+  },
+  {
+   "file": "20261210-140208-gpt-5.4-mini.json",
+   "sha256": "1347d02dafa4cf76fcf058ffceec4fd93471e4a9b313b69f454aadd9d1b82dee"
+  },
+  {
+   "file": "20261210-140232-claude-haiku-5-5.json",
+   "sha256": "8e87a38fd8cf61890a6d6f1a1e8086164ff2e4d5ea2ddd493a8b63d305e5f9a0"
+  },
+  {
+   "file": "20261210-140624-gpt-5.4-mini.json",
+   "sha256": "b034d0bfbd0caaa36a9447896fcd15fe8f5035417f6524bfd8ac4985d7d6e49f"
+  },
+  {
+   "file": "20261210-161156-anthropic_claude-haiku-5.5.json",
+   "sha256": "f4270b0c9fcb0ba4aba1cac03d4fad8a0c0b5c811bda415052d550f104b0c0ea"
+  },
+  {
+   "file": "20261210-161615-anthropic_claude-haiku-5.5.json",
+   "sha256": "d19b9087b22f5452fdb5c5ab9011645d5e71ccb4bcfbb100a4e15c59088728ec"
+  },
+  {
+   "file": "20261210-161637-gpt-5.4-mini.json",
+   "sha256": "4e0ddd5ab2ff005a12ac2fa41d8af9b910da5d6bdcc28b8a5c374312af0967f2"
+  },
+  {
+   "file": "20261211-091611-alibaba_qwen3.8-flash.json",
+   "sha256": "79ed40edc1fb92f8b6e6e6276eab75ff72eeda3e01cbb1a2558759f869b4c7a7"
+  },
+  {
+   "file": "20261222-172916-anthropic_claude-haiku-5.5.json",
+   "sha256": "4146c4929d6b14d0d7001be52f947c86fc62910ade2f8bf782f810f21683b025"
+  },
+  {
+   "file": "20261222-172937-alibaba_qwen3.8-flash.json",
+   "sha256": "dc7535bfe0334cf316174967ffa5c9c4870e5e2e1a4349bca351df99c00c2e62"
+  },
+  {
+   "file": "20261222-172937-anthropic_claude-haiku-5.5.json",
+   "sha256": "a864ce7f41e770b9b6d961ab02182525ed14ed1e6e846a2c6f545dc3d95e7add"
+  },
+  {
+   "file": "20261222-172939-alibaba_qwen3.8-flash.json",
+   "sha256": "8b0e1a06d7cb273ee9bc89b33ff045e15ae34fb2bd80dfd62a00df7b633e8c23"
+  },
+  {
+   "file": "20261222-172941-alibaba_qwen3.8-flash.json",
+   "sha256": "29ac149c7b8dd1d6a42bcce93abf1a6d108c3136a36e5bb08f4fcb1bccc1da9f"
+  },
+  {
+   "file": "20261222-172943-alibaba_qwen3.8-flash.json",
+   "sha256": "5033e828b2728cdd419741702efb84eeaa61951e511f1180bdced9ed2445c5a7"
+  },
+  {
+   "file": "20261222-172945-alibaba_qwen3.8-flash.json",
+   "sha256": "8b09f9453c0d3d771ab9385ca7cb3807b37134def3a46c5db7da78f9469fcc22"
+  },
+  {
+   "file": "20261222-172947-alibaba_qwen3.8-flash.json",
+   "sha256": "607eefddf2b19b250773ff1b5589b8ceab53062fc4dfcb2e10138bb1b69c4fff"
+  },
+  {
+   "file": "20261222-173209-anthropic_claude-haiku-5.5.json",
+   "sha256": "ea49b05b8a79a140bdcbc8de84235736a777c3733da5e40298004ddee8e0ccd5"
+  },
+  {
+   "file": "20261222-174010-anthropic_claude-haiku-5.5.json",
+   "sha256": "d67a8f543237c52b38c691b053eceb1ced4e393ab24bfc6ed5f6351ecbddc7eb"
+  }
+ ]
+}

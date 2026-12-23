@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Guild Street: a street, not a mall. Pin what needs doing; each freelancer's own site answers by its owner's rules, and code sets every number.">
+    <meta name="theme-color" content="#cfe5e2">
+    <title>Guild Street</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="skin.css">
+    <link rel="stylesheet" href="street/street.css">
+    <!-- Step 4b (design/quest-board/p2b): the board view in the street's world, on the street's pixel grid. -->
+    <link rel="stylesheet" href="board-world.css">
+    <script type="module" src="js/board-grid.js"></script>
+    <link rel="preload" href="fonts/pinboard-eleven.ttf" as="font" type="font/ttf" crossorigin>
+    <link rel="preload" href="fonts/Jersey15-Regular.ttf" as="font" type="font/ttf" crossorigin>
+    <link rel="preload" href="fonts/atkinson-hyperlegible-next-wght.woff2" as="font" type="font/woff2" crossorigin>
+    <script type="module" src="js/board.js"></script>
+    <script type="module" src="js/settle-step.js"></script>
+    <script type="module" src="site.js"></script>
+    <script type="module" src="js/front-door.js"></script>
+  </head>
+  <body>
+    <!-- Which view shows before the modules run, so the board does not flash: the street, the
+         board for #board, or the shop view for #shop. Without scripts neither runs and the board
+         shows, as before. -->
+    <script>document.body.dataset.view = location.hash === "#board" ? "board" : location.hash === "#shop" ? "shop" : "street";</script>
+    <section id="street" class="street" aria-label="Guild Street">
+      <div class="stage" id="stage">
+        <header class="sky" id="sky">
+          <div class="title-block">
+            <h1 class="title">Guild Street</h1>
+          </div>
+        </header>
+
+        <div class="world" id="world" role="group" aria-label="The street: four shops, each on its own site, and Tally House, the arbiter, at the end">
+          <canvas id="ground" aria-hidden="true"></canvas>
+          <canvas id="actors" aria-hidden="true"></canvas>
+          <div class="over" id="over">
+            <a class="tally-hit" id="tally-hit" tabindex="-1" aria-hidden="true"></a>
+            <div class="gm-hit" id="gm-hit" aria-hidden="true"></div>
+
+            <!-- The quest board (design/quest-board/p2street2). The front sheet is the visitor's, a
+                 form written on where it hangs: the question, the field on its ruled lines, and
+                 "Pin it", which nails the sheet to the board and starts the run (js/street-panel.js).
+                 When no AI model is on, the field holds the recorded run's request, locked, and the
+                 line under it says why and what to do instead. One note has words: the recorded
+                 run's request, by a short name (a button: the panel opens with the whole request in
+                 its field). Two more notes get their words once the visitor has pinned a job: how it
+                 works, and Tally House. The rest of the board is paper with no words
+                 (street/world.js questBoard()). The form takes focus only to hand it to its field. -->
+            <form class="pinboard" id="pinboard" tabindex="-1" novalidate>
+              <span class="paper" id="paper" aria-hidden="true"></span>
+              <label class="q" id="sheet-q" for="sheet-job">What needs doing?</label>
+              <textarea class="sheet-job" id="sheet-job" name="job" rows="2" maxlength="500" spellcheck="true" autocomplete="off" aria-describedby="sheet-note"></textarea>
+              <p class="sheet-note" id="sheet-note" hidden></p>
+              <button class="pin-it" id="pin-it" type="submit">Pin it</button>
+              <span class="pins" aria-hidden="true"><i></i><i></i><b class="nail"></b></span>
+              <p class="visually-hidden" id="sheet-status" role="status"></p>
+            </form>
+            <button class="note note-example" id="note-example" type="button" aria-controls="pin" data-request="A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.">Example: a Japanese landing page</button>
+            <p class="note note-how" id="note-how" hidden>Each shop’s own site answers.</p>
+            <p class="note note-tally" id="note-tally" hidden>Tally House splits the difference.</p>
+            <!-- T28, part B: the empty lot (street/lot.js). The plot is a pointer target like Tally
+                 House's (tabindex -1, hidden from assistive tech): its sign, "Open a shop", is the one
+                 control for the keyboard and for screen readers. lot.js moves the tag, the touch
+                 button and the card to just after the sign, so Tab goes sign, then card. -->
+            <a class="lot-hit" id="lot-hit" href="#shop" tabindex="-1" aria-hidden="true"></a>
+            <p class="lot-tip" id="lot-tip" aria-hidden="true" hidden>Build your shop here</p>
+            <a class="wood lot-go" id="lot-go" href="#shop" hidden>Build your shop here</a>
+            <section class="lot-card" id="lot-card" aria-labelledby="lot-card-title" data-kind="card" hidden>
+              <div class="lot-card-head">
+                <h2 class="lot-card-title" id="lot-card-title" tabindex="-1">Your shop</h2>
+                <button class="pin-close" id="lot-card-close" type="button" hidden>Close</button>
+              </div>
+              <p class="lot-card-line" id="lot-card-line"><span class="pine-key" aria-hidden="true"></span>Only in this browser. No address, not listed.</p>
+              <p class="lot-card-line" id="lot-card-recorded" hidden>No AI model is available, so it can't be asked yet.</p>
+              <div class="lot-card-foot">
+                <p class="lot-card-line lot-card-cant" id="lot-card-cant" hidden>This browser can't run your shop's agent, so it can't be asked here.</p>
+                <button class="wood" id="lot-job" type="button" hidden>Put your shop on a job</button>
+                <a class="example" id="lot-edit" href="#shop">Edit your shop</a>
+                <button class="example" id="lot-own-ai" type="button" hidden>Use your own AI</button>
+              </div>
+            </section>
+            <!-- Phase 3: the guildmaster's speech bubble went; its words are the board's notes.
+                 js/street-panel.js still shows and hides #say, so it stays, empty, never shown. -->
+            <p class="say" id="say" aria-hidden="true"></p>
+            <!-- Stage 1 conformance: the street's way to the guildmaster's chat, beside him (street.js
+                 places it; js/front-door.js askGuildmaster() shows the board with the chat open and
+                 the message box focused). aria-controls names the chat's column on the board. -->
+            <button class="wood ask-gm" id="ask-gm" type="button" aria-controls="assistant">Ask the guildmaster</button>
+
+            <section class="pin" id="pin" aria-labelledby="pin-q" hidden>
+              <!-- The ropes and the rod are elements, so the opening drops the ropes and unrolls the
+                   sheet down to its rod (street/street.js). Both are decoration. -->
+              <span class="ropes" aria-hidden="true"></span>
+              <form id="pin-form" novalidate>
+                <div class="pin-head">
+                  <label class="pin-q" id="pin-q" for="job">What needs doing?</label>
+                  <button class="pin-close" id="pin-close" type="button">Close</button>
+                </div>
+                <textarea id="job" name="job" rows="3" maxlength="500" spellcheck="true" placeholder="One or two sentences" aria-describedby="job-msg"></textarea>
+                <!-- Right under the field: which run "Pin it" starts, and with no AI model on, why the
+                     field is locked and what to do instead (the board's sheet says the same). -->
+                <p class="run" id="run" role="status"></p>
+                <p class="job-msg" id="job-msg" aria-live="polite" hidden></p>
+                <div class="pin-foot">
+                  <button class="wood" id="go" type="submit">Pin it</button>
+                  <button class="example" id="example" type="button">Use an example</button>
+                  <!-- T28 part C: after "Put your shop on a job", where the visitor's shop is asked. -->
+                  <p class="yours-asked" id="yours-asked" hidden><span class="pine-key" aria-hidden="true"></span><span id="yours-asked-text"></span></p>
+                </div>
+              </form>
+              <span class="rod" aria-hidden="true"></span>
+            </section>
+          </div>
+        </div>
+      </div>
+      <!-- T28, part B: the shop view's page colour, over the street while the camera moves into the
+           lot and back out of it (street/lot.js). Decoration. -->
+      <div class="lot-veil" id="lot-veil" aria-hidden="true" hidden></div>
+      <footer class="foot">
+        <p>Mina, Tomás and Aiko are sample profiles I made up to show how Guild Street works: their names, work and prices are invented, and no one has hired them. The fourth shop, Eddy's, is mine: I made Guild Street, and my rate and rules are real.</p>
+      </footer>
+    </section>
+    <header class="site-header">
+      <a class="brand" href="./">Guild Street</a>
+      <p class="tagline">A street, not a mall. Freelancers do the work; their agents answer by their rules.</p>
+      <ul class="cast" id="cast" aria-label="The street: who this run has asked"></ul>
+    </header>
+    <main id="desk">
+      <section id="replay" class="replay" aria-labelledby="replay-title" hidden>
+        <div class="replay-head">
+          <h2 id="replay-title" class="replay-title" tabindex="-1">Recorded run</h2>
+        </div>
+        <!-- Step 4b, second pass: the band's one line is the title, this fold, the next step's words,
+             Next step and Use your own AI. The honest sentence (the AI's words are a recording,
+             the members and Tally House answer live) stays on the band under it, always visible;
+             only the day, the model and the deadline open with the fold.
+             D2 (pre-deploy QA 12/17): the honest sentence is in the actions, so on a phone, where
+             the actions are the bar fixed at the foot, it stays in view at every step (the band
+             scrolls away); on a wider window the actions are the band's own grid cells, as before.
+             D7: after Next step focus stays on it, and #replay-said says what the step showed. -->
+        <details id="replay-how" class="replay-how"><summary>How it was recorded</summary><div class="replay-how-sheet"><p id="replay-how-text"></p></div></details>
+        <div class="replay-actions">
+          <p id="replay-what" class="replay-what"></p>
+          <button id="replay-next" class="replay-next" type="button" aria-describedby="replay-next-what">Next step</button>
+          <p id="replay-next-what" class="replay-next-what" aria-live="polite"></p>
+          <button id="replay-own-ai" class="replay-own" type="button">Use your own AI</button>
+        </div>
+        <p id="replay-said" class="visually-hidden" aria-live="polite"></p>
+      </section>
+
+      <section id="request" class="request-panel" aria-labelledby="request-heading">
+        <h2 id="request-heading">What needs doing?</h2>
+        <p class="lead">One sentence is enough. Guild Street splits it into work packages and finds independent members who take each one.</p>
+        <div class="field">
+          <label for="request-text">Your request</label>
+          <textarea id="request-text" name="request" rows="3" maxlength="500" placeholder="I need a landing page for my bakery in two weeks."></textarea>
+        </div>
+        <div class="request-row">
+          <div class="field">
+            <label for="deadline">Deadline <span class="optional">(optional)</span></label>
+            <input id="deadline" name="deadline" type="date" aria-describedby="deadline-text">
+            <p id="deadline-text" class="field-note"></p>
+          </div>
+        </div>
+        <p id="request-message" class="field-message" aria-live="polite"></p>
+        <!-- Last in the source, so Tab reaches Done after the fields it closes; skin.css draws it first. -->
+        <div class="request-summary" id="request-summary">
+          <p class="request-summary-text"><span class="visually-hidden">Your request: </span><span id="request-summary-text"></span></p>
+          <p id="request-summary-due" class="request-summary-due"></p>
+          <button class="request-edit" id="request-edit" type="button" aria-expanded="false" aria-controls="request">Edit</button>
+          <!-- Step 4b: the packages as slips along the quest's foot (js/board.js renderQuestTabs()):
+               a slip a member took leaves its stub; one nobody took stays and says so. -->
+          <ol class="quest-tabs" id="quest-tabs" aria-label="Work packages on this request" hidden></ol>
+        </div>
+      </section>
+
+      <section id="board" class="board" aria-labelledby="board-heading">
+        <h2 id="board-heading">Your board</h2>
+        <p id="relay-down" class="relay-down" role="status" aria-live="polite" hidden>Can't reach the AI now. <a id="relay-down-link" class="relay-down-link" href="?recorded#board" target="_blank" rel="noopener">See the recorded run instead</a>. It opens in a new tab; your board here stays as it is.</p>
+        <nav id="board-steps" class="board-steps" aria-label="Board steps">
+          <p id="step-where" class="step-where"></p>
+          <ol class="step-list">
+            <li><button id="step-scope" class="step-link" type="button"><span class="step-number">1</span> <span id="step-scope-name" class="step-name">Scope</span> <span id="step-scope-summary" class="step-summary"></span></button></li>
+            <li><button id="step-members" class="step-link" type="button" aria-disabled="true"><span class="step-number">2</span> <span id="step-members-name" class="step-name">Members</span> <span id="step-members-summary" class="step-summary"></span></button></li>
+            <li><button id="step-teams" class="step-link" type="button" aria-disabled="true"><span class="step-number">3</span> <span id="step-teams-name" class="step-name">Teams</span> <span id="step-teams-summary" class="step-summary"></span></button></li>
+            <li><button id="step-settle" class="step-link" type="button" aria-disabled="true"><span class="step-number">4</span> <span id="step-settle-name" class="step-name">Settle</span> <span id="step-settle-summary" class="step-summary"></span></button></li>
+            <li><button id="step-agreement" class="step-link" type="button" aria-disabled="true"><span class="step-number">5</span> <span id="step-agreement-name" class="step-name">Agreement</span> <span id="step-agreement-summary" class="step-summary"></span></button></li>
+          </ol>
+          <p id="step-reason" class="field-note step-reason" aria-live="polite"></p>
+        </nav>
+        <p id="split-line" class="step-status" hidden><span id="split-status"></span> <span id="split-elapsed" class="elapsed"></span></p>
+        <div aria-live="polite"><p id="packages-note" class="packages-note" hidden><strong>Check:</strong> <span id="packages-note-text"></span></p></div>
+        <div class="board-columns">
+          <section id="scope" class="board-column step-panel" aria-labelledby="scope-heading">
+            <h3 id="scope-heading" tabindex="-1">1. Scope</h3>
+            <p id="packages-empty" class="empty">No work packages yet. Ask the assistant to split your request, or add one below.</p>
+            <ol id="package-list" class="package-list"></ol>
+            <p class="column-note">Typical ranges, not quotes: each member quotes from their own hours.</p>
+            <div class="step-actions">
+              <button id="find-members" type="button" disabled>Find members for each package</button>
+            </div>
+            <p id="members-message" class="field-message" aria-live="polite"></p>
+            <details id="package-more" class="package-more">
+            <summary id="package-more-summary">Add or change a package</summary>
+            <form id="package-form" class="package-form">
+              <fieldset>
+                <legend id="package-legend" class="visually-hidden">Add or change a package</legend>
+                <label for="package-kind">Kind of work</label>
+                <select id="package-kind" name="kind"></select>
+                <label for="package-size">Size</label>
+                <select id="package-size" name="size"></select>
+                <label for="package-label">Label <span class="optional">(optional)</span></label>
+                <input id="package-label" name="label" maxlength="40" placeholder="Such as: Landing page design" aria-describedby="package-label-note">
+                <p id="package-label-note" class="field-note">Members see the label. Up to 6 words, with no digits, amounts, names or emails.</p>
+                <label for="package-follows">Starts after</label>
+                <select id="package-follows" name="follows"></select>
+                <div class="package-form-actions">
+                  <button id="save-package" type="submit">Save package</button>
+                  <button id="remove-package" class="step-back" type="button" hidden>Remove this package</button>
+                </div>
+                <p id="package-form-note" class="field-note">Saving a kind already on the board changes that package.</p>
+                <p id="package-message" class="field-message" aria-live="polite"></p>
+              </fieldset>
+            </form>
+            </details>
+          </section>
+
+          <section id="members" class="board-column step-panel" aria-labelledby="members-heading">
+            <h3 id="members-heading" tabindex="-1">2. Members</h3>
+            <details id="who-asked" class="who-asked" open>
+            <summary id="who-asked-summary" hidden>Change who is asked</summary>
+            <p class="column-note">Matched from each member's public profile, up to 4 per package.</p>
+            <p id="candidates-empty" class="empty">Add packages, then find members for them.</p>
+            <ul id="candidate-list" class="candidate-list"></ul>
+
+            <section id="add-member" class="add-member" aria-labelledby="add-member-heading" hidden>
+              <link rel="stylesheet" href="add-member.css">
+              <h4 id="add-member-heading">Add a member by address</h4>
+              <p id="add-member-note" class="column-note">Paste the address of a Guild Street member's own site. This page reads and checks it, and keeps it only in this browser.</p>
+              <form id="add-member-form" class="add-member-form" novalidate>
+                <label for="add-member-address">Their site's address</label>
+                <div class="add-member-row">
+                  <input id="add-member-address" name="address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="https://" aria-describedby="add-member-note">
+                  <button id="add-member-button" type="submit">Add member</button>
+                </div>
+              </form>
+              <p id="add-member-recorded" class="column-note" hidden></p>
+              <p id="add-member-message" class="field-message" aria-live="polite"></p>
+              <ul id="added-list" class="added-list" hidden></ul>
+              <script type="module" src="js/add-member.js"></script>
+            </section>
+
+            <section id="ask-panel" class="ask-panel" aria-labelledby="ask-heading" hidden>
+              <h4 id="ask-heading">Who will be asked</h4>
+              <p class="column-note ask-default">Nothing goes to any member's site until you press the button.</p>
+              <p id="ask-why" class="column-note ask-why" hidden>Ticked for you: one member per package, a different one where possible, at the lowest total public price. Change any tick above.</p>
+              <p id="ask-empty" class="empty">No member ticked yet.</p>
+              <ul id="ask-list" class="ask-list"></ul>
+              <p id="ask-recorded-note" class="column-note" hidden></p>
+              <p id="ask-note" class="ask-note">The button is your approval for the members listed here, and only them. Each one's agent runs in this browser, on the same AI model as the assistant, with only the sentence shown; then their site gives their working rules and a quote for each package.</p>
+              <button id="ask-button" type="button" disabled>Ask 0 agents</button>
+              <p id="ask-message" class="field-message" aria-live="polite"></p>
+            </section>
+            </details>
+
+            <section id="answers" class="answers" aria-labelledby="answers-heading" hidden>
+              <h4 id="answers-heading" tabindex="-1">Answers</h4>
+              <p id="answers-status" class="section-sub" aria-live="polite"></p>
+              <div class="answers-board">
+                <ul id="answer-list" class="answers-grid"></ul>
+                <!-- Step 4b: the street's members this run did not ask, each a blank bill (js/board.js renderNotAsked()). -->
+                <ul id="not-asked-list" class="answers-grid not-asked-list" aria-label="Not asked in this run" hidden></ul>
+              </div>
+              <p id="answers-alone" class="answers-alone" hidden>“Quoted alone” dates assume the package is the member's only work. In a team it can start later; the team options show those dates.</p>
+              <p id="answers-note" class="column-note">Prices, hours and dates come from each member's own site. An answer that states a figure its site did not give is rejected.</p>
+            </section>
+
+            <div class="step-actions">
+              <button id="members-back" class="step-back" type="button">Back</button>
+              <button id="see-teams" type="button" aria-describedby="see-teams-note" disabled>See teams</button>
+            </div>
+            <p id="see-teams-note" class="field-note"></p>
+          </section>
+
+          <section id="teams" class="board-column teams step-panel" aria-labelledby="teams-heading">
+            <h3 id="teams-heading" tabindex="-1">3. Teams</h3>
+            <p id="teams-placeholder" class="placeholder">Team options appear here after members answer.</p>
+            <p id="teams-summary" class="section-sub" aria-live="polite"></p>
+            <div id="teams-next" class="next-steps" hidden></div>
+            <ul id="team-options" class="team-options"></ul>
+            <figure id="team-chart" class="chart" hidden></figure>
+            <p id="teams-message" class="field-message" aria-live="polite"></p>
+            <ul id="team-notes" class="team-notes"></ul>
+            <p class="column-note">A team's price is the sum of its members' quotes. Choosing a team hires and pays no one.</p>
+            <div class="step-actions">
+              <button id="teams-back" class="step-back" type="button">Back</button>
+              <button id="teams-forward" type="button" hidden>Settle with this team</button>
+            </div>
+          </section>
+        </div>
+        <p id="board-status" class="visually-hidden" role="status"></p>
+      </section>
+
+      <section id="settle" class="settle-panel step-panel" aria-labelledby="settle-heading" hidden>
+        <h2 id="settle-heading" class="page-title" tabindex="-1">4. Settle the terms</h2>
+        <p id="settle-lede" class="page-lede">Code settles the terms, not a model: Tally House applies its published rules.</p>
+        <div class="settle">
+          <div class="settle-col">
+            <!-- One screen, top to bottom: the team on one line (its dates folded) and, on the same
+                 sheet, the "Settle without" box about that team; the private terms, then what goes to Tally House
+                 with the approval and the button right under them. -->
+            <section class="sheet team-summary" aria-labelledby="settle-team-label">
+              <div class="team-line">
+                <h3 id="settle-team-label" class="label"></h3>
+                <p id="settle-team-names" class="settle-team-names"></p>
+                <p id="settle-team-price" class="money"></p>
+              </div>
+              <!-- N4 (pre-deploy QA 12/17): in a recorded run the team's dates are the recording's,
+                   said once here as on Teams; the line sits beside "Who does what, and when". -->
+              <div class="team-foot">
+                <details class="team-when"><summary>Who does what, and when</summary>
+                  <ul id="settle-team-work" class="settle-team-work"></ul>
+                </details>
+                <p id="settle-team-recorded" class="team-recorded" hidden></p>
+              </div>
+              <div id="settle-uncovered" class="uncovered" hidden>
+                <label class="check"><input type="checkbox" id="settle-without" name="settle-without"> <span id="settle-without-text"></span></label>
+              </div>
+            </section>
+
+            <section id="settle-terms" class="private-box" aria-labelledby="terms-title">
+              <div class="private-head"><h3 id="terms-title">Your private terms</h3></div>
+              <div class="private-body">
+                <div class="field">
+                  <label class="field-label" for="settle-cap">Budget cap <span class="unit">in US dollars</span></label>
+                  <span class="money-field"><span class="money-sign" aria-hidden="true">$</span><input class="input is-private input-figure" id="settle-cap" name="settle-cap" inputmode="numeric" autocomplete="off" aria-describedby="settle-terms-note"></span>
+                  <p id="settle-cap-message" class="field-message" aria-live="polite"></p>
+                </div>
+                <fieldset class="give-list give-grid">
+                  <legend class="field-label">What you can give</legend>
+                  <div class="give-field">
+                    <label for="settle-extra-days">A later deadline</label>
+                    <select id="settle-extra-days" name="settle-extra-days" class="is-private"></select>
+                  </div>
+                  <div class="give-field">
+                    <label for="settle-upfront">An upfront payment</label>
+                    <select id="settle-upfront" name="settle-upfront" class="is-private"></select>
+                  </div>
+                  <label class="check"><input type="checkbox" id="settle-revisions" name="settle-revisions"> One round of revisions instead of each member's usual</label>
+                  <label class="check"><input type="checkbox" id="settle-portfolio" name="settle-portfolio"> Members may show this work in their portfolios</label>
+                </fieldset>
+                <p id="settle-recorded-terms" class="private-note recorded-terms" aria-live="polite" hidden></p>
+                <p id="settle-terms-note" class="private-note"><span class="sent-only">Only Tally House gets these, when you press Settle terms.</span> It reads them once, then answers. Members and AI models never see them. Keep your cap out of the chat.</p>
+              </div>
+            </section>
+
+            <section class="sheet arbiter send-strip" aria-labelledby="arbiter-heading">
+              <span class="tally-mark send-mark" aria-hidden="true"></span>
+              <div class="send-what"><h3 id="arbiter-heading">What goes to Tally House:</h3> <p id="settle-sentence" class="settle-sentence"></p></div>
+              <details class="carries"><summary>Show what it carries</summary>
+                <p id="settle-target" class="settle-target"></p>
+                <ul id="settle-sends" class="settle-sends" aria-label="What the request says, in plain words"></ul>
+                <p class="carries-note">Tally House reads each member's public data and sealed terms from their own site, keeps no one's terms, and answers with a signed sheet.</p>
+                <p class="carries-label">The request, exactly as sent:</p>
+                <pre id="settle-body" class="request-body"></pre>
+              </details>
+              <p id="settle-approval" class="ask-note"></p>
+              <div class="row step-actions settle-go">
+                <button id="settle-back" class="step-back" type="button">Back</button>
+                <button id="settle-button" class="btn btn-primary" type="button" aria-describedby="settle-approval settle-needs" disabled>Settle terms</button>
+              </div>
+              <p id="settle-needs" class="field-note settle-needs" aria-live="polite"></p>
+              <p id="settle-attempts" class="settle-attempts" hidden></p>
+              <p id="settle-message" class="field-message" aria-live="polite" tabindex="-1"></p>
+            </section>
+          </div>
+
+          <section id="settle-result" class="sheet result" aria-labelledby="settle-result-title" hidden>
+            <div class="result-head">
+              <p class="result-from"><span class="tally-mark" aria-hidden="true"></span><span id="result-from-text">From Tally House, the arbiter</span></p>
+              <h3 class="result-title" id="settle-result-title" tabindex="-1"></h3>
+              <p id="settle-result-id" class="result-id"></p>
+            </div>
+            <!-- R5: a phone's recorded run, once it is over, has its honest sentence here too (js/recorded-run.js render()); skin.css hides it elsewhere. -->
+            <p id="result-recorded" class="result-recorded"></p>
+            <div id="settle-result-body" class="result-body"></div>
+            <!-- Step 4b: the sheet as a chirograph: the cut through "Tally House" and Tally House's half
+                 (the tally stick; the seal only when the signature checks). js/settle-step.js chirographParts(). -->
+            <div id="settle-chiro" class="chiro" hidden></div>
+            <div class="step-actions">
+              <button id="agreement-back" class="step-back" type="button">Back to your terms</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="sent-panel" class="sent-panel" aria-labelledby="sent-heading">
+        <details id="activity" class="activity">
+          <summary>
+            <span id="sent-heading" class="activity-title">What left this browser</span>
+            <ul id="activity-facts" class="facts"></ul>
+            <span class="toggle">Show the log</span>
+          </summary>
+          <div class="activity-log">
+            <p class="column-note">Every request this page's own code sent on this visit, with exactly what it carried: each sentence to a member's agent, each read of a member's site and each request to the arbiter.</p>
+            <p id="activity-not-listed" class="column-note">Not listed: while each asked member's agent decides, it runs in this browser and reads its own site through that site's bridge (its profile and quotes); the runtime loads each asked member's agent files from their site; and the model calls of the assistant and of members' agents go through Guild Street's relay to its AI provider when you have added no key of your own, or straight to your own provider, on your key. None of them carries your budget cap or what you can give.</p>
+            <section id="activity-replayed" class="replayed-log" aria-labelledby="replayed-heading" hidden>
+              <h3 id="replayed-heading" class="replayed-heading">Replayed from the recording, not sent</h3>
+              <p id="replayed-note" class="column-note"></p>
+              <ol id="replayed-list" class="replayed-list"></ol>
+            </section>
+            <p id="activity-empty" class="empty">Nothing yet.</p>
+            <table id="activity-log" class="log-table"></table>
+            <div class="not-sent">
+              <b>Not sent</b>
+              <span>Your budget cap and what you can give: in no sentence or read sent to a member and in no model call. They go only to the arbiter, in the settle request listed here.</span>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask the guildmaster</h2>
+        <button class="gm-fold" id="gm-fold" type="button" aria-expanded="true" aria-controls="agent-app" hidden>Hide the conversation</button>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+        <p id="model-in-use" class="assistant-note model-line" hidden></p>
+        <div id="chat-off" class="chat-off" hidden>
+          <p id="chat-off-text" class="assistant-note"></p>
+        </div>
+        <details id="data-notes" class="data-notes">
+          <summary>How your data moves</summary>
+          <p id="relay-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
+          <p id="own-ai-note" class="assistant-note">With your own AI account connected in AI model settings, your messages and the board's data go straight to your provider instead, on your key.</p>
+          <p id="cap-note" class="assistant-note">Your private budget cap never goes to an AI model. Members' agents run on the same model as the guildmaster, only after you approve them on the board. Each change the guildmaster makes to this page shows in the chat, with what it sent.</p>
+        </details>
+      </section>
+    </main>
+    <!-- T28, part A: "Open a shop", the page's third view (js/shop-view.js), at #shop. Its id
+         is not "shop", so the address does not scroll the page to it past the header. Without
+         scripts it stays hidden and the board shows, as before. -->
+    <main id="shop-view" class="shop-view" hidden>
+      <section class="shop-form-col" aria-labelledby="shop-title">
+        <form class="shop-form" id="shop-form" novalidate>
+          <h2 id="shop-title" tabindex="-1">Open a shop</h2>
+          <p class="shop-lede" id="shop-lede">Your own page, and an agent that answers by your rules.</p>
+          <p class="shop-here" id="shop-here"><span class="pine-key" aria-hidden="true"></span>It lives only in this browser: not published, not listed.</p>
+          <p class="shop-here shop-nostore" id="shop-nostore" hidden></p>
+
+          <div class="form-problems" id="form-problems" role="alert" tabindex="-1" hidden>
+            <h2 id="problems-title">Things to fix</h2>
+            <ul id="problems-list"></ul>
+          </div>
+
+          <div class="shop-fields">
+            <div class="field">
+              <label for="shop-name">Your name</label>
+              <input id="shop-name" name="name" autocomplete="name" maxlength="80" aria-describedby="shop-name-msg">
+              <p class="field-message" id="shop-name-msg"></p>
+            </div>
+
+            <div class="field">
+              <label for="shop-headline">What you do, in one line</label>
+              <input id="shop-headline" name="headline" maxlength="140" aria-describedby="shop-headline-msg">
+              <p class="field-message" id="shop-headline-msg"></p>
+            </div>
+
+            <!-- Pre-deploy QA 12/17: where the visitor works is theirs to write. Code no longer
+                 guesses it from the time zone (js/shop-data.js defaults()), so it is no longer under
+                 "Filled in for you". -->
+            <div class="field">
+              <label for="f-location">Where you work</label>
+              <input id="f-location" name="location" maxlength="80" autocomplete="off" aria-describedby="f-location-msg">
+              <p class="field-message" id="f-location-msg"></p>
+            </div>
+
+            <fieldset class="field work-field">
+              <legend>The work you take</legend>
+              <ol class="work-rows" id="work-rows"></ol>
+              <button type="button" class="add-more" id="add-work">Add another kind of work</button>
+            </fieldset>
+
+            <div class="field">
+              <label for="shop-rate">Public rate</label>
+              <div class="with-unit">
+                <span class="money-field"><span class="money-sign" aria-hidden="true">$</span><input id="shop-rate" name="rate" inputmode="decimal" autocomplete="off" maxlength="12" aria-describedby="shop-rate-unit shop-rate-msg"></span>
+                <span class="unit" id="shop-rate-unit">US dollars an hour</span>
+              </div>
+              <p class="field-message" id="shop-rate-msg"></p>
+            </div>
+
+            <div class="field">
+              <label for="shop-week">Hours a week</label>
+              <div class="with-unit">
+                <input id="shop-week" name="weeklyHours" inputmode="numeric" autocomplete="off" maxlength="3" aria-describedby="shop-week-note shop-week-msg">
+                <span class="unit" id="shop-week-note">Monday to Friday, unless you change it below</span>
+              </div>
+              <p class="field-message" id="shop-week-msg"></p>
+            </div>
+
+            <div class="field rule-field">
+              <div class="rule-rows" id="rule-rows"></div>
+              <p class="field-note" id="rule-note">In your own words. Your agent applies it when it answers.</p>
+              <button type="button" class="add-more" id="add-rule">Add another rule</button>
+            </div>
+          </div>
+
+          <details class="filled-in" id="filled-in">
+            <summary><span class="filled-title">Filled in for you</span><span class="filled-sum" id="filled-sum"></span></summary>
+            <p class="filled-intro">Code filled these from this browser and your answers above. They show on your page; change any.</p>
+            <dl class="filled-grid">
+              <dt><label for="f-from">Available from</label></dt>
+              <dd><input id="f-from" type="date" aria-describedby="f-from-from f-from-msg"><span class="from" id="f-from-from">Today</span><p class="field-message" id="f-from-msg"></p></dd>
+              <dt id="f-days-label">Work days</dt>
+              <dd><div class="days" id="f-days" role="group" aria-labelledby="f-days-label">
+                <button type="button" id="f-day-Mon" data-day="Mon" aria-pressed="true">Mon</button><button type="button" id="f-day-Tue" data-day="Tue" aria-pressed="true">Tue</button><button type="button" id="f-day-Wed" data-day="Wed" aria-pressed="true">Wed</button><button type="button" id="f-day-Thu" data-day="Thu" aria-pressed="true">Thu</button><button type="button" id="f-day-Fri" data-day="Fri" aria-pressed="true">Fri</button><button type="button" id="f-day-Sat" data-day="Sat" aria-pressed="false">Sat</button><button type="button" id="f-day-Sun" data-day="Sun" aria-pressed="false">Sun</button>
+              </div><p class="field-message" id="f-days-msg"></p></dd>
+              <dt>Time zone</dt>
+              <dd><span class="fixed" id="f-zone"></span><span class="from">From this browser</span></dd>
+              <dt><label for="f-languages">Languages</label></dt>
+              <dd><input id="f-languages" autocomplete="off" aria-describedby="f-languages-from f-languages-msg"><span class="from" id="f-languages-from">From this browser</span><p class="field-message" id="f-languages-msg"></p></dd>
+              <dt><label for="f-roles">Roles</label></dt>
+              <dd><input id="f-roles" autocomplete="off" aria-describedby="f-roles-from f-roles-msg"><span class="from" id="f-roles-from">From your kind of work</span><p class="field-message" id="f-roles-msg"></p></dd>
+              <dt><label for="f-skills">Skills</label></dt>
+              <dd><input id="f-skills" autocomplete="off" aria-describedby="f-skills-from f-skills-msg"><span class="from" id="f-skills-from">From your kind of work</span><p class="field-message" id="f-skills-msg"></p></dd>
+              <dt id="f-rush-label">Rush fee</dt>
+              <dd>
+                <div class="rush-none" id="f-rush-none"><span class="fixed">None</span><button type="button" class="linkish add-rush" id="f-rush-add">Add a rush fee</button></div>
+                <div class="rush-fields" id="f-rush-fields" role="group" aria-labelledby="f-rush-label" hidden>
+                  <div class="with-unit"><label class="visually-hidden" for="f-rush-pct">Rush fee, in percent</label><input id="f-rush-pct" inputmode="numeric" autocomplete="off" maxlength="3" aria-describedby="f-rush-msg"><span class="unit">% more when the deadline is less than</span></div>
+                  <div class="with-unit"><label class="visually-hidden" for="f-rush-days">Days before the deadline</label><input id="f-rush-days" inputmode="numeric" autocomplete="off" maxlength="2" aria-describedby="f-rush-msg"><span class="unit">days away</span></div>
+                  <button type="button" class="linkish" id="f-rush-remove">No rush fee</button>
+                  <p class="field-message" id="f-rush-msg"></p>
+                </div>
+              </dd>
+              <dt><label for="f-min">Smallest job</label></dt>
+              <dd><div class="with-unit"><input id="f-min" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="f-min-unit f-min-msg"><span class="unit" id="f-min-unit">hour or more</span></div><p class="field-message" id="f-min-msg"></p></dd>
+            </dl>
+          </details>
+
+          <div class="shop-go">
+            <button type="button" id="shop-job" hidden>Put your shop on a job</button>
+            <p class="shop-cant" id="shop-cant" hidden>This browser can't run your shop's agent, so it can't be asked here.</p>
+            <button type="submit" class="primary" id="shop-submit">Open my shop</button>
+            <p class="shop-status" id="shop-status" role="status"></p>
+          </div>
+          <p class="shop-keep" id="shop-keep" hidden></p>
+
+          <div class="shop-move" id="shop-move" hidden>
+            <button type="button" id="move-button" aria-describedby="move-note">Move to my own address</button>
+            <p class="shop-move-note" id="move-note">Downloads your shop's page and agent as files for any web host. Nothing is uploaded. There, visitors chat with its agent using their own AI key.</p>
+            <p class="shop-move-status" id="move-status" role="status"></p>
+          </div>
+
+          <div class="shop-remove" id="shop-remove" hidden>
+            <button type="button" class="linkish" id="remove-button" aria-expanded="false" aria-controls="shop-confirm">Remove from this browser</button>
+            <div class="shop-confirm" id="shop-confirm" hidden>
+              <p><b>Remove your shop from this browser?</b> Its page, its agent and its house go, and the lot is empty again. You can't undo this.</p>
+              <div class="row"><button type="button" class="danger" id="remove-yes">Remove my shop</button><button type="button" id="remove-no">Keep it</button></div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <aside class="shop-preview" aria-labelledby="preview-title">
+        <div class="preview-head">
+          <h2 id="preview-title">Your shop's page</h2>
+          <p class="preview-where"><span class="pine-key" aria-hidden="true"></span>No address yet</p>
+        </div>
+        <p class="preview-note">Your agent answers from this page.</p>
+        <div class="preview-scroll" id="shop-preview-box" tabindex="0" role="region" aria-label="Preview of your shop's page"><iframe class="preview-frame" id="shop-preview-frame" title="Preview of your shop's page" sandbox="allow-same-origin" tabindex="-1"></iframe></div>
+      </aside>
+    </main>
+    <footer class="site-footer">
+      <p id="sample-notice" class="sample-notice">Mina, Tomás and Aiko are sample profiles I made up: their names, rates and rules are invented, and no one has hired them. The fourth shop is mine: I am Eddy Lee (Jungpyo Lee), I made Guild Street, and my rate and rules are real. Code computes every figure.</p>
+      <details id="notice-more" class="notice-more">
+        <summary>About this demo</summary>
+        <p>Guild Street has no users yet. During the challenge I run the arbiter, Tally House; its code will be published with the entry, and it keeps no one's terms (it only counts settlements, so no one can find a limit by trying again and again). Code computes every price, hour and date from the members' pages; no AI model produces a figure.</p>
+        <p>Guild Street takes no fee. The arbiter signs a record of agreed terms, never a contract.</p>
+      </details>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,549 @@
+{
+  "tool": "guild-street-t6",
+  "version": 1,
+  "dryRun": false,
+  "startedAt": "2026-12-08T16:30:22.722Z",
+  "finishedAt": "2026-12-08T16:31:10.134Z",
+  "today": "2026-12-09",
+  "baseName": "20261209-013022-claude-haiku-5-5",
+  "config": {
+    "baseUrl": "https://api.anthropic.com/v1",
+    "model": "claude-haiku-5-5",
+    "modelSource": "T6_MODEL",
+    "runs": 3,
+    "only": [
+      3
+    ],
+    "todayPinned": null,
+    "callTimeoutMs": 120000,
+    "key": "read from T6_API_KEY; not recorded"
+  },
+  "runtime": {
+    "runtime": "sites/desk/runtime (Engine, manual agent loop, LlmClient), as a static deploy runs it",
+    "networks": "sites/desk/guild_desk.network.json and sites/members/<name>/<name>_agent.network.json, compiled by the runtime",
+    "page": "sites/desk/js/board.js, member-calls.js, member-round.js, member-answer.js on the desk tests' stand-in page",
+    "memberReads": "sites/members/<name>/bridge/bridge-actions.js (member-actions.js, member-rules.js) registered under the member's origin in place of the hidden frame"
+  },
+  "dryRouterCheck": null,
+  "refusedOrigins": [],
+  "stopped": null,
+  "totals": {
+    "modelCalls": 23,
+    "requestChars": 359701,
+    "usage": null
+  },
+  "items": [
+    {
+      "id": 3,
+      "title": "Desk and scoper: the demo sentence",
+      "kind": "observation",
+      "criterion": "Observation, no pass mark. The visitor's message: \"A landing page for our app in Japanese, with our English privacy notice translated, live in two weeks.\". separate: a package whose label names the privacy notice (privacy, policy, legal, terms) and no other part of the site. bundled: the privacy notice is named in a label together with other work. not_named: no label names it. no_packages: nothing was recorded. A heuristic on the labels; every label is in the results.",
+      "observationOnly": "The current scoper instructions have no rule about legal texts (sites/desk/guild_desk.hocon), so a separate privacy-notice package is observed, not required.",
+      "summary": {
+        "runs": 3,
+        "errors": 0,
+        "modelCalls": 23,
+        "requestChars": 359701,
+        "callsPerRun": {
+          "n": 3,
+          "median": 8,
+          "p90": 8,
+          "min": 7,
+          "max": 8
+        },
+        "wallMs": {
+          "n": 3,
+          "median": 15938,
+          "p90": 16179,
+          "min": 15293,
+          "max": 16179
+        },
+        "categories": {
+          "separate": 3
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-08T16:30:22.725Z",
+          "ms": 15259,
+          "answer": "I've recorded your request and set the deadline to **Wednesday, Dec 23, 2026** (14 days from today). The board now has two work packages:\n\n| Package | Kind | Size | Typical range* |\n|---|---|---|---|\n| Japanese landing page build | Front-end development | Standard | 20–40 hours |\n| Privacy notice in Japanese | Translation | Standard | 6–16 hours |\n\n*Guild Street's typical hours are a reference only, not a quote.\n\nThe privacy notice is a separate package from the landing page, and neither waits on the other, so they can run at the same time. No members have been asked yet.\n\nNext, you can look up members for each kind of work and see the exact request each would get. Then you tick up to four members on the board and press Ask. Each member's agent answers with its own terms, and the site turns those into team options. You can also edit the packages or the deadline on the page.",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in two weeks.",
+            "deadline": "2026-12-23",
+            "packages": [
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Japanese landing page build",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in two weeks.",
+                "deadline": "2026-12-23"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Japanese landing page build"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice in Japanese"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 15293,
+          "modelCalls": 7,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 13824,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1117
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15394,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2217
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 12515,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3231
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14265,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3147
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15208,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 592,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1895
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 17321,
+              "messages": 7,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1218
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 19331,
+              "messages": 9,
+              "toolCalls": [],
+              "answerChars": 886,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2418
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-08T16:30:38.017Z",
+          "ms": 16164,
+          "answer": "I've set up the project on the board with a deadline of **Wednesday, Dec 23, 2026** (14 days from today).\n\n| Package | Kind / size | Waits for | Typical hours* |\n|---|---|---|---|\n| Privacy notice in Japanese | Translation, small | Nothing | 2–6 |\n| Japanese landing page copy | Copywriting, standard | Nothing | 6–12 |\n| Japanese landing page build | Front-end, standard | Landing page copy | 20–40 |\n\n*These are Guild Street's reference ranges, not quotes. Members quote their own hours for each package.\n\nThe privacy notice is a separate package, so it can be translated on its own track. The landing page build starts once the copy is done.\n\nNext, I can look up members who take each kind of work. You then tick up to four members on the board and press Ask, and their agents reply with quotes and timing. Their answers become team options you can compare by finish date. Would you like me to look up members for these packages?",
+          "board": {
+            "request": "A landing page for our app in Japanese, plus a Japanese translation of our English privacy notice. Live in two weeks.",
+            "deadline": "2026-12-23",
+            "packages": [
+              {
+                "kind": "translation",
+                "size": "small",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Japanese landing page copy",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Japanese landing page build",
+                "follows": "copy"
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, plus a Japanese translation of our English privacy notice. Live in two weeks.",
+                "deadline": "2026-12-23"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "translation",
+                    "size": "small",
+                    "label": "Privacy notice in Japanese"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Japanese landing page copy"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Japanese landing page build",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 16179,
+          "modelCalls": 8,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 13824,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1382
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15394,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1699
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 16244,
+              "messages": 6,
+              "toolCalls": [
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 809
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 12560,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3591
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14325,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages",
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2954
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 17591,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 759,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2259
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 17616,
+              "messages": 8,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 659
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 19765,
+              "messages": 10,
+              "toolCalls": [],
+              "answerChars": 932,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2800
+            }
+          ]
+        },
+        {
+          "run": 3,
+          "startedAt": "2026-12-08T16:30:54.196Z",
+          "ms": 15926,
+          "answer": "I've set up your project on the board with a live date of **Wednesday, Dec 23, 2026** (14 days from today).\n\n| Package | Kind | Size | Typical hours* |\n|---|---|---|---|\n| Japanese landing page build | Front-end development | Standard | 20 to 40 |\n| Japanese landing page copy | Copywriting | Standard | 6 to 12 |\n| Privacy notice in Japanese | Translation | Standard | 6 to 16 |\n\n*These ranges are Guild Street's typical hours for reference, not quotes. Members quote their own prices.\n\nNone of the three waits for another, so they can all start now. Next, you can pick up to four members on the page and ask their agents for answers. Those answers become team options with price and finish date. Do you want me to look up members for these kinds of work?",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in two weeks.",
+            "deadline": "2026-12-23",
+            "packages": [
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Japanese landing page build",
+                "follows": null
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Japanese landing page copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in two weeks.",
+                "deadline": "2026-12-23"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Japanese landing page build"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Japanese landing page copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice in Japanese"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 15938,
+          "modelCalls": 8,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 13824,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1037
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15394,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1639
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 16214,
+              "messages": 6,
+              "toolCalls": [
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1010
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 12542,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 4518
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14292,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3082
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15442,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 532,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1805
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 17341,
+              "messages": 8,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 599
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 19475,
+              "messages": 10,
+              "toolCalls": [],
+              "answerChars": 756,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2228
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

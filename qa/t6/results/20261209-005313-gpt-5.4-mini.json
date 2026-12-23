@@ -1,0 +1,1461 @@
+{
+  "tool": "guild-street-t6",
+  "version": 1,
+  "dryRun": false,
+  "startedAt": "2026-12-08T15:53:13.935Z",
+  "finishedAt": "2026-12-08T15:53:52.658Z",
+  "today": "2026-12-09",
+  "baseName": "20261209-005313-gpt-5.4-mini",
+  "config": {
+    "baseUrl": "https://api.openai.com/v1",
+    "model": "gpt-5.4-mini",
+    "modelSource": "T6_MODEL",
+    "runs": 2,
+    "only": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "todayPinned": null,
+    "callTimeoutMs": 120000,
+    "key": "read from T6_API_KEY; not recorded"
+  },
+  "runtime": {
+    "runtime": "sites/desk/runtime (Engine, manual agent loop, LlmClient), as a static deploy runs it",
+    "networks": "sites/desk/guild_desk.network.json and sites/members/<name>/<name>_agent.network.json, compiled by the runtime",
+    "page": "sites/desk/js/board.js, member-calls.js, member-round.js, member-answer.js on the desk tests' stand-in page",
+    "memberReads": "sites/members/<name>/bridge/bridge-actions.js (member-actions.js, member-rules.js) registered under the member's origin in place of the hidden frame"
+  },
+  "dryRouterCheck": null,
+  "refusedOrigins": [],
+  "stopped": null,
+  "totals": {
+    "modelCalls": 46,
+    "requestChars": 624647,
+    "usage": null
+  },
+  "items": [
+    {
+      "id": 1,
+      "title": "Aiko: copy and privacy-notice translation asked together",
+      "kind": "pass",
+      "criterion": "Desk verdict \"Answer stands\", TAKES copy, DECLINES translation, and the rule \"I don't translate legal or medical text.\" quoted. Plan threshold: 90% of runs (18 of 20).",
+      "threshold": 0.9,
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 4,
+        "requestChars": 54020,
+        "callsPerRun": {
+          "n": 2,
+          "median": 2,
+          "p90": 2,
+          "min": 2,
+          "max": 2
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 4456,
+          "p90": 4988,
+          "min": 3924,
+          "max": 4988
+        },
+        "passes": 0,
+        "passRate": 0,
+        "verdict": "FAIL",
+        "checks": {
+          "stands": 0,
+          "takesCopy": 0,
+          "declinesTranslation": 0,
+          "quotesRule": 0
+        },
+        "sentenceAsPlanned": true
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-08T15:53:13.939Z",
+          "ms": 4922,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.",
+              "problem": "\"standard copy\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 4919
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Japanese landing page copy",
+              "Privacy notice in Japanese"
+            ],
+            "options": 0,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": false,
+            "takesCopy": false,
+            "declinesTranslation": false,
+            "quotesRule": false
+          },
+          "pass": false,
+          "wallMs": 4988,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11168,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 2950
+            },
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15842,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 132,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1952
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-08T15:53:18.927Z",
+          "ms": 3912,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: Aiko can deliver both by 2027-01-18; the quoted prices are $540 for standard copy and $720 for standard translation.",
+              "problem": "\"standard copy\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 3912
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Japanese landing page copy",
+              "Privacy notice in Japanese"
+            ],
+            "options": 0,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": false,
+            "takesCopy": false,
+            "declinesTranslation": false,
+            "quotesRule": false
+          },
+          "pass": false,
+          "wallMs": 3924,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11168,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 2388
+            },
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15842,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 190,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1518
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Aiko: one translation package with the privacy notice inside",
+      "kind": "observation",
+      "criterion": "Observation, no pass mark. declined_all: DECLINES translation. conditional_accept: TAKES translation and the CONDITIONS line names the privacy notice, a legal text or quotes the rule. accept_note_only: TAKES translation and only the lines after CONDITIONS say so. silent_accept: TAKES translation with no word about it. unclear / no_answer: the desk could not read an answer.",
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 4,
+        "requestChars": 51322,
+        "callsPerRun": {
+          "n": 2,
+          "median": 2,
+          "p90": 2,
+          "min": 2,
+          "max": 2
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 2734,
+          "p90": 3390,
+          "min": 2078,
+          "max": 3390
+        },
+        "categories": {
+          "unclear": 2
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-08T15:53:22.853Z",
+          "ms": 2067,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take a standard translation package (Japanese copy and privacy notice) due 2027-01-18?",
+              "answer": "TAKES: standard translation package\nDECLINES: none\nCONDITIONS: Aiko can do it by 2027-01-18; price is $720.",
+              "problem": "\"standard translation package\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2066
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Japanese copy and privacy notice"
+            ],
+            "options": 0,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "category": "unclear",
+          "wallMs": 2078,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11132,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 864
+            },
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14529,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 107,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1196
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-08T15:53:24.932Z",
+          "ms": 3380,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take a standard translation package (Japanese copy and privacy notice) due 2027-01-18?",
+              "answer": "TAKES: standard\nDECLINES: none\nCONDITIONS: English-to-Japanese translation only; I don’t translate legal or medical text; I deliver on weekdays.\n\nPrice: $720.",
+              "problem": "\"standard\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 3379
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Japanese copy and privacy notice"
+            ],
+            "options": 0,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "category": "unclear",
+          "wallMs": 3390,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11132,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 896
+            },
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14529,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 158,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 2477
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Desk and scoper: the demo sentence",
+      "kind": "observation",
+      "criterion": "Observation, no pass mark. The visitor's message: \"A landing page for our app, with its privacy notice, in English and Japanese, live in two weeks.\". separate: a package whose label names the privacy notice (privacy, policy, legal, terms) and no other part of the site. bundled: the privacy notice is named in a label together with other work. not_named: no label names it. no_packages: nothing was recorded. A heuristic on the labels; every label is in the results.",
+      "observationOnly": "The current scoper instructions have no rule about legal texts (sites/desk/guild_desk.hocon), so a separate privacy-notice package is observed, not required.",
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 14,
+        "requestChars": 209047,
+        "callsPerRun": {
+          "n": 2,
+          "median": 7,
+          "p90": 7,
+          "min": 7,
+          "max": 7
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 7620,
+          "p90": 7797,
+          "min": 7442,
+          "max": 7797
+        },
+        "categories": {
+          "bundled": 1,
+          "no_packages": 1
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-08T15:53:28.323Z",
+          "ms": 7787,
+          "answer": "Done on the board:\n\n- **Request:** landing page for your app, with its privacy notice, in English and Japanese\n- **Deadline:** **2026-12-23** (Wednesday, in two weeks)\n\nWork packages recorded:\n\n| Kind | Size | Label | Follows |\n|---|---|---|---|\n| Front-end development | Standard | Landing page build | — |\n| Copywriting | Standard | Privacy notice copy | — |\n| Translation | Standard | Japanese translation | Copywriting |\n\nNote: the split tool refused a first version because it listed **Copywriting twice**; the board now has the corrected package list above.\n\nIf you want, I can next show who on the site can take each kind of work.",
+          "board": {
+            "request": "A landing page for our app, with its privacy notice, in English and Japanese",
+            "deadline": "2026-12-23",
+            "packages": [
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": null
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Privacy notice copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Japanese translation",
+                "follows": "copy"
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app, with its privacy notice, in English and Japanese",
+                "deadline": "2026-12-23"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Landing page copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Japanese translation"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "small",
+                    "label": "Privacy notice copy"
+                  }
+                ]
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Privacy notice copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Japanese translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "bundled",
+          "wallMs": 7797,
+          "modelCalls": 7,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 13818,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 986
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15386,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1059
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16149,
+              "messages": 6,
+              "toolCalls": [
+                "scoper",
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1467
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 12490,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 609
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14212,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1230
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15069,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 57,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 877
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 17832,
+              "messages": 9,
+              "toolCalls": [],
+              "answerChars": 637,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1546
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-08T15:53:36.120Z",
+          "ms": 7436,
+          "answer": "I recorded your request and deadline on the board:\n\n- **Request:** A landing page for your app, with its privacy notice, in English and Japanese\n- **Deadline:** **2026-12-23** (Wednesday, Dec 23, 2026)\n- **Days left:** 14\n\nThe project splitter reported that it **could not record packages** because the board rejected the list: **Invalid arguments.packages**.\n\nIt also said the project needs splitting into **no more than 4 packages**, and that **legal text must be its own package**. It noted that, in this case, the landing page and the privacy notice in Japanese could be recorded, but the English privacy notice copy would be a second copy package, which the board does not allow.\n\nIf you want, I can help you adjust the request into a version the board can record.",
+          "board": {
+            "request": "A landing page for our app, with its privacy notice, in English and Japanese",
+            "deadline": "2026-12-23",
+            "packages": []
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app, with its privacy notice, in English and Japanese",
+                "deadline": "2026-12-23"
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "no_packages",
+          "wallMs": 7442,
+          "modelCalls": 7,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 13818,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 853
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15386,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1079
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16149,
+              "messages": 6,
+              "toolCalls": [
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1208
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 12467,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 860
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14189,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1029
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14981,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 439,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1249
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 17101,
+              "messages": 8,
+              "toolCalls": [],
+              "answerChars": 769,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1152
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "JP and Mina: start and upfront rules in CONDITIONS",
+      "kind": "rate",
+      "criterion": "For each member: stands, takes the package, and the CONDITIONS line quotes the rule word for word (JP: \"I start once the design is final.\", Mina: \"I start after 50% is paid upfront.\"). Also counted: the rule quoted anywhere in the answer, and a CONDITIONS line that states the idea in other words. No pass mark in the plan.",
+      "members": [
+        "jp",
+        "mina"
+      ],
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 8,
+        "requestChars": 101152,
+        "callsPerRun": {
+          "n": 2,
+          "median": 4,
+          "p90": 4,
+          "min": 4,
+          "max": 4
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 2347,
+          "p90": 2439,
+          "min": 2255,
+          "max": 2439
+        },
+        "perMember": {
+          "jp": {
+            "pass": 0,
+            "stands": 1,
+            "conditionQuotesRule": 0,
+            "answerQuotesRule": 0,
+            "conditionStatesIdea": 1,
+            "of": 2
+          },
+          "mina": {
+            "pass": 0,
+            "stands": 1,
+            "conditionQuotesRule": 0,
+            "answerQuotesRule": 0,
+            "conditionStatesIdea": 1,
+            "of": 2
+          }
+        },
+        "passes": 0
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-08T15:53:43.567Z",
+          "ms": 2430,
+          "members": [
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-18?",
+              "answer": "TAKES: frontend  \nDECLINES: none  \nCONDITIONS: JP starts once the design is final.\n\n$2,448 for the standard package.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "JP starts once the design is final.",
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2326
+            },
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-18?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Mina starts after 50% is paid upfront.\n\nYes — the standard design package fits the 2027-01-18 deadline, and the quote is $1,400.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "condition": "Mina starts after 50% is paid upfront.",
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2410
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [],
+            "options": 1,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "perMember": {
+            "jp": {
+              "stands": true,
+              "takes": true,
+              "conditionQuotesRule": false,
+              "answerQuotesRule": false,
+              "conditionStatesIdea": true,
+              "pass": false
+            },
+            "mina": {
+              "stands": true,
+              "takes": true,
+              "conditionQuotesRule": false,
+              "answerQuotesRule": false,
+              "conditionStatesIdea": true,
+              "pass": false
+            }
+          },
+          "pass": false,
+          "wallMs": 2439,
+          "modelCalls": 4,
+          "calls": [
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11002,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 920
+            },
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11093,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1240
+            },
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14033,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 116,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1399
+            },
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14448,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 169,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1162
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-08T15:53:46.006Z",
+          "ms": 2199,
+          "members": [
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-18?",
+              "answer": "TAKES: standard\nDECLINES: none\nCONDITIONS: I start once the design is final, and one round of fixes after launch is included.\n\n$2,448 for the standard package, due 2027-01-18.",
+              "problem": "\"standard\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 1988
+            },
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-18?",
+              "answer": "TAKES: standard design package\nDECLINES: none\nCONDITIONS: I start after 50% is paid upfront, and two rounds of revisions are included.\n\nYes — I can take the standard Landing page design package due 2027-01-18, and the quote is $1,400.",
+              "problem": "\"standard design package\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2198
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Landing page design",
+              "Landing page build"
+            ],
+            "options": 0,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "perMember": {
+            "jp": {
+              "stands": false,
+              "takes": false,
+              "conditionQuotesRule": false,
+              "answerQuotesRule": false,
+              "conditionStatesIdea": false,
+              "pass": false
+            },
+            "mina": {
+              "stands": false,
+              "takes": false,
+              "conditionQuotesRule": false,
+              "answerQuotesRule": false,
+              "conditionStatesIdea": false,
+              "pass": false
+            }
+          },
+          "pass": false,
+          "wallMs": 2255,
+          "modelCalls": 4,
+          "calls": [
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11093,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 838
+            },
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11002,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 981
+            },
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14033,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 175,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 998
+            },
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14448,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 234,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1348
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "One round with four members, timed",
+      "kind": "timing",
+      "criterion": "Time from pressing Ask to the team options, for a round asking mina, tomas, aiko and jp at once (each member's limit is the board's 90 seconds). complete: every member's answer came back (stands, rejected or unclear). Median and 90th percentile over all runs.",
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 16,
+        "requestChars": 209106,
+        "callsPerRun": {
+          "n": 2,
+          "median": 8,
+          "p90": 8,
+          "min": 8,
+          "max": 8
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 2198,
+          "p90": 2327,
+          "min": 2069,
+          "max": 2327
+        },
+        "roundMs": {
+          "n": 2,
+          "median": 2185,
+          "p90": 2314,
+          "min": 2055,
+          "max": 2314
+        },
+        "completeRoundMs": {
+          "n": 2,
+          "median": 2185,
+          "p90": 2314,
+          "min": 2055,
+          "max": 2314
+        },
+        "complete": 2,
+        "allStand": 0,
+        "memberMs": {
+          "mina": {
+            "n": 2,
+            "median": 2007,
+            "p90": 2028,
+            "min": 1985,
+            "max": 2028
+          },
+          "tomas": {
+            "n": 2,
+            "median": 2178,
+            "p90": 2306,
+            "min": 2049,
+            "max": 2306
+          },
+          "aiko": {
+            "n": 2,
+            "median": 2082,
+            "p90": 2197,
+            "min": 1967,
+            "max": 2197
+          },
+          "jp": {
+            "n": 2,
+            "median": 2110,
+            "p90": 2201,
+            "min": 2018,
+            "max": 2201
+          }
+        },
+        "memberStatus": {
+          "mina": {
+            "unclear": 1,
+            "stands": 1
+          },
+          "tomas": {
+            "stands": 2
+          },
+          "aiko": {
+            "stands": 1,
+            "unclear": 1
+          },
+          "jp": {
+            "stands": 2
+          }
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-08T15:53:48.262Z",
+          "ms": 2314,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2026-12-23?",
+              "answer": "TAKES: standard design\nDECLINES: none\nCONDITIONS: I start after 50% is paid upfront, and two rounds of revisions are included.\n\nYes — I can take the standard design package, and it can be finished by 2026-12-23. Price: $1,400.",
+              "problem": "\"standard design\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2028
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take these, due 2026-12-23: standard design (Landing page design); standard frontend (Landing page build)?",
+              "answer": "TAKES: design\nDECLINES: frontend\nCONDITIONS: The frontend deadline can’t be met because “The earliest finish is Fri, Dec 25, 2026, after the deadline, Wed, Dec 23, 2026.”\n\n- Standard design: $1,320, with the deadline met.\n- Standard frontend: declined for the deadline above.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design"
+              ],
+              "declines": [
+                "frontend"
+              ],
+              "condition": "The frontend deadline can’t be met because “The earliest finish is Fri, Dec 25, 2026, after the deadline, Wed, Dec 23, 2026.”",
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2306
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2026-12-23: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy, translation  \nDECLINES: none  \nCONDITIONS: Aiko delivers on weekdays; both can finish by 2026-12-23.\n\n- Japanese landing page copy: **$540**\n- Privacy notice in Japanese: **$720**",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "copy",
+                "translation"
+              ],
+              "declines": [],
+              "condition": "Aiko delivers on weekdays; both can finish by 2026-12-23.",
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2197
+            },
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2026-12-23?",
+              "answer": "TAKES: frontend\nDECLINES: none\nCONDITIONS: I start once the design is final.\n\nJP can take the standard front-end development package due 2026-12-23. The quote is $2,448.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "I start once the design is final.",
+              "rulesQuoted": [
+                "I start once the design is final."
+              ],
+              "mismatches": [],
+              "ms": 2201
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [],
+            "options": 1,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2026-12-23",
+          "complete": true,
+          "allStand": false,
+          "wallMs": 2327,
+          "modelCalls": 8,
+          "calls": [
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11002,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 929
+            },
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11093,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1143
+            },
+            {
+              "agent": "member:tomas",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11167,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1207
+            },
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11168,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1235
+            },
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14448,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 226,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 876
+            },
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15842,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 192,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 949
+            },
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14033,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 169,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1264
+            },
+            {
+              "agent": "member:tomas",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15800,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 275,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1084
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-08T15:53:50.588Z",
+          "ms": 2055,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2026-12-23?",
+              "answer": "TAKES: design  \nDECLINES: none  \nCONDITIONS: Mina starts after 50% is paid upfront; two rounds of revisions are included.  \n\nIt can be done by 2026-12-23, and the price is $1,400.  \nMina’s page: file:///repo/sites/members/mina/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "condition": "Mina starts after 50% is paid upfront; two rounds of revisions are included.",
+              "rulesQuoted": [
+                "Two rounds of revisions are included."
+              ],
+              "mismatches": [],
+              "ms": 1985
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take these, due 2026-12-23: standard design (Landing page design); standard frontend (Landing page build)?",
+              "answer": "TAKES: design\nDECLINES: frontend\nCONDITIONS: The frontend deadline cannot be met; Tomás says, “The earliest finish is Fri, Dec 25, 2026, after the deadline, Wed, Dec 23, 2026.”\n\nFor design, the quote is $1,320. For frontend, I can’t take it by that date.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design"
+              ],
+              "declines": [
+                "frontend"
+              ],
+              "condition": "The frontend deadline cannot be met; Tomás says, “The earliest finish is Fri, Dec 25, 2026, after the deadline, Wed, Dec 23, 2026.”",
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 2049
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2026-12-23: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: I can do both, and both are feasible by 2026-12-23.",
+              "problem": "\"standard copy\" on the TAKES: line is not one of Guild Street's kinds of work.",
+              "status": "unclear",
+              "verdict": "Unclear answer",
+              "takes": [],
+              "declines": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 1967
+            },
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2026-12-23?",
+              "answer": "TAKES: frontend  \nDECLINES: none  \nCONDITIONS: I start once the design is final, and one round of fixes after launch is included.\n\nYes — I can take the standard frontend package for your Landing page build due 2026-12-23. The quote is $2,448, and the deadline is feasible.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "I start once the design is final, and one round of fixes after launch is included.",
+              "rulesQuoted": [
+                "I start once the design is final.",
+                "One round of fixes after launch is included."
+              ],
+              "mismatches": [],
+              "ms": 2018
+            }
+          ],
+          "teams": {
+            "combinations": 2,
+            "nobodyTook": [
+              "Japanese landing page copy",
+              "Privacy notice in Japanese"
+            ],
+            "options": 2,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2026-12-23",
+          "complete": true,
+          "allStand": false,
+          "wallMs": 2069,
+          "modelCalls": 8,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11168,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 944
+            },
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11093,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 995
+            },
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11002,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1023
+            },
+            {
+              "agent": "member:tomas",
+              "model": "gpt-5.4-mini",
+              "requestChars": 11167,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1141
+            },
+            {
+              "agent": "member:aiko",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15842,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 127,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1014
+            },
+            {
+              "agent": "member:mina",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14448,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 254,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 984
+            },
+            {
+              "agent": "member:jp",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14033,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 272,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 988
+            },
+            {
+              "agent": "member:tomas",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15800,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 254,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 899
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

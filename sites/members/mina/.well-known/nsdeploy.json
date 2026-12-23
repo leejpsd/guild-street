@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "mina_agent",
+      "front_man": "mina",
+      "aliases": [
+        "mina_agent",
+        "mina"
+      ],
+      "url": "mina_agent"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

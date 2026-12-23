@@ -1,0 +1,7 @@
+{
+  "handle": "lantern-walks",
+  "floor": {"harbor-walk": 26},
+  "concessions": {
+    "upfront": {"minPct": 50, "discountPct": 5}
+  }
+}

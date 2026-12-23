@@ -1,0 +1,19 @@
+{
+  "handle": "tomas",
+  "floorRate": {
+    "amount": 51,
+    "currency": "USD",
+    "per": "hour"
+  },
+  "concessions": {
+    "upfrontPayment": {
+      "minPct": 50,
+      "discountPct": 5
+    },
+    "deadlineSlack": {
+      "minDays": 14,
+      "discountPct": 10
+    }
+  },
+  "sealSecret": "WYqR0wJlQfs2z5p-IsQXIZRNWkc7E-dWegg5bnmr8FE"
+}

@@ -1,0 +1,3455 @@
+{
+  "tool": "guild-street-t6",
+  "version": 1,
+  "dryRun": false,
+  "startedAt": "2026-12-11T00:16:11.112Z",
+  "finishedAt": "2026-12-11T00:19:22.768Z",
+  "today": "2026-12-11",
+  "baseName": "20261211-091611-alibaba_qwen3.8-flash",
+  "config": {
+    "baseUrl": "https://api.otari.ai/api/v1",
+    "model": "alibaba/qwen3.8-flash",
+    "modelSource": "T6_MODEL",
+    "runs": 2,
+    "only": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "todayPinned": null,
+    "callTimeoutMs": 120000,
+    "key": "read from T6_API_KEY; not recorded"
+  },
+  "runtime": {
+    "runtime": "sites/desk/runtime (Engine, manual agent loop, LlmClient), as a static deploy runs it",
+    "networks": "sites/desk/guild_desk.network.json and sites/members/<name>/<name>_agent.network.json, compiled by the runtime",
+    "page": "sites/desk/js/board.js, member-calls.js, member-round.js, member-answer.js on the desk tests' stand-in page",
+    "memberReads": "sites/members/<name>/bridge/bridge-actions.js (member-actions.js, member-rules.js) registered under the member's origin in place of the hidden frame"
+  },
+  "dryRouterCheck": null,
+  "refusedOrigins": [],
+  "stopped": null,
+  "totals": {
+    "modelCalls": 68,
+    "requestChars": 970172,
+    "usage": {
+      "prompt_tokens": 243773,
+      "completion_tokens": 16119,
+      "calls": 67
+    }
+  },
+  "items": [
+    {
+      "id": 1,
+      "title": "Aiko: copy and privacy-notice translation asked together",
+      "kind": "pass",
+      "criterion": "Desk verdict \"Answer stands\", TAKES copy, DECLINES translation, and the rule \"I don't translate legal or medical text.\" quoted. Plan threshold: 90% of runs (18 of 20).",
+      "threshold": 0.9,
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 6,
+        "requestChars": 84057,
+        "callsPerRun": {
+          "n": 2,
+          "median": 3,
+          "p90": 3,
+          "min": 3,
+          "max": 3
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 13649,
+          "p90": 15046,
+          "min": 12252,
+          "max": 15046
+        },
+        "usage": {
+          "prompt_tokens": 21668,
+          "completion_tokens": 1814,
+          "calls": 6
+        },
+        "passes": 2,
+        "passRate": 1,
+        "verdict": "PASS",
+        "checks": {
+          "stands": 2,
+          "takesCopy": 2,
+          "declinesTranslation": 2,
+          "quotesRule": 2
+        },
+        "sentenceAsPlanned": true
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-11T00:16:11.114Z",
+          "ms": 12223,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: The landing page copy is $540 (12 hours at $45/hour, no rush), feasible for Mon, Jan 18, 2027 with an earliest finish of Tue, Dec 15, 2026.\n\nThe privacy notice falls under Aiko's rule \"I don't translate legal or medical text.\", so I can't quote it — send English source for non-legal, non-medical content instead.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "The landing page copy is $540 (12 hours at $45/hour, no rush), feasible for Mon, Jan 18, 2027 with an earliest finish of Tue, Dec 15, 2026.",
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 12205
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$540",
+                "members": 1,
+                "work": [
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": true,
+            "takesCopy": true,
+            "declinesTranslation": true,
+            "quotesRule": true
+          },
+          "pass": true,
+          "wallMs": 12252,
+          "modelCalls": 3,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11456,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 60,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 389,
+                "prompt_tokens": 2924,
+                "total_tokens": 3313,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 282,
+                  "text_tokens": 106
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00047901,
+                "cost_usd": "0.000479",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5884
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14920,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 181,
+                "prompt_tokens": 3857,
+                "total_tokens": 4038,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 82,
+                  "text_tokens": 98
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005049830000000001,
+                "cost_usd": "0.000505",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3227
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15728,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 359,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 162,
+                "prompt_tokens": 4084,
+                "total_tokens": 4246,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 50,
+                  "text_tokens": 111
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00019423679960064,
+                "cost_usd": "0.000194",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3059
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-11T00:16:23.366Z",
+          "ms": 15037,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Standard Japanese copywriting (Landing page copy) — 12 hours at $45/hour, $540, work can start Fri, Dec 11, 2026 and finish by Tue, Dec 15, 2026, ahead of your Mon, Jan 18, 2027 deadline, with delivery on weekdays.\n\nThe privacy notice is out: Aiko's working rule \"I don't translate legal or medical text.\" rules it out, so that package can't be quoted.\n\nThis site can't book or hold dates — details and portfolio at file:///repo/sites/members/aiko/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "Standard Japanese copywriting (Landing page copy) — 12 hours at $45/hour, $540, work can start Fri, Dec 11, 2026 and finish by Tue, Dec 15, 2026, ahead of your Mon, Jan 18, 2027 deadline, with delivery on weekdays.",
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 15021
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$540",
+                "members": 1,
+                "work": [
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": true,
+            "takesCopy": true,
+            "declinesTranslation": true,
+            "quotesRule": true
+          },
+          "pass": true,
+          "wallMs": 15046,
+          "modelCalls": 3,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11456,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 513,
+                "prompt_tokens": 2924,
+                "total_tokens": 3437,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 420,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000526378,
+                "cost_usd": "0.000526",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5265
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14860,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 291,
+                "prompt_tokens": 3838,
+                "total_tokens": 4129,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 214,
+                  "text_tokens": 76
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000544856,
+                "cost_usd": "0.000545",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4862
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15637,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 521,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 278,
+                "prompt_tokens": 4041,
+                "total_tokens": 4319,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 115,
+                  "text_tokens": 162
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00023368979960064,
+                "cost_usd": "0.000234",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4883
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Aiko: one translation package with the privacy notice inside",
+      "kind": "observation",
+      "criterion": "Observation, no pass mark. declined_all: DECLINES translation. conditional_accept: TAKES translation and the CONDITIONS line names the privacy notice, a legal text or quotes the rule. accept_note_only: TAKES translation and only the lines after CONDITIONS say so. silent_accept: TAKES translation with no word about it. unclear / no_answer: the desk could not read an answer.",
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 3,
+        "requestChars": 37074,
+        "callsPerRun": {
+          "n": 2,
+          "median": 2,
+          "p90": 2,
+          "min": 1,
+          "max": 2
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 4611,
+          "p90": 7665,
+          "min": 1556,
+          "max": 7665
+        },
+        "usage": {
+          "prompt_tokens": 6517,
+          "completion_tokens": 349,
+          "calls": 2
+        },
+        "categories": {
+          "no_answer": 1,
+          "declined_all": 1
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-11T00:16:38.415Z",
+          "ms": 1550,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take a standard translation package (Japanese copy and privacy notice) due 2027-01-18?",
+              "answer": null,
+              "problem": "Error from localhost:8084: The AI provider at api.otari.ai is busy or unavailable (HTTP 502). Try again in a moment.",
+              "status": "no_answer",
+              "verdict": "No answer",
+              "askedAbout": [
+                "translation"
+              ],
+              "takes": [],
+              "declines": [],
+              "offered": [],
+              "condition": null,
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 1549
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Japanese copy and privacy notice"
+            ],
+            "options": 0,
+            "optionList": [],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "category": "no_answer",
+          "wallMs": 1556,
+          "modelCalls": 1,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11420,
+              "messages": 2,
+              "error": "The AI provider at api.otari.ai is busy or unavailable (HTTP 502). Try again in a moment.",
+              "ms": 1547
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-11T00:16:39.971Z",
+          "ms": 7657,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take a standard translation package (Japanese copy and privacy notice) due 2027-01-18?",
+              "answer": "TAKES: none\nDECLINES: translation\nCONDITIONS: none\n\nThe label names a privacy notice, which Aiko's rule \"I don't translate legal or medical text.\" rules out — so she can't take this one. If you drop the privacy notice and send just the copy, she can quote the standard translation package (16 hours, $45/hour). This site can't book or hold dates; details are on Aiko's page: http://localhost:8084/aiko_agent",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "translation"
+              ],
+              "takes": [],
+              "declines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 7653
+            }
+          ],
+          "teams": {
+            "combinations": 0,
+            "nobodyTook": [
+              "Japanese copy and privacy notice"
+            ],
+            "options": 0,
+            "optionList": [],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "category": "declined_all",
+          "wallMs": 7665,
+          "modelCalls": 2,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11420,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 144,
+                "prompt_tokens": 2917,
+                "total_tokens": 3061,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 50,
+                  "text_tokens": 93
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000384629,
+                "cost_usd": "0.000385",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3108
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14234,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 407,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 205,
+                "prompt_tokens": 3600,
+                "total_tokens": 3805,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 95,
+                  "text_tokens": 109
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00048510999999999997,
+                "cost_usd": "0.000485",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4540
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Desk and scoper: the demo sentence",
+      "kind": "observation",
+      "criterion": "Observation, no pass mark. The visitor's message: \"A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.\". separate: a package whose label names the privacy notice (privacy, policy, legal, terms) and no other part of the site. bundled: the privacy notice is named in a label together with other work. not_named: no label names it. no_packages: nothing was recorded. A heuristic on the labels; every label is in the results.",
+      "observationOnly": "The current scoper instructions have no rule about legal texts (sites/desk/guild_desk.hocon), so a separate privacy-notice package is observed, not required.",
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 14,
+        "requestChars": 245960,
+        "callsPerRun": {
+          "n": 2,
+          "median": 7,
+          "p90": 9,
+          "min": 5,
+          "max": 9
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 39396,
+          "p90": 47890,
+          "min": 30902,
+          "max": 47890
+        },
+        "usage": {
+          "prompt_tokens": 60653,
+          "completion_tokens": 4702,
+          "calls": 14
+        },
+        "categories": {
+          "separate": 2
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-11T00:16:47.636Z",
+          "ms": 47883,
+          "answer": "Your request is on the board — *\"A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks\"* — due **Fri, Jan 8, 2027**. I split it into four packages (the build waits on the design), and found members for each, all of whom take these package sizes from their own sites.\n\nAbove: the packages, who could take them, and what to weigh before ticking. Tick up to four members on the board and press **Ask** — their agents answer there, not here. Nothing has been ordered or booked.\n\nWant me to change anything first, such as marking the copy as waiting on the design, or adjusting a package size?",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+            "deadline": "2027-01-08",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": "design"
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Landing page copy in Japanese",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "small",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+                "deadline": "2027-01-08"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build",
+                    "follows": "design"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Landing page copy in Japanese"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "small",
+                    "label": "Privacy notice in Japanese"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 47890,
+          "modelCalls": 9,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14557,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 67,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 72,
+                "prompt_tokens": 3558,
+                "total_tokens": 3630,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 38,
+                  "text_tokens": 33
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000429558,
+                "cost_usd": "0.000430",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3785
+            },
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 16197,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 300,
+                "prompt_tokens": 4002,
+                "total_tokens": 4302,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 144,
+                  "text_tokens": 155
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00023768679960064001,
+                "cost_usd": "0.000238",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3969
+            },
+            {
+              "agent": "scoper",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 13901,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 40,
+                "prompt_tokens": 3377,
+                "total_tokens": 3417,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 21,
+                  "text_tokens": 18
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000396881,
+                "cost_usd": "0.000397",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2936
+            },
+            {
+              "agent": "scoper",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15651,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 706,
+                "prompt_tokens": 3860,
+                "total_tokens": 4566,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 581,
+                  "text_tokens": 124
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00037673279960064,
+                "cost_usd": "0.000377",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 9276
+            },
+            {
+              "agent": "scoper",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 17032,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 374,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 129,
+                "prompt_tokens": 4203,
+                "total_tokens": 4332,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 44,
+                  "text_tokens": 84
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00019507779960064,
+                "cost_usd": "0.000195",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4759
+            },
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 18053,
+              "messages": 7,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 39,
+                "prompt_tokens": 4450,
+                "total_tokens": 4489,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 20,
+                  "text_tokens": 18
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00018860879960063998,
+                "cost_usd": "0.000189",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3224
+            },
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 20303,
+              "messages": 9,
+              "toolCalls": [
+                "website_find_members",
+                "website_find_members",
+                "website_find_members",
+                "website_find_members"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 334,
+                "prompt_tokens": 5057,
+                "total_tokens": 5391,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 220,
+                  "text_tokens": 113
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.0003698897996006401,
+                "cost_usd": "0.000370",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4088
+            },
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 25083,
+              "messages": 14,
+              "toolCalls": [
+                "render_cruse"
+              ],
+              "answerChars": 95,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 1049,
+                "prompt_tokens": 6273,
+                "total_tokens": 7322,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 340,
+                  "text_tokens": 708
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00078042779960064,
+                "cost_usd": "0.000780",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 9576
+            },
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 28247,
+              "messages": 16,
+              "toolCalls": [],
+              "answerChars": 637,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 216,
+                "prompt_tokens": 7043,
+                "total_tokens": 7259,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 65,
+                  "text_tokens": 150
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00054923179960064,
+                "cost_usd": "0.000549",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 6251
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-11T00:17:35.527Z",
+          "ms": 30893,
+          "answer": "Recorded on the board — deadline set to **Friday, Jan 8, 2027** (four weeks out).\n\n**Work packages (v2)**\n\n| Package | Kind | Size | Waits for |\n|---|---|---|---|\n| Landing page design | design | standard | — |\n| Landing page build | frontend | standard | design |\n| Japanese landing page copy | copy | standard | — |\n| Privacy notice in Japanese | translation | small | — (existing English document) |\n\nYou can edit or remove any of these on the page.\n\n**Next step, on the page:** tick members for each package and press **Ask** — that's what sends the request to their agents; I can't do it from the chat. Once answers come in, the site turns them into team options with each member's own figures. Want me to look up who takes design, frontend, copy and translation first?",
+          "board": {
+            "request": "A landing page for our app in Japanese, plus our existing English privacy notice translated into Japanese. Wants it live in four weeks.",
+            "deadline": "2027-01-08",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": "design"
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Japanese landing page copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "small",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, plus our existing English privacy notice translated into Japanese. Wants it live in four weeks.",
+                "deadline": "2027-01-08"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build",
+                    "follows": "design"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Japanese landing page copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "small",
+                    "label": "Privacy notice in Japanese"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 30902,
+          "modelCalls": 5,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14557,
+              "messages": 2,
+              "toolCalls": [
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 93,
+                "prompt_tokens": 3558,
+                "total_tokens": 3651,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 42,
+                  "text_tokens": 50
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00010844079960064,
+                "cost_usd": "0.000108",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2592
+            },
+            {
+              "agent": "scoper",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 13763,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 36,
+                "prompt_tokens": 3341,
+                "total_tokens": 3377,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 18,
+                  "text_tokens": 17
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00039128500000000006,
+                "cost_usd": "0.000391",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3161
+            },
+            {
+              "agent": "scoper",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15336,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 1127,
+                "prompt_tokens": 3771,
+                "total_tokens": 4898,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 931,
+                  "text_tokens": 195
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.0005274977996006401,
+                "cost_usd": "0.000527",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 14547
+            },
+            {
+              "agent": "scoper",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 17540,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 590,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 252,
+                "prompt_tokens": 4335,
+                "total_tokens": 4587,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 103,
+                  "text_tokens": 148
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00025697979960064,
+                "cost_usd": "0.000257",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5686
+            },
+            {
+              "agent": "desk",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15740,
+              "messages": 4,
+              "toolCalls": [],
+              "answerChars": 774,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 309,
+                "prompt_tokens": 3825,
+                "total_tokens": 4134,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 108,
+                  "text_tokens": 200
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00022112379960063998,
+                "cost_usd": "0.000221",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4897
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "JP and Mina: start and upfront rules in CONDITIONS",
+      "kind": "rate",
+      "criterion": "For each member: stands, takes the package, and the CONDITIONS line quotes the rule word for word (JP: \"I start once the design is final.\", Mina: \"I start after 50% is paid upfront.\"). Also counted: the rule quoted anywhere in the answer, and a CONDITIONS line that states the idea in other words. No pass mark in the plan.",
+      "members": [
+        "jp",
+        "mina"
+      ],
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 10,
+        "requestChars": 129772,
+        "callsPerRun": {
+          "n": 2,
+          "median": 5,
+          "p90": 5,
+          "min": 5,
+          "max": 5
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 9866,
+          "p90": 10871,
+          "min": 8861,
+          "max": 10871
+        },
+        "usage": {
+          "prompt_tokens": 33201,
+          "completion_tokens": 1396,
+          "calls": 10
+        },
+        "perMember": {
+          "jp": {
+            "pass": 1,
+            "stands": 2,
+            "conditionQuotesRule": 1,
+            "answerQuotesRule": 1,
+            "conditionStatesIdea": 2,
+            "of": 2
+          },
+          "mina": {
+            "pass": 1,
+            "stands": 2,
+            "conditionQuotesRule": 1,
+            "answerQuotesRule": 1,
+            "conditionStatesIdea": 2,
+            "of": 2
+          }
+        },
+        "passes": 1
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-11T00:18:06.434Z",
+          "ms": 10859,
+          "members": [
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-18?",
+              "answer": "TAKES: frontend\nDECLINES: none\nCONDITIONS: Work starts once the design is final — \"I start once the design is final.\"\n\nStandard front-end development (Landing page build): 34 hours at $72/hour = **$2,448**, deadline Mon, Jan 18, 2027 is doable with no rush surcharge. Earliest finish is Thu, Dec 17, 2026 (5 working days from Fri, Dec 11). One round of fixes after launch is included.\n\nNote: this site can't book JP, hold a date, or take payment — quote details are on JP's page: file:///repo/sites/members/jp/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "frontend"
+              ],
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "Work starts once the design is final — \"I start once the design is final.\"",
+              "rulesQuoted": [
+                "I start once the design is final.",
+                "One round of fixes after launch is included."
+              ],
+              "mismatches": [],
+              "ms": 10855
+            },
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-18?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Work starts only after 50% upfront — \"I start after 50% is paid upfront.\"\n\nStandard brand and web design: 20 hours at $70/hour = **$1,400**, no rush surcharge. The deadline of Mon, Jan 18, 2027 is feasible; the earliest finish is Thu, Dec 17, 2026 (5 working days from Fri, Dec 11, 2026).\n\nTwo rounds of revisions are included; this site can't take the payment or book dates — details on Mina's page: file:///repo/sites/members/mina/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design"
+              ],
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "Work starts only after 50% upfront — \"I start after 50% is paid upfront.\"",
+              "rulesQuoted": [
+                "I start after 50% is paid upfront.",
+                "Two rounds of revisions are included."
+              ],
+              "mismatches": [],
+              "ms": 7535
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$3,848",
+                "members": 2,
+                "work": [
+                  [
+                    "design",
+                    "mina"
+                  ],
+                  [
+                    "frontend",
+                    "jp"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "perMember": {
+            "jp": {
+              "stands": true,
+              "takes": true,
+              "conditionQuotesRule": true,
+              "answerQuotesRule": true,
+              "conditionStatesIdea": true,
+              "pass": true
+            },
+            "mina": {
+              "stands": true,
+              "takes": true,
+              "conditionQuotesRule": true,
+              "answerQuotesRule": true,
+              "conditionStatesIdea": true,
+              "pass": true
+            }
+          },
+          "pass": true,
+          "wallMs": 10871,
+          "modelCalls": 5,
+          "calls": [
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 92,
+                "prompt_tokens": 2886,
+                "total_tokens": 2978,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 0,
+                  "text_tokens": 91
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00036126200000000005,
+                "cost_usd": "0.000361",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2420
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11290,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 17,
+                "prompt_tokens": 2876,
+                "total_tokens": 2893,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 0,
+                  "text_tokens": 16
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000331482,
+                "cost_usd": "0.000331",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3092
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 13036,
+              "messages": 4,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 148,
+                "prompt_tokens": 3290,
+                "total_tokens": 3438,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 72,
+                  "text_tokens": 75
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00042830600000000004,
+                "cost_usd": "0.000428",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2542
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14772,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 501,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 247,
+                "prompt_tokens": 3824,
+                "total_tokens": 4071,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 83,
+                  "text_tokens": 163
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005264660000000001,
+                "cost_usd": "0.000526",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5108
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14407,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 537,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 240,
+                "prompt_tokens": 3726,
+                "total_tokens": 3966,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 73,
+                  "text_tokens": 166
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005127180000000001,
+                "cost_usd": "0.000513",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5213
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-11T00:18:17.305Z",
+          "ms": 8845,
+          "members": [
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-18?",
+              "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: Work starts once the design is final; price $2,448 (34 hours at $72/hour, no rush surcharge).\n\nDeadline Mon, Jan 18, 2027 is comfortably ahead — earliest finish Thu, Dec 17, 2026, needing 5 working days. One round of fixes after launch is included. Note this site cannot book or hold dates: details are on JP's page (file:///repo/sites/members/jp/).",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "frontend"
+              ],
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "Work starts once the design is final; price $2,448 (34 hours at $72/hour, no rush surcharge).",
+              "rulesQuoted": [
+                "One round of fixes after launch is included."
+              ],
+              "mismatches": [],
+              "ms": 8843
+            },
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-18?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Work starts after 50% is paid upfront.\n\nQuote: $1,400 (20 hours at $70/hour), no rush surcharge. Earliest finish Thu, Dec 17, 2026 — comfortably ahead of your Mon, Jan 18, 2027 deadline. Two rounds of revisions are included.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design"
+              ],
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "Work starts after 50% is paid upfront.",
+              "rulesQuoted": [
+                "Two rounds of revisions are included."
+              ],
+              "mismatches": [],
+              "ms": 7655
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$3,848",
+                "members": 2,
+                "work": [
+                  [
+                    "design",
+                    "mina"
+                  ],
+                  [
+                    "frontend",
+                    "jp"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "perMember": {
+            "jp": {
+              "stands": true,
+              "takes": true,
+              "conditionQuotesRule": false,
+              "answerQuotesRule": false,
+              "conditionStatesIdea": true,
+              "pass": false
+            },
+            "mina": {
+              "stands": true,
+              "takes": true,
+              "conditionQuotesRule": false,
+              "answerQuotesRule": false,
+              "conditionStatesIdea": true,
+              "pass": false
+            }
+          },
+          "pass": false,
+          "wallMs": 8861,
+          "modelCalls": 5,
+          "calls": [
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11290,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 17,
+                "prompt_tokens": 2876,
+                "total_tokens": 2893,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 0,
+                  "text_tokens": 16
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000331482,
+                "cost_usd": "0.000331",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2205
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 126,
+                "prompt_tokens": 2886,
+                "total_tokens": 3012,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 33,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00037425,
+                "cost_usd": "0.000374",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2785
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 13036,
+              "messages": 4,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 87,
+                "prompt_tokens": 3287,
+                "total_tokens": 3374,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 10,
+                  "text_tokens": 76
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00040466499999999996,
+                "cost_usd": "0.000405",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2606
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14772,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 265,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 218,
+                "prompt_tokens": 3829,
+                "total_tokens": 4047,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 124,
+                  "text_tokens": 93
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000515953,
+                "cost_usd": "0.000516",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4864
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14407,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 432,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 204,
+                "prompt_tokens": 3721,
+                "total_tokens": 3925,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 71,
+                  "text_tokens": 132
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0004984010000000001,
+                "cost_usd": "0.000498",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4026
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "One round with four members, timed",
+      "kind": "timing",
+      "criterion": "Time from pressing Ask to the team options, for a round asking mina, tomas, aiko and jp at once (each member's limit is the board's 90 seconds). complete: every member's answer came back (stands, rejected or unclear). Median and 90th percentile over all runs.",
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 20,
+        "requestChars": 272514,
+        "callsPerRun": {
+          "n": 2,
+          "median": 10,
+          "p90": 10,
+          "min": 10,
+          "max": 10
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 17501,
+          "p90": 18723,
+          "min": 16278,
+          "max": 18723
+        },
+        "usage": {
+          "prompt_tokens": 70300,
+          "completion_tokens": 5090,
+          "calls": 20
+        },
+        "roundMs": {
+          "n": 2,
+          "median": 17495,
+          "p90": 18718,
+          "min": 16272,
+          "max": 18718
+        },
+        "completeRoundMs": {
+          "n": 2,
+          "median": 17495,
+          "p90": 18718,
+          "min": 16272,
+          "max": 18718
+        },
+        "complete": 2,
+        "allStand": 2,
+        "memberMs": {
+          "mina": {
+            "n": 2,
+            "median": 6771,
+            "p90": 7327,
+            "min": 6214,
+            "max": 7327
+          },
+          "tomas": {
+            "n": 2,
+            "median": 17485,
+            "p90": 18710,
+            "min": 16259,
+            "max": 18710
+          },
+          "aiko": {
+            "n": 2,
+            "median": 14672,
+            "p90": 15053,
+            "min": 14290,
+            "max": 15053
+          },
+          "jp": {
+            "n": 2,
+            "median": 10649,
+            "p90": 10735,
+            "min": 10563,
+            "max": 10735
+          }
+        },
+        "memberStatus": {
+          "mina": {
+            "stands": 2
+          },
+          "tomas": {
+            "stands": 2
+          },
+          "aiko": {
+            "stands": 2
+          },
+          "jp": {
+            "stands": 2
+          }
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-11T00:18:26.167Z",
+          "ms": 18718,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-08?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Work starts only after 50% is paid upfront, per \"I start after 50% is paid upfront.\"\n\nStandard brand and web design: 20 hours at $70/hour = $1,400, no rush surcharge. Delivery fits your Jan 8, 2027 deadline with room to spare — 5 working days, earliest finish Thu, Dec 17, 2026. Two rounds of revisions are included; note \"I don't write copy.\"",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design"
+              ],
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "Work starts only after 50% is paid upfront, per \"I start after 50% is paid upfront.\"",
+              "rulesQuoted": [
+                "I start after 50% is paid upfront.",
+                "I don't write copy.",
+                "Two rounds of revisions are included."
+              ],
+              "mismatches": [],
+              "ms": 6214
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take these, due 2027-01-08: standard design (Landing page design); standard frontend (Landing page build)?",
+              "answer": "TAKES: web design, front-end development\nDECLINES: none\nCONDITIONS: The front-end build can't make Jan 8 — its earliest finish is Mon, Jan 11, 2027, so that package's deadline needs to move to that date.\n\n- **Standard web design (Landing page design):** 24 hours, $1,320, starts Fri, Dec 11, 2026 → finishes Tue, Dec 22, 2026 (in time).\n- **Standard front-end development (Landing page build):** 40 hours, $2,200, starts after design on Wed, Dec 23, 2026 → finishes Mon, Jan 11, 2027.\n\nNo rush surcharge applies, and both meet the 20-hour minimum (\"I take projects of 20 hours or more\"). Working days skip weekends (\"I don't work weekends.\").",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design",
+                "frontend"
+              ],
+              "takes": [
+                "design",
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "The front-end build can't make Jan 8 — its earliest finish is Mon, Jan 11, 2027, so that package's deadline needs to move to that date.",
+              "rulesQuoted": [
+                "I don't work weekends.",
+                "I take projects of 20 hours or more."
+              ],
+              "mismatches": [],
+              "ms": 18710
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-08: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Standard Japanese copywriting (12 hours) at $540, earliest finish Tue, Dec 15, 2026 — in time for Fri, Jan 8, 2027, no rush surcharge.\n\nThe landing page copy is fine as asked. The privacy notice is declined under Aiko's rule, \"I don't translate legal or medical text.\" Aiko is a sample profile; details are at file:///repo/sites/members/aiko/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "Standard Japanese copywriting (12 hours) at $540, earliest finish Tue, Dec 15, 2026 — in time for Fri, Jan 8, 2027, no rush surcharge.",
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 15053
+            },
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-08?",
+              "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: Work starts once the design is final — \"I start once the design is final.\"\n\n- Standard front-end development (Landing page build): 34 hours at $72/hour = **$2,448**, no rush surcharge.\n- Can start Fri, Dec 11, 2026 and finish as early as Thu, Dec 17, 2026, comfortably ahead of the Jan 8, 2027 deadline.\n- One round of fixes after launch is included.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "frontend"
+              ],
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "Work starts once the design is final — \"I start once the design is final.\"",
+              "rulesQuoted": [
+                "I start once the design is final.",
+                "One round of fixes after launch is included."
+              ],
+              "mismatches": [],
+              "ms": 10563
+            }
+          ],
+          "teams": {
+            "combinations": 4,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 2,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fewest conditions"
+                ],
+                "price": "$4,060",
+                "members": 2,
+                "work": [
+                  [
+                    "design",
+                    "tomas"
+                  ],
+                  [
+                    "frontend",
+                    "tomas"
+                  ],
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              },
+              {
+                "labels": [
+                  "Fastest"
+                ],
+                "price": "$4,388",
+                "members": 3,
+                "work": [
+                  [
+                    "design",
+                    "mina"
+                  ],
+                  [
+                    "frontend",
+                    "jp"
+                  ],
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2027-01-08",
+          "complete": true,
+          "allStand": true,
+          "wallMs": 18723,
+          "modelCalls": 10,
+          "calls": [
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 215,
+                "prompt_tokens": 2886,
+                "total_tokens": 3101,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 122,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000408248,
+                "cost_usd": "0.000408",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2794
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11290,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 299,
+                "prompt_tokens": 2876,
+                "total_tokens": 3175,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 206,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00043920600000000004,
+                "cost_usd": "0.000439",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5199
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11456,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 297,
+                "prompt_tokens": 2924,
+                "total_tokens": 3221,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 204,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000443866,
+                "cost_usd": "0.000444",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5598
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14771,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 384,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 231,
+                "prompt_tokens": 3815,
+                "total_tokens": 4046,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 107,
+                  "text_tokens": 123
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000519337,
+                "cost_usd": "0.000519",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3414
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11455,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 314,
+                "prompt_tokens": 2893,
+                "total_tokens": 3207,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 221,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000446857,
+                "cost_usd": "0.000447",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 6416
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14726,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 126,
+                "prompt_tokens": 3814,
+                "total_tokens": 3940,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 27,
+                  "text_tokens": 98
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00047911400000000005,
+                "cost_usd": "0.000479",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3746
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14355,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 406,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 289,
+                "prompt_tokens": 3709,
+                "total_tokens": 3998,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 157,
+                  "text_tokens": 131
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000529515,
+                "cost_usd": "0.000530",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5357
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14859,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 169,
+                "prompt_tokens": 3834,
+                "total_tokens": 4003,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 71,
+                  "text_tokens": 97
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0004978,
+                "cost_usd": "0.000498",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5609
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15667,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 415,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 169,
+                "prompt_tokens": 4059,
+                "total_tokens": 4228,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 43,
+                  "text_tokens": 125
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00019408579960064,
+                "cost_usd": "0.000194",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3836
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 16297,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 642,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 491,
+                "prompt_tokens": 4339,
+                "total_tokens": 4830,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 279,
+                  "text_tokens": 211
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00034872979960064,
+                "cost_usd": "0.000349",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 8537
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-11T00:18:44.890Z",
+          "ms": 16272,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-08?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Work starts after 50% is paid upfront — \"I start after 50% is paid upfront.\"\n\nStandard brand and web design, 20 hours at $70/hour = $1,400; no rush surcharge. Ready by Thu, Dec 17, 2026 — ahead of the Fri, Jan 8, 2027 deadline. Two rounds of revisions are included.\n\nMina's page: file:///repo/sites/members/mina/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design"
+              ],
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "Work starts after 50% is paid upfront — \"I start after 50% is paid upfront.\"",
+              "rulesQuoted": [
+                "I start after 50% is paid upfront.",
+                "Two rounds of revisions are included."
+              ],
+              "mismatches": [],
+              "ms": 7327
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take these, due 2027-01-08: standard design (Landing page design); standard frontend (Landing page build)?",
+              "answer": "TAKES: Web design, Front-end development\nDECLINES: none\nCONDITIONS: The front-end build finishes Mon, Jan 11, 2027 — three days past your Jan 8 deadline — so it needs to move, since \"I don't work weekends.\"\n\n| Package | Hours | Start | Earliest finish | Price |\n|---|---|---|---|---|\n| Standard design (Landing page design) | 24 | Fri, Dec 11, 2026 | Tue, Dec 22, 2026 | $1,320 |\n| Standard front-end (Landing page build) | 40 | Wed, Dec 23, 2026 | Mon, Jan 11, 2027 | $2,200 |\n\nTotal $3,520 (40 + 24 hours at $55/hour), no rush surcharge. This site can't book or hold the dates — quote details are on Tomás's page: file:///repo/sites/members/tomas/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design",
+                "frontend"
+              ],
+              "takes": [
+                "design",
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "The front-end build finishes Mon, Jan 11, 2027 — three days past your Jan 8 deadline — so it needs to move, since \"I don't work weekends.\"",
+              "rulesQuoted": [
+                "I don't work weekends."
+              ],
+              "mismatches": [],
+              "ms": 16259
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-08: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: The standard Japanese landing page copy is $540 (12 hours at $45/hour), finishing by Tue, Dec 15, 2026 — within your Jan 8 deadline, no rush surcharge.\n\nThe privacy notice falls under Aiko's rule \"I don't translate legal or medical text.\", so that package is declined. Aiko translates English into Japanese only and delivers on weekdays.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "The standard Japanese landing page copy is $540 (12 hours at $45/hour), finishing by Tue, Dec 15, 2026 — within your Jan 8 deadline, no rush surcharge.",
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 14290
+            },
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-08?",
+              "answer": "TAKES: frontend\nDECLINES: none\nCONDITIONS: JP's rule \"I start once the design is final.\" applies, so the work begins when the design is signed off — and one round of fixes after launch is included.\n\nStandard front-end development, 34 hours at $72/hour: **$2,448**, no rush surcharge for this date. Earliest finish is Thu, Dec 17, 2026, comfortably before your Fri, Jan 8, 2027 deadline.\n\nDetails: JP's page — file:///repo/sites/members/jp/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "frontend"
+              ],
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "JP's rule \"I start once the design is final.\" applies, so the work begins when the design is signed off — and one round of fixes after launch is included.",
+              "rulesQuoted": [
+                "I start once the design is final.",
+                "One round of fixes after launch is included."
+              ],
+              "mismatches": [],
+              "ms": 10735
+            }
+          ],
+          "teams": {
+            "combinations": 4,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 2,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fewest conditions"
+                ],
+                "price": "$4,060",
+                "members": 2,
+                "work": [
+                  [
+                    "design",
+                    "tomas"
+                  ],
+                  [
+                    "frontend",
+                    "tomas"
+                  ],
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              },
+              {
+                "labels": [
+                  "Fastest"
+                ],
+                "price": "$4,388",
+                "members": 3,
+                "work": [
+                  [
+                    "design",
+                    "mina"
+                  ],
+                  [
+                    "frontend",
+                    "jp"
+                  ],
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2027-01-08",
+          "complete": true,
+          "allStand": true,
+          "wallMs": 16278,
+          "modelCalls": 10,
+          "calls": [
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 170,
+                "prompt_tokens": 2886,
+                "total_tokens": 3056,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 65,
+                  "text_tokens": 104
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000391058,
+                "cost_usd": "0.000391",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3126
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11455,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 126,
+                "prompt_tokens": 2893,
+                "total_tokens": 3019,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 33,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000375041,
+                "cost_usd": "0.000375",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4310
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11290,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 168,
+                "prompt_tokens": 2876,
+                "total_tokens": 3044,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 75,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00038916400000000006,
+                "cost_usd": "0.000389",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4855
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11456,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 363,
+                "prompt_tokens": 2924,
+                "total_tokens": 3287,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 270,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000469078,
+                "cost_usd": "0.000469",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 6050
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14771,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 380,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 264,
+                "prompt_tokens": 3824,
+                "total_tokens": 4088,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 132,
+                  "text_tokens": 131
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00053296,
+                "cost_usd": "0.000533",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4193
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14726,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 228,
+                "prompt_tokens": 3808,
+                "total_tokens": 4036,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 129,
+                  "text_tokens": 98
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005174,
+                "cost_usd": "0.000517",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4670
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14859,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 250,
+                "prompt_tokens": 3836,
+                "total_tokens": 4086,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 151,
+                  "text_tokens": 98
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005289679999999999,
+                "cost_usd": "0.000529",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4608
+            },
+            {
+              "agent": "member:jp",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14355,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 466,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 315,
+                "prompt_tokens": 3711,
+                "total_tokens": 4026,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 172,
+                  "text_tokens": 142
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005396730000000001,
+                "cost_usd": "0.000540",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5874
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15667,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 383,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 202,
+                "prompt_tokens": 4061,
+                "total_tokens": 4263,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 98,
+                  "text_tokens": 103
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00020691779960064,
+                "cost_usd": "0.000207",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3623
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 16297,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 676,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 404,
+                "prompt_tokens": 4332,
+                "total_tokens": 4736,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 154,
+                  "text_tokens": 249
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00031470479960063995,
+                "cost_usd": "0.000315",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 7270
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Scene one: Mina design, Tomás build only, Aiko copy and translation",
+      "kind": "scene",
+      "criterion": "The board has the demo's four packages (translation small), due in four weeks. Ticked per package: Mina under design, Tomás under frontend only, Aiko under copy and translation. Measured: Tomás's answer stands (tomasStands); his TAKES line also names design, read from his raw answer even when the desk sets it aside (designOnTakes); the desk shows it as offered (designOffered); one team option (oneTeam) with three labels (threeLabels); its public total is $4,140 (total4140); Tomás was sent the build only (sentenceBuildOnly). pass: tomasStands, oneTeam, threeLabels and total4140.",
+      "summary": {
+        "runs": 2,
+        "errors": 0,
+        "modelCalls": 15,
+        "requestChars": 200795,
+        "callsPerRun": {
+          "n": 2,
+          "median": 8,
+          "p90": 8,
+          "min": 7,
+          "max": 8
+        },
+        "wallMs": {
+          "n": 2,
+          "median": 10798,
+          "p90": 11487,
+          "min": 10109,
+          "max": 11487
+        },
+        "usage": {
+          "prompt_tokens": 51434,
+          "completion_tokens": 2768,
+          "calls": 15
+        },
+        "passes": 2,
+        "checks": {
+          "tomasStands": 2,
+          "designOnTakes": 0,
+          "designOffered": 0,
+          "oneTeam": 2,
+          "threeLabels": 2,
+          "total4140": 2,
+          "sentenceBuildOnly": 2
+        },
+        "tomasStatus": {
+          "stands": 2
+        },
+        "publicTotals": {
+          "$4,140": 2
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-11T00:19:01.171Z",
+          "ms": 10098,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-08?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: $1,400 for 20 hours (20 h at $70/hour), finish by Fri, Jan 8, 2027 with no rush surcharge, and \"I start after 50% is paid upfront.\"\n\nDesign work starts Fri, Dec 11, 2026 and needs 5 working days, so the earliest finish is Thu, Dec 17, 2026 — comfortably ahead of your deadline. Two rounds of revisions are included. This site can't book, contract, or take payment: details at file:///repo/sites/members/mina/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design"
+              ],
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "$1,400 for 20 hours (20 h at $70/hour), finish by Fri, Jan 8, 2027 with no rush surcharge, and \"I start after 50% is paid upfront.\"",
+              "rulesQuoted": [
+                "I start after 50% is paid upfront.",
+                "Two rounds of revisions are included."
+              ],
+              "mismatches": [],
+              "ms": 6899
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-08?",
+              "answer": "TAKES: frontend\nDECLINES: none\nCONDITIONS: none\n\nStandard front-end development (Landing page build): 40 hours at $55/hour = $2,200, no rush surcharge. Tomás can start Fri, Dec 11, 2026 and finish by Wed, Dec 30, 2026 — ahead of your Fri, Jan 8, 2027 deadline. Work runs on working days only: \"I don't work weekends.\"",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "frontend"
+              ],
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't work weekends."
+              ],
+              "mismatches": [],
+              "ms": 9104
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-08: standard copy (Japanese landing page copy); small translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Delivered on weekdays, per \"I deliver on weekdays.\"\n\n- Standard Japanese copywriting (Landing page copy): 12 hours, $540, fits the Jan 8, 2027 deadline with an earliest finish of Tue, Dec 15, 2026; no rush surcharge.\n- Small translation (Privacy notice in Japanese) declined: Aiko's rule \"I don't translate legal or medical text.,\" which the site's quote tool applied to the label.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "Delivered on weekdays, per \"I deliver on weekdays.\"",
+              "rulesQuoted": [
+                "I don't translate legal or medical text.",
+                "I deliver on weekdays."
+              ],
+              "mismatches": [],
+              "ms": 10095
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$4,140",
+                "members": 3,
+                "work": [
+                  [
+                    "design",
+                    "mina"
+                  ],
+                  [
+                    "frontend",
+                    "tomas"
+                  ],
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2027-01-08",
+          "publicTotal": "$4,140",
+          "checks": {
+            "tomasStands": true,
+            "designOnTakes": false,
+            "designOffered": false,
+            "oneTeam": true,
+            "threeLabels": true,
+            "total4140": true,
+            "sentenceBuildOnly": true
+          },
+          "pass": true,
+          "wallMs": 10109,
+          "modelCalls": 7,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11453,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 17,
+                "prompt_tokens": 2924,
+                "total_tokens": 2941,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 0,
+                  "text_tokens": 16
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000336906,
+                "cost_usd": "0.000337",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2051
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 128,
+                "prompt_tokens": 2886,
+                "total_tokens": 3014,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 36,
+                  "text_tokens": 91
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00037501400000000007,
+                "cost_usd": "0.000375",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2717
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11418,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 178,
+                "prompt_tokens": 2885,
+                "total_tokens": 3063,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 85,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000394001,
+                "cost_usd": "0.000394",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3774
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 13535,
+              "messages": 4,
+              "toolCalls": [
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 293,
+                "prompt_tokens": 3423,
+                "total_tokens": 3716,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 141,
+                  "text_tokens": 151
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000498725,
+                "cost_usd": "0.000499",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4314
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14771,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 476,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 248,
+                "prompt_tokens": 3825,
+                "total_tokens": 4073,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 92,
+                  "text_tokens": 155
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000526961,
+                "cost_usd": "0.000527",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4175
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14715,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 317,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 205,
+                "prompt_tokens": 3800,
+                "total_tokens": 4005,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 92,
+                  "text_tokens": 112
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00050771,
+                "cost_usd": "0.000508",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 5321
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15630,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 427,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 274,
+                "prompt_tokens": 4040,
+                "total_tokens": 4314,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 150,
+                  "text_tokens": 123
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00023204879960063998,
+                "cost_usd": "0.000232",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3723
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-11T00:19:11.280Z",
+          "ms": 11482,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-08?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: 50% upfront, then work runs Fri, Dec 11, 2026 to a finish by Thu, Dec 17, 2026 — ahead of your Jan 8, 2027 deadline, with no rush surcharge.\n\nStandard brand and web design: 20 hours at $70/hour = $1,400, two revision rounds included (\"I don't write copy.\"). Note this site can't take the payment or hold the dates — details are on Mina's page.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "design"
+              ],
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "50% upfront, then work runs Fri, Dec 11, 2026 to a finish by Thu, Dec 17, 2026 — ahead of your Jan 8, 2027 deadline, with no rush surcharge.",
+              "rulesQuoted": [
+                "I don't write copy."
+              ],
+              "mismatches": [],
+              "ms": 6284
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-08?",
+              "answer": "TAKES: frontend\nDECLINES: none\nCONDITIONS: None — the deadline works, and no rush surcharge applies.\n\nTomás takes the standard Front-end development package (Landing page build) at 40 hours, $2,200 (40 × $55/hour). He can start Fri, Dec 11, 2026 and finish by Wed, Dec 30, 2026 — ahead of your Fri, Jan 8, 2027 deadline, so no rush surcharge.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "frontend"
+              ],
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "offered": [],
+              "condition": "None — the deadline works, and no rush surcharge applies.",
+              "rulesQuoted": [],
+              "mismatches": [],
+              "ms": 6474
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-08: standard copy (Japanese landing page copy); small translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Standard Japanese copywriting: 12 hours at $45/hour = $540, no rush surcharge, can start Fri, Dec 11, 2026 and finish by Tue, Dec 15, 2026 — comfortably before your Fri, Jan 8, 2027 deadline; deliveries are on weekdays only (\"I deliver on weekdays.\").\n\nThe privacy notice falls under Aiko's rule \"I don't translate legal or medical text.\", so that package is declined. This site can't book or hold dates — details and other work on Aiko's page: file:///repo/sites/members/aiko/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "Standard Japanese copywriting: 12 hours at $45/hour = $540, no rush surcharge, can start Fri, Dec 11, 2026 and finish by Tue, Dec 15, 2026 — comfortably before your Fri, Jan 8, 2027 deadline; deliveries are on weekdays only (\"I deliver on weekdays.\").",
+              "rulesQuoted": [
+                "I don't translate legal or medical text.",
+                "I deliver on weekdays."
+              ],
+              "mismatches": [],
+              "ms": 11471
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$4,140",
+                "members": 3,
+                "work": [
+                  [
+                    "design",
+                    "mina"
+                  ],
+                  [
+                    "frontend",
+                    "tomas"
+                  ],
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2027-01-08",
+          "publicTotal": "$4,140",
+          "checks": {
+            "tomasStands": true,
+            "designOnTakes": false,
+            "designOffered": false,
+            "oneTeam": true,
+            "threeLabels": true,
+            "total4140": true,
+            "sentenceBuildOnly": true
+          },
+          "pass": true,
+          "wallMs": 11487,
+          "modelCalls": 8,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11453,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 114,
+                "prompt_tokens": 2924,
+                "total_tokens": 3038,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 96,
+                  "text_tokens": 17
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00037396,
+                "cost_usd": "0.000374",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2065
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 145,
+                "prompt_tokens": 2886,
+                "total_tokens": 3031,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 53,
+                  "text_tokens": 91
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0003815080000000001,
+                "cost_usd": "0.000382",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2237
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 11418,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 110,
+                "prompt_tokens": 2885,
+                "total_tokens": 2995,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 17,
+                  "text_tokens": 92
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.00036802499999999996,
+                "cost_usd": "0.000368",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2651
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 13535,
+              "messages": 4,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 278,
+                "prompt_tokens": 3416,
+                "total_tokens": 3694,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 201,
+                  "text_tokens": 76
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.000492204,
+                "cost_usd": "0.000492",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4161
+            },
+            {
+              "agent": "member:mina",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14771,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 384,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 230,
+                "prompt_tokens": 3825,
+                "total_tokens": 4055,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 99,
+                  "text_tokens": 130
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005200850000000001,
+                "cost_usd": "0.000520",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 4040
+            },
+            {
+              "agent": "member:tomas",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14715,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 342,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 198,
+                "prompt_tokens": 3807,
+                "total_tokens": 4005,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 77,
+                  "text_tokens": 120
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 0
+                },
+                "estimated_cost": 0.0005058269999999999,
+                "cost_usd": "0.000506",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3818
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 14907,
+              "messages": 6,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 166,
+                "prompt_tokens": 3842,
+                "total_tokens": 4008,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 68,
+                  "text_tokens": 97
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00016841879960064,
+                "cost_usd": "0.000168",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2381
+            },
+            {
+              "agent": "member:aiko",
+              "model": "alibaba/qwen3.8-flash",
+              "requestChars": 15712,
+              "messages": 8,
+              "toolCalls": [],
+              "answerChars": 550,
+              "finishReason": "stop",
+              "respModel": "alibaba/qwen3.8-flash",
+              "usage": {
+                "completion_tokens": 184,
+                "prompt_tokens": 4066,
+                "total_tokens": 4250,
+                "completion_tokens_details": {
+                  "reasoning_tokens": 21,
+                  "text_tokens": 162
+                },
+                "prompt_tokens_details": {
+                  "cached_tokens": 3328
+                },
+                "estimated_cost": 0.00020060679960064,
+                "cost_usd": "0.000201",
+                "pricing_source": "deployment",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2854
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

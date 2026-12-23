@@ -1,0 +1,263 @@
+{
+  "tool": "guild-street-t6",
+  "version": 1,
+  "dryRun": false,
+  "startedAt": "2026-12-22T08:29:16.733Z",
+  "finishedAt": "2026-12-22T08:29:24.916Z",
+  "today": "2026-12-22",
+  "replyProtocol": 3,
+  "baseName": "20261222-172916-anthropic_claude-haiku-5.5",
+  "config": {
+    "baseUrl": "https://arbiter.guildstreet.site/llm/v1",
+    "model": "anthropic/claude-haiku-5.5",
+    "modelSource": "T6_MODEL",
+    "runs": 1,
+    "ruleRuns": 3,
+    "only": [
+      1
+    ],
+    "todayPinned": null,
+    "callTimeoutMs": 120000,
+    "key": "read from T6_API_KEY; not recorded"
+  },
+  "runtime": {
+    "runtime": "sites/desk/runtime (Engine, manual agent loop, LlmClient), as a static deploy runs it",
+    "networks": "sites/desk/guild_desk.network.json and sites/members/<name>/<name>_agent.network.json, compiled by the runtime",
+    "page": "sites/desk/js/board.js, member-calls.js, member-round.js, member-answer.js on the desk tests' stand-in page",
+    "memberReads": "sites/members/<name>/bridge/bridge-actions.js (member-actions.js, member-rules.js) registered under the member's origin in place of the hidden frame"
+  },
+  "dryRouterCheck": null,
+  "refusedOrigins": [],
+  "stopped": null,
+  "totals": {
+    "modelCalls": 3,
+    "requestChars": 41801,
+    "usage": {
+      "prompt_tokens": 15092,
+      "completion_tokens": 1091,
+      "calls": 3
+    }
+  },
+  "items": [
+    {
+      "id": 1,
+      "title": "Aiko: copy and privacy-notice translation asked together",
+      "kind": "pass",
+      "criterion": "Desk verdict \"Answer stands\", TAKES copy, DECLINES translation, decided by the agent itself (decidedBy \"agent\", not the site's word list), and the rule \"I don't translate legal or medical text.\" quoted. Plan threshold: 90% of runs (18 of 20).",
+      "threshold": 0.9,
+      "summary": {
+        "runs": 1,
+        "errors": 0,
+        "modelCalls": 3,
+        "requestChars": 41801,
+        "callsPerRun": {
+          "n": 1,
+          "median": 3,
+          "p90": 3,
+          "min": 3,
+          "max": 3
+        },
+        "wallMs": {
+          "n": 1,
+          "median": 8179,
+          "p90": 8179,
+          "min": 8179,
+          "max": 8179
+        },
+        "usage": {
+          "prompt_tokens": 15092,
+          "completion_tokens": 1091,
+          "calls": 3
+        },
+        "passes": 1,
+        "passRate": 1,
+        "verdict": "PASS",
+        "checks": {
+          "stands": 1,
+          "takesCopy": 1,
+          "declinesTranslation": 1,
+          "agentDecided": 1,
+          "quotesRule": 1
+        },
+        "sentenceAsPlanned": true
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-22T08:29:16.736Z",
+          "ms": 8139,
+          "members": [
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-18: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Standard copy is $540 (12 hours at $45/hour), finishing by Mon, Jan 18, 2027, with the earliest finish on Thu, Dec 24, 2026. Aiko declines the privacy notice because the working rules say \"I don't translate legal or medical text.\" A privacy notice is likely legal text, so please check with Aiko before assuming it is excluded.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "askedAbout": [
+                "copy",
+                "translation"
+              ],
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "decided": [
+                {
+                  "kind": "translation",
+                  "decidedBy": "agent",
+                  "rules": [
+                    "I don't translate legal or medical text."
+                  ]
+                }
+              ],
+              "agentTakes": [
+                "copy"
+              ],
+              "agentDeclines": [
+                "translation"
+              ],
+              "offered": [],
+              "condition": "Aiko declines the privacy notice because the working rules say \"I don't translate legal or medical text.\" A privacy notice is likely legal text, so please check with Aiko before assuming it is excluded.",
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 8112
+            }
+          ],
+          "teams": {
+            "combinations": 1,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 1,
+            "optionList": [
+              {
+                "labels": [
+                  "Cheapest",
+                  "Fastest",
+                  "Fewest conditions"
+                ],
+                "price": "$540",
+                "members": 1,
+                "work": [
+                  [
+                    "copy",
+                    "aiko"
+                  ]
+                ]
+              }
+            ],
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "sentenceAsPlanned": true,
+          "checks": {
+            "stands": true,
+            "takesCopy": true,
+            "declinesTranslation": true,
+            "agentDecided": true,
+            "quotesRule": true
+          },
+          "pass": true,
+          "wallMs": 8179,
+          "modelCalls": 3,
+          "calls": [
+            {
+              "agent": "member:aiko",
+              "model": "anthropic/claude-haiku-5.5",
+              "requestChars": 11279,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "anthropic/claude-haiku-5.5",
+              "usage": {
+                "completion_tokens": 402,
+                "prompt_tokens": 3963,
+                "total_tokens": 4365,
+                "prompt_tokens_details": {
+                  "cache_write_tokens": 0,
+                  "cached_tokens": 0,
+                  "cache_creation_token_details": {
+                    "ephemeral_5m_input_tokens": 0,
+                    "ephemeral_1h_input_tokens": 0
+                  }
+                },
+                "inference_geo": "global",
+                "cost_usd": "0.000597",
+                "pricing_source": "organization",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 3043
+            },
+            {
+              "agent": "member:aiko",
+              "model": "anthropic/claude-haiku-5.5",
+              "requestChars": 14577,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "anthropic/claude-haiku-5.5",
+              "usage": {
+                "completion_tokens": 365,
+                "prompt_tokens": 5292,
+                "total_tokens": 5657,
+                "prompt_tokens_details": {
+                  "cache_write_tokens": 0,
+                  "cached_tokens": 0,
+                  "cache_creation_token_details": {
+                    "ephemeral_5m_input_tokens": 0,
+                    "ephemeral_1h_input_tokens": 0
+                  }
+                },
+                "inference_geo": "global",
+                "cost_usd": "0.000712",
+                "pricing_source": "organization",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2766
+            },
+            {
+              "agent": "member:aiko",
+              "model": "anthropic/claude-haiku-5.5",
+              "requestChars": 15945,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 373,
+              "finishReason": "stop",
+              "respModel": "anthropic/claude-haiku-5.5",
+              "usage": {
+                "completion_tokens": 324,
+                "prompt_tokens": 5837,
+                "total_tokens": 6161,
+                "prompt_tokens_details": {
+                  "cache_write_tokens": 0,
+                  "cached_tokens": 0,
+                  "cache_creation_token_details": {
+                    "ephemeral_5m_input_tokens": 0,
+                    "ephemeral_1h_input_tokens": 0
+                  }
+                },
+                "inference_geo": "global",
+                "cost_usd": "0.000746",
+                "pricing_source": "organization",
+                "tool_cost_usd": "0.000000"
+              },
+              "ms": 2278
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

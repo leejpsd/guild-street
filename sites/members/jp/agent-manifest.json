@@ -1,0 +1,80 @@
+{
+  "brand": "Eddy Lee's agent",
+  "networks": [
+    {
+      "name": "jp_agent",
+      "front_man": "jp",
+      "hocon": "./jp_agent.network.json",
+      "description": "Ask Eddy Lee's agent what Eddy takes on, when Eddy can start and what a piece of work would cost.",
+      "tags": [
+        "agentified-website",
+        "guild-member"
+      ],
+      "sample_queries": [
+        "What kinds of work does Eddy take, and what are Eddy's working rules?",
+        "When can Eddy start, and how many hours a week does Eddy work?",
+        "How much would a standard front-end development package cost with a deadline in four weeks?",
+        "Can Eddy take a large front-end development package due in three weeks?",
+        "Can you book Eddy for next week and take my deposit now?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "http://127.0.0.1:8090/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "jp_agent",
+    "front_man": "jp",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#5c3226"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "jp_agent",
+        "front_man": "jp",
+        "aliases": [
+          "jp_agent",
+          "jp"
+        ],
+        "url": "jp_agent"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_profile",
+      "get_availability",
+      "quote_work"
+    ]
+  }
+}

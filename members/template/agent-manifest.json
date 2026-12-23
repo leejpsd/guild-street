@@ -1,0 +1,66 @@
+{
+  "brand": {{brandJson}},
+  "networks": [
+    {
+      "name": {{networkNameJson}},
+      "front_man": {{frontAgentJson}},
+      "hocon": {{networkFileRefJson}},
+      "description": {{descriptionJson}},
+      "tags": [
+        "agentified-website",
+        "guild-member"
+      ],
+      "sample_queries": {{sampleQueriesJson}}
+    }
+  ],
+  "llm_router": {{llmRouterJson}},
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": {{networkNameJson}},
+    "front_man": {{frontAgentJson}},
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#5c3226"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": {{networkNameJson}},
+        "front_man": {{frontAgentJson}},
+        "aliases": {{aliasesJson}},
+        "url": {{networkNameJson}}
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_profile",
+      "get_availability",
+      "quote_work"
+    ]
+  }
+}

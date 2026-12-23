@@ -1,0 +1,8 @@
+{
+  "handle": "harbor-inn",
+  "floor": {"room-night": 104, "breakfast": 12},
+  "concessions": {
+    "upfront": {"minPct": 100, "discountPct": 4},
+    "nonRefundable": {"discountPct": 6}
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "brand": "Mina Park's agent",
+  "networks": [
+    {
+      "name": "mina_agent",
+      "front_man": "mina",
+      "hocon": "./mina_agent.network.json",
+      "description": "Ask Mina Park's agent what Mina takes on, when Mina can start and what a piece of work would cost.",
+      "tags": [
+        "agentified-website",
+        "guild-member"
+      ],
+      "sample_queries": [
+        "What kinds of work does Mina take, and what are Mina's working rules?",
+        "When can Mina start, and how many hours a week does Mina work?",
+        "How much would a standard brand and web design package cost with a deadline in four weeks?",
+        "Can Mina take a large logo design package due in three weeks?",
+        "Can you book Mina for next week and take my deposit now?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "http://127.0.0.1:8090/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "mina_agent",
+    "front_man": "mina",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#5c3226"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "mina_agent",
+        "front_man": "mina",
+        "aliases": [
+          "mina_agent",
+          "mina"
+        ],
+        "url": "mina_agent"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_profile",
+      "get_availability",
+      "quote_work"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "about": "Runtime files that Guild Street's sites take from runtime/ here instead of tools/agentify/runtime/. Each is the vendored file with an upstream fix laid on, and in llm.js one change of Guild Street's own, described under own. base_sha256 is the SHA-256 of the vendored file it was made from: the generators refuse to build when the vendored file changes, so a newer upstream copy is never overwritten by an old patched one. See README.md.",
+  "fixes": [
+    {
+      "file": "llm.js",
+      "base_sha256": "ac335272a4de8bdcb70c9b72827e6e46b18d40cf56588aa182274a852c4033a0",
+      "upstream": "cognizant-ai-labs/agentic-web PR #213, merge be495ff20bb06af2034dd466513d21cba6d7f4e5 (2026-12-14)",
+      "why": "Passes the visitor's key to ProviderHttpError.fromReply, so a provider that repeats the key in its error reply does not put it in the chat or in agent-trace.json.",
+      "own": "A chat reply from the router the site pays for that carries a Guild-Relay-Limit header is Guild Street's relay declining the call (services/arbiter/src/llm-relay.mjs), so it is treated as a refusal, never as an agent's answer. Not upstream's: keep it when upstream's fix arrives."
+    },
+    {
+      "file": "provider-http-error.js",
+      "base_sha256": "579ac252636cf54783694211a7f291d20dcdc4755fe407d14a00271b506200c5",
+      "upstream": "cognizant-ai-labs/agentic-web PR #213, merge be495ff20bb06af2034dd466513d21cba6d7f4e5 (2026-12-14)",
+      "why": "fromReply takes the key as a fourth argument and replaces it with [key removed] before it builds the message and the body the trace keeps."
+    }
+  ]
+}

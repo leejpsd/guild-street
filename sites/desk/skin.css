@@ -1,0 +1,1669 @@
+/* Guild Street v2: the board and agreement skin (design/v2/board/desk-skin.css, ported in D1).
+   Loaded after styles.css. Written against the desk's real IDs and class names (index.html and
+   the markup its code builds: js/board.js, js/settle-step.js, site.js). Differences from the
+   design's file: the request folds on #desk[data-started] (the board has packages) rather than
+   on any data-step; the sheet is built in reading order, so no CSS order; no seal and no
+   kicker rules (both are gone from the markup); the ask panel does not fold a second time
+   inside "Change who is asked"; the team schedule table, the chat's plain-word notes, the
+   model line's notes, the footer's notice and a plain sign for a member without a drawn
+   house are added; --ns-primary needs no !important now that agent-manifest.json has the
+   same colour.
+
+   Two layers, as docs/11 section 1 says:
+   - The street, small: over the board, the roofs of the street's real cast (four shops and Tally
+     House, the first screen's own drawings) whose lights say which sites this run asked and which answered; wood for the buttons that move you
+     on; a pixel icon per step; each answer hung like its shop's sign; the guildmaster at the head
+     of the assistant's column; Tally House at the head of what goes to it and of what it signs.
+   - The product, plain: prices, dates, terms, private input and the agreement on flat panels in
+     readable type. No texture, picture or motion under a figure. No seal, no stamp, no print.
+
+   v3 (design/v3/README.md, B1-B13): the rules marked "v3" come from design/v3/board/v3.css with
+   its html.v3 prefix dropped: Settle on one screen, the recorded banner folded to one line, the
+   agent's words folded, the chart of every team, one relay notice, the agreement's head on one
+   line. The old side-by-side Settle layout (1100px) and the hidden chart are gone.
+
+   Files it uses, relative to this file: fonts/ (SIL OFL, licences beside them) and assets/
+   (drawn by make-assets.mjs; cast-*.png and row-*.png by tools/street-row.mjs, from the street's
+   own code, on npm run build). */
+
+@font-face {
+  font-family: "Atkinson";
+  src: url("fonts/atkinson-hyperlegible-next-wght.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0000-0023, U+0026-002B, U+002D, U+002F, U+003A-10FFFF;
+}
+/* Atkinson's zero is slashed ($1,4Ø0); figures and $ % , . come from Nunito's plain zero. */
+@font-face {
+  font-family: "Atkinson";
+  src: url("fonts/nunito.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0024-0025, U+002C, U+002E, U+0030-0039;
+}
+/* The board's lettering, painted on the street's art pixels: Eleven for headings, Seven for the red
+   planks, each named for the height of its capitals. Eleven's em is 16 art pixels and Seven's 10, so
+   calc(16 * var(--px)) and calc(10 * var(--px)) are their only sizes. The weights are declared as one
+   range, so 700 asks for the bold text font where a letter is missing and never thickens these. */
+@font-face {
+  font-family: "Pinboard Eleven";
+  src: url("fonts/pinboard-eleven.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pinboard Seven";
+  src: url("fonts/pinboard-seven.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* The name over the street and the word on a settled sheet. One em is 27 art pixels, its only size. */
+@font-face {
+  font-family: "Jersey 15";
+  src: url("fonts/Jersey15-Regular.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------------ tokens */
+:root {
+  /* the street's own colours (design/v2/first/world.js) */
+  --gs-ink: #2b1708;          /* the outline brown of every sprite. 17.6:1 on white */
+  --gs-ink-2: #5e4630;        /* secondary text. 8.8:1 on white, 7.8:1 on the page */
+  --gs-page: #eaf1ee;         /* the sky over the street */
+  --gs-panel: #ffffff;        /* plain panels: figures, terms, private input */
+  --gs-panel-2: #f7f5f0;      /* a quieter panel inside a panel */
+  --gs-paper: #fbf4e2;        /* the notice board's paper: the request you pinned, your own lines in the chat */
+  --gs-paper-edge: #d8c69c;
+  --gs-line: #d6cfc2;         /* hairlines between things */
+  --gs-field: #7d6e5a;        /* field borders: 4.9:1 on white */
+  --gs-wood: #7a4420;         /* the street's planks: buttons that move you on, answer signs */
+  --gs-wood-hi: #a8703c;
+  --gs-wood-dk: #3a1a08;
+  --gs-plank-ink: #fff4dc;    /* on wood 7.2:1 (lightest grain 5.4:1) */
+  --gs-plank-ink-2: #f3dcb2;  /* addresses on a plank 5.9:1 */
+  --gs-green: #2f5a27;        /* the guildmaster's hood: links, Send, an answer that stands, a check that passed. 8.0:1 */
+  --gs-private: #7a5512;      /* private input: brass, like the lock. 6.2:1 on its tint */
+  --gs-private-tint: #fbf4e4;
+  --gs-decline: #8f3a22;      /* a site's refusal: 7.5:1 */
+  --gs-error: #a33a26;        /* something went wrong: 6.6:1 */
+  --gs-stone: #f2f1ec;        /* what goes to Tally House: its stone */
+  --gs-focus: #fff2b8;
+  --gs-px: 2px;               /* one art pixel on the board */
+  --gs-notch: polygon(var(--gs-px) 0, calc(100% - var(--gs-px)) 0, 100% var(--gs-px), 100% calc(100% - var(--gs-px)), calc(100% - var(--gs-px)) 100%, var(--gs-px) 100%, 0 calc(100% - var(--gs-px)), 0 var(--gs-px));
+  --gs-font: "Atkinson", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gs-lettering: "Pinboard Eleven", var(--gs-font);   /* headings on the wood; the main buttons on a phone */
+  --gs-lettering-7: "Pinboard Seven", var(--gs-font);  /* the main buttons on a larger screen */
+  --gs-name: "Jersey 15", var(--gs-font);              /* "Guild Street" and "Deal" */
+  --gs-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --gs-ease: cubic-bezier(.16, 1, .3, 1);
+
+  /* the desk's own variables (styles.css) take the street's values */
+  --guild-font: var(--gs-font);
+  --guild-ink: var(--gs-ink);
+  --guild-muted: var(--gs-ink-2);
+  --guild-line: var(--gs-line);
+  --guild-surface: var(--gs-panel);
+  --guild-background: var(--gs-page);
+  --guild-accent: var(--gs-green);
+  --guild-accent-ink: #ffffff;
+  --guild-private: var(--gs-private);
+  --guild-private-surface: var(--gs-private-tint);
+  --guild-error: var(--gs-error);
+  --guild-radius: 2px;
+  --guild-gap: 20px;
+  --guild-width: 1320px;
+}
+
+/* ------------------------------------------------------------------ page */
+html { background: var(--gs-page); scrollbar-color: var(--gs-wood) var(--gs-page); }
+body { font: 400 1rem/1.5 var(--gs-font); color: var(--gs-ink); -webkit-font-smoothing: antialiased; }
+::selection { background: #f5ba4c; color: var(--gs-ink); }
+a { color: var(--gs-green); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+/* One ring everywhere: pale yellow against the thing, ink around it (as on the street). */
+:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--gs-focus); }
+h1, h2, h3, h4 { text-wrap: balance; }
+.visually-hidden { clip-path: inset(50%); }
+
+/* ------------------------------------------------------------------ the street over the board
+   The brand on the left; on the right the street's cast, the same houses as the first screen:
+   mina, tomas, aiko, jp and Tally House. Each building is lit only while it is news: a shop once
+   its own site was asked and answered, Tally House on Settle and the Agreement. A shop nobody
+   asked stays dark and says so. Data, not decoration: there are exactly as many houses as sites.
+   The pictures and their widths in art pixels (--w the house, --pic with its shadow) come from
+   the street's own code (tools/street-row.mjs); how they stand over the wall is board-world.css. */
+.site-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "brand cast" "tag cast";
+  align-items: end;
+  column-gap: 32px;
+  padding-top: 18px;
+  padding-bottom: 12px;
+}
+.brand { grid-area: brand; font: 700 1.875rem/1.05 var(--gs-font); color: var(--gs-ink); letter-spacing: -.012em; text-decoration: none; justify-self: start; }
+.brand:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.tagline { grid-area: tag; align-self: start; margin: 6px 0 18px; max-width: 36ch; color: var(--gs-ink-2); font-size: .9375rem; line-height: 1.4; }
+.cast {
+  grid-area: cast;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cast li { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; text-align: center; }
+.cast li::before { content: ""; image-rendering: pixelated; }
+.cast [data-handle="mina"] { --w: 50; --pic: 71; --img: url("assets/cast-mina.png"); }
+.cast [data-handle="tomas"] { --w: 50; --pic: 65; --img: url("assets/cast-tomas.png"); }
+.cast [data-handle="aiko"] { --w: 48; --pic: 74; --img: url("assets/cast-aiko.png"); }
+.cast [data-handle="jp"] { --w: 50; --pic: 72; --img: url("assets/cast-jp.png"); }
+.cast [data-handle="arbiter"] { --w: 60; --pic: 74; --img: url("assets/cast-tally.png"); }
+.cast [data-handle="mina"][data-state="answered"] { --img: url("assets/cast-mina-lit.png"); }
+.cast [data-handle="tomas"][data-state="answered"] { --img: url("assets/cast-tomas-lit.png"); }
+.cast [data-handle="aiko"][data-state="answered"] { --img: url("assets/cast-aiko-lit.png"); }
+.cast [data-handle="jp"][data-state="answered"] { --img: url("assets/cast-jp-lit.png"); }
+.cast [data-handle="arbiter"][data-state="lit"] { --img: url("assets/cast-tally-lit.png"); }
+/* a member without a drawn house (not one of the four): a board on a stake by the street's lamp,
+   which lights when their site answers */
+.cast [data-house="sign"] { --w: 34; --pic: 34; --img: url("assets/cast-sign.png"); }
+.cast [data-house="sign"][data-state="answered"] { --img: url("assets/cast-sign-lit.png"); }
+.cast [data-state="no-answer"] .cast-state, .cast [data-state="unverified"] .cast-state { color: var(--gs-error); font-weight: 700; }
+.cast-name { font: 700 .9375rem/1.05 var(--gs-font); color: var(--gs-ink); }
+.cast-state { display: block; min-height: 1.2em; font-size: .8125rem; line-height: 1.2; color: var(--gs-ink-2); }
+.cast [data-state="answered"] .cast-state { color: var(--gs-green); font-weight: 700; }
+.cast [data-state="lit"] .cast-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+
+/* ------------------------------------------------------------------ layout
+   One column for the board (the step you are on), one beside it for the guildmaster. At 1440
+   the board is about 880px wide and his column 360px. Under 1100px everything is one column. */
+main#desk { padding-bottom: 24px; }
+#desk[data-step] .board-columns, #desk[data-step] .settle { max-width: none; }
+#desk[data-step] > .board > .step-status, #desk[data-step] > .board > div > .packages-note { max-width: none; }
+@media (min-width: 1100px) {
+  main#desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+    column-gap: 40px;
+    align-items: start;
+  }
+  #request { grid-column: 1; grid-row: 1; }
+  #board { grid-column: 1; grid-row: 2; }
+  #settle { grid-column: 1; grid-row: 3; }
+  #sent-panel { grid-column: 1; grid-row: 4; }
+  #assistant {
+    grid-column: 2; grid-row: 1 / span 4;
+    position: sticky; top: 16px;
+    max-height: calc(100vh - 32px); overflow: auto; overscroll-behavior: contain;
+    margin-top: 0;
+  }
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  main#desk > * { max-width: 880px; margin-left: auto; margin-right: auto; }
+}
+
+/* ------------------------------------------------------------------ the request: the paper you pinned
+   Before the board starts it is the full form. Once it starts it folds to one line on the notice
+   paper of the first screen, two pins at its top corners: what you asked, by when, and Edit. */
+.request-panel {
+  background: var(--gs-panel);
+  border: 1px solid var(--gs-line);
+  border-radius: var(--guild-radius);
+  padding: 18px 22px 20px;
+}
+#request-heading { font: 700 1.5rem/1.2 var(--gs-font); margin: 0 0 6px; }
+.request-summary { display: none; }
+/* The summary is last in the source (Tab reaches Done after the fields) and first on screen. */
+#desk[data-started] .request-panel { display: flex; flex-direction: column; }
+#desk[data-started] .request-panel > .request-summary { order: -1; }
+#desk[data-started] .request-panel { background: none; border: 0; padding: 0; }
+#desk[data-started] .request-panel:not(.is-editing) > :is(.lead, .field, .request-row, .hint) { display: none; }
+#desk[data-started] .request-panel:not(.is-editing) > #request-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#desk[data-started] .request-panel.is-editing { background: var(--gs-panel); border: 1px solid var(--gs-line); padding: 0 22px 20px; }
+#desk[data-started] .request-panel.is-editing > .request-summary { margin: 0 -22px 14px; }
+#desk[data-started] .request-panel.is-editing > .lead, #desk[data-started] .request-panel.is-editing > .hint { display: none; }
+#desk[data-started] .request-summary {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 20px;
+  padding: 11px 18px 10px;
+  background: var(--gs-paper);
+  box-shadow: inset 0 -2px 0 #e8d8b2, 0 0 0 1px var(--gs-paper-edge);
+}
+.request-summary::before, .request-summary::after {   /* its two pins */
+  content: "";
+  position: absolute; top: -3px;
+  width: 8px; height: 8px;
+  background: #c4422e;
+  box-shadow: inset -2px -2px 0 #8a2a1e, 0 0 0 2px var(--gs-ink);
+}
+.request-summary::before { left: 10px; }
+.request-summary::after { right: 10px; }
+.request-summary-text { margin: 0; font-size: 1rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.request-summary-due { margin: 0; font-size: .875rem; color: var(--gs-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.request-edit, .gm-fold, .package-more > summary, .carries > summary, .data-notes > summary, .notice-more > summary {
+  font: 600 .9375rem/1.2 var(--gs-font);
+  color: var(--gs-ink);
+  background: none;
+  border: 0;
+  padding: 10px 2px;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.request-edit:hover, .gm-fold:hover, .package-more > summary:hover, .carries > summary:hover, .data-notes > summary:hover, .notice-more > summary:hover { text-decoration-thickness: 2px; }
+.request-summary .request-edit { justify-self: end; }
+#deadline-text:empty { display: none; }
+.lead, .hint, .column-note, .field-note, .section-sub, .ask-note, .page-lede { color: var(--gs-ink-2); }
+.column-note, .field-note, .ask-note { font-size: .875rem; line-height: 1.5; max-width: 72ch; }
+.optional { color: var(--gs-ink-2); }
+.page-lede:empty { display: none; }
+
+/* ------------------------------------------------------------------ fields */
+.request-panel input, .request-panel textarea, .board input:not([type="checkbox"]), .board select, .board textarea {
+  font: 400 1rem/1.4 var(--gs-font);
+  color: var(--gs-ink);
+  background: var(--gs-panel);
+  border: 2px solid var(--gs-field);
+  border-radius: var(--guild-radius);
+  padding: 8px 10px;
+  min-height: 44px;
+}
+.request-panel textarea { resize: vertical; }
+.request-panel input:focus-visible, .request-panel textarea:focus-visible, .board input:focus-visible, .board select:focus-visible, .board textarea:focus-visible,
+.settle-panel input:focus-visible, .settle-panel select:focus-visible { border-color: var(--gs-ink); }
+::placeholder { color: #6b5842; opacity: 1; font-style: italic; }   /* a hint, never a value: 6.6:1 */
+.board input[type="checkbox"], .settle-panel input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gs-green); flex: none; }
+.request-panel label, .board label { font-weight: 700; }
+.field-message { color: var(--gs-error); font-weight: 600; }
+
+/* ------------------------------------------------------------------ buttons
+   Secondary: white with an ink edge. Primary (the step's way on): a wooden plank, the same wood
+   as the street's signs. Both have the street's notched corners; a keyboard ring drops the notch so
+   the whole ring shows. Small actions inside a list (Edit, Remove) are underlined words. */
+.board button, .settle-panel button, .verify a.btn {
+  font: 600 .9375rem/1.2 var(--gs-font);
+  color: var(--gs-ink);
+  background: var(--gs-panel);
+  border: 2px solid var(--gs-ink);
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 #ddd5c6;
+  padding: 9px 16px 11px;
+  min-height: 44px;
+  cursor: pointer;
+  clip-path: var(--gs-notch);
+  text-decoration: none;
+  transition: transform .12s var(--gs-ease), background-color .12s var(--gs-ease);
+}
+.board button:hover, .settle-panel button:hover, .verify a.btn:hover { background-color: #f3efe6; }
+.board button:active, .settle-panel button:active, .verify a.btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 #ddd5c6; }
+.board button:focus-visible, .settle-panel button:focus-visible, .verify a.btn:focus-visible, .request-edit:focus-visible { clip-path: none; }
+.board .step-back, .settle-panel .step-back { color: var(--gs-ink); background: var(--gs-panel); }
+
+#find-members, #ask-button, #see-teams, #teams-forward, #settle-button,
+#team-options .option-foot button, .nodeal-actions button:first-child {
+  color: var(--gs-plank-ink);
+  background: url("assets/wood.png") 0 0 / 96px 24px repeat, var(--gs-wood);
+  image-rendering: pixelated;
+  border-color: var(--gs-ink);
+  box-shadow: inset 0 2px 0 var(--gs-wood-hi), inset 0 -3px 0 var(--gs-wood-dk);
+  text-shadow: 0 1px 0 var(--gs-wood-dk);
+  font: 700 1.0625rem/1.2 var(--gs-font);
+  letter-spacing: .005em;
+  padding: 10px 20px 12px;
+  min-height: 48px;
+}
+#find-members:hover, #ask-button:hover, #see-teams:hover, #teams-forward:hover, #settle-button:hover,
+#team-options .option-foot button:hover, .nodeal-actions button:first-child:hover { background-color: var(--gs-wood); filter: brightness(1.08); }
+#find-members:active, #ask-button:active, #see-teams:active, #teams-forward:active, #settle-button:active,
+#team-options .option-foot button:active, .nodeal-actions button:first-child:active { box-shadow: inset 0 2px 0 var(--gs-wood-dk); }
+/* off: flat and grey, never wood; the reason is written beside it */
+.board button:disabled, .settle-panel button:disabled,
+#find-members:disabled, #ask-button:disabled, #see-teams:disabled, #settle-button:disabled {
+  color: #5c5245;
+  background: #e6e1d7;
+  border-color: #a99f90;
+  box-shadow: none;
+  text-shadow: none;
+  filter: none;
+  cursor: not-allowed;
+  opacity: 1;
+  transform: none;
+}
+
+/* ------------------------------------------------------------------ the board and its steps */
+.board { margin-top: 14px; }
+#board-heading, #step-where { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.board-steps { margin: 0 0 14px; }
+/* Five steps along one line, each with its icon: crates, a shop door, a hand cart, a notched tally
+   stick, the stick's two halves matched. The step you are on stands on a wooden bar. */
+.step-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  border-bottom: 2px solid var(--gs-ink);
+}
+.step-list li { display: flex; min-width: 0; }
+#board-steps .step-link {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  justify-content: start;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 10px 8px 4px;
+  color: var(--gs-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: none;
+  text-align: left;
+  font: 500 .9375rem/1.2 var(--gs-font);
+}
+#board-steps .step-link::before {
+  content: "";
+  grid-row: 1 / span 2;
+  width: 32px; height: 32px;
+  background-position: center;
+  background-size: 32px 32px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+#step-scope::before { background-image: url("assets/step-scope.png"); }
+#step-members::before { background-image: url("assets/step-members.png"); }
+#step-teams::before { background-image: url("assets/step-teams.png"); }
+#step-settle::before { background-image: url("assets/step-settle.png"); }
+#step-agreement::before { background-image: url("assets/step-agreement.png"); }
+#board-steps .step-number { display: none; }
+#board-steps .step-name { grid-column: 2; font: 700 1.0625rem/1.15 var(--gs-font); }
+#board-steps .step-summary { grid-column: 2; font-size: .8125rem; color: var(--gs-ink-2); margin-top: 2px; overflow-wrap: anywhere; }
+#board-steps .step-summary:empty { display: none; }
+#board-steps .step-link:hover .step-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .15em; }
+#board-steps .step-link[aria-current="step"] { background: var(--gs-panel); color: var(--gs-ink); }
+#board-steps .step-link[aria-current="step"]::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -2px; height: 6px;
+  background: url("assets/wood.png") 0 0 / 96px 24px repeat, var(--gs-wood);
+  image-rendering: pixelated;
+  border-top: 2px solid var(--gs-ink);
+}
+#board-steps .step-link[aria-current="step"]:hover .step-name { text-decoration: none; }
+/* a step not open yet: still a button, so it can say why; pale, its icon grey */
+#board-steps .step-link[aria-disabled="true"] { opacity: 1; color: #6f6252; cursor: not-allowed; }
+#board-steps .step-link[aria-disabled="true"]::before { filter: grayscale(1); opacity: .55; }
+#board-steps .step-link[aria-disabled="true"]:hover .step-name { text-decoration: none; }
+#board-steps .step-link:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--gs-focus); }
+.step-reason:not(:empty) { margin: 10px 0 0; font-weight: 600; color: var(--gs-ink); }
+
+/* The working lines: what the page is waiting on, and the real seconds. */
+.step-status { font-weight: 700; margin: 0 0 12px; }
+.elapsed { color: var(--gs-ink-2); font-variant-numeric: tabular-nums; }
+.packages-note { font-size: .9375rem; background: #fbf0ec; border: 1px solid #e3b8ab; border-radius: var(--guild-radius); padding: 10px 14px; }
+
+/* A step's panel: plain. */
+.board-column, .sheet {
+  background: var(--gs-panel);
+  border: 1px solid var(--gs-line);
+  border-radius: var(--guild-radius);
+  padding: 24px 28px 28px;
+  container-type: inline-size;
+}
+.board-column h3, .page-title { font: 700 1.625rem/1.15 var(--gs-font); margin: 0 0 8px; letter-spacing: -.008em; }
+.board-column h3:focus, .page-title:focus { outline: none; box-shadow: none; }
+.board-column h3:focus-visible, .page-title:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 4px; box-shadow: 0 0 0 4px var(--gs-focus); }
+.board-column h4, .sheet h3 { font: 700 1.1875rem/1.2 var(--gs-font); margin: 0 0 6px; }
+.step-actions { gap: 12px; margin-top: 22px; }
+.empty, .placeholder { color: var(--gs-ink-2); }
+.placeholder { border: 2px dashed var(--gs-line); border-radius: var(--guild-radius); padding: 28px 16px; }
+
+/* ------------------------------------------------------------------ 1 Scope: the packages, a list not a stack of cards */
+.package-list { display: grid; gap: 0; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--gs-line); }
+.package-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 20px;
+  align-items: center;
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--gs-line);
+  border-radius: 0;
+  background: none;
+}
+.package-card > :not(.package-actions) { grid-column: 1; margin: 0; }
+.package-card > .package-actions { grid-column: 2; grid-row: 1 / span 3; margin: 0; gap: 14px; }
+.package-head { gap: 2px 12px; align-items: baseline; }
+.package-label { font: 700 1.1875rem/1.25 var(--gs-font); }
+.package-kind, .package-hours, .package-follows { color: var(--gs-ink-2); font-size: .875rem; }
+.package-hours { font-variant-numeric: tabular-nums; }
+.board .package-actions button, .board .no-taker-actions button, .board .next-steps-actions button {
+  color: var(--gs-ink); background: none; border: 0; box-shadow: none; clip-path: none;
+  padding: 10px 2px; min-height: 44px; font-size: .9375rem;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
+}
+.board .package-actions button:hover, .board .no-taker-actions button:hover, .board .next-steps-actions button:hover { background: none; text-decoration-thickness: 2px; }
+.package-more { margin-top: 14px; }
+.package-more[open] > summary { margin-bottom: 4px; }
+.package-form { margin: 0; padding: 0; border: 0; }
+.package-form fieldset { border: 0; margin: 0; padding: 0; }
+.package-form-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 14px; }
+.package-form-actions button { margin-top: 0; }
+.package-form-actions [hidden] { display: none; }
+
+/* ------------------------------------------------------------------ 2 Members: who takes each package */
+/* Once answers are in, the desk renders them first, then Back and See teams, then "Change who is
+   asked" folded (README, developer list 5): markup order, so Tab follows what the eye sees. */
+#members:has(#answers:not([hidden])) > #answers { margin-top: 4px; }
+.who-asked { margin-top: 26px; padding-top: 6px; border-top: 1px solid var(--gs-line); }
+.who-asked:not(:has(> summary:not([hidden]))) { margin-top: 0; padding-top: 0; border-top: 0; }
+.who-asked > summary[hidden] { display: none; }
+.who-asked > summary { font: 600 .9375rem/1.2 var(--gs-font); color: var(--gs-ink); padding: 10px 2px; min-height: 44px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; cursor: pointer; }
+.who-asked > summary:hover { text-decoration-thickness: 2px; }
+.who-asked[open] > summary { margin-bottom: 6px; }
+.candidate-list { display: grid; gap: 22px; margin: 14px 0 0; padding: 0; }
+@container (min-width: 660px) {
+  .candidate-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+}
+.candidate-group { margin: 0; }
+.candidate-package, .team-group-heading { font: 700 1.125rem/1.2 var(--gs-font); margin: 0 0 8px; }
+.member-list { display: grid; gap: 8px; }
+.member-card {
+  margin: 0;
+  padding: 12px 14px 8px;
+  border: 1px solid var(--gs-line);
+  border-radius: var(--guild-radius);
+  background: var(--gs-panel);
+}
+.member-head { gap: 2px 10px; align-items: baseline; flex-wrap: wrap; }
+.member-name { font: 700 1.0625rem/1.2 var(--gs-font); }
+.member-roles { margin: 2px 0 4px; font-size: .875rem; color: var(--gs-ink-2); }
+/* the member's own site: an address, plainly; every card points somewhere else */
+.member-card .site-address, .ask-item .addr {
+  display: inline;
+  padding: 0;
+  font: 500 .9375rem/1.3 var(--gs-font);
+  color: var(--gs-green);
+  background: none;
+  border: 0;
+  clip-path: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+  overflow-wrap: anywhere;
+}
+.ask-item .addr { color: var(--gs-ink-2); text-decoration: none; }
+.member-card .site-address:hover { text-decoration-thickness: 2px; }
+.ask-pick { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; padding: 8px 0; font-weight: 700; cursor: pointer; }
+.member-card:has(.ask-pick input:checked) { border-color: var(--gs-ink); box-shadow: inset 0 0 0 1px var(--gs-ink); }
+
+/* No member takes this package yet: an empty lot, not a dead end. */
+.no-taker {
+  position: relative;
+  margin: 0;
+  padding: 14px 16px 12px 64px;
+  border: 2px dashed var(--gs-field);
+  border-radius: var(--guild-radius);
+  background: var(--gs-panel-2);
+}
+.no-taker::before {
+  content: "";
+  position: absolute; left: 16px; top: 16px;
+  width: 32px; height: 32px;
+  background: url("assets/lot.png") center / 32px 32px no-repeat;
+  image-rendering: pixelated;
+}
+.no-taker p { font-size: .9375rem; margin: 0 0 6px; }
+.no-taker .no-taker-title { font: 700 1.125rem/1.2 var(--gs-font); }
+.no-taker-actions, .next-steps-actions { gap: 18px; margin-top: 0; }
+
+/* v3 (B2): the consent first, then why the boxes are ticked */
+.ask-default { font-weight: 600; color: var(--gs-ink); }
+.ask-why[hidden] { display: none; }
+/* The approval: each member and the exact sentence; the button asks only them. Once asked, it
+   folds to one line and keeps what each agent was sent inside. */
+.ask-panel {
+  margin-top: 26px;
+  padding: 20px 22px 22px;
+  border: 2px solid var(--gs-ink);
+  border-radius: var(--guild-radius);
+  background: var(--gs-panel-2);
+}
+.ask-panel h4 { font: 700 1.25rem/1.2 var(--gs-font); }
+.ask-list { margin: 12px 0; padding: 0; }
+.ask-item { padding: 12px 0; border-top: 1px solid var(--gs-line); }
+.ask-item .member-head { align-items: baseline; gap: 4px 10px; }
+.ask-label { margin: 6px 0 0; font-size: .875rem; color: var(--gs-ink-2); }
+.rules-text { font-size: .9375rem; margin: 0; }
+
+/* ------------------------------------------------------------------ the answers, hung like the street's signs
+   Each answer hangs from an iron arm on two chains, like the board outside that member's shop; its
+   lantern is dark while their site is asked and lit once it has answered. Under the sign, on plain
+   paper, the price their site's code gave comes first, so the prices of three signs line up. */
+.answers { margin-top: 18px; }
+#answers-heading { font: 700 1.375rem/1.2 var(--gs-font); margin: 0 0 2px; }
+#answers-heading:focus:not(:focus-visible) { outline: none; box-shadow: none; }   /* pre-deploy QA 12/17 (review 5): after Ask by keyboard the ring shows where focus went */
+#answers-status { font-size: .9375rem; margin: 0 0 16px; max-width: 72ch; }
+.answers-grid { display: grid; gap: 30px 20px; align-items: start; margin: 0; padding: 0; }
+@container (min-width: 620px) { .answers-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 780px) { .answers-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.answers-grid > li { min-width: 0; }
+.shop { margin: 0; padding: 0; border: 0; background: none; }
+.shop.is-left-out, .shop.is-declined { background: none; }
+.shop-front { position: relative; padding-top: 16px; }
+.shop-front::before {   /* the arm */
+  content: "";
+  position: absolute; left: 6px; right: 6px; top: 0; height: 4px;
+  background: #35302b;
+  box-shadow: 0 -2px 0 var(--gs-ink), 0 2px 0 var(--gs-ink);
+}
+.shop-front::after {    /* two chains */
+  content: "";
+  position: absolute; left: 22px; right: 22px; top: 6px; height: 10px;
+  border-left: 2px dashed #35302b;
+  border-right: 2px dashed #35302b;
+}
+.shop-sign {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 10px 14px 11px 40px;
+  color: var(--gs-plank-ink);
+  background: url("assets/wood.png") 0 0 / 96px 24px repeat, var(--gs-wood);
+  image-rendering: pixelated;
+  border: 2px solid var(--gs-ink);
+  box-shadow: inset 0 2px 0 var(--gs-wood-hi), inset 0 -2px 0 var(--gs-wood-dk);
+  clip-path: var(--gs-notch);
+}
+.shop-sign::before {   /* the lantern */
+  content: "";
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 20px; margin-top: -10px;
+  background: url("assets/lantern-on.png") center / 16px 20px no-repeat;
+  image-rendering: pixelated;
+}
+.shop.is-waiting .shop-sign::before { background-image: url("assets/lantern-off.png"); }
+.shop-name { margin: 0; font: 700 1.25rem/1.1 var(--gs-font); color: var(--gs-plank-ink); text-shadow: 0 1px 0 var(--gs-wood-dk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-sign .addr { font: 700 .9375rem/1.2 var(--gs-font); color: var(--gs-plank-ink-2); overflow-wrap: anywhere; }
+.shop-body {
+  margin: 0 10px;
+  padding: 12px 16px 14px;
+  background: var(--gs-panel);
+  border: 1px solid var(--gs-line);
+  border-top: 0;
+}
+.shop.is-waiting .shop-body { background: var(--gs-panel-2); }
+.verdict { margin: 0 0 6px; font-weight: 700; color: var(--gs-green); }
+.shop.is-waiting .verdict { color: var(--gs-ink); font-weight: 600; }
+/* An answer that did not stand (no answer, unclear, rejected, not checked) is not drawn as one that
+   did: the lantern is out, the body is the quiet paper with a dashed edge, the verdict is not green.
+   A site that answered and declined every package is an answer, so its lantern stays lit, in plain ink. */
+.shop.is-left-out .shop-sign::before { background-image: url("assets/lantern-off.png"); }
+.shop.is-left-out .shop-body { background: var(--gs-panel-2); border-style: dashed; }
+.shop.is-left-out .verdict { color: var(--gs-error); }
+.shop.is-declined .verdict { color: var(--gs-ink); }
+.shop.is-declined .shop-body { background: var(--gs-panel-2); }
+.claims { margin: 0; padding: 0; display: grid; gap: 12px; }
+.claims li { margin: 0; }
+.claims li.is-take { display: flex; flex-direction: column; }
+.claims li.is-take .figures { display: contents; }
+.claims li.is-take .money { order: -1; font: 700 1.75rem/1.15 var(--gs-font); color: var(--gs-ink); font-variant-numeric: tabular-nums; margin: 0 0 2px; }
+.claims li.is-take .figures > span:not(.money) { font-size: .875rem; color: var(--gs-ink-2); font-variant-numeric: tabular-nums; }
+.claim-line { display: block; margin: 0; }
+.claim-verb { font-weight: 700; margin-right: .3em; }
+.claim-what { font-weight: 600; }
+.is-decline .claim-verb { color: var(--gs-decline); }
+.agent-note, .claim-offered { font-size: .8125rem; color: var(--gs-ink-2); }
+.agent-note { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--gs-line); font-style: italic; font-size: .875rem; }
+/* v3 (B6): the agent's words, cut only with "…"; every word under "All their agent wrote" */
+.agent-note .agent-label { font-style: normal; font-weight: 600; color: var(--gs-ink-2); }
+.agent-words { margin-top: 8px; font-size: .875rem; }
+.agent-words > summary { cursor: pointer; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; padding: 4px 0; }
+.agent-words > summary:hover { text-decoration-thickness: 2px; }
+.agent-words > p { margin: 6px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
+.agent-words[open] > summary { margin-bottom: 2px; }
+.shop-body:has(> .agent-words[open]) > .agent-note { display: none; }   /* open: the full words only, not twice */
+.claim-late, .claim-rush { font-size: .875rem; }
+/* a condition or a refusal by the member's own rule: the rule, in their words, large enough for video */
+.rule-quoted {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  background: var(--gs-panel-2);
+  font-size: .9375rem;
+  font-weight: 600;
+  color: var(--gs-ink);
+}
+.is-decline .rule-quoted { background: #f7efe9; }
+.answers-alone { margin: 18px 0 0; font-size: .875rem; color: var(--gs-ink-2); max-width: 72ch; }
+.answer-problem, .left-out { color: var(--gs-error); font-weight: 600; }
+
+/* ------------------------------------------------------------------ 3 Teams */
+.teams .section-sub, #teams-summary { font-size: .9375rem; max-width: 72ch; }
+.next-steps { margin: 12px 0 4px; padding: 10px 14px 4px; background: var(--gs-panel-2); border: 1px solid var(--gs-line); }
+.next-steps-text { font-size: .9375rem; margin: 0; }
+.team-options { display: grid; gap: 14px; margin: 16px 0 0; padding: 0; }
+/* T28 fix D1: grouped options (a heading, then the group's own list); the option names are
+   h5 there, one level under the group's heading, and look as they do ungrouped. */
+.team-group .team-options { margin: 0; }
+.team-group + .team-group { margin-top: 12px; }
+.team-group h5.option-name { font: 700 1.1875rem/1.2 var(--gs-font); margin: 0 0 6px; text-wrap: balance; }
+.option { border: 1px solid var(--gs-line); border-radius: var(--guild-radius); padding: 18px 20px 20px; background: var(--gs-panel); }
+.option.is-chosen { box-shadow: inset 0 0 0 2px var(--gs-ink); padding-left: 20px; }
+.option-name { font: 700 1.1875rem/1.25 var(--gs-font); gap: 8px; }
+.option-team { color: var(--gs-ink-2); }
+.option-total { gap: 14px; margin: 8px 0; }
+.option-total .money { font: 700 2rem/1.1 var(--gs-font); font-variant-numeric: tabular-nums; }
+.option-total .days { font-weight: 600; }
+.option-conditions, .team-notes { font-size: .9375rem; }
+.option-conditions li { margin: 3px 0; }
+/* who does what, and when: the signed sheet's table, with each package's price */
+.option-schedule { margin: 10px 0 6px; }
+.option-schedule caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.option-schedule td:nth-child(3), .option-schedule .head-row th:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.option-schedule td:nth-child(4), .option-schedule td:nth-child(5) { white-space: nowrap; }
+.option-not-covered { font-weight: 700; color: var(--gs-ink); }
+.option-meta { color: var(--gs-ink-2); }
+.option-foot { margin-top: 10px; }
+.option-chosen { font-weight: 700; color: var(--gs-green); }
+/* v3 (B7): every team, small, after the cards: price across, finish date up, each point named in
+   words (first names and price); filled when no other team is both cheaper and sooner. The plot's
+   name lists every team for a screen reader. */
+#team-chart { display: block; margin: 18px 0 6px; padding: 14px 18px 12px; background: var(--gs-panel); border: 1px solid var(--gs-line); }
+#team-chart[hidden] { display: none; }
+#team-chart figcaption { display: grid; gap: 2px; }
+#team-chart .chart-title { font: 700 1.0625rem/1.25 var(--gs-font); }
+#team-chart .chart-sub { font-size: .875rem; color: var(--gs-ink-2); }
+#team-chart .plot-wrap { font-size: .8125rem; color: var(--gs-ink-2); }
+#team-chart .plot { height: 150px; border-left: 2px solid var(--gs-ink); border-bottom: 2px solid var(--gs-ink); overflow: visible; margin-right: 24px; }
+#team-chart .axis-x { margin-right: 24px; }
+/* the square sits on the point; its words run to the right, or to the left in the right half */
+#team-chart .pt { gap: 6px; flex-wrap: nowrap; transform: translate(-6px, 50%); }
+#team-chart .pt i, #team-chart .pt .marker { display: none; }
+#team-chart .pt::before { content: ""; width: 12px; height: 12px; flex: none; background: var(--gs-panel); border: 2px solid var(--gs-ink); box-sizing: border-box; }
+#team-chart .pt.is-unbeaten::before { background: var(--gs-ink); }
+#team-chart .pt.is-right { flex-direction: row-reverse; transform: translate(calc(-100% + 6px), 50%); }
+#team-chart .pt-label { white-space: nowrap; font-size: .8125rem; color: var(--gs-ink); font-variant-numeric: tabular-nums; }
+#team-chart .chart-legend { display: none; }
+@media (max-width: 640px) {
+  #team-chart .plot, #team-chart .axis-x { margin-right: 0; }
+  #team-chart .pt, #team-chart .pt.is-right { transform: translate(-50%, 50%); }
+  #team-chart .pt-label { display: none; }
+}
+
+/* ------------------------------------------------------------------ Tally House, small: what goes to it, what it signs */
+.tally-mark {
+  display: inline-block;
+  width: 32px; height: 26px;
+  margin-right: 10px;
+  vertical-align: -5px;
+  background: url("assets/tally-mark.png") 0 0 / 32px 26px no-repeat;
+  image-rendering: pixelated;
+}
+
+/* ------------------------------------------------------------------ 4 Settle: plain, exact, private input marked */
+.settle-panel { margin-top: 24px; }
+#desk[data-step="agreement"] .settle-panel { margin-top: 0; }
+.page-lede { margin: 0 0 18px; max-width: 72ch; }
+.settle { gap: 18px; }
+.settle-col { gap: 18px; }
+.team-summary .label { font: 700 1.1875rem/1.2 var(--gs-font); }
+.team-summary .money { font: 700 1.25rem/1.3 var(--gs-font); font-variant-numeric: tabular-nums; }
+.settle-team-work { font-size: .9375rem; }
+/* Private: brass, dashed, with a lock. Members and models never see what is typed here. */
+.private-box { position: relative; border: 2px dashed var(--gs-private); border-radius: var(--guild-radius); background: var(--gs-private-tint); padding: 0; }
+.private-head { align-items: center; gap: 10px; padding: 18px 22px 0 22px; }
+.private-head::before { content: ""; width: 20px; height: 22px; flex: none; background: url("assets/lock.png") center / 20px 22px no-repeat; image-rendering: pixelated; }
+.private-head h3 { font: 700 1.1875rem/1.2 var(--gs-font); }
+.private-tag, .private-mark { display: none; }   /* one "private": the box says it once */
+.private-body { padding: 8px 22px 22px; }
+.settle-panel label { font-weight: 700; margin: 12px 0 6px; }
+.settle-panel label .unit { font-weight: 400; color: var(--gs-ink-2); margin-left: 4px; }
+.settle-panel input:not([type="checkbox"]), .settle-panel select {
+  font: 400 1rem/1.4 var(--gs-font);
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px dashed var(--gs-private);
+  border-radius: var(--guild-radius);
+  background: #fffdf8;
+  color: var(--gs-ink);
+}
+.money-field { position: relative; display: inline-block; }
+.money-sign { position: absolute; left: 12px; top: 50%; transform: translateY(-52%); font: 700 1.125rem/1 var(--gs-font); color: var(--gs-ink); pointer-events: none; }
+.settle-panel .input-figure { font-variant-numeric: tabular-nums; font-size: 1.125rem; font-weight: 700; width: 12rem; max-width: 100%; }
+.settle-panel .money-field input.input-figure { padding-left: 28px; font: 700 1.125rem/1.4 var(--gs-font); font-variant-numeric: tabular-nums; }
+.settle-panel .check { gap: 10px; font-weight: 400; margin: 10px 0 0; align-items: flex-start; }
+.settle-panel .check input { margin-top: 2px; }
+.give-list legend { font-weight: 700; }
+.private-note { color: var(--gs-private); font-size: .875rem; font-weight: 600; max-width: 64ch; margin-top: 16px; }
+.private-note .sent-only { display: block; margin-bottom: 4px; font: 700 1rem/1.4 var(--gs-font); color: var(--gs-ink); }
+.uncovered { margin-top: 6px; }
+.settle-panel .uncovered .check { font-weight: 600; margin: 0; }
+/* what goes to Tally House: where, the exact request folded, the approval */
+#arbiter-heading { display: flex; align-items: center; }
+.settle-target { font-family: var(--gs-mono); font-size: .875rem; color: var(--gs-ink-2); margin: 4px 0 0; overflow-wrap: anywhere; }
+.carries { margin: 4px 0 6px; }
+.settle-sends { margin: 8px 0 6px; padding: 8px 12px; list-style: none; background: var(--gs-panel-2); border: 1px solid var(--gs-line); font-size: .9375rem; line-height: 1.45; }
+.settle-sends:empty { display: none; }
+.settle-sends li { margin: 2px 0; overflow-wrap: anywhere; }
+.settle-sends .sends-what { font-weight: 700; margin-right: .3em; }
+.request-body, .sent-text {
+  background: var(--gs-stone);
+  border: 1px solid var(--gs-line);
+  border-radius: var(--guild-radius);
+  color: var(--gs-ink);
+  font: 400 .8125rem/1.5 var(--gs-mono);
+  max-height: 280px;
+}
+#settle-approval { font-size: .875rem; }
+.settle-needs:not(:empty) { font-weight: 700; color: var(--gs-ink); margin-top: 10px; }
+
+/* ------------------------------------------------------------------ v3 (B1): Settle on one screen
+   Order on every width: the team (one line, its dates folded, the "Settle without" box on its sheet),
+   your private terms, then what goes to Tally House, with the approval line and the button right
+   under the private box. Nothing sits beside the private box, so the eye goes down once. At
+   1440x900 the button is in the first view once the step tabs are at the top (board.js
+   revealSteps()); at 1920x1080 at the page's top. */
+#desk[data-step="settle"] .settle-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.settle-panel { margin-top: 12px; }
+#settle-heading { margin-bottom: 4px; }
+#settle-lede { margin: 0 0 12px; }
+
+/* the team: label and names on the left, price and date on the right, one row */
+.team-summary { padding: 12px 20px 10px; }
+.team-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 14px; }
+.team-line .label { margin: 0; }
+/* T28 fix D1: "Your team: … of the teams you can settle" takes the whole row. */
+.team-line .label[data-scoped] { grid-column: 1 / -1; }
+.team-line .settle-team-names { margin: 0; color: var(--gs-ink); font-weight: 600; }
+.team-line .money { margin: 0; text-align: right; white-space: nowrap; font-size: 1.125rem; }
+.team-when { margin-top: 4px; font-size: .9375rem; }
+.team-when > summary { cursor: pointer; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; width: max-content; padding: 4px 0; }
+.team-when > summary:hover { text-decoration-thickness: 2px; }
+.team-when .settle-team-work { margin: 6px 0 2px; }
+/* N4 (pre-deploy QA 12/17): the recorded run's one line that the team's dates are the recording's,
+   on the row of "Who does what, and when", to its right (on a phone, under it) */
+.team-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; }
+.team-foot > .team-when { flex: 1 1 18rem; min-width: 0; }
+.team-recorded { flex: 0 1 auto; margin: 4px 0 0; font-size: .875rem; font-style: italic; text-align: right; }
+.team-recorded[hidden] { display: none; }
+@media (max-width: 759px) { .team-recorded { text-align: left; } }
+/* your private terms: who gets them beside the title, then the cap on the left and what you can give
+   on the right. The cap's label lines up with the gives' labels (the legend's height above it).
+   12/23: the note stood under the cap, five short lines that made the box taller than its fields. */
+#settle-terms .private-body > .field .field-label { margin-top: 0; }
+#settle-terms .private-body > .give-list { margin: 0; padding: 0; border: 0; min-width: 0; }
+#settle-terms .private-body > #settle-terms-note { max-width: none; margin: 0; }
+@media (min-width: 641px) {
+  #settle-terms { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+  #settle-terms > .private-head, #settle-terms > .private-body { display: contents; }
+  #settle-terms > .private-head > h3 { grid-column: 1; grid-row: 1; }
+  #settle-terms #settle-terms-note { grid-column: 2; grid-row: 1; }
+  #settle-terms #settle-terms-note .sent-only { display: inline; margin: 0 .2em 0 0; }
+  #settle-terms .private-body > .field { grid-column: 1; grid-row: 2; padding-top: calc(1.5em + 5px); }
+  #settle-terms .private-body > .give-list { grid-column: 2; grid-row: 2; }
+  #settle-terms .private-body > #settle-recorded-terms { grid-column: 1 / -1; grid-row: 3; }
+}
+.give-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; }
+.give-grid > legend { margin: 12px 0 0; padding: 0; }   /* the rendered legend: it sits over the grid, not in it */
+.give-grid .give-field { min-width: 0; }
+.give-grid .give-field select { width: 100%; }
+.give-grid > .check { grid-column: 1 / -1; margin-top: 8px; }
+.give-grid .give-field label { margin: 6px 0 6px; font-weight: 600; font-size: .9375rem; }
+.private-note .sent-only { display: block; margin: 0 0 2px; font: 700 .9375rem/1.35 var(--gs-font); color: var(--gs-ink); }
+#settle-terms-note { font-size: .875rem; }
+
+/* what goes to Tally House: the stone strip right under the private box; the heading runs into
+   the sentence ("What goes to Tally House: your team, …"); Tally House's mark at its left */
+.send-strip { background: var(--gs-stone); border: 1px solid var(--gs-line); padding: 12px 20px 14px; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.send-strip > * { grid-column: 2; }
+.send-strip > .send-mark { grid-column: 1; grid-row: 1 / span 2; margin: 2px 0 0; width: 32px; height: 26px; }
+.send-what { margin: 0; font-size: 1rem; line-height: 1.5; max-width: 78ch; }
+.send-what > #arbiter-heading { display: inline; margin: 0 .3em 0 0; font: 700 1.0625rem/1.25 var(--gs-font); }
+.send-what > .settle-sentence { display: inline; margin: 0; }
+.send-strip .carries { margin: 0; }
+.send-strip .carries > summary { padding: 2px 0; width: max-content; }
+.send-strip .carries[open] > summary { margin-bottom: 6px; }
+.send-strip .settle-target { margin: 0 0 6px; }
+.send-strip .carries-note { margin: 8px 0; font-size: .875rem; color: var(--gs-ink-2); max-width: 70ch; }
+.send-strip .carries-label { margin: 8px 0 4px; font-size: .875rem; font-weight: 700; }
+#settle-approval { margin: 10px 0 0; font-size: .9375rem; font-weight: 600; color: var(--gs-ink); }
+.settle-go { margin-top: 8px; }
+.settle-go #settle-button { min-width: 11rem; }
+/* v3 (B10): what Tally House said is left of its limits; a refusal said once */
+.settle-attempts { margin: 8px 0 0; font-size: .9375rem; color: var(--gs-ink); }
+.settle-attempts[hidden] { display: none; }
+#settle-message.is-refusal { margin-top: 10px; padding: 10px 12px; border: 2px solid var(--gs-error); background: var(--gs-panel); color: var(--gs-ink); font-weight: 600; max-width: 70ch; }
+/* a wide frame: the buttons stand beside the approval, and beside what it carries while folded */
+@media (min-width: 1100px) {
+  .send-strip { grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; }
+  .send-strip > .send-what { grid-row: 1; }
+  .send-strip > .carries { grid-column: 2; grid-row: 2; }
+  .send-strip > #settle-approval { grid-column: 2; grid-row: 3; margin: 4px 0 0; }
+  .send-strip > .settle-go { grid-column: 3; grid-row: 2 / span 2; align-self: center; margin: 6px 0 0; }
+  .send-strip > .send-what, .send-strip > .carries[open] { grid-column: 2 / -1; }
+  .send-strip:has(> .carries[open]) > .settle-go { grid-row: 3; }
+  .send-strip > #settle-needs, .send-strip > #settle-attempts, .send-strip > #settle-message { grid-column: 2 / -1; }
+}
+@media (min-width: 1760px) {
+  #settle-terms { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+}
+/* a phone: one column; the price under the names */
+@media (max-width: 640px) {
+  .team-line { grid-template-columns: minmax(0, 1fr); }
+  .team-line .money { text-align: left; white-space: normal; }
+  #settle-terms .private-body > #settle-terms-note { margin-top: 14px; }
+  .give-grid { grid-template-columns: minmax(0, 1fr); }
+  .send-strip { padding: 14px 16px 16px; grid-template-columns: minmax(0, 1fr); }
+  .send-strip > * { grid-column: 1; }
+  .send-strip > .send-mark { display: none; }
+  .settle-go { justify-content: space-between; }
+  .settle-go #settle-button { flex: 1 1 auto; }
+}
+
+/* ------------------------------------------------------------------ 5 The agreement: a sheet from Tally House
+   Plain paper headed by the building that signed it; nothing on it but the terms. The sentence that
+   explains the price comes first; the amounts and the terms side by side; then what is not
+   covered and the signature, all in one 1440x900 frame. The schedule follows below. */
+#desk[data-step="agreement"] #settle-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.result { padding: 18px 30px 24px; gap: 12px; border: 1px solid var(--gs-line); }
+.result-head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "from from" "title id"; align-items: end; column-gap: 28px; }
+.result-head > .result-from { grid-area: from; }
+.result-head > .result-title { grid-area: title; }
+.result-head > .result-id { grid-area: id; justify-self: end; text-align: right; max-width: 46ch; }
+.result-from { display: flex; align-items: center; margin: 0 0 2px; font: 700 1rem/1.2 var(--gs-font); color: var(--gs-ink); }
+.result .result-title { font: 700 2.5rem/1 var(--gs-font); letter-spacing: -.012em; margin: 0; }
+.result-title:focus { outline: none; box-shadow: none; }
+.result-id { font: 400 .75rem/1.45 var(--gs-mono); color: var(--gs-ink-2); margin: 0 0 4px; overflow-wrap: anywhere; }
+/* v3 (B9): who issued it and when, in words, on one line; the id and the exact time are under
+   "How it was checked" */
+.result-id { font-family: var(--gs-font); font-size: .875rem; white-space: nowrap; }
+.result-head > .result-id { max-width: none; }
+.result-proof { font-family: var(--gs-mono); font-size: .8125rem; overflow-wrap: anywhere; color: var(--gs-ink-2); }
+@media (max-width: 640px) { .result-id { white-space: normal; } }
+/* the markup is in reading order (js/settle-step.js); on a wide sheet the amounts and the terms
+   stand side by side, the amounts on the left as they come first */
+.result-body { gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 720px) {
+  .result-body { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-auto-flow: row dense; column-gap: 36px; }
+  .result-body > * { grid-column: 1 / -1; }
+  .result-body > .term-amounts, .result-body > .cap-line { grid-column: 1; }
+  .result-body > .traded { grid-column: 2; align-self: start; }
+}
+.price-why { margin: 0; font: 600 1.1875rem/1.4 var(--gs-font); max-width: 64ch; text-wrap: pretty; }
+.term-table { font-size: .9375rem; }
+.term-table caption { font: 700 1.0625rem/1.2 var(--gs-font); padding-bottom: 6px; }
+.term-table .head-row th { font-size: .8125rem; color: var(--gs-ink-2); font-weight: 600; border-top: 0; padding-bottom: 4px; }
+.term-table th, .term-table td { padding: 7px 12px 7px 0; border-top: 1px solid var(--gs-line); }
+/* the amounts need no caption over them: their columns say what they are (it stays for screen readers) */
+.term-amounts caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.term-amounts td:nth-child(n+2), .term-amounts .head-row th:nth-child(n+2) { text-align: right; padding-right: 0; padding-left: 12px; white-space: nowrap; }
+.term-amounts td { font-variant-numeric: tabular-nums; }
+/* the agreed column says only the agreed amount: the public quote is already beside it */
+.term-amounts td:last-child .moved-word, .term-amounts td:last-child s { display: none; }
+.term-amounts tr.total th, .term-amounts tr.total td { border-top: 2px solid var(--gs-ink); font-weight: 700; font-size: 1.0625rem; }
+.term-amounts tr.total .moved-to { font-size: 1.5rem; line-height: 1.1; }
+.who { display: grid; }
+.who b { font-weight: 700; }
+.who .addr { font: 500 .8125rem/1.3 var(--gs-font); color: var(--gs-ink-2); }
+.moved-word { color: var(--gs-ink-2); font-weight: 400; }
+.term-table s, .traded s { color: var(--gs-ink-2); text-decoration-thickness: 1px; }
+.moved-to { font-weight: 700; color: var(--gs-ink); }
+/* the terms: a two-column list, term on the left, what was agreed on the right; changed ones in ink */
+.traded { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; padding-top: 0; }
+.trade { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); column-gap: 14px; align-items: baseline; padding: 7px 0; border: 0; border-top: 1px solid var(--gs-line); border-radius: 0; background: none; }
+.trade.moved { background: none; border-color: var(--gs-line); }
+.trade dt { font-size: .875rem; color: var(--gs-ink-2); font-weight: 600; }
+.trade dd { margin: 0; font-weight: 400; line-height: 1.4; color: var(--gs-ink-2); }
+.trade.moved dt { color: var(--gs-ink); font-weight: 700; }
+.trade.moved dd { color: var(--gs-ink); font-weight: 700; }
+.not-covered { font-size: .9375rem; margin: 0; }
+.verify { display: grid; gap: 6px; padding-top: 12px; border-top: 2px solid var(--gs-ink); }
+.verified { display: flex; align-items: center; margin: 0; font: 700 1.125rem/1.35 var(--gs-font); color: var(--gs-green); }
+.verified::before { content: ""; flex: none; width: 32px; height: 32px; margin-right: 10px; background: url("assets/step-agreement.png") center / 32px 32px no-repeat; image-rendering: pixelated; }
+.verify-result { font-size: .875rem; color: var(--gs-ink-2); margin: 0; overflow-wrap: anywhere; }
+.verify a.btn { display: inline-flex; align-items: center; justify-self: start; font-size: .875rem; }
+.verify-more { display: grid; gap: 6px; }
+.verify-more > summary { font: 600 .875rem/1.2 var(--gs-font); color: var(--gs-ink); padding: 8px 2px; min-height: 36px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; cursor: pointer; justify-self: start; }
+.verify-more[open] { gap: 8px; }
+.verify-more > :not(summary) { margin: 0; }
+.fineprint { font-size: .875rem; color: var(--gs-ink-2); max-width: 72ch; overflow-wrap: anywhere; }
+.result.is-unverified { border: 2px solid var(--gs-error); }
+.nodeal-line { font: 600 1.1875rem/1.45 var(--gs-font); max-width: 62ch; margin: 0; }
+.nodeal-advice ul { display: grid; gap: 4px; }
+.nodeal-actions { gap: 12px; }
+
+/* ------------------------------------------------------------------ what left this browser */
+.sent-panel { margin-top: 24px; }
+.activity { background: var(--gs-panel); border: 1px solid var(--gs-line); border-radius: var(--guild-radius); padding: 14px 20px; }
+.activity summary { gap: 6px 20px; align-items: baseline; list-style: none; min-height: 44px; }
+.activity summary::-webkit-details-marker { display: none; }
+.activity-title { font: 700 1.125rem/1.2 var(--gs-font); }
+.facts { gap: 4px 20px; font-size: .875rem; color: var(--gs-ink-2); }
+.facts li { font-variant-numeric: tabular-nums; }
+.toggle { color: var(--gs-green); font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+.activity[open] .toggle { font-size: 0; }
+.activity[open] .toggle::after { content: "Hide the log"; font-size: .875rem; }
+.log-table th, .log-table td { border-top: 1px solid var(--gs-line); }
+.not-sent { padding: 12px 14px; background: var(--gs-private-tint); border: 2px dashed var(--gs-private); color: var(--gs-ink); }
+.not-sent b { color: var(--gs-private); }
+
+/* ------------------------------------------------------------------ the guildmaster's column
+   His portrait and one fixed label at the head; then the conversation, as a log rather than chat
+   bubbles: his lines plain, yours on the notice paper, each change he makes to the page on a quiet
+   ruled line with exactly what it sent. Under it, the model in use, said plainly. The runtime's
+   own header (title, model badge, Developer button) and its agents panel (emoji, green dots,
+   "your concierge", "partner network") are not shown: the strip over the board says which sites
+   answered, and the line under the chat says which model ran.
+   The runtime reads --ns-*: white text sits on --ns-primary and --ns-accent (8.0:1 here). */
+.assistant {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 12px;
+}
+.assistant > * { grid-column: 1 / -1; }
+.assistant > h2 {
+  grid-column: 1;
+  display: flex; align-items: flex-end; gap: 12px;
+  font: 700 1.375rem/1.1 var(--gs-font);
+  margin: 0 0 10px;
+}
+.assistant > h2::before {
+  content: "";
+  flex: none;
+  width: 56px; height: 60px;
+  background: url("assets/guildmaster.png") 0 0 / 56px 60px no-repeat;
+  image-rendering: pixelated;
+}
+.assistant > .gm-fold { grid-column: 2; align-self: end; margin-bottom: 6px; font-size: .875rem; }
+.assistant > .gm-fold[hidden] { display: none; }
+.assistant > #assistant-status { color: var(--gs-ink); font-weight: 600; margin: 0 0 8px; }
+#assistant:has(#agent-app.ns-composed-app) > #assistant-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.assistant > p, .data-notes p { font-size: .8125rem; line-height: 1.5; color: var(--gs-ink-2); margin: 0 0 6px; max-width: 68ch; }
+.assistant > .model-line { color: var(--gs-ink); margin: 8px 0 2px; }
+.assistant > .model-line[hidden] { display: none; }
+.data-notes { font-size: .8125rem; }
+.data-notes > summary { font-size: .8125rem; min-height: 32px; padding: 6px 0; }
+.data-notes[open] > summary { margin-bottom: 4px; }
+#agent-app {
+  --ns-font: var(--gs-font);
+  --ns-bg: #ffffff;
+  --ns-fg: var(--gs-ink);
+  --ns-primary: #2f5a27;
+  --ns-accent: #2f5a27;
+  --ns-border: var(--gs-line);
+  --ns-panelbg: #ffffff;
+  --ns-msgbg: transparent;
+  --ns-muted: var(--gs-ink-2);
+  --ns-radius: 0;
+  --ns-user-bg: var(--gs-paper);
+  --ns-user-fg: var(--gs-ink);
+  margin: 0;
+}
+#agent-app [data-ns-slot="header"], #agent-app [data-ns-slot="agents"], #agent-app .ns-dev, #agent-app .ns-aicon { display: none !important; }
+.assistant-panels { display: block; margin-top: 0; }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 440px; }
+#agent-app .ns-chat { min-height: 0 !important; border: 1px solid var(--gs-line); border-radius: 0; background: #fff; }
+#agent-app .ns-action-status { color: var(--gs-ink-2); border-bottom: 1px solid var(--gs-line); font-size: .8125rem !important; }
+#agent-app .ns-action-status summary { min-height: 24px; padding: 3px 0; cursor: pointer; }
+#agent-app .ns-msgs { padding: 14px 16px 16px; gap: 14px; }
+#agent-app .ns-msg { max-width: 100%; padding: 0; border-radius: 0; background: none; font-size: .9375rem; line-height: 1.5; color: var(--gs-ink); }
+#agent-app .ns-msg.user {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 8px 12px 10px;
+  background: var(--gs-paper);
+  color: var(--gs-ink);
+  box-shadow: inset 0 -2px 0 #e8d8b2, 0 0 0 1px var(--gs-paper-edge);
+}
+#agent-app .ns-msg.ns-action-notice { font-size: .8125rem; color: var(--gs-ink-2); padding-top: 10px; border-top: 1px solid var(--gs-line); background: none; border-color: var(--gs-line); }
+#agent-app .ns-action-notice-title { font-weight: 700; color: var(--gs-ink); }
+#agent-app .ns-action-notice-where { font: 400 .75rem/1.4 var(--gs-mono); overflow-wrap: anywhere; }
+#agent-app .ns-action-notice-args { max-height: 6.5em; overflow: auto; margin: 6px 0; padding: 6px 8px; font: 400 .75rem/1.45 var(--gs-mono); background: var(--gs-panel-2); border: 1px solid var(--gs-line); border-radius: 0; white-space: pre-wrap; }
+#agent-app .ns-action-notice-outcome { color: var(--gs-green); font-weight: 700; }
+/* site.js leads each change with one plain line. Under it, always visible and before the change
+   runs (spec 3.1): where it goes (the action and the site) and the arguments, in a box that scrolls
+   when they run long; then the outcome, which the runtime also sets as a status for screen readers.
+   The runtime's title is the plain line (site.js writes it there). */
+#agent-app .ns-action-notice.gm-note { max-width: 100%; margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--gs-line); border-radius: 0; background: none; font-size: .875rem; }
+#agent-app .gm-note > .ns-action-notice-title, #agent-app .gm-note-line { margin: 0; color: var(--gs-ink); font-weight: 400; font-style: italic; }
+#agent-app .gm-note > .ns-action-notice-where { margin: 6px 0 0; color: var(--gs-ink-2); }
+#agent-app .gm-note > .ns-action-notice-where::before { content: "Destination: "; font: 700 .75rem/1.4 var(--gs-font); color: var(--gs-ink); }
+#agent-app .gm-note > .ns-action-notice-args { max-height: 7.5em; margin: 4px 0 0; overflow: auto; overflow-wrap: anywhere; }
+#agent-app .gm-note > .ns-action-notice-args:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 1px; }
+#agent-app .gm-note > .ns-action-notice-args::before { content: "Arguments"; display: block; margin-bottom: 2px; font: 700 .75rem/1.4 var(--gs-font); color: var(--gs-ink); }
+#agent-app .gm-note > .ns-action-notice-outcome { margin: 4px 0 0; font-size: .8125rem; font-weight: 600; color: var(--gs-ink-2); }
+#agent-app .gm-note[data-outcome="refused"] > .ns-action-notice-outcome, #agent-app .gm-note[data-outcome="unknown"] > .ns-action-notice-outcome, #agent-app .gm-note[data-outcome="notRun"] > .ns-action-notice-outcome { color: var(--gs-error); }
+#agent-app .gm-note[data-outcome="done"] > .ns-action-notice-outcome { color: var(--gs-green); }
+#agent-app .gm-note[data-outcome="refused"] > .ns-action-notice-title, #agent-app .gm-note[data-outcome="unknown"] > .ns-action-notice-title, #agent-app .gm-note[data-outcome="refused"] .gm-note-line, #agent-app .gm-note[data-outcome="unknown"] .gm-note-line { font-style: normal; font-weight: 600; color: var(--gs-error); }
+#agent-app .ns-inputbar { flex-wrap: nowrap; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--gs-line); }
+#agent-app .ns-input { min-width: 0; flex: 1 1 auto; font: 400 .9375rem/1.3 var(--gs-font); border: 2px solid var(--gs-field); border-radius: 0; padding: 8px 10px; min-height: 44px; }
+#agent-app .ns-input::placeholder { color: #6b5842; font-style: italic; }
+#agent-app .ns-input:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 2px; border-color: var(--gs-ink); }
+#agent-app #ns-send { min-height: 44px; padding: 0 16px; border-radius: 0; background: var(--gs-green); color: #fff; font: 700 .9375rem/1 var(--gs-font); }
+#agent-app #ns-newchat { min-height: 44px; padding: 0 4px; border: 0 !important; background: none !important; color: var(--gs-ink) !important; font: 600 .875rem/1 var(--gs-font); text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
+#agent-app .ns-settings { border: 0; margin-top: 4px; font-size: .8125rem; }
+#agent-app .ns-settings > summary { padding: 8px 0; min-height: 36px; color: var(--gs-ink); text-decoration: underline; text-underline-offset: .2em; }
+#agent-app .ns-own-key { margin: 0 0 6px; padding: 0 10px; color: var(--gs-ink-2); }
+/* folded: the input line stays, the log goes */
+.assistant.is-folded #agent-app .ns-msgs, .assistant.is-folded #agent-app .ns-action-status { display: none; }
+.assistant.is-folded #agent-app.ns-composed-app [data-ns-slot="chat"] { height: auto; }
+
+/* ------------------------------------------------------------------ footer: the one sample notice */
+.site-footer { color: var(--gs-ink-2); padding-top: 28px; padding-bottom: 32px; font-size: .875rem; }
+.site-footer p { max-width: 72ch; }
+.sample-notice { color: var(--gs-ink); margin-bottom: 4px; }
+.notice-more > summary { font-size: .875rem; min-height: 32px; padding: 6px 0; }
+.notice-more[open] > summary { margin-bottom: 6px; }
+
+/* ------------------------------------------------------------------ a 1920 frame: the board fills it
+   Everything one step larger and the page wider, so a video frame is the product, not margins. */
+@media (min-width: 1760px) {
+  html { font-size: 112.5%; }
+  :root { --guild-width: 1640px; }
+  main#desk { grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); column-gap: 48px; }
+  #agent-app.ns-composed-app [data-ns-slot="chat"] { height: 500px; }
+}
+
+/* ------------------------------------------------------------------ narrower screens */
+@media (max-width: 1099px) {
+  .site-header { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "tag" "cast"; }
+  .tagline { margin-bottom: 14px; }
+}
+@media (max-width: 640px) {
+  .result-head { grid-template-columns: minmax(0, 1fr); grid-template-areas: "from" "title" "id"; }
+  .result-head > .result-id { justify-self: start; text-align: left; }
+  .site-header { padding-top: 12px; padding-bottom: 10px; }
+  .tagline { font-size: .875rem; margin: 4px 0 12px; }
+  main#desk, .site-header, .site-footer { padding-left: 14px; padding-right: 14px; }
+  .cast-name { font-size: .8125rem; }
+  .cast-state { font-size: .75rem; }
+  #desk[data-started] .request-summary { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 14px 10px; }
+  .request-summary-text { grid-column: 1 / -1; }
+  .request-panel { padding: 14px 16px 16px; }
+  .board-column, .sheet { padding: 18px 16px 20px; }
+  .result { padding: 20px 16px 22px; }
+  .price-why { font-size: 1.125rem; }
+  .package-card { grid-template-columns: minmax(0, 1fr); }
+  .package-card > .package-actions { grid-column: 1; grid-row: auto; }
+  /* the steps: five icons in one row; only the step you are on keeps its name and summary */
+  #board-steps .step-link { grid-template-columns: 32px; justify-content: center; padding: 8px 2px 12px; min-height: 56px; }
+  #board-steps .step-link:not([aria-current="step"]) .step-name,
+  #board-steps .step-link:not([aria-current="step"]) .step-summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #board-steps .step-link[aria-current="step"] { grid-template-columns: 32px auto; justify-content: start; }
+  .step-list { grid-template-columns: auto auto auto auto auto; justify-content: space-between; }
+  .step-list li:has([aria-current="step"]) { flex: 1 1 auto; }
+  .ask-panel { padding: 16px; }
+  .answers-grid { gap: 26px; }
+  .no-taker { padding-left: 56px; }
+  .no-taker::before { left: 12px; }
+  .trade { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .term-amounts td:nth-child(n+2), .term-table td[data-label] { text-align: left; padding-left: 8rem; }
+  .term-amounts td:last-child .moved-to { font-size: 1.0625rem; }
+  #agent-app.ns-composed-app [data-ns-slot="chat"] { height: 380px; }
+}
+/* the narrowest phones */
+@media (max-width: 380px) {
+  .claims li.is-take .money { font-size: 1.5rem; }
+  .option-total .money { font-size: 1.75rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board button, .settle-panel button, .verify a.btn { transition: none; }
+}
+@media (forced-colors: active) {
+  #board-steps .step-link[aria-current="step"]::after { background: CanvasText; }
+  .shop-sign, #find-members, #ask-button, #see-teams, #teams-forward, #settle-button { background: ButtonFace; color: ButtonText; }
+  .request-summary { border: 1px solid CanvasText; }
+  :focus-visible { outline: 3px solid Highlight; }
+}
+
+/* ------------------------------------------------------------------ the recorded run (D2, T31)
+   A keyless visitor's board replays a recorded real run (js/recorded-run.js). Product layer,
+   plain: the banner says so, with the recording's date and model, what is replayed and what runs
+   live, and one "Next step" that does the recorded visitor's next action (nothing plays on its
+   own). The answers' status line says once that they were replayed and whose dates they are
+   (v3, B5); the chat says why it is off; "What left this browser" lists what was replayed apart
+   from what was sent. */
+.replay {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 14px 18px 16px;
+  background: var(--gs-paper);
+  border: 2px solid var(--gs-ink);
+  box-shadow: inset 0 -3px 0 #e8d8b2;
+}
+.replay[hidden] { display: none; }
+.replay-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.replay-title { margin: 0; font: 700 1.375rem/1.15 var(--gs-font); color: var(--gs-ink); }
+.replay-title:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 3px; }
+.replay-what { margin: 0; max-width: 72ch; font-size: .9375rem; line-height: 1.45; color: var(--gs-ink); }
+.replay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 6px; }
+.replay-next {
+  color: var(--gs-plank-ink);
+  background: url("assets/wood.png") 0 0 / 96px 24px repeat, var(--gs-wood);
+  image-rendering: pixelated;
+  border: 2px solid var(--gs-ink);
+  border-radius: 0;
+  box-shadow: inset 0 2px 0 var(--gs-wood-hi), inset 0 -3px 0 var(--gs-wood-dk);
+  text-shadow: 0 1px 0 var(--gs-wood-dk);
+  font: 700 1.0625rem/1.2 var(--gs-font);
+  letter-spacing: .005em;
+  padding: 10px 20px 12px;
+  min-height: 48px;
+  cursor: pointer;
+  clip-path: var(--gs-notch);
+}
+.replay-next:hover { filter: brightness(1.08); }
+.replay-next:active { transform: translateY(1px); box-shadow: inset 0 2px 0 var(--gs-wood-dk); }
+.replay-next:focus-visible { clip-path: none; outline: 3px solid var(--gs-ink); outline-offset: 3px; }
+.replay-next:disabled { color: #5c5245; background: #e6e1d7; border-color: #a99f90; box-shadow: none; text-shadow: none; filter: none; cursor: not-allowed; }
+.replay-next[hidden] { display: none; }
+.replay-next-what { margin: 0; flex: 1 1 18rem; font-weight: 600; color: var(--gs-ink); }
+.replay-own {
+  font: 600 .9375rem/1.2 var(--gs-font);
+  color: var(--gs-green);
+  background: none;
+  border: 0;
+  padding: 10px 2px;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+  cursor: pointer;
+}
+.replay-own:hover { text-decoration-thickness: 2px; }
+.assistant > .chat-off { margin: 8px 0 4px; padding: 10px 12px; background: var(--gs-panel-2); border: 1px solid var(--gs-line); }
+.assistant > .chat-off[hidden] { display: none; }
+.chat-off > p { margin: 0; font-size: .875rem; line-height: 1.45; color: var(--gs-ink); }
+/* Blind review 12/15: during a recorded run the guildmaster's column is one line ("Chat is off
+   during the recorded run."), not a disabled chat whose placeholder was cut off, a model line
+   and a second "Use your own AI". The band's "Use your own AI" opens it again (js/front-door.js
+   ownAi() takes is-recorded off). */
+.assistant.is-recorded #agent-app,
+.assistant.is-recorded #model-in-use,
+.assistant.is-recorded #gm-fold { display: none; }
+.replayed-log { margin: 12px 0 18px; }
+.replayed-log[hidden] { display: none; }
+.replayed-heading { font: 700 1rem/1.3 var(--gs-font); margin: 0 0 4px; }
+.replayed-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.replayed-what { margin: 0 0 4px; font-weight: 600; font-size: .875rem; overflow-wrap: anywhere; }
+@media (min-width: 1100px) {
+  #replay { grid-column: 1; grid-row: 1; }
+  #request { grid-row: 2; }
+  #board { grid-row: 3; }
+  #settle { grid-row: 4; }
+  #sent-panel { grid-row: 5; }
+  #assistant { grid-row: 1 / span 5; }
+}
+.replay-next[aria-disabled="true"] { color: #5c5245; background: #e6e1d7; border-color: #a99f90; box-shadow: none; text-shadow: none; filter: none; cursor: progress; }
+/* On a phone the step's way on stays in reach: "Next step" and its words are a bar at the foot of
+   the screen while the recorded run is on (the banner keeps the title and what is replayed). */
+@media (max-width: 759px) {
+  #replay .replay-actions {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    margin: 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--gs-paper);
+    border-top: 2px solid var(--gs-ink);
+    box-shadow: 0 -6px 14px -10px rgba(43, 23, 8, .45);
+    gap: 4px 12px;
+  }
+  #replay .replay-next-what { flex-basis: 100%; order: -1; font-size: .875rem; }
+  /* D2 (pre-deploy QA 12/17): the honest sentence leads the bar, so it is in view at every step */
+  #replay .replay-actions .replay-what { flex-basis: 100%; order: -2; margin: 0; font-size: .8125rem; line-height: 1.3; }
+  /* Blind review 12/15: the bar covered "Agreed $3,726". The page ends the bar's own height
+     (--replay-bar-h, measured by js/recorded-run.js) below its last line, and a heading the
+     page scrolls or focuses to is never left under the bar. Once Tally House has answered
+     the run is over: the bar goes back into the band at the top (.is-done) and covers nothing. */
+  body[data-view="board"]:has(#replay:not([hidden]):not(.is-done)) { padding-bottom: calc(var(--replay-bar-h, 150px) + 16px); }
+  html:has(#replay:not([hidden]):not(.is-done)) { scroll-padding-bottom: calc(var(--replay-bar-h, 150px) + 8px); }
+  #replay.is-done .replay-actions { position: static; padding: 0; border-top: 0; box-shadow: none; background: none; }
+}
+/* R5 (pre-deploy QA recheck 12/17): once the recorded run is over on a phone, its bar is back in the
+   band at the top and the honest sentence is out of the window at the agreement: the same sentence
+   under the agreement's title. A wider window keeps it in the sticking band; a live run has no band. */
+.result-recorded { display: none; margin: 6px 0 0; font-size: .8125rem; line-height: 1.3; color: var(--gs-ink-2); }
+@media (max-width: 759px) {
+  body[data-view="board"]:has(#replay:not([hidden])) .result-recorded { display: block; }
+}
+/* v3 (B3): a short banner, then one line. The details are under "How it was recorded". */
+.replay { gap: 4px; padding: 12px 18px 12px; }
+.replay-what { font-size: 1rem; }
+.replay-how { font-size: .9375rem; }
+.replay-how > summary { cursor: pointer; width: max-content; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; padding: 2px 0; }
+.replay-how > summary:hover { text-decoration-thickness: 2px; }
+.replay-how > p { margin: 6px 0 2px; max-width: 72ch; line-height: 1.45; }
+/* the band's one shape, at every step (blind review 12/15: it changed after the first step, and
+   "Next step" moved): the title, its one line and the actions; the day, the model and the
+   recording's own deadline are under "How it was recorded" */
+.replay.is-folded { align-items: center; padding: 8px 14px 8px 16px; }
+.replay.is-folded .replay-title { font-size: 1.125rem; }
+.replay.is-folded .replay-what { margin: 0; font-size: .9375rem; line-height: 1.3; }
+/* v3b: the folded banner keeps one height from step to step, so the board under it does not
+   jump (it was 73 to 151 px at 1440 as the next step's words wrapped). Two rows: the title and
+   date on the left, "Next step" and "Use your own AI" on the right; under them "How it was
+   recorded" and the next step's words, on one line with an ellipsis (the whole text is its
+   title and what a screen reader reads). A long refusal ("The replay stopped: ...") is the one
+   thing that may take more lines (.is-long, set by js/recorded-run.js render()). */
+@media (min-width: 760px) {
+  .replay.is-folded { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: minmax(48px, auto) auto; column-gap: 16px; row-gap: 2px; }
+  .replay.is-folded .replay-head { grid-column: 1; grid-row: 1; align-self: center; }
+  .replay.is-folded .replay-what { grid-column: 2; grid-row: 1; align-self: center; }
+  .replay.is-folded .replay-how { grid-column: 1; grid-row: 2; }
+  .replay.is-folded .replay-actions { display: contents; }
+  .replay.is-folded .replay-next { grid-column: 3; grid-row: 1; }
+  .replay.is-folded .replay-own { grid-column: 4; grid-row: 1; white-space: nowrap; }
+  .replay.is-folded .replay-next-what { grid-column: 2 / -1; grid-row: 2; margin: 0; text-align: right; font-size: .9375rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .replay.is-folded .replay-next-what.is-long { white-space: normal; overflow: visible; }
+}
+@media (max-width: 759px) {
+  .replay.is-folded { grid-template-columns: minmax(0, 1fr); }
+}
+/* v3c: on desktop widths the folded banner sticks to the window's top, so Next step stays in
+   reach near Settle (at 1440 it scrolled out of view). It is opaque paper and above the board
+   (z-index 15; the phone's bottom bar is 20 and only under 760px). The page's scroll-padding is
+   its folded height (97px) and the headings' scroll-margin 4px, so a focused or scrolled-to
+   heading is not left under it, yet no more than js/board.js's own gap (stickyInset() plus 8px:
+   a larger padding made the browser's focus scroll undo the page's own scroll by the difference).
+   stickyInset() reads the real height for the scrolls that put the tabs and Settle in view.
+   Not under 760px: the phone keeps its bar at the foot.
+   From the first step: the band has one shape at every step (blind review 12/15). */
+@media (min-width: 760px) {
+  .replay.is-folded {
+    position: sticky; top: 0; z-index: 15;
+    box-shadow: inset 0 -3px 0 #e8d8b2, 0 10px 14px -12px rgba(43, 23, 8, .55);
+  }
+  html:has(#replay.is-folded:not([hidden])) { scroll-padding-top: 97px; }
+  #board-steps, #settle-heading, #arbiter-heading { scroll-margin-top: 4px; }
+}
+
+/* ------------------------------------------------------------------ the recorded run's honesty notes (D2b)
+   - The relay took a live run at /models but refused a model call: one plain line with a link to
+     the recorded run, which opens in a new tab so the visitor's board stays as it is.
+   - The recorded client's private terms, once "Next step" filled them in: a note that they are
+     the recorded visitor's inputs, and can be changed.
+   - In AI model settings, the recorded run's note in place of the runtime's "In use" line. */
+.relay-down {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  background: var(--gs-paper);
+  border: 2px solid var(--gs-ink);
+  border-left-width: 6px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--gs-ink);
+}
+.relay-down[hidden] { display: none; }
+/* v3 (B8): one notice, on the board: which limit, when, then the recorded run and your own AI */
+.relay-down { border-left-width: 2px; padding: 12px 16px; font-weight: 400; display: block; }
+.relay-down strong { font-weight: 700; }
+.relay-down .relay-own { display: inline; min-height: 0; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; clip-path: none; color: var(--gs-green); font: 700 1em/inherit var(--gs-font); text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; vertical-align: baseline; cursor: pointer; }
+.relay-down .relay-own:hover { background: none; text-decoration-thickness: 2px; }
+.relay-down .relay-own:focus-visible { outline: 3px solid var(--gs-ink); outline-offset: 2px; }
+.relay-down-link { color: var(--gs-green); font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+.relay-down-link:hover { text-decoration-thickness: 2px; }
+.relay-down-link:focus-visible { outline: 3px solid var(--gs-ink); outline-offset: 2px; }
+.private-note.recorded-terms {
+  margin-top: 12px;
+  max-width: none;
+  color: var(--gs-ink);
+}
+.private-note.recorded-terms[hidden] { display: none; }
+#agent-app .recorded-in-use { margin: 0 0 6px; line-height: 1.4; }
+#agent-app .ns-in-use[hidden] { display: none; }
+
+/* ================================================================== T28, part A: "Open a shop"
+   From design/t28/t28.css, sections A to C (the board's section D and the street's section E
+   come with parts C and B), with "desk/assets/" as "assets/" and the "Draft from my intro" rules
+   left out (not built in part A). Added for the desk: the three views' switch, the rows for
+   each kind of work and each rule, the rush fee's two fields, and the placeholder brown of the
+   preview (js/shop-preview.js).
+
+   One idea runs through it: pine. On the street a member's sign is dark painted wood and
+   carries an address. A shop opened here lives only in this browser, so where your shop shows
+   it is new, unpainted pine, and where an address would be it says so. */
+
+:root {
+  --gs-pine: #d4aa70;        /* the lot's new plank (street.css --pine) */
+  --gs-pine-hi: #e8c48c;
+  --gs-pine-dk: #a87c44;
+  --gs-pine-tint: #fbf3e5;   /* a card for your shop: ink 16.3:1, ink-2 8.1:1 */
+}
+
+/* The third view (body[data-view="shop"], #shop in the address; js/front-door.js). #shop-view
+   has the hidden attribute, so without scripts or styles it stays out and the board shows. */
+/* "html" in front: below 1100px board-world.css gives "body[data-view] main#desk" display: grid, the
+   same weight as this rule and later, so without it the board showed under the shop view. */
+html body[data-view="shop"] > main#desk { display: none; }
+body:not([data-view="shop"]) > #shop-view { display: none; }
+
+/* ------------------------------------------------------------------ A. the pine key
+   A tiny unpainted plank, the legend for "only in this browser". Used beside that phrase and
+   nowhere else, so it always means the same. */
+.pine-key {
+  display: inline-block;
+  width: 18px; height: 10px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  background: url("assets/pine.png") 0 0 / 48px 12px repeat, var(--gs-pine);
+  image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px var(--gs-ink);
+}
+
+/* ------------------------------------------------------------------ B. the cast: your lot
+   In the shop view the cast ends with your lot (js/shop-view.js, App.castExtra): the lot with the
+   pale preview of your house while you fill in the form, then your house once the shop is open.
+   (On the board, after Tally House when a shop exists, is part C.) --img is used by
+   ".cast li::before" above, so its url() resolves from this file: "assets/". */
+.cast [data-handle="lot"] { --w: 44; --pic: 44; --img: url("assets/cast-lot-planned.png"); }
+.cast [data-handle="yours"] { --w: 44; --pic: 63; --img: url("assets/cast-lot-yours.png"); }
+.cast [data-handle="lot"] .cast-name, .cast [data-handle="yours"] .cast-name { white-space: nowrap; }
+/* The view you are on, in the strip: your lot is where this page's work goes. */
+.cast [data-here] .cast-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+/* Its windows and lamp light when your shop's agent has answered (part C). */
+.cast [data-handle="yours"][data-state="answered"] { --img: url("assets/cast-lot-yours-lit.png"); }
+/* Phones: six buildings do not fit across 360px. In the shop view the strip shows your lot
+   instead of Tally House; on the board, your house instead of Tally House, except on Settle and
+   the Agreement, where Tally House is the news (design/t28/README.md, 4.9). */
+@media (max-width: 640px) {
+  body[data-view="shop"] .cast [data-handle="arbiter"],
+  .cast:has([data-handle="yours"]) [data-handle="arbiter"]:not([data-state="lit"], [data-state="unverified"]) { display: none; }
+  .cast:has([data-handle="arbiter"][data-state="lit"], [data-handle="arbiter"][data-state="unverified"]) [data-handle="yours"] { display: none; }
+}
+
+/* ------------------------------------------------------------------ C. the shop view
+   A view of the desk page (body[data-view="shop"], #shop in the address), like the street
+   and the board. The form on the left, plain; the page it makes on the right, live. */
+.shop-view {
+  max-width: var(--guild-width);
+  margin: 0 auto;
+  padding: 0 var(--guild-gap) 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 600px) minmax(0, 1fr);
+  column-gap: 40px;
+  align-items: start;
+}
+.shop-form {
+  padding: 30px 32px 34px;
+  background: var(--gs-panel);
+  border: 1px solid var(--gs-line);
+  border-radius: var(--guild-radius);
+}
+.shop-form #shop-title { font: 700 2.25rem/1.05 var(--gs-font); letter-spacing: -.01em; margin: 0 0 10px; }
+.shop-lede { margin: 0; font-size: 1.125rem; line-height: 1.45; max-width: 46ch; text-wrap: pretty; }
+.shop-here { margin: 8px 0 0; font-size: .9375rem; color: var(--gs-ink-2); max-width: 52ch; text-wrap: pretty; }
+.shop-here b { color: var(--gs-ink); font-weight: 600; }
+
+/* the six fields */
+.shop-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 28px; padding-top: 26px; border-top: 1px solid var(--gs-line); }
+.shop-form label, .shop-form legend, .shop-form .group-label { display: block; font-weight: 700; margin: 0 0 6px; padding: 0; }
+.shop-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.shop-form input:not([type="checkbox"]), .shop-form select, .shop-form textarea {
+  font: 400 1rem/1.4 var(--gs-font);
+  color: var(--gs-ink);
+  background: var(--gs-panel);
+  border: 2px solid var(--gs-field);
+  border-radius: var(--guild-radius);
+  padding: 8px 10px;
+  min-height: 44px;
+  width: 100%;
+}
+.shop-form textarea { resize: vertical; display: block; }
+.shop-form input:focus-visible, .shop-form select:focus-visible, .shop-form textarea:focus-visible { border-color: var(--gs-ink); }
+.shop-form [aria-invalid="true"] { border-color: var(--gs-error); }
+.shop-form .field-note { margin: 6px 0 0; }
+.shop-form .field-message { margin: 6px 0 0; font-size: .9375rem; }
+
+.kind-row { display: grid; gap: 14px; }
+.size-hours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.size-hours label { font-weight: 600; margin-bottom: 4px; }
+.size-hours input { font-variant-numeric: tabular-nums; }
+.size-hours .typical { display: block; margin-top: 4px; font-size: .8125rem; color: var(--gs-ink-2); }
+.with-unit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.with-unit input { max-width: 8.5rem; }
+.with-unit .unit { color: var(--gs-ink-2); min-width: 0; }
+.shop-form .money-field input { padding-left: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.add-more {
+  justify-self: start;
+  margin-top: 8px;
+  padding: 6px 0;
+  min-height: 32px;
+  font: 600 .9375rem/1.2 var(--gs-font);
+  color: var(--gs-green);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .18em;
+  cursor: pointer;
+}
+.add-more:hover { text-decoration-thickness: 2px; }
+.add-more:focus-visible { clip-path: none; }
+
+/* Filled in for you: what code set, each with where it came from. Folded, but its summary
+   line says every value, so nothing on the page is a surprise. */
+.filled-in { margin-top: 26px; border-top: 1px solid var(--gs-line); padding-top: 4px; }
+.filled-in > summary { padding: 12px 0 10px; cursor: pointer; }
+.filled-in > summary .filled-title { font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.filled-in > summary:hover .filled-title { text-decoration-thickness: 2px; }
+.filled-in > summary .filled-sum { display: block; margin: 2px 0 0 1.15em; font-size: .875rem; color: var(--gs-ink-2); }
+.filled-intro { margin: 2px 0 14px; font-size: .875rem; color: var(--gs-ink-2); max-width: 60ch; }
+.filled-grid { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 12px 16px; align-items: center; margin: 0; }
+.filled-grid dt { font-weight: 600; font-size: .9375rem; }
+.filled-grid dd { margin: 0; display: grid; gap: 3px; }
+.filled-grid .from { font-size: .8125rem; color: var(--gs-ink-2); }
+.filled-grid .fixed { font-size: .9375rem; }
+.filled-grid .add-rush { justify-self: start; font-size: .875rem; }
+.days { display: flex; flex-wrap: wrap; gap: 6px; }
+.days button {
+  min-width: 46px; min-height: 40px;
+  padding: 6px 8px;
+  font: 600 .875rem/1 var(--gs-font);
+  color: var(--gs-ink-2);
+  background: var(--gs-panel);
+  border: 2px solid var(--gs-line);
+  border-radius: var(--guild-radius);
+  cursor: pointer;
+}
+.days button[aria-pressed="true"] { color: var(--gs-ink); border-color: var(--gs-ink); background: var(--gs-panel-2); box-shadow: inset 0 -2px 0 var(--gs-ink); }
+
+/* buttons: the board's own (skin.css), one wooden plank for the way on */
+/* :where() keeps these at the weight of one element, so .primary, .danger, .add-more and the day
+   toggles below win without !important. */
+:where(.shop-form, .shop-confirm) button:where(:not(.add-more, .linkish, .days button)) {
+  font: 600 .9375rem/1.2 var(--gs-font);
+  color: var(--gs-ink);
+  background: var(--gs-panel);
+  border: 2px solid var(--gs-ink);
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 #ddd5c6;
+  padding: 9px 16px 11px;
+  min-height: 44px;
+  cursor: pointer;
+  clip-path: var(--gs-notch);
+  transition: transform .12s var(--gs-ease), background-color .12s var(--gs-ease);
+}
+:where(.shop-form, .shop-confirm) button:where(:not(.add-more, .linkish, .primary, .danger, .days button)):hover { background-color: #f3efe6; }
+:where(.shop-form) button:where(:not(.add-more, .linkish)):active { transform: translateY(1px); }
+.shop-form button:focus-visible, .shop-confirm button:focus-visible { clip-path: none; }
+.shop-form button.primary {
+  color: var(--gs-plank-ink);
+  background: url("assets/wood.png") 0 0 / 96px 24px repeat, var(--gs-wood);
+  image-rendering: pixelated;
+  border-color: var(--gs-ink);
+  box-shadow: inset 0 2px 0 var(--gs-wood-hi), inset 0 -3px 0 var(--gs-wood-dk);
+  text-shadow: 0 1px 0 var(--gs-wood-dk);
+  font: 700 1.125rem/1.2 var(--gs-font);
+  padding: 11px 22px 13px;
+  min-height: 50px;
+}
+.shop-form button.primary:hover { background-color: var(--gs-wood); filter: brightness(1.08); }
+.shop-form button:disabled { color: #5c5245; background: #e6e1d7; border-color: #a99f90; box-shadow: none; text-shadow: none; cursor: not-allowed; filter: none; }
+.linkish {
+  padding: 0; min-height: 0;
+  font: inherit; font-weight: 600;
+  color: var(--gs-green);
+  background: none; border: 0;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em;
+  cursor: pointer;
+}
+.linkish:hover { text-decoration-thickness: 2px; }
+.shop-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 24px; }
+.shop-go .shop-status { margin: 0; font-size: .9375rem; }
+.shop-go .shop-status:empty { display: none; }
+/* T28 fix D3: in place of "Put your shop on a job" where this browser can't run the shop. */
+.shop-go .shop-cant { margin: 0; flex: 1 1 100%; font-size: .9375rem; color: var(--gs-ink); }
+.shop-saved { color: var(--gs-green); font-weight: 700; }
+.shop-keep { margin: 14px 0 0; font-size: .875rem; color: var(--gs-ink-2); }
+/* T28 part D: "Move to my own address", a plain button under the shop's actions, secondary
+   to "Put your shop on a job". */
+.shop-move { margin-top: 22px; }
+.shop-form button[aria-disabled="true"] { color: #5c5245; background: #e6e1d7; border-color: #a99f90; box-shadow: none; text-shadow: none; cursor: progress; filter: none; }
+.shop-move .shop-move-note { margin: 8px 0 0; max-width: 34rem; font-size: .875rem; color: var(--gs-ink-2); }
+.shop-move .shop-move-status { margin: 6px 0 0; font-size: .875rem; color: var(--gs-ink); }
+.shop-move .shop-move-status:empty { display: none; }
+.shop-remove { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--gs-line); }
+.shop-remove .linkish { color: var(--gs-error); }
+.shop-confirm {
+  margin-top: 12px;
+  padding: 16px 18px;
+  border: 2px solid var(--gs-error);
+  border-radius: var(--guild-radius);
+  background: #fff7f4;
+}
+.shop-confirm p { margin: 0 0 12px; }
+.shop-confirm .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.shop-confirm .danger { color: #fff; background: var(--gs-error); border-color: var(--gs-ink); box-shadow: inset 0 -2px 0 #6e2413; }
+
+/* the problems, all at once, at the top, each a link to its field */
+.form-problems {
+  margin: 22px 0 0;
+  padding: 14px 18px;
+  border: 2px solid var(--gs-error);
+  border-radius: var(--guild-radius);
+  background: #fff7f4;
+}
+.form-problems:focus { outline: none; }
+.form-problems:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 3px; }
+.form-problems h2 { font: 700 1.125rem/1.2 var(--gs-font); color: var(--gs-error); margin: 0 0 6px; }
+.form-problems ul { margin: 0; padding-left: 1.1em; }
+.form-problems a { color: var(--gs-error); font-weight: 600; }
+
+/* The preview: the page the shop makes, from the member template itself. A real page, in a
+   frame; where its address would be, the frame says it has none. */
+.shop-preview { position: sticky; top: 16px; display: grid; gap: 8px; min-width: 0; }
+.preview-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.preview-head h2 { font: 700 1.375rem/1.2 var(--gs-font); margin: 0; }
+.preview-where { margin: 0; font-size: .9375rem; color: var(--gs-ink-2); display: inline-flex; align-items: center; }
+.preview-note { margin: 0; font-size: .9375rem; color: var(--gs-ink-2); }
+.preview-scroll {
+  height: calc(100vh - 210px);
+  min-height: 520px;
+  max-height: 1100px;
+  margin-top: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--gs-ink);
+  border-radius: var(--guild-radius);
+  background: #f6f5f1;
+}
+.preview-frame { display: block; width: 100%; height: 900px; border: 0; background: #f6f5f1; }
+
+@media (min-width: 1760px) {
+  .shop-view { grid-template-columns: minmax(0, 680px) minmax(0, 1fr); column-gap: 56px; }
+}
+@media (max-width: 1099px) {
+  .shop-view { grid-template-columns: minmax(0, 1fr); row-gap: 28px; max-width: 760px; }
+  .shop-preview { position: static; }
+  .preview-scroll { height: 760px; }
+}
+@media (max-width: 640px) {
+  .shop-view { padding: 0 14px 48px; }
+  .shop-form { padding: 20px 16px 24px; }
+  .shop-lede { font-size: 1.0625rem; }
+  .size-hours { gap: 8px; }
+  .filled-grid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .filled-grid dd { margin-bottom: 10px; }
+  .preview-scroll { height: 640px; min-height: 0; }
+  .shop-go button.primary { width: 100%; }
+}
+
+/* the preview box takes focus (so its page can be scrolled from the keyboard): give it the ring */
+.preview-scroll:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--gs-focus); }
+@media (prefers-reduced-motion: reduce) {
+  .shop-form button, .shop-confirm button { transition: none; }
+}
+
+/* ------------------------------------------------------------------ added for the desk
+   The rows: one per kind of work (up to seven) and one per rule (up to three), each after the
+   first with its own Remove. The rush fee's two fields open under "Add a rush fee". */
+.work-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.work-row { display: grid; min-width: 0; }
+.work-row + .work-row { padding-top: 16px; border-top: 1px dashed var(--gs-line); }
+.rule-rows { display: grid; gap: 16px; }
+.rule-row { display: grid; min-width: 0; }
+.shop-form .row-remove { margin-top: 4px; font-size: .875rem; }
+.rule-field .field-note { margin-top: 6px; }
+.rush-none { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.rush-fields { display: grid; gap: 8px; }
+.rush-none[hidden], .rush-fields[hidden] { display: none; }
+.rush-fields .with-unit input { max-width: 5.5rem; }
+.rush-fields .linkish { justify-self: start; font-size: .875rem; }
+.filled-grid dd > .field-message { margin: 2px 0 0; }
+.shop-nostore { margin-top: 4px; }
+.shop-nostore[hidden] { display: none; }
+@media (forced-colors: active) {
+  .pine-key { forced-color-adjust: none; background: ButtonFace; color: ButtonText; }
+}
+
+/* ------------------------------------------------------------------ D. the board: your shop
+   T28 part C (design/t28/README.md, 4.3 to 4.7). A candidate like any member, ticked and asked
+   the same way. Where a member's card has its site's address, yours says it has none. */
+.member-card.is-yours { background: var(--gs-pine-tint); border-color: var(--gs-pine-dk); }
+.member-card.is-yours:has(.ask-pick input:checked) { border-color: var(--gs-ink); box-shadow: inset 0 0 0 1px var(--gs-ink); }
+.member-card .site-local { margin: 0; font-size: .9375rem; line-height: 1.3; color: var(--gs-ink); display: flex; align-items: center; }
+.member-card .site-local .pine-key { margin-right: 8px; }
+.member-card .edit-yours { margin-left: 12px; font-size: .875rem; }
+.yours-recorded { margin: 8px 0 4px; font-size: .875rem; color: var(--gs-ink-2); max-width: 46ch; }
+.ask-pick input:disabled + span { color: #6b5d4c; }
+.ask-pick:has(input:disabled) { cursor: not-allowed; }
+.ask-item.is-yours .addr { display: inline-flex; align-items: center; }
+.no-taker-open { margin: 10px 0 0; }
+
+/* its answer: the same sign on the same arm, in pine, with no address on it */
+.shop.is-yours .shop-sign {
+  color: var(--gs-ink);
+  background: url("assets/pine.png") 0 0 / 96px 24px repeat, var(--gs-pine);
+  box-shadow: inset 0 2px 0 var(--gs-pine-hi), inset 0 -2px 0 var(--gs-pine-dk);
+}
+.shop.is-yours .shop-name { color: var(--gs-ink); text-shadow: none; }
+.shop.is-yours .shop-sign .addr { color: var(--gs-ink); font-weight: 600; }
+
+/* a team with your shop: listed in pine beside the others, and where Choose would be, why it
+   cannot be settled yet */
+.option.is-yours { background: var(--gs-pine-tint); border-color: var(--gs-pine-dk); }
+.option-yours { margin: 2px 0 4px; font-size: .9375rem; color: var(--gs-ink); display: flex; align-items: center; }
+.settle-blocked { margin: 10px 0 0; font-size: .9375rem; color: var(--gs-ink); font-weight: 600; max-width: 56ch; }
+#team-chart .pt.is-yours::before { border-color: var(--gs-pine-dk); box-shadow: 0 0 0 2px var(--gs-pine); }
+
+/* a link-styled button inside the board (every .board button is a plank above) */
+.board button.linkish, .settle-panel button.linkish {
+  display: inline; padding: 0; min-height: 0;
+  font: inherit; font-weight: 600; color: var(--gs-green);
+  background: none; border: 0; box-shadow: none; clip-path: none;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em;
+}
+.board button.linkish:hover { background: none; text-decoration-thickness: 2px; }
+@media (forced-colors: active) {
+  .shop.is-yours .shop-sign { forced-color-adjust: none; background: ButtonFace; color: ButtonText; }
+}

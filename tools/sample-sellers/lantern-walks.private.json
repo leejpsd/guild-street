@@ -1,0 +1,13 @@
+{
+  "handle": "lantern-walks",
+  "floor": {
+    "harbor-walk": 26
+  },
+  "concessions": {
+    "upfront": {
+      "minPct": 50,
+      "discountPct": 5
+    }
+  },
+  "sealSecret": "AMgUmnn0Uurs5xwoIGH1QKYkh4sBrbEOQlm7xOC5fmk"
+}

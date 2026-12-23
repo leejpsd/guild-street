@@ -1,0 +1,18 @@
+# An allowlist: the builder gets only what deploy/fly/Dockerfile copies, so nothing else
+# in the repository (private keys in services/arbiter/keys/, members/private/,
+# tools/sample-sellers/, .env files) is ever sent to it. Used with
+#   fly deploy . --ignorefile deploy/fly/.dockerignore ...
+# services/arbiter/tests/deploy.test.mjs keeps this list and the Dockerfile's COPY lines
+# the same.
+*
+!deploy/fly/package.json
+!services/arbiter/server.mjs
+!services/arbiter/src/
+!members/template/member-rules.js
+!members/template/package-kinds.js
+!shared/arbiter-keys.json
+!shared/site-addresses.json
+!sites/arbiter/
+sites/arbiter/tests/
+sites/arbiter/.vercel/
+**/.DS_Store

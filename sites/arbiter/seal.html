@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seal your lowest terms: Tally House</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/pixel-scale.js"></script>
+  <script type="module" src="js/seal-tool.js"></script>
+</head>
+<body class="hall">
+  <div class="street-front" aria-hidden="true"><div class="street-view"></div></div>
+  <div class="cornice" aria-hidden="true"></div>
+  <header class="hall-top">
+    <a id="street-link" class="street-link" href="#" hidden>Guild Street</a>
+    <nav class="tool-nav" aria-label="Tally House">
+      <a href="./">Tally House</a>
+      <a href="./#sell">Sell through it</a>
+    </nav>
+  </header>
+
+  <main class="tool">
+    <h1>Seal your lowest terms</h1>
+    <p class="promise"><strong>Nothing you type here leaves this page.</strong> The file can be opened only by the arbiter that holds the private key for kid <code class="mono" data-sealing-kid></code>: Tally House. If you change offer.json, seal again.</p>
+
+    <section class="panel" aria-labelledby="offer-heading">
+      <h2 id="offer-heading">1. Your offer.json</h2>
+      <p>Choose the file you will publish, or paste its text. It is checked with the same code the arbiter runs.</p>
+      <div class="field">
+        <label for="offer-file">Choose offer.json</label>
+        <input id="offer-file" name="offer-file" type="file" accept=".json,application/json">
+      </div>
+      <div class="field">
+        <label for="offer-text">Or paste it</label>
+        <textarea id="offer-text" name="offer-text" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="actions">
+        <button id="offer-read" type="button">Read my offer</button>
+      </div>
+      <div id="offer-problems" role="status"></div>
+    </section>
+
+    <section id="terms" class="panel" aria-labelledby="terms-heading" hidden>
+      <h2 id="terms-heading">2. Your lowest terms (private)</h2>
+      <p>The lowest unit price you would accept for each item, and the discount you would give for each term your offer lists. The arbiter uses them only to settle, and never shows them to a buyer.</p>
+      <div id="terms-fields"></div>
+      <div class="actions">
+        <button id="seal-button" type="button">Seal</button>
+      </div>
+      <div id="terms-problems" role="alert"></div>
+    </section>
+
+    <section id="sealed" class="panel" aria-labelledby="sealed-heading" hidden>
+      <h2 id="sealed-heading">3. Save sealed-terms.json</h2>
+      <p id="sealed-summary"></p>
+      <p><a id="sealed-download" href="#" download="sealed-terms.json">Download sealed-terms.json</a></p>
+      <div class="field">
+        <label for="sealed-output">The sealed file</label>
+        <textarea id="sealed-output" name="sealed-output" readonly spellcheck="false"></textarea>
+      </div>
+      <p>Upload it to the same folder as offer.json, then use <a href="./#sell">Check my folder</a>.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="key-heading">
+      <h2 id="key-heading">The arbiter's key</h2>
+      <p>This page seals to the key it was built with. You can compare it with the key the arbiter publishes now: that request carries nothing you typed.</p>
+      <div class="actions">
+        <button id="key-compare" type="button" class="secondary">Compare with the arbiter's published key</button>
+      </div>
+      <p id="key-result" role="status"></p>
+    </section>
+  </main>
+  <script type="module">
+    // When a step opens (2 after "Read my offer", 3 after "Seal"), take the visitor to it:
+    // its heading gets the keyboard's focus and the page scrolls it into view, at once when
+    // reduced motion is asked for. Display only: it reads nothing typed.
+    const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const id of ["terms", "sealed"]) {
+      const panel = document.getElementById(id);
+      new MutationObserver(() => {
+        if (panel.hidden) {
+          return;
+        }
+        const heading = panel.querySelector("h2");
+        heading.tabIndex = -1;
+        heading.focus({preventScroll: true});
+        panel.scrollIntoView({block: "start", behavior: reduce() ? "auto" : "smooth"});
+      }).observe(panel, {attributes: true, attributeFilter: ["hidden"]});
+    }
+  </script>
+</body>
+</html>

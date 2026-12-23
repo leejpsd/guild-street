@@ -1,0 +1,5 @@
+# The arbiter's private keys: development keys made by npm run keys:arbiter, or any copy
+# of production keys. Never commit them. The public keys are in shared/arbiter-keys.json
+# and at GET /keys.
+keys/
+*.private.jwk.json

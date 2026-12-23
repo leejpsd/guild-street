@@ -1,0 +1,15 @@
+{
+  "format": "guild-arbiter-deal/1",
+  "sellers": [
+    {"site": "https://harbor-inn.example/deals/",
+     "items": [{"id": "room-night", "quantity": 2}, {"id": "breakfast", "quantity": 4}]},
+    {"site": "https://lantern-walks.example/",
+     "items": [{"id": "harbor-walk", "quantity": 2}]}
+  ],
+  "deadline": null,
+  "nonce": "Zt3c0rV9mQ1x",
+  "mandate": {
+    "budgetCap": {"amount": 305, "currency": "EUR"},
+    "canGive": {"upfront": {"upToPct": 100}, "nonRefundable": false}
+  }
+}

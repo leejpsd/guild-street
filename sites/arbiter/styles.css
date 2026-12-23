@@ -1,0 +1,897 @@
+/* Tally House, Guild Street's arbiter: its own hall. The page opens outside it, on the street,
+   where the street draws it (art/street.png: the white hall with its clock tower and its name
+   cut in the frieze, drawn by the street's own code, design/quest-board/p2same/arbiter-art.mjs);
+   under the hall's slate edge and stone cornice (art/cornice.png) is its counting room: oak
+   panelling lit by one lamp, the counting board (a chequered cloth under the tally stick), the
+   sellers' price bills pinned up, the buyer's limits in a sealed letter, and the signed result
+   as Tally House's half of a chirograph. The landing page, the seal tool and the settle window
+   share this sheet.
+
+   One art pixel is var(--px) CSS pixels, a whole number of device pixels, the same size as on
+   Guild Street's street in the same window: js/pixel-scale.js sets it with the street's rule,
+   and the fallbacks below are for a page without scripts. Every picture,
+   frame and edge is a whole multiple of var(--px), drawn with image-rendering: pixelated.
+   Every picture starts on a whole device pixel: js/pixel-scale.js gives the frame's left edge
+   (--frame-x) and one device pixel (--dp), centred pieces are rounded onto the art grid, line
+   heights onto device pixels, and FrameSnap keeps each 9-slice's repeats whole. Shadows are
+   drawn into the pictures, never made with filters, which would smooth the pixels.
+   Light comes from the upper left; sheets cast their shadow down and to the right. The
+   pictures are in art/ (made by design/quest-board/p2a/tools/art_p2a.py), the fonts in fonts/
+   (SIL Open Font License, each licence beside its font). Nothing is loaded from another site. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/atkinson-hyperlegible-next-wght.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+/* Guild Street's lettering (shared/type/, built by tools/gen-shared.mjs): letters drawn on a grid, so
+   their only sizes are whole art pixels, 16 to the em and 10. The declared weights say "never thicken
+   it"; a letter the font has not falls back to the text font, in the weight the rule asks for. */
+@font-face {
+  font-family: "Pinboard Eleven";
+  src: url("fonts/pinboard-eleven.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pinboard Seven";
+  src: url("fonts/pinboard-seven.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --px: 2px;
+  --u: var(--px);
+  --ink: #1e1419;
+  --ink-soft: #3e2a2f;
+  --ink-faint: #6b4f4c;
+  --paper: #ecdcb4;
+  --paper-fresh: #f7ecd0;
+  --paper-old: #dcc59c;
+  --letter: #dcc59c;
+  --cream: #f7ecd0;
+  --oak-dark: #21141f;
+  --oak: #5c3226;
+  --oak-mid: #82492c;
+  --madder: #943537;
+  --wax: #8d1f2e;
+  --verdigris: #1b3d37;
+  --flame: #ffd36b;
+  --focus: #ffd36b;
+  --cast: rgb(14 8 14 / 0.5);
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --frame: calc(384 * var(--u));
+  /* how much of the street's and the cornice's pictures show, in art pixels: how many rows, and
+     from which one (html.is-short shows less) */
+  --street-rows: 140;
+  --street-from: 0;
+  --cornice-rows: 22;
+  --cornice-from: 0;
+  /* the names the settle window and the seal tool already use */
+  --surface: var(--paper-fresh);
+  --line: var(--paper-old);
+  --danger: #8d1f2e;
+  --danger-tint: #f6d9c9;
+  --private: #58122a;
+  color-scheme: light;
+}
+/* Without scripts: the street's art pixel in most desktop windows (2), and on a phone */
+@media (max-width: 899px) {
+  :root { --px: 1px; }
+}
+@media (max-width: 899px) and (min-resolution: 2dppx) {
+  :root { --px: 1.5px; }
+}
+@media (max-width: 899px) and (min-resolution: 3dppx) {
+  :root { --px: 1.333334px; }
+}
+
+* { box-sizing: border-box; }
+html { background: var(--oak-dark); image-rendering: pixelated; }
+body {
+  margin: 0;
+  color: var(--cream);
+  font: 400 17px var(--font-sans);
+  line-height: round(up, 1.55em, var(--dp, 1px));
+  /* the panels start whole under the street (140 art pixels) and the cornice (22) */
+  background: var(--oak-dark) url("art/panel.png") var(--frame-x, 50%) calc((var(--street-rows) + var(--cornice-rows)) * var(--u)) / calc(128 * var(--u)) calc(120 * var(--u)) repeat;
+}
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus); }
+::selection { background: var(--focus); color: var(--ink); }
+h1, h2, h3, h4 { --lh: 1.2; margin: 0 0 calc(3 * var(--u)); }
+/* Line heights on whole device pixels, so every box below a line of text starts on one. */
+:where(body *) { line-height: round(up, calc(var(--lh, 1.55) * 1em), var(--dp, 1px)) !important; }
+p { margin: 0 0 calc(3 * var(--u)); }
+code, pre, .mono { font-family: var(--font-mono); font-size: 0.875rem; }
+/* Long hex digests, key ids and addresses wrap instead of widening a narrow screen (QA T40b, defect 6). */
+code, .mono { overflow-wrap: anywhere; }
+img { image-rendering: pixelated; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- the frames: sheets, planks and fields are 9-slices; under each lies a flat rectangle
+   of its own base colour, inset past its rough edge, so the joins of the slices never show the
+   wall where the browser softens them at fractional positions. */
+.sheet-frame, .bills .seller, .letter, .book, .tool, main.window, .assistant, .chirograph .sheet,
+.plank, .page form button, .window button, .tool button, .street-link {
+  background: linear-gradient(var(--under), var(--under)) calc(4 * var(--u)) calc(4 * var(--u)) / calc(100% - 10 * var(--u)) calc(100% - 11 * var(--u)) no-repeat border-box;
+}
+.bills .seller, .book, .tool, main.window, .chirograph .sheet { --under: var(--paper); }
+.assistant { --under: var(--paper-fresh); }
+.letter { --under: var(--letter); }
+.plank, .page form button, .window button, .tool button, .street-link { --under: var(--oak-mid); }
+.plank-red { --under: var(--madder); }
+
+.plank, .page form button, .window button, .tool button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 calc(5 * var(--u));
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
+  border-image: url("art/plank.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  color: var(--cream);
+  font: 700 17px/1.1 var(--font-sans);
+  cursor: pointer;
+}
+.plank:hover, .page form button:hover, .window button:hover, .tool button:hover { border-image-source: url("art/plank-hover.png"); }
+.plank:active, .page form button:active, .window button:active, .tool button:active { border-image-source: url("art/plank-down.png"); transform: translateY(var(--u)); }
+/* the page's one main button in the street's lettering, as every red plank on the board: strokes two
+   art pixels thick, 7 high; where an art pixel is small (a phone: js/pixel-scale.js), the headings' 11 */
+.plank-red {
+  border-image-source: url("art/plank-red.png");
+  font: 700 calc(10 * var(--u)) "Pinboard Seven", var(--font-sans);
+  --lh: 1;
+  white-space: nowrap;
+  -webkit-font-smoothing: antialiased;
+}
+[data-fine] .plank-red { font: 700 calc(16 * var(--u)) "Pinboard Eleven", var(--font-sans); --lh: 0.875; }
+.plank-red:hover { border-image-source: url("art/plank-red-hover.png"); }
+.plank-red:active { border-image-source: url("art/plank-red-down.png"); }
+.plank:disabled, .page form button:disabled, .window button:disabled, .tool button:disabled,
+.plank[aria-disabled="true"], .page form button[aria-disabled="true"] { opacity: 0.6; cursor: wait; }
+
+/* Lettered planks: page.js (PlankLetters in js/pixel-scale.js) paints the words in the guild's
+   small pixel hand and keeps the text for screen readers. The words sit centred on their
+   capitals (8 art pixels with the undercoat); descenders hang below. */
+.is-lettered {
+  color: transparent !important;
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: calc((var(--lw) + 22) * var(--u));
+  min-height: calc(22 * var(--u));
+}
+.is-lettered::after {
+  content: "";
+  position: absolute;
+  left: round(down, calc((100% - var(--lw) * var(--u)) / 2), var(--u));
+  top: round(down, calc((100% - 8 * var(--u)) / 2), var(--u));
+  width: calc(var(--lw) * var(--u));
+  height: calc(var(--lh-art) * var(--u));
+  background: var(--letters) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .is-lettered { color: ButtonText !important; }
+  .is-lettered::after { display: none; }
+}
+.page form button.secondary, .window button.secondary, .tool button.secondary {
+  border-image: none;
+  background: none;
+  border: var(--u) solid currentColor;
+  color: inherit;
+  filter: none;
+}
+
+/* ---- outside: the hall on the street, as the street draws it, its middle at the window's
+   middle (js/pixel-scale.js --street-x, on a whole device pixel); past the picture's ends in a
+   very wide window, the street's grass. Then inside, under the hall's own cornice. ---- */
+.street-front { position: relative; height: calc(var(--street-rows) * var(--u)); }
+.street-view {
+  position: absolute;
+  inset: 0;
+  background: url("art/street.png") var(--street-x, 50%) calc(-1 * var(--street-from) * var(--u)) / calc(960 * var(--u)) calc(140 * var(--u)) no-repeat, #677e20;
+}
+.cornice { height: calc(var(--cornice-rows) * var(--u)); background: url("art/cornice.png") var(--frame-x, 50%) calc(-1 * var(--cornice-from) * var(--u)) / calc(192 * var(--u)) calc(22 * var(--u)) repeat-x; }
+
+/* ---- the hall's top: the way back to the street, and the way to the developers' book ---- */
+.hall-top {
+  width: min(100% - 2 * 6 * var(--u), var(--frame));
+  margin: 0 auto;
+  margin-left: var(--frame-x, auto);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: calc(6 * var(--u));
+}
+.street-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-align: center;
+  padding: calc(1 * var(--u)) calc(3 * var(--u));
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
+  border-image: url("art/plank.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  color: var(--cream);
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+}
+.street-link:hover { border-image-source: url("art/plank-hover.png"); }
+.street-link[hidden] { display: none; }
+.dev-link { margin-left: auto; font-size: 15px; font-weight: 700; }
+
+/* ---- the counting house: the first screen ---- */
+main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), var(--frame)); margin: 0 auto; margin-left: var(--frame-x, auto); }
+.counting-house { text-align: center; padding-top: calc(4 * var(--u)); }
+.stage {
+  /* the first screen: the sign, one line, the board and one thing to do; the sellers' bills
+     wait below it */
+  padding: calc(10 * var(--u)) 0 calc(8 * var(--u));
+}
+.hall-sign { margin: 0 0 calc(5 * var(--u)); margin-left: round(down, calc((100% - 100 * var(--u)) / 2), var(--u)); position: relative; width: calc(100 * var(--u)); }
+.hall-sign img {
+  display: block;
+  width: calc(100 * var(--u));
+  height: calc(26 * var(--u));
+}
+.hall-sign::before {
+  /* the hall's one lamp, on the wall to the left of the sign: the light of the whole page */
+  content: "";
+  position: absolute;
+  right: calc(100% + 14 * var(--u));
+  top: calc(-6 * var(--u));
+  width: calc(24 * var(--u));
+  height: calc(36 * var(--u));
+  background: url("art/lantern.png") 0 0 / 100% 100%;
+}
+.hall-sign::after {
+  /* the lamp's light on the panelling: three stepped rings of one warm colour, under it */
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--lamp-gap, 14 * var(--u)) - 64 * var(--u));
+  top: calc(-33 * var(--u));
+  width: calc(108 * var(--u));
+  height: calc(100 * var(--u));
+  background: url("art/hall-glow.png") 0 0 / 100% 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.lede { max-width: 34ch; margin: 0 auto calc(8 * var(--u)); font-size: 21px; line-height: 1.35; font-weight: 600; }
+
+.board {
+  --cols-default: 7;
+  --cols: var(--cols-default);
+  --cell: calc(20 * var(--u));
+  position: relative;
+  width: calc(var(--cols) * var(--cell) + 19 * var(--u));
+  margin-left: round(down, calc((100% - var(--cols) * var(--cell) - 19 * var(--u)) / 2), var(--u));
+  text-align: left;
+}
+@media (min-width: 900px) {
+  .board { --cols-default: 11; }
+}
+.tally {
+  position: relative;
+  width: calc(var(--cols) * var(--cell) + 14 * var(--u));
+  height: calc(15 * var(--u));
+  margin: 0 0 calc(1 * var(--u)) calc(2 * var(--u));
+  background:
+    url("art/tally-cap-l.png") 0 0 / calc(6 * var(--u)) calc(15 * var(--u)) no-repeat,
+    url("art/tally-cap-r.png") 100% 0 / calc(8 * var(--u)) calc(15 * var(--u)) no-repeat,
+    url("art/tally-notch.png") calc(6 * var(--u)) 0 / var(--cell) calc(15 * var(--u)) repeat-x;
+  background-clip: border-box;
+}
+.tally::after {
+  /* the stick ends at its right cap: hide the notches the repeat would put under it */
+  content: "";
+}
+.tally-cut {
+  /* the knife's cut where the price was agreed: through both halves of the stick */
+  position: absolute;
+  top: calc(-2 * var(--u));
+  left: calc(6 * var(--u) + var(--x, 0) * var(--u) - 1 * var(--u));
+  width: calc(2 * var(--u));
+  height: calc(16 * var(--u));
+  background: var(--oak-dark);
+  border-right: var(--u) solid #e2b46c;
+}
+.tally-cut[hidden] { display: none; }
+.board-steps {
+  display: grid;
+  color: #e2b46c;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  margin: 0 0 calc(2 * var(--u)) calc(8 * var(--u));
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.board-steps[hidden] { display: none; }
+.cloth {
+  /* the cloth, inside the table's frame (.cloth-frame, laid over it): the frame's width is
+     padding here, so the cloth starts on the art grid at any device pixel ratio */
+  position: relative;
+  width: calc(var(--cols) * var(--cell) + 19 * var(--u));
+  padding: calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+  background: #2b5b4c url("art/cloth.png") 0 0 / calc(40 * var(--u)) calc(36 * var(--u)) repeat;
+  background-origin: content-box;
+  background-clip: content-box;
+}
+.cloth-frame {
+  position: absolute;
+  inset: 0;
+  border: solid transparent;
+  border-width: calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+  border-image: url("art/table.png") 8 11 12 8 / calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u)) repeat;
+  pointer-events: none;
+}
+.row { position: relative; height: calc(18 * var(--u)); }
+.wax-mark {
+  /* sealed: a lump past the last column, on no step at all */
+  position: absolute;
+  top: calc(2 * var(--u));
+  left: calc(var(--x, 0) * var(--u));
+  width: calc(16 * var(--u));
+  height: calc(15 * var(--u));
+  background: url("art/wax-lump.png") 0 0 / 100% 100%;
+}
+.wax-mark.is-laid {
+  /* laid on the band a deal tells: a bar of wax, its ends drawn, its middle repeated */
+  width: calc(var(--w, 11) * var(--u));
+  background: none;
+  border: solid transparent;
+  border-width: 0 calc(6 * var(--u)) 0 calc(5 * var(--u));
+  border-image: url("art/wax-band.png") 0 6 0 5 fill / 0 calc(6 * var(--u)) 0 calc(5 * var(--u)) repeat;
+}
+.counter {
+  position: absolute;
+  top: calc(2 * var(--u));
+  width: calc(15 * var(--u));
+  height: calc(16 * var(--u));
+  left: calc(var(--x, 3) * var(--u));
+  background: url("art/counter-need.png") 0 0 / 100% 100%;
+}
+.counter-price { background-image: url("art/counter-price.png"); }
+.board-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--u)) calc(8 * var(--u));
+  margin: calc(5 * var(--u)) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 600;
+}
+.board-key li { display: flex; align-items: center; gap: calc(3 * var(--u)); }
+.board-key li::before {
+  content: "";
+  width: calc(15 * var(--u));
+  height: calc(16 * var(--u));
+  background: url("art/counter-need.png") 0 0 / 100% 100%;
+}
+.board-key .key-price::before { background-image: url("art/counter-price.png"); }
+.board-key .key-sealed::before { width: calc(16 * var(--u)); height: calc(15 * var(--u)); background-image: url("art/wax-lump.png"); }
+
+.try-actions { margin: calc(8 * var(--u)) 0 calc(4 * var(--u)); }
+#try-go {
+  display: flex;
+  width: calc(66 * var(--u));
+  margin-left: round(down, calc((100% - 66 * var(--u)) / 2), var(--u));
+  min-height: 60px;
+  padding: 0 calc(5 * var(--u)) 0 calc(6 * var(--u));   /* the words are 33 art pixels wide, an odd number: so they stand in the middle on whole ones */
+}
+[data-fine] #try-go { min-height: 52px; padding: 0 calc(5 * var(--u)); }
+.status:empty { display: none; }
+.status { color: var(--cream); }
+.readout { max-width: 62ch; margin: 0 auto; }
+.readout:empty { display: none; }
+.readout p { margin: 0 0 calc(1 * var(--u)); }
+.readout .read-need { font-weight: 700; }
+
+/* ---- the signed result: Tally House's half of a chirograph ---- */
+#try-result:empty { display: none; }
+.chirograph {
+  position: relative;
+  width: min(100%, calc(262 * var(--u)));
+  margin: calc(10 * var(--u)) 0 calc(48 * var(--u));
+  margin-left: round(down, calc((100% - min(100%, 262 * var(--u))) / 2), var(--u));
+  text-align: left;
+  color: var(--ink);
+}
+.chiro-cut {
+  /* "Tally House" was written across the sheet before it was cut in a zigzag. The word stands
+     whole under the cut, as on the desk's agreement (design/quest-board/p2b2): the upper half
+     drawn pulled away over the lower one made two words cross and neither could be read.
+     12/17 (QA N5): the word sits whole below the teeth' valleys (art/chiro-word.png, 26 rows,
+     design/quest-board/p2same/chiro.py), so no tooth cuts its capitals. */
+  position: relative;
+  height: calc(26 * var(--u));
+  margin-right: calc(2 * var(--u));
+  background:
+    url("art/chiro-word.png") round(down, 50%, var(--u)) 0 / calc(132 * var(--u)) calc(26 * var(--u)) no-repeat,
+    url("art/chiro-edge.png") round(down, 50%, var(--u)) 0 / calc(12 * var(--u)) calc(10 * var(--u)) repeat-x,
+    linear-gradient(var(--paper), var(--paper)) 0 calc(10 * var(--u)) / 100% calc(16 * var(--u)) no-repeat;
+}
+.chirograph { scroll-margin-top: calc(6 * var(--u)); }
+.chiro-note { margin: 0 0 calc(3 * var(--u)); color: var(--ink-soft); font-size: 15px; font-style: italic; }
+/* The sheet's heading says the total; "Deal" above it would only repeat it. A sheet that is
+   no deal, or not verified, keeps its word. */
+.chirograph .sheet.is-deal > .seal { display: none; }
+.sheet-total:focus { outline: none; }
+.sheet-total:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus); }
+.chirograph .sheet {
+  margin: 0;
+  padding: calc(2 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  border: solid transparent;
+  border-width: 0 calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("art/parch.png") 9 11 12 9 fill / 0 calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+}
+.chiro-seal {
+  position: absolute;
+  left: calc(120 * var(--u));
+  bottom: calc(-36 * var(--u));
+  width: calc(32 * var(--u));
+  height: calc(40 * var(--u));
+}
+.sheet .seal { margin: 0 0 calc(1 * var(--u)); font-size: 15px; font-weight: 800; color: var(--ink-soft); }
+.sheet.is-deal .seal { color: var(--verdigris); }
+.sheet.is-unverified .seal, .sheet .warning { color: var(--danger); font-weight: 800; }
+.sheet-total { width: fit-content; font-size: 32px; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; }
+.sheet-public { color: var(--ink-soft); }
+.sheet-seller { border-top: var(--u) solid var(--paper-old); padding-top: calc(3 * var(--u)); margin-top: calc(3 * var(--u)); }
+.sheet-seller h4 { margin: 0 0 calc(1 * var(--u)); font-size: 18px; }
+.sheet-items { margin: 0 0 calc(1 * var(--u)); padding-left: 1.2em; color: var(--ink-soft); }
+.sheet-amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sheet-price { margin-top: calc(4 * var(--u)); font-weight: 600; }
+.sheet-terms { padding-left: 1.2em; }
+.sheet-check { color: var(--verdigris); font-weight: 600; overflow-wrap: anywhere; }
+.chirograph .sheet { overflow-wrap: anywhere; min-width: 0; }
+.sheet-meta, .sheet-note { color: var(--ink-soft); font-size: 14px; overflow-wrap: anywhere; }
+.sheet-meta a { color: var(--ink); }
+.badge { font-style: italic; font-weight: 400; color: var(--ink-soft); font-size: 0.85em; }
+
+/* ---- what goes in: the sellers' bills (public, pinned) and the buyer's letter (sealed) ---- */
+.try-inputs {
+  display: grid;
+  grid-template-columns: calc(220 * var(--u)) calc(154 * var(--u));
+  gap: calc(10 * var(--u));
+  align-items: start;
+  margin-top: calc(40 * var(--u));
+  text-align: left;
+}
+.try-inputs:has(#try-form[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.bills .quote { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(8 * var(--u)) calc(10 * var(--u)); align-items: start; }
+.try-inputs:has(#try-form[hidden]) .bills .quote { grid-template-columns: calc(187 * var(--u)) calc(187 * var(--u)); }
+.bills .quote > :not(.seller) { grid-column: 1 / -1; }
+/* a heading on the hall's own panelling is lettering, as the board's; those on paper are written */
+.bills .quote > h2 { margin: 0 0 calc(2 * var(--u)); font: 700 calc(16 * var(--u)) "Pinboard Eleven", var(--font-sans); --lh: 1; -webkit-font-smoothing: antialiased; }
+/* across a phone, whose art pixel here is as large as a desk's, the planks' 7 keeps it on one line */
+@media (max-width: 640px) { :root:not([data-fine]) .bills .quote > h2 { font: 700 calc(10 * var(--u)) "Pinboard Seven", var(--font-sans); } }
+.bills .seller {
+  position: relative;
+  padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("art/parch.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  color: var(--ink);
+}
+.bills .seller:nth-of-type(2n) { margin-top: calc(6 * var(--u)); }
+.bills .seller::before,
+.letter::before {
+  content: "";
+  position: absolute;
+  top: calc(-7 * var(--u));
+  left: calc(50% - 3 * var(--u));
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  background: url("art/nail.png") 0 0 / 100% 100%;
+}
+.bills .seller h3 { font-size: 19px; margin: 0; }
+.quote .host { color: var(--ink-soft); font-size: 15px; margin: 0 0 calc(2 * var(--u)); }
+.quote .host a { color: var(--ink); }
+.quote table, .book table { width: 100%; border-collapse: collapse; margin: 0 0 calc(3 * var(--u)); font-size: 15px; font-variant-numeric: tabular-nums; }
+.quote th, .quote td, .book th, .book td { text-align: left; vertical-align: top; padding: calc(1 * var(--u)) calc(2 * var(--u)); border-bottom: var(--u) solid var(--paper-old); }
+.quote th, .book th { font-size: 14px; color: var(--ink-soft); font-weight: 700; }
+.quote td:nth-child(n+2), .quote th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.quote .subtotal { font-weight: 700; margin: 0; }
+.public-total { display: flex; justify-content: space-between; gap: calc(4 * var(--u)); font-size: 19px; padding-top: calc(2 * var(--u)); margin: 0; }
+.bills .field-note { color: var(--cream); }
+
+.letter {
+  position: relative;
+  padding: calc(3 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("art/letter.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  color: var(--ink);
+}
+.letter::before {
+  /* not nailed up: sealed with a wafer of wax */
+  left: calc(50% - 8 * var(--u));
+  top: calc(-6 * var(--u));
+  left: calc(50% - 8 * var(--u));
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  background-image: url("art/wafer.png");
+}
+.letter-title { font-size: 21px; margin-top: calc(10 * var(--u)); }
+.letter-note { color: var(--ink-soft); font-size: 15px; }
+.letter .actions { margin-top: calc(4 * var(--u)); }
+
+/* Forms on any of the pages */
+.actions { display: flex; flex-wrap: wrap; gap: calc(4 * var(--u)); margin-top: calc(4 * var(--u)); }
+.field { margin: calc(3 * var(--u)) 0; }
+.field label { display: block; font-weight: 700; margin-bottom: calc(1 * var(--u)); }
+.field.check label { display: flex; gap: calc(3 * var(--u)); align-items: flex-start; font-weight: 400; }
+.field.check input { margin-top: 0.3em; width: auto; }
+.field-note { color: var(--ink-soft); font-size: 14px; margin: calc(1 * var(--u)) 0 0; }
+.page input[type="text"], .page input[type="url"], .page select, .page textarea,
+.window input[type="text"], .window select, .tool input:not([type="checkbox"]):not([type="file"]), .tool select, .tool textarea {
+  width: 100%;
+  max-width: 28rem;
+  min-height: 44px;
+  padding: calc(1 * var(--u)) calc(3 * var(--u));
+  border: calc(2 * var(--u)) solid transparent;
+  border-image: url("art/field.png") 2 fill / calc(2 * var(--u)) repeat;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.page select, .window select, .tool select {
+  appearance: none;
+  padding-right: calc(12 * var(--u));
+  background: url("art/caret.png") right calc(4 * var(--u)) center / calc(5 * var(--u)) calc(3 * var(--u)) no-repeat;
+}
+.tool textarea { max-width: none; min-height: 12rem; font-family: var(--font-mono); font-size: 14px; }
+.tool input[type="checkbox"], .page input[type="checkbox"], .window input[type="checkbox"] { width: auto; accent-color: var(--oak); }
+.form-error { color: var(--danger); font-weight: 700; }
+.form-error[hidden], .field-error[hidden] { display: none; }
+[aria-invalid="true"] { border-image-source: url("art/field.png") !important; background: var(--danger-tint) !important; outline: 2px solid var(--danger); }
+.problem { color: var(--danger); font-weight: 600; }
+.bills > .problem, .counting-house > .problem { color: var(--cream); }
+
+/* The private part: everything the visitor types for the arbiter alone. It sits in the sealed
+   letter, never on a pinned sheet. */
+fieldset.limits { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.limits > legend { font-weight: 800; color: var(--private); padding: 0; font-size: 17px; }
+fieldset.give { border: 0; border-top: var(--u) solid var(--paper-old); margin: calc(4 * var(--u)) 0 0; padding: calc(3 * var(--u)) 0 0; min-width: 0; }
+fieldset.give > legend { font-weight: 700; padding: 0; }
+
+/* ---- the agents' and developers' book ---- */
+.assistant, .book { color: var(--ink); text-align: left; }
+.book {
+  margin: calc(16 * var(--u)) auto calc(12 * var(--u));
+  padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(8 * var(--u));
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("art/parch.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+}
+.book-head { max-width: 70ch; }
+.book-head h2 { font-size: 30px; font-weight: 800; }
+.book-nav { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)) calc(6 * var(--u)); margin: calc(3 * var(--u)) 0 0; font-weight: 600; font-size: 15px; }
+.book section { max-width: 76ch; margin: calc(14 * var(--u)) 0 0; padding-top: calc(8 * var(--u)); border-top: var(--u) solid var(--paper-old); }
+.book h2 { font-size: 24px; font-weight: 800; }
+.book h3 { font-size: 19px; }
+.section-lead { color: var(--ink-soft); max-width: 70ch; }
+.steps { padding-left: 1.4em; }
+.steps li { margin-bottom: calc(3 * var(--u)); }
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 calc(4 * var(--u));
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  background: var(--paper-old);
+  border: var(--u) solid #c2a986;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.book a, .assistant a, .tool a, main.window a { color: var(--ink); }
+
+/* ---- the assistant's ledger ---- */
+.assistant {
+  position: relative;
+  margin: calc(16 * var(--u)) 0 0;
+  width: min(100%, calc(262 * var(--u)));
+  margin-left: round(down, calc((100% - min(100%, 262 * var(--u))) / 2), var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(12 * var(--u)) calc(13 * var(--u)) calc(18 * var(--u));
+  border-image: url("art/ledger.png") 9 12 13 18 fill / calc(9 * var(--u)) calc(12 * var(--u)) calc(13 * var(--u)) calc(18 * var(--u)) repeat;
+}
+.assistant h2 { font-size: 22px; font-weight: 800; }
+.assistant > p { font-size: 15px; color: var(--ink-soft); }
+/* The runtime reads these variables for its chat, settings and agent panels.
+   White text sits on --ns-primary and --ns-accent. */
+#agent-app {
+  --ns-font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ns-bg: #f7ecd0;
+  --ns-fg: #1e1419;
+  /* The same oak as agent-manifest.json's theme.primary, which the runtime sets inline: the
+     two agree, so nothing overrides it. White on it is 10.5:1. */
+  --ns-primary: #5c3226;
+  --ns-accent: #943537;
+  --ns-border: #c2a986;
+  --ns-panelbg: #f7ecd0;
+  --ns-msgbg: #ecdcb4;
+  --ns-muted: #3e2a2f;
+  --ns-radius: 0;
+  --ns-user-bg: #3a2023;
+  --ns-user-fg: #f7ecd0;
+}
+.assistant-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(4 * var(--u)); margin-top: calc(4 * var(--u)); }
+#agent-app.ns-composed-app [data-ns-slot="chat"] > .ns-chat { height: auto; min-height: 0; }
+#agent-app .ns-msgs { min-height: calc(36 * var(--u)); max-height: min(420px, 60vh); background: url("art/rule.png") 0 0 / calc(4 * var(--u)) calc(12 * var(--u)) repeat; }
+#agent-app .ns-chat { background: var(--ns-bg); border: var(--u) solid var(--ns-border); }
+#agent-app .ns-inputbar { background: var(--paper); border-top: var(--u) solid var(--ns-border); }
+#agent-app .ns-inputbar input, #agent-app .ns-inputbar textarea {
+  font-size: 16px;
+  border: calc(2 * var(--u)) solid transparent;
+  border-image: url("art/field.png") 2 fill / calc(2 * var(--u)) repeat;
+  background: transparent;
+}
+#agent-app .ns-inputbar button { border: var(--px, 2px) solid #3e2a2f; background: #f7ecd0; color: #1e1419; }
+#agent-app .ns-inputbar #ns-send {
+  position: relative;   /* its painted word (.is-lettered::after) is placed against it */
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
+  border-image: url("art/plank.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  background: transparent;
+  color: #f7ecd0;
+  padding: 0 calc(4 * var(--u));
+  font-size: 16px;
+}
+#agent-app .ns-inputbar #ns-send:hover { border-image-source: url("art/plank-hover.png"); }
+#agent-app :is(.ns-chat, .ns-msg, .ns-inputbar input, .ns-inputbar button, .ns-llmbadge, .ns-devtoggle,
+  .ns-widget, .ns-w-btn, .ns-w-choice, .ns-agents, .ns-anode, .ns-consent-actions button,
+  .ns-settings-body input, .ns-settings-body select, .ns-settings-body button, .ns-key-help,
+  .ns-key-providers a, .ns-linker-form input, .ns-linker-form button, .ns-w-row input, .ns-w-row select,
+  .ns-w-row textarea, .ns-graph, .ns-node, .ns-tbox, .ns-log, .ns-row) { border-radius: 0; }
+#agent-app .ns-llmbadge { font-weight: 700; background: #f7ecd0; border: var(--u) solid currentColor; }
+#agent-app .ns-llmbadge.pending { color: #3e2a2f; }
+#agent-app .ns-llmbadge.real { color: #1b3d37; }
+#agent-app .ns-llmbadge.mock { color: #6e5a1c; }
+#agent-app .ns-llmbadge.error { color: #943537; }
+#agent-app .ns-devtoggle.on { background: #3a2023; border-color: #3a2023; color: #f7ecd0; }
+#agent-app .ns-agents, #agent-app .ns-anode { background: #ecdcb4; border-color: #c2a986; }
+#agent-app .ns-agents h3 { text-transform: none; letter-spacing: 0; font-size: 14px; color: #3e2a2f; }
+#agent-app .ns-msg.bot { border: var(--u) solid #dcc59c; }
+#agent-app .ns-title { font-size: 17px; }
+#agent-app input[type="checkbox"],
+#agent-app input[type="radio"] { width: auto; }
+#agent-app .ns-header { flex-wrap: wrap; }
+#agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
+#agent-app .ns-w-label { font-family: inherit; }
+#agent-app .ns-widget label { margin: 0; }
+#agent-app .ns-w-radio label,
+#agent-app .ns-w-multi label,
+#agent-app .ns-w-toggle { font-weight: 400; }
+#agent-app .ns-w-toggle { font-size: 13px; }
+#agent-app button { margin: 0; }
+#agent-app .ns-w-choice { color: var(--ns-fg); }
+#agent-app .ns-devtoggle:not(.on):hover,
+#agent-app .ns-modal-close:hover { background: transparent; }
+#agent-app .ns-w-choice:disabled:hover { background: #fafbfc; }
+#agent-app .ns-consent { background: #fffbeb; }
+#agent-app .ns-msgs:has(.ns-consent-actions) > .ns-turn-status { display: none; }
+#agent-app .ns-msg { overflow-wrap: break-word; }
+#agent-app .ns-consent-actions { flex-wrap: wrap; }
+#agent-app .ns-consent-actions button { white-space: nowrap; }
+body > dialog { color: var(--ink); }
+body > dialog h2 { margin: 0 0 12px; font: 700 1.25em var(--font-sans); }
+body > dialog button { margin-right: 8px; }
+.assistant-review { max-width: 640px; width: 85%; max-height: 85vh; overflow: auto; border: calc(2 * var(--u)) solid var(--oak); border-radius: 0; padding: 24px; background: var(--paper-fresh); color: var(--ink); font: 16px var(--font-sans); }
+.assistant-review dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 4px 16px; margin: 12px 0; }
+.assistant-review dt { font-weight: 600; }
+.assistant-review dd { margin: 0; overflow-wrap: anywhere; }
+.assistant-review details { margin: 12px 0; }
+.assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-review .assistant-decline { background: transparent; color: inherit; border: 1px solid currentColor; }
+
+/* ---- the foot of the hall ---- */
+.site-footer {
+  margin-top: calc(10 * var(--u));
+  padding: calc(48 * var(--u)) calc(6 * var(--u)) calc(10 * var(--u));
+  background-color: #1b1a26;
+  background-image: url("art/plinth.png"), url("art/cobbles.png");
+  background-repeat: repeat-x, repeat-x;
+  background-position: 50% 0, 50% calc(20 * var(--u));
+  background-size: calc(96 * var(--u)) calc(20 * var(--u)), calc(48 * var(--u)) calc(24 * var(--u));
+  color: var(--paper);
+  font-size: 15px;
+  text-align: center;
+}
+.site-footer p { margin: 0 auto calc(1 * var(--u)); max-width: 64ch; }
+
+/* ---- the seal tool ---- */
+.tool {
+  width: min(100% - 2 * 6 * var(--u), calc(300 * var(--u)));
+  margin: calc(8 * var(--u)) 0 calc(12 * var(--u));
+  margin-left: round(down, calc((100% - min(100% - 2 * 6 * var(--u), 300 * var(--u))) / 2), var(--dp, 1px));
+  padding: calc(4 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u));
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("art/parch.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  color: var(--ink);
+}
+/* A sealed file's kid and SHA-256, a key's answer, a pasted name: long unbroken words wrap inside
+   the sheet instead of widening a phone's page (pre-deploy QA 12/22, F3). */
+.tool { overflow-wrap: anywhere; }
+.tool h1 { font-size: 30px; font-weight: 800; }
+.tool .promise {
+  /* the promise is about sealing, so it carries the wax wafer that seals the file */
+  position: relative;
+  padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u)) calc(20 * var(--u));
+  background: var(--letter);
+  border: var(--u) solid #c2a986;
+}
+.tool .promise::before {
+  content: "";
+  position: absolute;
+  left: calc(2 * var(--u));
+  top: calc(2 * var(--u));
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  background: url("art/wafer.png") 0 0 / 100% 100%;
+}
+.tool input[type="file"] { font: inherit; font-size: 15px; color: var(--ink); max-width: 100%; }
+.tool input[type="file"]::file-selector-button {
+  min-height: 44px;
+  margin-right: calc(4 * var(--u));
+  padding: 0 calc(4 * var(--u));
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
+  border-image: url("art/plank.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  background: transparent;
+  color: var(--cream);
+  font: 700 16px var(--font-sans);
+  cursor: pointer;
+}
+.tool input[type="file"]::file-selector-button:hover { border-image-source: url("art/plank-hover.png"); }
+.tool textarea { resize: vertical; }
+.tool textarea::-webkit-resizer { background: url("art/grip.png") 100% 100% / calc(6 * var(--u)) calc(6 * var(--u)) no-repeat; }
+
+.tool .panel { margin: calc(8 * var(--u)) 0 0; padding-top: calc(6 * var(--u)); border-top: var(--u) solid var(--paper-old); }
+.tool .panel { scroll-margin-top: calc(6 * var(--u)); }
+.tool .panel h2 { width: fit-content; font-size: 21px; font-weight: 800; }
+.tool #terms { padding: calc(4 * var(--u)) calc(5 * var(--u)); background: var(--letter); border: var(--u) solid #c2a986; }
+.tool .item-row { display: grid; grid-template-columns: minmax(0, 1fr) 10rem; gap: calc(4 * var(--u)); align-items: end; border-top: var(--u) solid var(--paper-old); padding-top: calc(3 * var(--u)); }
+.tool .concession { border-top: var(--u) solid var(--paper-old); padding-top: calc(3 * var(--u)); }
+.tool .two { display: grid; grid-template-columns: repeat(2, minmax(0, 12rem)); gap: calc(4 * var(--u)); }
+
+/* ---- the settle window: the bridge page, opened by the calling site ---- */
+body.arbiter-window { color: var(--cream); }
+.window-header { padding: calc(3 * var(--u)) calc(6 * var(--u)); background: var(--oak-dark); border-bottom: var(--u) solid var(--oak-mid); font-weight: 700; }
+.window-header .brand { color: var(--cream); font-weight: 800; }
+main.window {
+  max-width: 640px;
+  margin: calc(6 * var(--u)) auto calc(10 * var(--u));
+  padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
+  border: solid transparent;
+  border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
+  border-image: url("art/parch.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
+  color: var(--ink);
+}
+main.window h1 { font-size: 1.6rem; margin-top: calc(2 * var(--u)); }
+main.window h2 { font-size: 1.25rem; }
+.window .panel { margin: calc(4 * var(--u)) 0; }
+.window .settle-form { padding: calc(4 * var(--u)) calc(5 * var(--u)); background: var(--letter); border: var(--u) solid #c2a986; }
+.window .clock { color: var(--ink-soft); font-size: 0.875rem; border-top: var(--u) solid var(--paper-old); padding-top: calc(3 * var(--u)); margin-top: calc(4 * var(--u)); }
+.window .explain p { color: var(--ink-soft); font-size: 0.95rem; }
+.window .status { color: var(--ink-soft); }
+.window .sheet { padding: calc(4 * var(--u)) calc(5 * var(--u)); background: var(--paper-fresh); border: var(--u) solid #c2a986; margin: 0 0 calc(4 * var(--u)); }
+.window .quote .seller { border-top: var(--u) solid var(--paper-old); padding-top: calc(3 * var(--u)); margin-top: calc(3 * var(--u)); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+@media (max-width: 860px) {
+  .try-inputs, .try-inputs:has(#try-form[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .try-inputs:has(#try-form[hidden]) .bills .quote { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
+  .assistant-review dd { margin-bottom: 8px; }
+  .tool .item-row, .tool .two { grid-template-columns: 1fr; }
+  .hall-sign { --lamp-gap: calc(4 * var(--u)); }
+  .hall-sign::before { right: calc(100% + 4 * var(--u)); }
+  .book { padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u)); }
+  .book table { display: block; overflow-x: auto; font-size: 14px; }
+  .book td, .book th { min-width: 9rem; }
+}
+@media (max-width: 400px) {
+  .hall-sign::before, .hall-sign::after { display: none; }
+}
+.tool-nav { display: flex; gap: calc(6 * var(--u)); margin-left: auto; font-size: 15px; font-weight: 700; }
+@media (max-width: 700px) {
+  .stage { padding-top: calc(10 * var(--u)); }
+}
+
+/* A step too narrow for its words (a phone's small art pixel): every other step is labelled. */
+.board-steps.is-sparse li:nth-child(even) { visibility: hidden; }
+/* On a wide window the way back and the developers' book sit level with the hall's sign. */
+@media (min-width: 900px) {
+  body:has(main.page) .hall-top { position: relative; z-index: 1; margin-bottom: calc(-28 * var(--u)); }
+  .stage { padding-top: calc(8 * var(--u)); }
+}
+
+/* ---- a short first screen: a phone, or a window where "Try it" would fall below the first
+   screen (js/pixel-scale.js FirstScreen sets the class; a taller window keeps everything above).
+   The street keeps the hall's clock tower, from its spire, and its name in the frieze; the
+   cornice keeps its stone; the words and the space around the counting board draw in. ---- */
+html.is-short {
+  --street-rows: calc(130 - var(--street-trim, 0));
+  --street-from: calc(4 + var(--street-trim, 0));
+  --cornice-rows: 14;
+  --cornice-from: 5;
+}
+/* shorter still (a small laptop's window): the street also gives up --street-trim rows of its
+   top, down to the clock at most */
+html.is-shorter {
+  --cornice-rows: 11;
+  --cornice-from: 7;
+}
+html.is-short body .hall-top {
+  /* level with the hall's sign, out of the flow */
+  position: absolute;
+  z-index: 1;
+  top: calc((var(--street-rows) + var(--cornice-rows) + 4) * var(--u));
+  left: 0;
+  padding-top: 0;
+  margin-bottom: 0;
+}
+.is-short .counting-house { padding-top: 0; }
+.is-short .stage { padding-top: calc(4 * var(--u)); }
+.is-short .hall-sign { margin-bottom: calc(4 * var(--u)); }
+.is-short .hall-sign::before { top: calc(-3 * var(--u)); }
+.is-short .hall-sign::after { top: calc(-30 * var(--u)); }
+/* lines a whole number of art pixels high, so the board under them stays on the wall's grid */
+.is-short .lede { line-height: round(up, 1.3em, var(--u)) !important; }
+.is-short .board-steps li { line-height: round(up, 1.5em, var(--u)) !important; }
+/* one line across the frame where the frame is wide enough for it */
+.is-short .lede { max-width: none; margin-bottom: calc(5 * var(--u)); font-size: clamp(18px, calc(var(--frame) / 40), 21px); text-wrap: balance; }
+.is-short .board-key { margin-top: calc(4 * var(--u)); row-gap: var(--u); }
+.is-short .try-actions { margin-top: calc(6 * var(--u)); }
+.is-shorter .stage { padding-top: calc(3 * var(--u)); }
+.is-shorter .hall-sign { margin-bottom: calc(3 * var(--u)); }
+.is-shorter .hall-sign::before { top: calc(-2 * var(--u)); }
+.is-shorter .lede { margin-bottom: calc(4 * var(--u)); }
+.is-shorter .board-key { margin-top: calc(3 * var(--u)); }
+.is-shorter .try-actions { margin-top: calc(4 * var(--u)); }
+html.is-shorter body .hall-top { top: calc((var(--street-rows) + var(--cornice-rows) + 3) * var(--u)); }
+@media (max-width: 899px) {
+  /* the way back and the developers' book on either side of the clock tower, as the way back lies
+     on the street on a member's page */
+  html.is-short body .hall-top { top: calc(3 * var(--u)); width: round(down, 100% - 2 * 6 * var(--u), var(--u)); align-items: flex-start; }
+  .is-short .hall-top .dev-link {
+    /* a dark board a whole number of art pixels wide and high, its words (7em) in the middle */
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: round(up, 7em + 10 * var(--u), var(--u));
+    height: round(up, 1.6em + 6 * var(--u), var(--u));
+    white-space: nowrap;
+    border: var(--u) solid var(--oak-mid);
+    background: var(--oak-dark);
+  }
+}
+@media (max-width: 599px) {
+  .is-short .stage { padding-top: calc(5 * var(--u)); }
+  .is-short .lede { font-size: 18px; }
+}

@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "mina_agent"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

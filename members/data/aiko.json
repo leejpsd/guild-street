@@ -1,0 +1,70 @@
+{
+  "handle": "aiko",
+  "name": "Aiko Tanaka",
+  "headline": "English-to-Japanese translator and copywriter for shops, studios and small brands",
+  "location": "Osaka, Japan",
+  "timezone": "Asia/Tokyo",
+  "languages": ["Japanese", "English"],
+  "roles": ["Translator", "Copywriter"],
+  "skills": ["English to Japanese translation", "Website and product copy", "Localization"],
+  "sample": true,
+  "rate": {
+    "amount": 45,
+    "currency": "USD",
+    "per": "hour"
+  },
+  "rushSurchargePct": 25,
+  "rushWithinDays": 5,
+  "weeklyHours": 25,
+  "workDays": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  "availableFrom": "2026-12-04",
+  "minHours": 4,
+  "packages": [
+    {
+      "id": "translation",
+      "label": "English to Japanese translation",
+      "hours": {
+        "small": 8,
+        "standard": 16,
+        "large": 32
+      }
+    },
+    {
+      "id": "copy",
+      "label": "Japanese copywriting",
+      "hours": {
+        "small": 6,
+        "standard": 12,
+        "large": 24
+      }
+    }
+  ],
+  "workingRules": [
+    "I translate from English into Japanese only.",
+    "I don't translate legal or medical text.",
+    "I deliver on weekdays."
+  ],
+  "labelRules": [
+    {
+      "rule": "I don't translate legal or medical text.",
+      "kinds": ["translation"],
+      "words": [
+        "legal", "law", "lawyer", "attorney",
+        "privacy", "terms", "policy", "policies", "contract", "contracts",
+        "agreement", "agreements", "disclaimer", "disclaimers", "license", "licence", "licensing",
+        "consent", "cookie", "cookies", "gdpr", "eula", "nda", "imprint", "impressum",
+        "warranty", "warranties", "liability", "copyright", "data protection", "compliance",
+        "medical", "medicine", "medication", "clinical", "clinic", "patient", "patients",
+        "pharmacy", "pharmaceutical", "prescription", "diagnosis", "dosage"
+      ]
+    }
+  ],
+  "portfolio": [
+    {
+      "title": "Kita Ceramics: product pages in Japanese"
+    },
+    {
+      "title": "Dotonbori Night Tours: site translation and tagline"
+    }
+  ]
+}

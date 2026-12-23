@@ -1,0 +1,12 @@
+{
+  "format": "guild-arbiter-offer/1",
+  "id": "lantern-walks",
+  "name": "Lantern Walks",
+  "sample": true,
+  "currency": "EUR",
+  "timezone": "Europe/Lisbon",
+  "terms": ["upfront"],
+  "items": [
+    {"id": "harbor-walk", "label": "Harbor walk at dusk, one person", "price": 30, "maxQuantity": 12}
+  ]
+}

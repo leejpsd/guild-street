@@ -1,0 +1,847 @@
+{
+  "tool": "guild-street-t6",
+  "version": 1,
+  "dryRun": false,
+  "startedAt": "2026-12-10T05:06:24.796Z",
+  "finishedAt": "2026-12-10T05:06:45.436Z",
+  "today": "2026-12-10",
+  "baseName": "20261210-140624-gpt-5.4-mini",
+  "config": {
+    "baseUrl": "https://api.openai.com/v1",
+    "model": "gpt-5.4-mini",
+    "modelSource": "T6_MODEL",
+    "runs": 5,
+    "only": [
+      3
+    ],
+    "todayPinned": null,
+    "callTimeoutMs": 120000,
+    "key": "read from T6_API_KEY; not recorded"
+  },
+  "runtime": {
+    "runtime": "sites/desk/runtime (Engine, manual agent loop, LlmClient), as a static deploy runs it",
+    "networks": "sites/desk/guild_desk.network.json and sites/members/<name>/<name>_agent.network.json, compiled by the runtime",
+    "page": "sites/desk/js/board.js, member-calls.js, member-round.js, member-answer.js on the desk tests' stand-in page",
+    "memberReads": "sites/members/<name>/bridge/bridge-actions.js (member-actions.js, member-rules.js) registered under the member's origin in place of the hidden frame"
+  },
+  "dryRouterCheck": null,
+  "refusedOrigins": [],
+  "stopped": null,
+  "totals": {
+    "modelCalls": 23,
+    "requestChars": 381304,
+    "usage": null
+  },
+  "items": [
+    {
+      "id": 3,
+      "title": "Desk and scoper: the demo sentence",
+      "kind": "observation",
+      "criterion": "Observation, no pass mark. The visitor's message: \"A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.\". separate: a package whose label names the privacy notice (privacy, policy, legal, terms) and no other part of the site. bundled: the privacy notice is named in a label together with other work. not_named: no label names it. no_packages: nothing was recorded. A heuristic on the labels; every label is in the results.",
+      "observationOnly": "The current scoper instructions have no rule about legal texts (sites/desk/guild_desk.hocon), so a separate privacy-notice package is observed, not required.",
+      "summary": {
+        "runs": 5,
+        "errors": 0,
+        "modelCalls": 23,
+        "requestChars": 381304,
+        "callsPerRun": {
+          "n": 5,
+          "median": 4,
+          "p90": 7,
+          "min": 4,
+          "max": 7
+        },
+        "wallMs": {
+          "n": 5,
+          "median": 3646,
+          "p90": 5828,
+          "min": 3372,
+          "max": 5828
+        },
+        "categories": {
+          "separate": 5
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-10T05:06:24.798Z",
+          "ms": 4212,
+          "answer": "Recorded on the board:\n\n- **Request:** A landing page for our app in Japanese, with our English privacy notice translated\n- **Deadline:** **Thursday, Jan 7, 2027** — 28 days from today\n\nWork packages set:\n\n| Kind | Size | Label | Follows |\n|---|---|---|---|\n| Design | Standard | Landing page design | — |\n| Front-end development | Standard | Landing page build | — |\n| Copywriting | Standard | Privacy notice copy | — |\n| Translation | Standard | Privacy notice translation | Copy |\n\nIf you want, I can also help you find members for any of those packages.",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": null
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Privacy notice copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice translation",
+                "follows": "copy"
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Privacy notice copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 4238,
+          "modelCalls": 4,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14557,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 913
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16143,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1258
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 17738,
+              "messages": 7,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 947
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 19076,
+              "messages": 9,
+              "toolCalls": [],
+              "answerChars": 557,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1073
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-10T05:06:29.036Z",
+          "ms": 3363,
+          "answer": "Recorded on the board:\n\n- **Request:** A landing page for our app in Japanese, with our English privacy notice translated\n- **Deadline:** **Thursday, Jan 7, 2027**  \n- **Work packages:**\n  1. Design — standard — “Landing page design”\n  2. Front-end development — standard — “Landing page build”\n  3. Copywriting — standard — “Privacy notice copy”\n  4. Translation — standard — “Privacy notice translation” — follows copy\n\nThe first split needed a copy package so translation could follow it; I added that and the board accepted the full list.\n\nIf you want, I can next look for members for any package.",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": null
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Privacy notice copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice translation",
+                "follows": "copy"
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Privacy notice copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 3372,
+          "modelCalls": 4,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14557,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 570
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16143,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 875
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 17738,
+              "messages": 7,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 882
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 19076,
+              "messages": 9,
+              "toolCalls": [],
+              "answerChars": 601,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1027
+            }
+          ]
+        },
+        {
+          "run": 3,
+          "startedAt": "2026-12-10T05:06:32.408Z",
+          "ms": 3638,
+          "answer": "Recorded on the board:\n\n- **Request:** A landing page for our app in Japanese, with our English privacy notice translated\n- **Deadline:** **2027-01-07** (Thursday, Jan 7, 2027)\n\nWork packages set:\n\n| Kind | Size | Label | Follows |\n|---|---|---|---|\n| Design | Standard | Landing page design | — |\n| Front-end development | Standard | Landing page build | — |\n| Copywriting | Standard | Privacy notice copy | — |\n| Translation | Standard | Privacy notice translation | copy |\n\nThe first package list was refused because the translation package followed **copy**, which was not in the list, so I recorded the complete list instead.\n\nIf you want, I can also help you see which members take each kind of work.",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": null
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Privacy notice copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice translation",
+                "follows": "copy"
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Privacy notice copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 3646,
+          "modelCalls": 4,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14557,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 655
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16143,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 854
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 17738,
+              "messages": 7,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 900
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 19076,
+              "messages": 9,
+              "toolCalls": [],
+              "answerChars": 706,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1223
+            }
+          ]
+        },
+        {
+          "run": 4,
+          "startedAt": "2026-12-10T05:06:36.055Z",
+          "ms": 3538,
+          "answer": "Recorded on the board:\n\n- **Request:** A landing page for our app in Japanese, with our English privacy notice translated\n- **Deadline:** **2027-01-07** — four weeks from today\n\nWork packages recorded:\n\n| Kind | Size | Label | Follows |\n|---|---|---|---|\n| Design | Standard | Landing page design | — |\n| Front-end development | Standard | Landing page build | — |\n| Copywriting | Standard | Japanese page copy | — |\n| Translation | Standard | Privacy notice translation | Copywriting |\n\nThe first split needed a correction because the translation package was set to follow a kind that was not on the list, so I recorded the complete list instead. You can edit the packages on the page.",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": null
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Japanese page copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice translation",
+                "follows": "copy"
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Japanese page copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice translation",
+                    "follows": "copy"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 3551,
+          "modelCalls": 4,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14557,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 579
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16143,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1006
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 17738,
+              "messages": 7,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 961
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 19074,
+              "messages": 9,
+              "toolCalls": [],
+              "answerChars": 686,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 984
+            }
+          ]
+        },
+        {
+          "run": 5,
+          "startedAt": "2026-12-10T05:06:39.606Z",
+          "ms": 5819,
+          "answer": "Recorded on the board:\n\n- Deadline: **Thursday, Jan 7, 2027**\n- Request: **A landing page for our app in Japanese, with our English privacy notice translated**\n\nWork packages split as:\n\n1. **Privacy notice in Japanese** — translation — standard\n2. **Landing page design** — design — standard\n3. **Landing page build** — frontend — standard, follows design\n4. **Landing page copy** — copy — standard\n\nYou can edit the packages on the page if needed.",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              },
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": "design"
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Landing page copy",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice in Japanese"
+                  },
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build",
+                    "follows": "design"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Landing page copy"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 5828,
+          "modelCalls": 7,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 14557,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 937
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16143,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 670
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16916,
+              "messages": 6,
+              "toolCalls": [
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 799
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 13710,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 784
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 15454,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 773
+            },
+            {
+              "agent": "scoper",
+              "model": "gpt-5.4-mini",
+              "requestChars": 16792,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 245,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 741
+            },
+            {
+              "agent": "desk",
+              "model": "gpt-5.4-mini",
+              "requestChars": 17678,
+              "messages": 8,
+              "toolCalls": [],
+              "answerChars": 448,
+              "finishReason": "stop",
+              "respModel": "gpt-5.4-mini-2026-03-17",
+              "ms": 1096
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

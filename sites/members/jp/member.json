@@ -1,0 +1,61 @@
+{
+  "handle": "jp",
+  "name": "Eddy Lee",
+  "headline": "Front-end developer who builds finished designs into fast, accessible websites",
+  "location": "Seoul, South Korea",
+  "timezone": "Asia/Seoul",
+  "languages": [
+    "Korean",
+    "English"
+  ],
+  "roles": [
+    "Front-end developer"
+  ],
+  "skills": [
+    "HTML and CSS",
+    "JavaScript",
+    "Accessibility"
+  ],
+  "sample": false,
+  "rate": {
+    "amount": 72,
+    "currency": "USD",
+    "per": "hour"
+  },
+  "rushSurchargePct": 20,
+  "rushWithinDays": 7,
+  "weeklyHours": 35,
+  "workDays": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri"
+  ],
+  "availableFrom": "2026-12-07",
+  "minHours": 8,
+  "packages": [
+    {
+      "id": "frontend",
+      "label": "Front-end development",
+      "hours": {
+        "small": 14,
+        "standard": 34,
+        "large": 60
+      },
+      "startsAfter": [
+        "design"
+      ]
+    }
+  ],
+  "workingRules": [
+    "I start once the design is final.",
+    "One round of fixes after launch is included."
+  ],
+  "portfolio": [
+    {
+      "title": "Blog",
+      "url": "https://www.eddy-dev.xyz/"
+    }
+  ]
+}

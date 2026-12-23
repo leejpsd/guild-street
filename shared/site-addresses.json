@@ -1,0 +1,36 @@
+{
+  "about": "Where each Guild Street site is, as a base URL ending in \"/\". \"use\" picks the addresses: \"local\" for this machine, or \"production\" for the public sites under guildstreet.site; GUILD_USE=production in the environment picks production for one build without editing this file (deploy/README.md). \"desk\" is the desk itself. \"local\" maps each member's handle to their site, and \"production\" puts the handle into the pattern; tools/gen-directory.mjs builds the desk's member directory from them and members/data/*.json. \"arbiter\" is where the arbiter's API is; tools/gen-shared.mjs writes it, with the arbiter's signing key from shared/arbiter-keys.json, into sites/desk/js/arbiter-config.js. The production addresses are the domain guildstreet.site, to be pointed at the hosts in deploy/README.md.",
+  "use": "local",
+  "desk": {
+    "local": "http://127.0.0.1:8080/",
+    "production": "https://guildstreet.site/"
+  },
+  "local": {
+    "mina": "http://localhost:8081/",
+    "tomas": "http://[::1]:8083/",
+    "aiko": "http://localhost:8084/",
+    "jp": "http://[::1]:8085/"
+  },
+  "production": "https://{handle}.guildstreet.site/",
+  "arbiter": {
+    "local": "http://127.0.0.1:8090/",
+    "production": "https://arbiter.guildstreet.site/"
+  },
+  "arbiterService": {
+    "about": "The arbiter as a public service (planning/arbiter-service-design.md): its own agentic site and the two sample sellers of its worked example, each a base URL ending in \"/\", for each choice of \"use\". The arbiter's API is \"arbiter\" above. In production the API and the site are one origin: the arbiter's server serves sites/arbiter/ itself (services/arbiter/server.mjs). Locally they can also run apart, the API on 8090 and the site on 8091. tools/gen-arbiter-site.mjs reads this block and writes sites/arbiter/js/arbiter-config.js, sites/arbiter/examples/buyer.html and the sample sellers' pages.",
+    "site": {
+      "local": "http://localhost:8091/",
+      "production": "https://arbiter.guildstreet.site/"
+    },
+    "sellers": {
+      "harbor-inn": {
+        "local": "http://127.0.0.1:8092/",
+        "production": "https://harbor-inn.guildstreet.site/"
+      },
+      "lantern-walks": {
+        "local": "http://[::1]:8093/",
+        "production": "https://lantern-walks.guildstreet.site/"
+      }
+    }
+  }
+}

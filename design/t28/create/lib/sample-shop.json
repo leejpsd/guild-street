@@ -1,0 +1,126 @@
+{
+  "typed": {
+    "name": "Noor Haddad",
+    "headline": "Websites for small shops and cafes, designed to be read on a phone",
+    "kind": "design",
+    "hours": {
+      "small": 8,
+      "standard": 18,
+      "large": 40
+    },
+    "rate": 55,
+    "weeklyHours": 25,
+    "rules": [
+      "I need a written brief before I start."
+    ],
+    "intro": "I design websites for small shops and cafes, mostly read on a phone. I need a written brief before I start."
+  },
+  "drafted": {
+    "roles": [
+      "Web designer"
+    ],
+    "skills": [
+      "Web design",
+      "Mobile layouts"
+    ]
+  },
+  "browser": {
+    "timeZone": "Europe/Lisbon",
+    "languages": [
+      "en-GB",
+      "pt-PT",
+      "en"
+    ]
+  },
+  "shop": {
+    "handle": "noorhaddad",
+    "name": "Noor Haddad",
+    "headline": "Websites for small shops and cafes, designed to be read on a phone",
+    "location": "Lisbon",
+    "timezone": "Europe/Lisbon",
+    "languages": [
+      "English",
+      "Portuguese"
+    ],
+    "roles": [
+      "Web designer"
+    ],
+    "skills": [
+      "Web design",
+      "Mobile layouts"
+    ],
+    "sample": false,
+    "rate": {
+      "amount": 55,
+      "currency": "USD",
+      "per": "hour"
+    },
+    "rushSurchargePct": 0,
+    "rushWithinDays": 0,
+    "weeklyHours": 25,
+    "workDays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri"
+    ],
+    "availableFrom": "2026-12-15",
+    "minHours": 1,
+    "packages": [
+      {
+        "id": "design",
+        "label": "Design",
+        "hours": {
+          "small": 8,
+          "standard": 18,
+          "large": 40
+        }
+      }
+    ],
+    "workingRules": [
+      "I need a written brief before I start."
+    ],
+    "portfolio": []
+  },
+  "quote": {
+    "ok": true,
+    "packageId": "design",
+    "package": "Design",
+    "size": "standard",
+    "hours": 18,
+    "hoursFrom": "Noor's own hours for a standard design package",
+    "deadline": {
+      "date": "2027-01-12",
+      "display": "Tue, Jan 12, 2027"
+    },
+    "notBefore": null,
+    "feasible": true,
+    "start": {
+      "date": "2026-12-15",
+      "display": "Tue, Dec 15, 2026"
+    },
+    "daysNeeded": 4,
+    "earliestFinish": {
+      "date": "2026-12-18",
+      "display": "Fri, Dec 18, 2026"
+    },
+    "nextStart": {
+      "date": "2026-12-19",
+      "display": "Sat, Dec 19, 2026"
+    },
+    "rush": false,
+    "rushSurchargePct": 0,
+    "currency": "USD",
+    "basePrice": 990,
+    "rushSurcharge": 0,
+    "price": 990,
+    "priceDisplay": "$990",
+    "priceBasis": "18 hours at $55/hour",
+    "priceIsFor": "finishing by the deadline",
+    "today": {
+      "date": "2026-12-15",
+      "display": "Tue, Dec 15, 2026"
+    }
+  }
+}

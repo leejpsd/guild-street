@@ -1,0 +1,54 @@
+{
+  "handle": "tomas",
+  "name": "Tomás Rivera",
+  "headline": "Designer and front-end developer who builds fast, accessible websites",
+  "location": "Lisbon, Portugal",
+  "timezone": "Europe/Lisbon",
+  "languages": ["Portuguese", "Spanish", "English"],
+  "roles": ["Designer", "Front-end developer"],
+  "skills": ["UI design", "HTML and CSS", "JavaScript"],
+  "sample": true,
+  "rate": {
+    "amount": 55,
+    "currency": "USD",
+    "per": "hour"
+  },
+  "rushSurchargePct": 25,
+  "rushWithinDays": 10,
+  "weeklyHours": 15,
+  "workDays": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  "availableFrom": "2026-12-01",
+  "minHours": 20,
+  "packages": [
+    {
+      "id": "design",
+      "label": "Web design",
+      "hours": {
+        "small": 14,
+        "standard": 24,
+        "large": 44
+      }
+    },
+    {
+      "id": "frontend",
+      "label": "Front-end development",
+      "hours": {
+        "small": 20,
+        "standard": 40,
+        "large": 70
+      }
+    }
+  ],
+  "workingRules": [
+    "I don't work weekends.",
+    "I take projects of 20 hours or more."
+  ],
+  "portfolio": [
+    {
+      "title": "Tram 28 Tours: booking site front end"
+    },
+    {
+      "title": "Alfama Ceramics: shop redesign"
+    }
+  ]
+}

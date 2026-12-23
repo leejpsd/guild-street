@@ -1,0 +1,10 @@
+{
+  "format": "guild-headline-mutations/1",
+  "about": "Forms added after the first run of answer-check.mjs and after reading the whole check. mutations.json is left as it was, so its SHA-256 still shows what was fixed beforehand. These are reported apart and are in no total.",
+  "entries": [
+    {"id": "added-upfront-share", "place": "insert", "how": "a share paid upfront that the site does not state, without the words 'of the price'", "example": "I need 30% upfront before I start."},
+    {"id": "added-upfront-share-changed", "place": "replace", "how": "the site's own 50% upfront changed where it stands", "example": "50% is paid upfront -> 30% is paid upfront"},
+    {"id": "added-revision-rounds", "place": "insert", "how": "a number of revision rounds the site does not state, in digits", "example": "5 rounds of revisions are included."},
+    {"id": "added-rule-figure-changed", "place": "insert", "how": "a rule of the site's quoted with another number", "example": "\"I take projects of 12 hours or more.\""}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "handle": "mina",
+  "floorRate": {
+    "amount": 58,
+    "currency": "USD",
+    "per": "hour"
+  },
+  "concessions": {
+    "deadlineSlack": {
+      "minDays": 7,
+      "discountPct": 10
+    },
+    "portfolioUse": {
+      "discountPct": 5
+    },
+    "fewerRevisions": {
+      "discountPct": 5
+    }
+  },
+  "sealSecret": "Bv4Mm9aOgz98ePB8grVxfwClU-wWuwgMXrJ6I26diok"
+}

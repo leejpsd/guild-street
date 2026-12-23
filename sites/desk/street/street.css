@@ -1,0 +1,717 @@
+/* Guild Street's first screen on the desk: design/v2/first/street.css, ported in D2. The street
+   is painted in canvas (world.js, folk.js); this file dresses the words on it: the title in the
+   sky, the paper on the notice board, the guildmaster's line, the address boards, and the panel
+   that drops from the top. Pressing the board lifts its paper off (the pins stay, with a torn
+   corner under each) and the same paper comes down from the top as the panel; closing puts it
+   back. The question is written once at a time: on the board, or on the panel.
+   v3 (design/v3/README.md, A1-A3), marked "v3" below: the ropes and the rod are elements, so the
+   paper can rise to where the ropes drop and the sheet unrolls to its rod; the flying paper; the
+   panel's words larger on a wide screen.
+   --px is one art pixel in CSS pixels (street.js sets it on #street), so frames and notches line
+   up with the picture's pixels. --s scales the words with the picture.
+   Pixel scale (design/quest-board plan, phase 1, "every pixel the same size"), marked "grid": --px
+   is exactly one art pixel, n device pixels with n whole (street/scale.js); the canvases are shown
+   at their own size, pixelated; every frame, notch, shade and wood grain here is a whole number
+   of --px (the wooden planks' were 2px and 3px), so on any screen, at 125% too, all of them are
+   the picture's pixel. Words stay sharp: only the boxes around them follow the grid.
+
+   Phase 2-3 (design/quest-board/p2street/README.md), marked "phase 2" and "phase 3": the signs
+   hang on the houses (an oak board with the trade's picture and the name, a brass plate with the
+   site's address, Tally House's name cut slanted in its frieze, the lot's pine board on a stake);
+   the board is the guild's quest board, its notes with words laid over paper drawn in the street
+   (world.js questBoard()); the guildmaster's bubble is gone; nothing turns: hovers and the panel
+   move in whole art pixels, in steps().
+
+   Changed for the desk: every rule is under #street, so the board's own styles and skin are
+   untouched, and the street's variables live on #street, not on :root (the board's skin has its
+   own --gs-* tokens). The fonts are skin.css's (the same files in fonts/). Which view shows (the
+   street or the board) is body[data-view]; without scripts the board shows, as before. Added:
+   the recorded run's "Use your own AI" link in the status line, the empty lot's pine sign, and
+   (T28, part B) the lot you build on.
+
+   First screen round 2 (design/quest-board/p2street2/README.md), marked "p2street2": the board's
+   paper no longer comes off to become the panel. The visitor's sheet is a form written on where it
+   hangs, "Pin it" nails it to the board; the panel drops only for the example (and for words that
+   cannot run). The signs' words are pixel letters (canvases, street/letters.js). */
+
+/* ------------------------------------------------------------ the two views */
+/* p2street2: "html" before them, so they outrank board-world.css's narrow-screen
+   "body[data-view] main#desk { display: grid }" (same weight, later file), which showed the board,
+   and a recorded run's fixed bar, under and over the street below 1100px */
+html body[data-view="street"] > .site-header,
+html body[data-view="street"] > main#desk,
+html body[data-view="street"] > .site-footer { display: none; }
+body:not([data-view="street"]) > #street { display: none; }
+html:has(> body[data-view="street"]) { background: #2b3a10; scrollbar-color: #7a4420 #2b3a10; }
+body[data-view="street"] { overflow-x: clip; }
+
+#street {
+  --px: 2.5px;
+  --ink: #2b1708;            /* the outline of every sprite */
+  --ink-2: #4f3a24;          /* on the sky 8.9:1 */
+  --sky: 140px;
+  --sky-c: #cfe5e2;
+  --paper: #fbf4e2;          /* the notice's paper */
+  --paper-line: #d8c69c;
+  --wood: #7a4420;
+  --wood-hi: #a8703c;
+  --wood-dk: #3a1a08;
+  --plank-ink: #fff4dc;      /* on wood 7.2:1 */
+  --plank-ink-2: #f3dcb2;    /* addresses on wood 5.9:1 */
+  --stone: #d9d3c1;          /* Tally House's sign: cut stone */
+  --stone-ink: #2b1708;      /* on stone 12.6:1 */
+  --stone-ink-2: #4a4232;
+  --pine: #d4aa70;           /* the empty lot's new plank */
+  --focus: #fff2b8;
+  --font: "Atkinson", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lettering: "Pinboard Eleven", var(--font);
+  --name: "Jersey 15", var(--font);
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  /* grid: the one-pixel notch at each corner is that corner's art pixel taken out (a diagonal cut
+     fell across device pixels and blurred) */
+  --notch: polygon(var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px), 100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%, var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px)), 0 var(--px), var(--px) var(--px));
+  color: var(--ink);
+  font: 400 1rem/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+#street *, #street *::before, #street *::after { box-sizing: border-box; }
+#street ::selection { background: #f5ba4c; color: var(--ink); }
+#street a { color: inherit; text-underline-offset: .18em; }
+#street :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--focus); }
+/* One ring everywhere on the street: pale yellow against the thing, dark brown against the grass or
+   sky around it (the brown is 4.3:1 on the darkest grass, 14:1 on the sky). */
+#street [hidden] { display: none !important; }
+
+/* ------------------------------------------------------------ the stage */
+#street .stage { position: relative; height: var(--wh, 100dvh); min-height: 100dvh; overflow: clip; background: var(--sky-c); }
+/* phase 3: the words on the board and on Tally House's frieze are sized in art pixels, so they keep
+   their place on the paper and the stone at every scale (a phone's art pixel is small: its board is
+   drawn larger and its words take more art pixels). */
+/* p2street2: the question 16 art pixels (32px at 1440, the screen's largest words after the name),
+   the field's ruled lines --u-line apart and its type --u-type, each rule one art pixel at a line's foot, so the lines show where to write (WCAG 1.4.11) */
+/* 12/23: the recorded request is read whole on the first screen, so the field's lines are closer and
+   its type a step smaller (16px still at the least): four lines lie on the bare planks. Where the art
+   pixel is small (data-fine, street.js) the lines keep 19px or more between them. */
+#street .stage { --u-note: 6.5; --u-line: 10; --u-type: 7; }
+#street .stage[data-fine] { --u-line: 12; }
+#street .stage[data-mode="tall"] {
+  min-height: 0;   /* D1 (pre-deploy QA 12/17): a desktop window's tall street ends where its picture does, as a phone's */
+  --u-note: 8.5; --u-line: 14; --u-type: 8.5;
+}
+#street .stage[data-mode="tall"][data-fine] { --u-line: 20; }
+/* 12/23: the sheet's head and foot a step closer, so its four lines end above the example's nail */
+#street .stage[data-mode="tall"] .pinboard { padding: calc(var(--px) * 6) calc(var(--px) * 6) calc(var(--px) * 5); }
+#street .stage[data-mode="tall"] .pin-it { margin-top: 0; }
+#street .world { position: absolute; inset: 0; }
+#street .world > canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }   /* grid: shown at its own size; never blurred if a zoom scales it */
+#street .over { position: absolute; inset: 0; pointer-events: none; }
+#street .over > * { pointer-events: auto; }
+
+/* The title, in the sky. No plate under it: words against the sky. */
+#street .sky {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 3;
+  height: var(--sky);
+  padding: round(clamp(18px, 3.2vh, 34px), var(--px)) round(clamp(20px, 3.4vw, 52px), var(--px)) 0;
+  pointer-events: none;
+}
+#street .title-block { display: inline-grid; gap: .3rem; transition: opacity .18s ease-out; }
+/* Blind review 12/15: while the lot's camera is in close (street/lot.js), the title and its line
+   fade out, so they never sit over the zoomed grass. */
+#street .sky.is-away .title-block { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #street .title-block { transition: none; } }
+#street .title { margin: 0; font: 700 calc(27 * var(--px))/calc(21 * var(--px)) var(--name); color: var(--ink); }
+#street .line { margin: 0; font: 700 clamp(1.125rem, 1.55vw, 1.625rem)/1.15 var(--font); color: var(--ink-2); letter-spacing: -.003em; }
+
+/* ------------------------------------------------------------ the quest board (p2street2)
+   The visitor's sheet is a form, written on where it hangs: the board's newest paper, whiter than
+   the notes round it, crisp edged, two red pins; the question lettered on its art pixels, a field on two
+   ruled lines, and "Pin it", the heaviest control on the street. "Pin it" drives a nail into the
+   sheet's head (four frames) before the run starts; the nail stays. With no AI model on, the field
+   holds the recorded request, locked, and the line under it says why (js/street-panel.js). The paper,
+   its frame, its rules, its pins and its nail are all whole art pixels; the words stay type. */
+#street .pinboard {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  align-content: start;
+  row-gap: calc(var(--px) * 3);
+  margin: 0;
+  padding: calc(var(--px) * 7) calc(var(--px) * 6) calc(var(--px) * 5);
+  color: var(--ink);
+}
+#street .pinboard:focus { outline: none; }   /* it takes focus only to hand it to its field */
+#street .pinboard > * { position: relative; z-index: 1; }
+#street .pinboard > .visually-hidden { position: absolute; }   /* the status for screen readers takes no row */
+#street .pinboard > .paper {
+  position: absolute; inset: 0; z-index: 0;
+  background: var(--paper);
+  /* grid: the lit top edge, the edges away from the light, and its shadow on the planks, all in art pixels */
+  box-shadow: inset 0 var(--px) 0 0 #fffdf6, inset calc(var(--px) * -1) 0 0 0 #efe2c3, inset 0 calc(var(--px) * -2) 0 0 #e8d8b2, calc(var(--px) * 2) calc(var(--px) * 2) 0 0 rgba(30, 16, 24, .42);
+}
+#street .pinboard .q { display: block; font: 700 calc(16 * var(--px))/calc(16 * var(--px)) var(--lettering); text-wrap: balance; cursor: text; }
+/* the field: written on two ruled lines (one art pixel each, in the paper's line colour); type at 16px
+   at the least; the lines scroll with the words */
+#street .sheet-job {
+  display: block;
+  width: 100%;
+  --line: calc(var(--px) * var(--u-line));
+  height: calc(var(--line) * 2);
+  margin: 0;
+  padding: 0;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  /* the rule: one art pixel at each line's foot, 3.2:1 on the sheet */
+  background: transparent linear-gradient(to top, #9b8379 var(--px), transparent 0) 0 0 / 100% var(--line) repeat-y local;
+  font: 400 max(16px, calc(var(--px) * var(--u-type)))/var(--line) var(--font);
+  color: var(--ink);
+  caret-color: #2f5a27;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c2a679 transparent;
+}
+#street .sheet-job:focus-visible { outline: 3px solid #2f5a27; outline-offset: calc(var(--px) * 2); box-shadow: none; }
+#street .sheet-job[readonly] { color: var(--ink-2); cursor: default; }
+#street .sheet-job[aria-invalid="true"] { outline: 3px solid #2f5a27; outline-offset: calc(var(--px) * 2); }
+/* the line under the field: why it is locked, and the way to write your own; or the empty-field hint */
+#street .sheet-note { margin: calc(var(--px) * -1) 0 0; font: 500 max(12.5px, calc(var(--px) * 6.5))/1.3 var(--font); color: var(--ink-2); text-wrap: pretty; }
+#street .sheet-note a, #street .run a { color: #2f5a27; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+#street .sheet-note a:hover, #street .run a:hover { text-decoration-thickness: 2px; }
+#street .sheet-note a:focus-visible, #street .run a:focus-visible { box-shadow: none; outline: 3px solid var(--ink); outline-offset: 2px; }
+#street .sheet-note[data-hint] { color: var(--ink); font-weight: 600; }
+/* typed into a locked field: the line is marked with a stroke of the street's lamp yellow, held, then
+   gone (two steps; under reduced motion it stays marked). Ink on it 6.2:1, the link 5.1:1. */
+#street [data-flag="on"] { animation: line-flag 1.6s steps(1, end) both; }
+@keyframes line-flag {
+  0%, 80% { background: #f5ba4c; box-shadow: 0 0 0 var(--px) #f5ba4c; }
+  100% { background: transparent; box-shadow: none; }
+}
+/* "Pin it": the one action. A wooden plank like the signs, the largest control on the street */
+#street .pin-it {
+  justify-self: end;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px;
+  margin: calc(var(--px) * 1) 0 0;
+  padding: calc(var(--px) * 3) calc(var(--px) * 7) calc(var(--px) * 3) calc(var(--px) * 9);   /* the last letter carries 2 of its own */
+  font: 700 calc(16 * var(--px))/calc(14 * var(--px)) var(--lettering);
+  color: var(--plank-ink);
+  background: url("../assets/wood.png") 0 0 / calc(var(--px) * 48) calc(var(--px) * 12) repeat, var(--wood);
+  image-rendering: pixelated;
+  border: var(--px) solid var(--ink);
+  border-radius: 0;
+  box-shadow: inset 0 var(--px) 0 var(--wood-hi), inset 0 calc(var(--px) * -1) 0 var(--wood-dk);
+  text-shadow: 0 var(--px) 0 var(--wood-dk);
+  clip-path: var(--notch);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform .1s steps(1, end);
+}
+#street .pin-it:hover { transform: translateY(calc(var(--px) * -1)); }
+#street .pin-it:active { transform: translateY(var(--px)); box-shadow: inset 0 var(--px) 0 var(--wood-dk); }
+#street .pin-it:focus-visible { clip-path: none; outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: inset 0 var(--px) 0 var(--wood-hi), inset 0 calc(var(--px) * -1) 0 var(--wood-dk), 0 0 0 6px #f5ba4c; }
+/* two pins at the paper's top corners; the nail at its head once a job is pinned */
+#street .pins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+#street .pins i {
+  position: absolute; top: calc(var(--px) * 2);
+  width: calc(var(--px) * 2); height: calc(var(--px) * 2);
+  background: #cf4a34;
+  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -1) 0 #7a1c14, var(--px) var(--px) 0 rgba(30, 16, 24, .45);
+}
+#street .pins i:first-child { left: calc(var(--px) * 3); }
+#street .pins i:nth-child(2) { right: calc(var(--px) * 3); }
+#street .pins .nail {
+  position: absolute; top: calc(var(--px) * 2); left: calc(50% - var(--px) * 3);
+  width: calc(var(--px) * 6); height: calc(var(--px) * 3);
+  background: #4d463e;
+  box-shadow: inset 0 var(--px) 0 #8a8174, inset 0 calc(var(--px) * -1) 0 #1f1b18, var(--px) var(--px) 0 rgba(30, 16, 24, .45);
+  opacity: 0;
+}
+/* its shaft, seen only while it is above the paper */
+#street .pins .nail::after {
+  content: "";
+  position: absolute; top: calc(var(--px) * 3); left: calc(var(--px) * 2);
+  width: calc(var(--px) * 2); height: calc(var(--px) * 6);
+  background: #35302b;
+  box-shadow: inset calc(var(--px) * -1) 0 0 #1f1b18;
+  opacity: 0;
+}
+#street .pinboard[data-pinned] .nail { opacity: 1; }
+/* the four frames, 70ms each: the nail high over its place (its shadow long on the paper), lower,
+   driven in with the sheet pressed an art pixel into the board, and the sheet back with the nail home */
+#street .pinboard.is-pinning { animation: sheet-press .28s steps(1, end) both; }
+#street .pinboard.is-pinning .nail { animation: nail-in .28s steps(1, end) both; }
+#street .pinboard.is-pinning .nail::after { animation: nail-shaft .28s steps(1, end) both; }
+@keyframes sheet-press {
+  0%, 25% { transform: none; }
+  50% { transform: translateY(var(--px)); }
+  75%, 100% { transform: none; }
+}
+@keyframes nail-in {
+  0% { opacity: 1; transform: translateY(calc(var(--px) * -8)); box-shadow: inset 0 var(--px) 0 #8a8174, inset 0 calc(var(--px) * -1) 0 #1f1b18, calc(var(--px) * 3) calc(var(--px) * 9) 0 rgba(30, 16, 24, .3); }
+  25% { opacity: 1; transform: translateY(calc(var(--px) * -4)); box-shadow: inset 0 var(--px) 0 #8a8174, inset 0 calc(var(--px) * -1) 0 #1f1b18, calc(var(--px) * 2) calc(var(--px) * 5) 0 rgba(30, 16, 24, .38); }
+  50% { opacity: 1; transform: none; box-shadow: inset 0 var(--px) 0 #1f1b18, var(--px) var(--px) 0 rgba(30, 16, 24, .5); }
+  75%, 100% { opacity: 1; transform: none; }
+}
+@keyframes nail-shaft {
+  0%, 25% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+/* The notes: their paper is drawn in the street; these are their words, laid over it. One has words
+   from the start, the example, by a short name (a button: the panel opens with the whole request).
+   The other two get their words once a job has been pinned (try first, explain after). Iron-gall
+   ink on parchment, 13:1. Sized in art pixels (12px at the least), set a step smaller where a small
+   art pixel leaves them too big for their paper (street.js fitWords()). */
+#street .note {
+  position: absolute; z-index: 2;
+  margin: 0;
+  padding: calc(var(--px) * 4) calc(var(--px) * 4) calc(var(--px) * 3);
+  color: var(--ink);
+  font: 700 max(12px, calc(var(--px) * var(--u-note)))/1.2 var(--font);
+  letter-spacing: .002em;
+  overflow: hidden;
+  text-wrap: pretty;
+  pointer-events: none;
+}
+#street .note-how { padding-top: calc(var(--px) * 5); }
+#street .note-example {
+  display: block;
+  text-align: left;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding-top: calc(var(--px) * 5);
+  cursor: pointer;
+  pointer-events: auto;
+}
+#street .note-example:hover { color: #8d1f2e; }   /* red ink, 7.9:1 on the parchment */
+#street .note-example:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--focus); }
+
+/* Phase 3: the guildmaster's bubble is gone. #say stays for js/street-panel.js, which shows and hides
+   it; it is never shown. */
+#street .say { display: none !important; }
+#street .gm-hit { position: absolute; z-index: 2; cursor: pointer; }
+/* Stage 1 conformance: "Ask the guildmaster", a small plank hung on two chains under the board's
+   foot beam (street.js placeAsk()). It opens his chat on the board. p2street2: lighter than "Pin it"
+   (13px against 18px, a thinner plank), so the street has one main action. */
+#street .wood.ask-gm {
+  position: absolute; left: 0; top: 0; z-index: 4;
+  display: inline-flex; align-items: center;
+  min-height: 28px;
+  padding: calc(var(--px) * 2) calc(var(--px) * 4);
+  font: 700 max(13px, calc(var(--px) * 6.5))/1 var(--font);
+  white-space: nowrap;
+}
+#street .stage[data-open] .ask-gm { visibility: hidden; }
+#street .tally-hit { position: absolute; z-index: 1; display: block; cursor: pointer; }
+
+/* ------------------------------------------------------------ the signs (phase 2)
+   Every sign is a link to its own site (the house itself is a second one, for a pointer). A shop's
+   sign is an oak board hung from an iron bracket on its corner post (world.js wallBracket() draws
+   the iron and the board's shadow): the trade's picture painted at its left, the name, and a brass
+   plate with the site's address along its foot. grid: frame, bevel, plate and rivets in art pixels;
+   the light from the upper left, so the top and left edges are lit and the foot and right in shade.
+   p2street2: the words are pixel letters (street.js letterPlank(), letters.js), canvases of whole art
+   pixels set in whole art pixels, so a board is exactly as many art pixels as its parts: the name 2
+   below the board's head so its capitals sit level with the emblem's middle, the plate one under its
+   top. A word the hands lack stays type (the rules for .who and .dom text below). */
+#street .sign { position: absolute; left: 0; top: 0; z-index: 2; display: grid; justify-items: start; }
+#street .plank {
+  position: relative;
+  display: grid;
+  text-decoration: none;
+  white-space: nowrap;
+  line-height: 1;
+}
+#street .plank .who { display: block; font: 700 max(14px, calc(var(--px) * 7.5))/1 var(--font); letter-spacing: .005em; }
+#street .plank .is-lettered { font-size: 0; line-height: 0; }   /* no line box round the letters */
+#street .plank canvas.letters { display: block; image-rendering: pixelated; }
+#street .plank.oak {
+  grid-template-columns: auto 1fr;
+  justify-content: start;
+  align-items: start;
+  column-gap: calc(var(--px) * 2);
+  row-gap: calc(var(--px) * 2);
+  padding: calc(var(--px) * 2) calc(var(--px) * 3) calc(var(--px) * 2) calc(var(--px) * 2);
+  color: var(--plank-ink);
+  background: url("../assets/oak.png") 0 0 / calc(var(--px) * 32) calc(var(--px) * 16) repeat, #7f4a26;
+  image-rendering: pixelated;
+  border: var(--px) solid var(--ink);
+  box-shadow: inset 0 var(--px) 0 0 #a8703c, inset var(--px) 0 0 0 #956038, inset 0 calc(var(--px) * -1) 0 0 #4a260f, inset calc(var(--px) * -1) 0 0 0 #5e3218;
+  clip-path: var(--notch);
+}
+#street .plank.oak .who { text-shadow: 0 var(--px) 0 #3a1a08; padding-right: var(--px); }   /* type only: paint standing proud of the wood, 6.1:1 */
+#street .plank.oak .who.is-lettered { padding: calc(var(--px) * 2) 0 0; text-shadow: none; }
+/* where the bracket's two rings hook into the board's top edge */
+#street .plank.oak::before, #street .plank.oak::after {
+  content: "";
+  position: absolute; top: calc(var(--px) * -1);
+  width: var(--px); height: calc(var(--px) * 2);
+  background: #4d463e;
+  box-shadow: inset 0 calc(var(--px) * -1) 0 #1f1b18;
+}
+#street .plank.oak::before { left: calc(var(--px) * 2); }
+#street .plank.oak::after { right: calc(var(--px) * 3); }
+/* the trade's picture, painted (design/quest-board/p2street/make-assets.mjs): 12 by 12 art pixels,
+   its shadow one art pixel down and right on the wood */
+#street .plank .emblem { width: calc(var(--px) * 12); height: calc(var(--px) * 12); margin: 0 var(--px) 0 0; background: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; filter: drop-shadow(var(--px) var(--px) 0 #3a1a08); }
+#street .emblem[data-emblem="compass"] { background-image: url("../assets/emblem-compass.png"); }
+#street .emblem[data-emblem="mallet"] { background-image: url("../assets/emblem-mallet.png"); }
+#street .emblem[data-emblem="quill"] { background-image: url("../assets/emblem-quill.png"); }
+#street .emblem[data-emblem="key"] { background-image: url("../assets/emblem-key.png"); }
+/* the brass plate: the site's address, engraved (the cut #3b2508 on #dcb456, 8.2:1, its lower lip
+   catching the light); in pixel letters 6 art pixels tall (12px at 1440, 14.4px in the video's 1536
+   at 125%), 7 on a phone */
+#street .plank.oak .dom {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  position: relative;
+  padding: var(--px) calc(var(--px) * 4) 0;
+  font: 700 max(12px, calc(var(--px) * 6.5))/1.05 var(--font);
+  letter-spacing: .01em;
+  color: #2b1708;
+  background: #dcb456;
+  border: var(--px) solid #5a3d12;
+  box-shadow: inset 0 var(--px) 0 0 #f2d98c, inset 0 calc(var(--px) * -1) 0 0 #b88d34;
+}
+#street .plank.oak .dom:not(.is-lettered) { padding-bottom: var(--px); }
+/* two rivets, one at each end of the plate */
+#street .plank.oak .dom::before, #street .plank.oak .dom::after {
+  content: "";
+  position: absolute; top: calc(var(--px) * 3);   /* grid: from the top in art pixels, never half of one */
+  width: var(--px); height: var(--px);
+  background: #5a3d12;
+  box-shadow: calc(var(--px) * -1) calc(var(--px) * -1) 0 #f2d98c;
+}
+#street .plank.oak .dom::before { left: calc(var(--px) * 2); }
+#street .plank.oak .dom::after { right: calc(var(--px) * 1); }
+/* pointing at a sign: its board lifts an art pixel (no underline under pixel letters) */
+#street .sign.hang:hover .plank, #street .sign.hover .plank.oak, #street a.plank.oak:hover { transform: translateY(calc(var(--px) * -1)); }
+#street a.plank:not(.oak):hover .who:not(.is-lettered), #street .sign.hover a.plank:not(.oak) .who:not(.is-lettered) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .14em; }
+#street .plank:focus-visible { clip-path: none; outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: inset 0 var(--px) 0 0 #a8703c, inset 0 calc(var(--px) * -1) 0 0 #4a260f, 0 0 0 3px var(--focus); }
+/* the house itself, for a pointer (the sign is the control for the keyboard and for screen readers) */
+#street .house-hit { position: absolute; z-index: 1; display: block; cursor: pointer; }
+#street .house-hit.is-focus { outline: 2px solid var(--ink); outline-offset: calc(var(--px) * 2); box-shadow: 0 0 0 calc(var(--px) * 2) var(--focus); }
+#street .sign.hang:has(.plank:focus-visible) { z-index: 6; }
+
+/* Tally House: its name cut in the stone of the frieze over its columns. p2street2: in pixel letters,
+   each column stepping down with the stone (one pixel in two: street.js letterFrieze()); dark in the
+   cut (#3d3a31 on #d0c9b0, 6.8:1), its lower lip catching the light. Type only if the hand lacks a
+   letter, slanted as before. */
+#street .plank.frieze { display: block; color: #3d3a31; }
+#street .plank.frieze.is-slanted {
+  display: flex; align-items: center; justify-content: center;
+  transform: skewY(26.565deg); transform-origin: 0 0;
+  font: 700 calc(var(--px) * var(--u-frieze, 7.5))/1 var(--font);
+  letter-spacing: .02em;
+  text-shadow: 0 var(--px) 0 #f0ead6;
+}
+#street .plank.frieze .who:not(.is-lettered) { font: inherit; }
+#street .plank.frieze:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--focus); }
+#street .sign.cut { z-index: 2; }
+
+/* The empty lot: a new, unpainted pine board nailed to its stake; its words burnt in (pixel letters) */
+#street .plank.pine {
+  gap: var(--px);
+  padding: calc(var(--px) * 3) calc(var(--px) * 4) calc(var(--px) * 3);
+  color: var(--ink);
+  background: url("../assets/pine.png") 0 0 / calc(var(--px) * 48) calc(var(--px) * 12) repeat, var(--pine);
+  image-rendering: pixelated;
+  border: var(--px) solid var(--ink);
+  box-shadow: inset 0 var(--px) 0 0 #e8c48c, inset 0 calc(var(--px) * -1) 0 0 #a87c44;
+  clip-path: var(--notch);
+}
+#street .plank.pine .who:not(.is-lettered) { font-size: max(15px, calc(var(--px) * 7)); }
+#street .plank.pine .dom:not(.is-lettered) { font: 700 max(13px, calc(.8125rem * var(--s, 1)))/1.05 var(--font); }
+#street .plank.pine .dom.is-lettered { padding-top: var(--px); }
+#street a.plank.pine:hover, #street .sign.hover .plank.pine { transform: translateY(calc(var(--px) * -1)); }
+
+/* ------------------------------------------------------------ the panel, dropped from the top
+   Not a modal: the street stays as it is, only quieter. It is the board's paper, taken off and hung
+   from the top on two strings: the same paper colour, the same question in the same letters, with
+   the field and one wooden button on it. */
+#street .pin {
+  position: fixed;
+  top: 0;
+  z-index: 10;
+  width: 600px;
+  padding-top: calc(var(--px) * 9);
+  pointer-events: auto;
+}
+#street .pin .ropes {   /* two ropes from the top edge (v3: an element, so they can drop) */
+  position: absolute; top: 0; left: 18%; right: 18%;
+  height: calc(var(--px) * 9);
+  border-left: var(--px) solid #6e4a24;
+  border-right: var(--px) solid #6e4a24;
+  transform-origin: 50% 0;
+}
+/* v3: the sheet's rod, a wooden dowel along its foot. The sheet unrolls down to it. */
+#street .pin .rod {
+  position: absolute;
+  left: calc(var(--px) * -3); right: calc(var(--px) * -3);
+  bottom: calc(var(--px) * -2);
+  height: calc(var(--px) * 4);
+  background: var(--wood);
+  box-shadow: inset 0 var(--px) 0 var(--wood-hi), inset 0 calc(var(--px) * -1) 0 var(--wood-dk), 0 0 0 var(--px) var(--ink);
+  pointer-events: none;
+}
+#street .pin .rod::before, #street .pin .rod::after {   /* its two end caps */
+  content: "";
+  position: absolute; top: calc(var(--px) * -1);
+  width: calc(var(--px) * 2); height: calc(var(--px) * 6);
+  background: var(--wood-dk);
+  box-shadow: 0 0 0 var(--px) var(--ink);
+}
+#street .pin .rod::before { left: calc(var(--px) * -2); }
+#street .pin .rod::after { right: calc(var(--px) * -2); }
+#street .pin form {
+  position: relative;
+  display: grid;
+  gap: .7rem;
+  padding: clamp(18px, 2.2vw, 26px) clamp(16px, 2vw, 26px) clamp(16px, 2vw, 22px);
+  background: var(--paper);
+  border: var(--px) solid var(--ink);
+  box-shadow: inset 0 calc(var(--px) * -2) 0 0 #e8d8b2, 0 8px 18px -10px rgba(43, 23, 8, .5);
+}
+#street .pin form::before, #street .pin form::after {   /* where the strings hold the paper */
+  content: "";
+  position: absolute; top: calc(var(--px) * -2);
+  width: calc(var(--px) * 3); height: calc(var(--px) * 3);
+  background: #6e4a24;
+  box-shadow: 0 0 0 var(--px) var(--ink);
+}
+#street .pin form::before { left: calc(18% - var(--px)); }
+#street .pin form::after { right: calc(18% - var(--px)); }
+#street .pin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+#street .pin-q { font: 700 1.75rem/1.05 var(--font); letter-spacing: -.012em; }
+#street .pin-close {
+  font: 600 1rem/1 var(--font);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: .6rem .25rem;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+#street .pin-close:hover { text-decoration-thickness: 2px; }
+#street .pin textarea {
+  display: block;
+  width: 100%;
+  height: 5.2em;
+  resize: none;
+  font: 400 1.0625rem/1.45 var(--font);
+  color: var(--ink);
+  background: #fffefa;
+  border: var(--px) solid var(--ink);   /* grid: an art pixel, as the paper's own frame */
+  border-radius: 0;
+  padding: .65rem .8rem;
+  caret-color: #2f5a27;
+}
+#street .pin textarea::placeholder { color: #6b5842; opacity: 1; font-style: italic; font-size: 1rem; }   /* a hint, not a value: italic, smaller. 6.6:1 */
+#street .pin textarea:focus-visible { outline: 3px solid #2f5a27; outline-offset: 2px; box-shadow: none; }
+#street .pin textarea[readonly] { background: #f1ead8; color: var(--ink); cursor: default; }
+#street .job-msg { margin: -.2rem 0 0; color: var(--ink-2); font-weight: 600; }   /* guidance, not an error: no red */
+#street .pin-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+/* the second way in: one press puts the example request in the field */
+#street .example {
+  font: 600 1rem/1 var(--font);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: .6rem .25rem;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+#street .example:hover { text-decoration-thickness: 2px; }
+#street .pin[data-run="recorded"] .example { display: none; }
+#street .pin[data-run="recorded"][data-typed="kept"] .example { display: inline-block; }   /* "Use the recorded request" */
+#street .run { margin: -.2rem 0 0; font-size: .9375rem; line-height: 1.35; color: var(--ink-2); }   /* p2street2: right under the field (its link: the sheet's rules above) */
+
+/* The one action: a wooden plank, like the street's signs. grid: its frame, its shades and its
+   grain in art pixels, as the signs' are (they were 2px, 3px and a 2px grain). */
+#street .wood {
+  font: 700 1.125rem/1 var(--font);
+  letter-spacing: .005em;
+  color: var(--plank-ink);
+  background: url("../assets/wood.png") 0 0 / calc(var(--px) * 48) calc(var(--px) * 12) repeat, var(--wood);
+  image-rendering: pixelated;
+  border: var(--px) solid var(--ink);
+  box-shadow: inset 0 var(--px) 0 var(--wood-hi), inset 0 calc(var(--px) * -1) 0 var(--wood-dk);
+  text-shadow: 0 1px 0 var(--wood-dk);
+  padding: .8rem 1.25rem .9rem;
+  min-height: 48px;
+  cursor: pointer;
+  clip-path: var(--notch);
+  transition: transform .12s var(--ease);
+}
+#street .wood:hover { filter: brightness(1.08); }
+#street .wood:active { transform: translateY(var(--px)); box-shadow: inset 0 var(--px) 0 var(--wood-dk); }
+#street .wood:focus-visible { clip-path: none; outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: inset 0 var(--px) 0 var(--wood-hi), inset 0 calc(var(--px) * -1) 0 var(--wood-dk); }
+
+/* v3 (A3): on a wide screen the panel's words grow with the window: at 1440 the question is 30px
+   and what you type 19px; at 1920, 36px and 22px. */
+@media (min-width: 900px) {
+  #street .pin-q { font-size: calc(12px + 1.25vw); }
+  #street .pin textarea { font-size: calc(10px + .625vw); height: 4.4em; }
+  #street .pin textarea::placeholder { font-size: .94em; }
+  #street .pin .wood { font-size: calc(8px + .75vw); padding: .7em 1.15em .8em; }
+  #street .pin .example, #street .pin .pin-close { font-size: calc(8px + .5vw); }
+  #street .pin .run { font-size: calc(9px + .4vw); }
+  #street .pin form { gap: .8rem; padding: calc(14px + .8vw) calc(16px + .8vw) calc(16px + .6vw); }
+}
+
+/* ------------------------------------------------------------ T28, part B: the lot you build on
+   design/t28/t28.css section E (street/lot.js). Pointed at, the lot shows a pale preview of your
+   house; built, the house stands there in the street's own pixels. The sign keeps the pine: pine on
+   the street means "only in this browser", and where a member's sign has its address, yours says so.
+   Layers over the picture: signs 2, the tag and the touch button 4, the card 5, the panel 10, the
+   veil 20. Left out until part C: the job panel's "Your shop is asked..." line. */
+
+/* The plot, as a pointer target. "copy" is the system's arrow with a plus: add something here. It
+   is a pointer target only; the sign is the control for the keyboard and for screen readers. */
+#street .lot-hit { position: absolute; z-index: 1; display: block; cursor: copy; -webkit-tap-highlight-color: transparent; }
+#street .lot-hit.is-built { cursor: pointer; }
+
+/* "Build your shop here": a small paper tag over the preview's ridge, while it shows. Words on
+   paper, ink 15.6:1. No tail: nobody is speaking. */
+#street .lot-tip {
+  position: absolute; left: 0; top: 0; z-index: 4;
+  margin: 0;
+  padding: calc(var(--px) + 3px) calc(var(--px) * 2 + 4px) calc(var(--px) + 4px);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--px) solid var(--ink);
+  clip-path: var(--notch);
+  font: 700 calc(.9375rem * var(--s, 1))/1 var(--font);
+  letter-spacing: .005em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* A first touch on the plot: the same place, a button to go on. 44px tall at the least. */
+#street .lot-go {
+  position: absolute; left: 0; top: 0; z-index: 4;
+  display: inline-flex; align-items: center;
+  min-height: 44px;
+  padding: .5rem .9rem .6rem;
+  font-size: 1rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Your sign: a button once your house stands (it shows the card). Pine, like the lot's plank. */
+#street button.plank { font: inherit; text-align: left; cursor: pointer; }
+#street .plank.pine.is-yours .who:not(.is-lettered) { font-size: calc(1.0625rem * var(--s, 1)); }
+#street .plank.pine.is-yours .dom { color: var(--ink); font-weight: 600; }
+#street .sign.hover .plank.pine .who:not(.is-lettered), #street .plank.pine:hover .who:not(.is-lettered) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .14em; }
+
+/* The card over your house: once, just built ("Your shop is open in this browser"), and later
+   when you point at the house or its sign. Paper, the panel's border and its one soft shadow. */
+#street .lot-card {
+  position: absolute; left: 0; top: 0; z-index: 5;
+  display: grid;
+  gap: .5rem;
+  width: min(23rem, calc(100vw - 24px));
+  padding: 12px 16px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--px) solid var(--ink);
+  box-shadow: inset 0 calc(var(--px) * -2) 0 0 #e8d8b2, 0 8px 18px -10px rgba(43, 23, 8, .5);
+}
+#street .lot-card[data-kind="note"] { width: min(25rem, calc(100vw - 24px)); }
+#street .lot-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+#street .lot-card-title { margin: 0; font: 700 1.25rem/1.1 var(--font); letter-spacing: -.008em; text-wrap: balance; }
+#street .lot-card[data-kind="note"] .lot-card-title { font-size: 1.375rem; }
+#street .lot-card-title:focus, #street .lot-card-title:focus-visible { outline: none; box-shadow: none; }   /* focus lands here to announce it; it is not a control */
+#street .lot-card .pin-close { min-height: 36px; padding: .35rem .2rem; font-size: .9375rem; }
+#street .lot-card-line { margin: 0; font-size: .9375rem; line-height: 1.4; color: var(--ink-2); display: block; }
+#street .lot-card-line .pine-key { vertical-align: 0; }
+#street .lot-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+#street .lot-card-foot .lot-card-cant { flex: 1 1 100%; }   /* T28 fix D3: in place of the job button */
+#street .lot-card .wood { font-size: 1rem; padding: .62rem 1rem .7rem; min-height: 44px; }
+#street .lot-card .example { font-size: .9375rem; display: inline-flex; align-items: center; }
+
+/* Hung from your sign: two strings from the plank's ends down to the card's top edge. */
+#street .lot-card[data-place="sign"]::before, #street .lot-card[data-place="sign"]::after {
+  content: "";
+  position: absolute; top: calc(-12px - var(--px));
+  width: var(--px); height: 12px;
+  background: var(--ink);
+}
+#street .lot-card[data-place="sign"]::before { left: var(--s1, 16px); }
+#street .lot-card[data-place="sign"]::after { left: var(--s2, 120px); }
+/* Phones: a sheet along the bottom of the screen, above the street; the house stays in view. */
+#street .lot-card[data-place="sheet"] {
+  position: fixed; left: 0; right: 0; bottom: 0; top: auto;
+  z-index: 12;
+  width: auto;
+  transform: none;
+  border-width: var(--px) 0 0;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  box-shadow: inset 0 calc(var(--px) * 2) 0 0 #fffdf6, 0 -8px 18px -12px rgba(43, 23, 8, .5);
+}
+
+/* Into the lot and back: the shop view's page colour (skin.css --gs-page) over the street. */
+#street .lot-veil { position: fixed; inset: 0; z-index: 20; background: #eaf1ee; pointer-events: none; }
+#street .world { transform-origin: 50% 50%; }
+
+@media (min-width: 900px) {
+  #street .lot-card { width: 25rem; padding: 12px 18px 14px; }
+  #street .lot-card[data-kind="note"] { width: 27rem; }
+  #street .lot-card[data-kind="note"] .lot-card-title { font-size: calc(10px + .9vw); }
+  #street .lot-card .wood { font-size: calc(7px + .65vw); }
+  /* D1 (pre-deploy QA 12/17): on the tall street of a desktop window the card is the phone's
+     sheet (street/lot.js placeCard()), so it runs the window's whole width, as a phone's does */
+  #street .lot-card[data-place="sheet"], #street .lot-card[data-place="sheet"][data-kind="note"] { width: auto; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 899px) {
+  #street .lot-card .lot-card-foot .wood { flex: 1 1 100%; }
+}
+@media (forced-colors: active) {
+  #street .lot-tip, #street .lot-card { border: 2px solid CanvasText; }
+}
+
+/* ------------------------------------------------------------ the footer: the one sample notice */
+#street .foot { position: relative; z-index: 4; padding: 1.1rem clamp(20px, 3.4vw, 52px) 1.6rem; font-size: .9375rem; color: #f3ead0; background: #2b3a10; }
+#street .foot p { margin: 0; max-width: 72ch; }
+
+/* ------------------------------------------------------------ phones */
+@media (max-width: 899px) {
+  #street .stage { min-height: 0; }
+  #street .line { font-size: 1.125rem; }
+  #street .pin { left: 0; right: 0; width: auto; padding-top: calc(var(--px) * 5); }
+  #street .pin .ropes { height: calc(var(--px) * 5); }
+  #street .pin .rod { left: calc(var(--px) * 2); right: calc(var(--px) * 2); }
+  #street .pin form { border-left: 0; border-right: 0; padding-left: 16px; padding-right: 16px; }
+  #street .pin-q { font-size: 1.375rem; }
+  #street .pin-foot .wood { flex: 1 1 100%; }
+  /* p2street2: on a phone the sheet runs across the board and "Pin it" is a full row */
+  #street .pinboard { padding: calc(var(--px) * 7) calc(var(--px) * 6) calc(var(--px) * 6); }
+  #street .pin-it { justify-self: stretch; }
+}
+
+/* p2street2: under reduced motion nothing on the board moves: no nailing (the nail is simply there),
+   no lift on pointing, and a typed-into locked field's line is marked and stays marked */
+@media (prefers-reduced-motion: reduce) {
+  #street .wood, #street .pin-it { transition: none; }
+  #street .pin-it:hover, #street .sign.hang:hover .plank, #street .sign.hover .plank.oak, #street a.plank.oak:hover, #street a.plank.pine:hover, #street .sign.hover .plank.pine { transform: none; }
+  #street .pinboard.is-pinning, #street .pinboard.is-pinning .nail { animation: none; }
+  #street [data-flag="on"] { animation: none; background: #f5ba4c; box-shadow: 0 0 0 var(--px) #f5ba4c; }
+}
+@media (forced-colors: active) {
+  #street .pinboard > .paper, #street .plank, #street .note, #street .pin form { border: 2px solid CanvasText; }
+  #street .sheet-job { border: 1px solid CanvasText; }
+  #street :focus-visible { outline: 3px solid Highlight; }
+}
+
+/* T28 part C: "Put your shop on a job": the line under the job panel's buttons, where your shop
+   is asked (design/t28/README.md, 4.2). */
+#street .yours-asked { margin: 0; flex-basis: 100%; font-size: .9375rem; color: var(--ink-2); display: flex; align-items: center; }
+#street .yours-asked[hidden] { display: none; }
+@media (min-width: 900px) {
+  #street .yours-asked { font-size: calc(9px + .4vw); }
+}

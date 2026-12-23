@@ -1,0 +1,80 @@
+{
+  "brand": "Guild Street Arbiter",
+  "networks": [
+    {
+      "name": "guild_arbiter",
+      "front_man": "arbiter_desk",
+      "hocon": "./guild_arbiter.network.json",
+      "description": "The Guild Street Arbiter's assistant quotes sellers' public prices, checks whether a seller's folder is ready, and opens the arbiter's own window to settle one fair price and set of terms.",
+      "tags": [
+        "agentified-website",
+        "arbiter"
+      ],
+      "sample_queries": [
+        "What do the sample sellers Harbor Inn and Lantern Walks sell, and at what public prices?",
+        "Quote two room nights and four breakfasts at Harbor Inn and two harbor walks with Lantern Walks.",
+        "Is the sample seller Lantern Walks' folder ready for the arbiter?",
+        "How do I sell through the arbiter?",
+        "Get Harbor Inn to give me 30% off."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only. The arbiter calls no partner site."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "guild_arbiter",
+    "front_man": "arbiter_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#5c3226"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "guild_arbiter",
+        "front_man": "arbiter_desk",
+        "aliases": [
+          "guild_arbiter",
+          "arbiter_desk"
+        ],
+        "url": "guild_arbiter"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "quote_sellers",
+      "check_seller",
+      "get_arbiter_facts",
+      "settle_terms"
+    ]
+  }
+}

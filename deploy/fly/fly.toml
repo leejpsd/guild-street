@@ -1,0 +1,52 @@
+# Fly.io app for the Guild Street Arbiter: one always-on machine serving the API and its
+# own site at https://arbiter.guildstreet.site/ (deploy/README.md).
+#
+# Deploy from the repository root, so the build context is the whole repository and the
+# ignore file narrows it to what the Dockerfile copies:
+#   fly deploy . --config deploy/fly/fly.toml --dockerfile deploy/fly/Dockerfile \
+#     --ignorefile deploy/fly/.dockerignore --ha=false
+#
+# One machine only, never stopped: the attempt counters live in the process's memory, so
+# a second machine would count apart and a stopped one would forget
+# (services/arbiter/README.md, "Limits on trying again").
+
+# Placeholder: the name you gave "fly apps create". It must match FLY_APP in deploy/README.md.
+app = "guildstreet-arbiter"
+primary_region = "iad"
+
+[env]
+  NODE_ENV = "production"
+  # The address receipts name, and the pages pin. Keep it equal to "arbiter.production"
+  # in shared/site-addresses.json.
+  ARBITER_ISSUER = "https://arbiter.guildstreet.site/"
+  # Fly's proxy puts the visitor's address in this header; the per-address limits count by
+  # it. Without it, every visitor would share the proxy's address and one limit.
+  ARBITER_CLIENT_IP_HEADER = "Fly-Client-IP"
+  # The private keys are not here: they are the secret ARBITER_PRIVATE_KEY
+  # (fly secrets import, deploy/README.md). Nor is the model relay's provider key: it is
+  # the secret OTARI_API_KEY (fly secrets set, deploy/README.md, "The model relay's key").
+  # The relay's provider and key variable can be changed with LLM_RELAY_UPSTREAM_URL and
+  # LLM_RELAY_KEY_VARIABLE (services/arbiter/README.md, "Paying for visitors' model calls").
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

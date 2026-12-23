@@ -1,0 +1,604 @@
+// The desk's contacts with members' sites, for one round the visitor approved on the board.
+// site.js makes one of these after the runtime boots and gives it to the board.
+//
+// How a round asks (spec 3.2 "Consent", docs/08-member-reply-protocol.md):
+// - The network declares four link slots, member_1 to member_4 (guild_desk.hocon): the
+//   runtime allows four calls to other sites per visitor message and one per network.
+//   No agent lists them, so no model can call them; page code calls them, one per member.
+// - ask() clears the slots, notes which member each slot is for and the exact sentence
+//   approved for it, then calls each slot once through the runtime, in one composition
+//   with runTurn's limits. The runtime asks engine.onLinkRequired (linkFor) for the
+//   slot's address, fetches that site's manifest and binds the slot; then it asks
+//   engine.onConsent, where site.js lets an approved call through without a second card
+//   (verdict). Any other contact still gets the runtime's card.
+// - When every call has answered, failed or run out of time, the slots are cleared again,
+//   so nothing stays bound, and a call still running from that round is declined.
+// - read() reads a member's shared reads (quote_work, get_profile) through that member's
+//   bridge, only for members approved in the latest round.
+// - The member's agent runs in this browser too, on the same bridge, so this connector keeps
+//   the two apart (keepLabelFromAgents): the agent's quote_work takes no label, whatever the
+//   member's site shares, and only this page's own reads pass one. So no refusal by the
+//   member's word list (labelRules) reaches the agent before it has judged the owner's rules
+//   itself (docs/08, sections 2 and 4). It holds for a site made from an older template too.
+// - Every sentence and every read is noted in "sent" as it goes, word for word, for the
+//   page's "What left this browser" panel (js/settle-step.js). The log holds only what
+//   this connector sends: the approved sentences and the reads' arguments.
+// - The visitor's shop (T28 part C) is asked and read exactly so: its network address is in
+//   this site's my-shop/ folder (js/shop-host.js), and the runtime treats it as a site of its
+//   own (runtime/remote.js, isKept), so its call comes to verdict() like a member's. Its notes
+//   are marked yours, so the panel lists them apart from members' sites. forget() drops the
+//   runtime's copy of its network after the shop is saved, so the next round reads it again.
+import { ModelAccess } from "./model-access.js";
+import { validateData } from "../runtime/actions.js";
+import { dispatchToolCall } from "../runtime/runner.js";
+import { fetchManifest, RemoteRegistry } from "../runtime/remote.js";
+import { registerRemoteActions } from "../runtime/action-transport.js";
+import { randomUuid } from "../runtime/web-crypto.js";
+
+/**
+ * Asks members' agents through the network's link slots and reads members' sites.
+ */
+export class MemberCalls {
+  /**
+   * The network's link slots, as guild_desk.hocon declares them.
+   */
+  static SLOTS = ["member_1", "member_2", "member_3", "member_4"];
+
+  /**
+   * How long a round waits for each member: the runtime's own limit for one message. The
+   * runtime checks its limit only when a call starts, so the page keeps its own.
+   */
+  static TIME_LIMIT_MS = 90000;
+
+  /**
+   * The longest answer kept from a member's agent.
+   */
+  static MAX_ANSWER = 4000;
+
+  /**
+   * The per-message limits of the runtime's runTurn (runtime/engine.js), used for a round.
+   */
+  static LIMITS = {
+    maxRemoteCalls: 4,
+    maxCallsPerPeer: 1,
+    maxAgentCalls: 24,
+  };
+
+  /**
+   * The member's read whose label is for this page's code only, and that input's name
+   * (docs/08-member-reply-protocol.md, section 4).
+   */
+  static LABELLED_READ = "quote_work";
+  static CALLER_INPUT = "label";
+
+  /**
+   * Make the connector for one engine.
+   *
+   * :param engine: The runtime's engine, after boot.
+   * :param options: {timeLimitMs}: how long to wait for each member (for tests).
+   */
+  constructor(engine, options = {}) {
+    this.engine = engine;
+    this.timeLimitMs = options.timeLimitMs || MemberCalls.TIME_LIMIT_MS;
+    // The slots of the round in progress: slot -> {url, host, requestText, used}.
+    this.approved = new Map();
+    // The slots of the round that just ended, whose late calls are declined.
+    this.ended = new Set();
+    // The network URLs the latest round approved, for read().
+    this.readable = new Set();
+    this.round = 0;
+    this.composition = null;
+    // What this connector sent on this visit, oldest first: each {at, kind, handle, host,
+    // name, text}, where kind is "sentence" or "read", name is the read's action, and text
+    // is exactly what went: the sentence, or the read's arguments as JSON.
+    this.sent = [];
+    // Every call to a member's agent still running, late ones included, so a test can wait
+    // for them to end instead of waiting a while.
+    this.running = new Set();
+    // Members' quote reads as their sites share them, with the label, by the runtime's
+    // reference: this page's own reads use these (readBridge()). The runtime's registry, from
+    // which it builds an agent's tools, holds a copy without the label.
+    this.labelledReads = new Map();
+    this.linkFor = this.linkFor.bind(this);
+    this.followRegistry();
+  }
+
+  /**
+   * Take the label out of every quote read as soon as a member's site has registered it: the
+   * runtime calls the registry's onChange once a site's shared reads are in
+   * (runtime/action-transport.js, registerRemoteActions), before that site's agent starts.
+   * The page's own listener (runtime/index.js) still runs.
+   */
+  followRegistry() {
+    const actions = this.engine ? this.engine.actions : null;
+    if (!actions) {
+      return;
+    }
+    const before = actions.onChange;
+    actions.onChange = () => {
+      this.keepLabelFromAgents();
+      if (typeof before === "function") {
+        before();
+      }
+    };
+  }
+
+  /**
+   * Put a copy without the label in place of every quote read another site shares that takes
+   * one, and keep the site's own for this page's reads. An agent that gives a label all the
+   * same gets the runtime's "Unexpected arguments.label", never the site's refusal.
+   */
+  keepLabelFromAgents() {
+    const actions = this.engine ? this.engine.actions : null;
+    for (const [ref, entry] of actions ? [...actions.entries] : []) {
+      const inputs = entry.inputSchema.properties;
+      if (entry.name !== MemberCalls.LABELLED_READ || entry.availability !== "bridge" || !Object.hasOwn(inputs, MemberCalls.CALLER_INPUT)) {
+        continue;
+      }
+      this.labelledReads.set(ref, entry);
+      const kept = {...inputs};
+      delete kept[MemberCalls.CALLER_INPUT];
+      const schema = {...entry.inputSchema, properties: kept};
+      if (Array.isArray(schema.required)) {
+        schema.required = schema.required.filter((name) => name !== MemberCalls.CALLER_INPUT);
+      }
+      actions.entries.set(ref, {...entry, inputSchema: schema});
+    }
+  }
+
+  /**
+   * Wait until every call to a member's agent has ended, including calls that went on
+   * after their round stopped waiting for them.
+   *
+   * :return: A promise that resolves when none is running.
+   */
+  async idle() {
+    while (this.running.size) {
+      await Promise.allSettled([...this.running]);
+    }
+  }
+
+  /**
+   * Note one thing this connector sends, as it sends it.
+   *
+   * :param kind: "sentence" or "read".
+   * :param handle: The member's handle.
+   * :param networkUrl: The member's network URL.
+   * :param name: The read's action, or null for a sentence.
+   * :param text: Exactly what is sent.
+   * :param yours: True for the visitor's shop, in this browser.
+   */
+  note(kind, handle, networkUrl, name, text, yours = false) {
+    const entry = {
+      at: Date.now(),
+      kind: kind,
+      handle: handle,
+      host: new URL(networkUrl).host,
+      name: name,
+      text: text,
+      models: this.modelRoute(),
+    };
+    if (yours) {
+      entry.yours = true;
+    }
+    this.sent.push(entry);
+  }
+
+  /**
+   * Drop the runtime's compiled copy of one network, so the next call reads its files again:
+   * after the visitor saved their shop, whose network has the same address and new words.
+   *
+   * :param networkUrl: The network's address.
+   */
+  forget(networkUrl) {
+    const registry = this.engine && this.engine.registry;
+    if (!registry || !registry.cache || typeof networkUrl !== "string") {
+      return;
+    }
+    const peer = RemoteRegistry.peerOf(networkUrl, new URL(networkUrl).origin);
+    registry.cache.delete(peer.key);
+  }
+
+  /**
+   * Say where the model calls of this round's agents go: the router the assistant runs
+   * on, which the runtime gives every member's agent too (runtime/engine.js,
+   * selectPeerRouter), and whether Guild Street pays for it (its relay) or the visitor's
+   * own key does.
+   *
+   * :return: {host, paidBySite}, or null before the assistant has loaded.
+   */
+  modelRoute() {
+    const llm = this.engine && this.engine.top ? this.engine.top.llm : null;
+    if (!llm || !llm.baseUrl) {
+      return null;
+    }
+    let host = llm.baseUrl;
+    try {
+      host = new URL(llm.baseUrl).host || llm.baseUrl;
+    } catch (error) {
+      // Not a URL: show it as it is.
+    }
+    return {host: host, paidBySite: llm.publisherFunded === true};
+  }
+
+  /**
+   * Say why members cannot be asked now, if anything stops it.
+   *
+   * :return: The reason, or null when a round can start.
+   */
+  problem() {
+    const engine = this.engine;
+    if (!engine || !engine.top) {
+      return "The assistant has not loaded, so members' agents cannot be asked from this page.";
+    }
+    if (!engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo")) {
+      return "Add your AI provider key in AI model settings first: each member's agent runs in this browser, on your key.";
+    }
+    if (this.approved.size) {
+      return "A round is still running. Wait for its answers.";
+    }
+    return null;
+  }
+
+  /**
+   * Clear the slots: their bindings, their stored copies and the origins they allowed.
+   */
+  clearSlots() {
+    this.engine.clearLinks(MemberCalls.SLOTS);
+  }
+
+  /**
+   * The runtime's onLinkRequired hook: the address of the member approved for a slot of
+   * this site's own network, only while their round runs. Anything else gets null, and
+   * the runtime then contacts nothing.
+   *
+   * :param info: {reference, sourceNetwork, sourceOrigin}.
+   * :return: The member's network URL, or null.
+   */
+  async linkFor(info) {
+    const top = this.engine.top;
+    if (!top || info.sourceNetwork !== top.network.name || info.sourceOrigin !== top.base) {
+      return null;
+    }
+    const entry = this.approved.get(info.reference);
+    return entry ? entry.url : null;
+  }
+
+  /**
+   * Decide a consent card for site.js: let through, once, the call the visitor approved on
+   * the board for a slot (its site and its exact sentence), and decline a late call from a
+   * round that ended, clearing the slot it bound. Everything else gets the runtime's card.
+   *
+   * :param info: What the runtime's card would show: kind, peerLabel, peerOrigin and
+   *   requestText.
+   * :return: "allow", "decline", or null for the runtime's card.
+   */
+  verdict(info) {
+    if (!info || info.kind !== "network") {
+      return null;
+    }
+    const entry = this.approved.get(info.peerLabel);
+    if (entry) {
+      const bound = this.engine.top ? this.engine.top.network.getLink(info.peerLabel) : null;
+      if (!entry.used && info.peerOrigin === entry.host && info.requestText === entry.requestText && bound === entry.url) {
+        entry.used = true;
+        return "allow";
+      }
+      return null;
+    }
+    if (this.ended.has(info.peerLabel)) {
+      // The late call bound its slot on its way here: clear it again.
+      this.clearSlots();
+      return "decline";
+    }
+    return null;
+  }
+
+  /**
+   * Ask each member once, with their sentence, through one slot each, in one composition
+   * with the runtime's per-message limits. Call it only after the visitor approved these
+   * members and sentences.
+   *
+   * :param list: Up to four {handle, networkUrl, requestText, yours}.
+   * :return: One promise per member, in order, of {ok: true, text} or {ok: false,
+   *   problem}. None rejects.
+   */
+  ask(list) {
+    if (list.length > MemberCalls.SLOTS.length) {
+      throw new Error(`At most ${MemberCalls.SLOTS.length} members can be asked at once.`);
+    }
+    // Reads registered before this round, by whatever way, are kept apart as well.
+    this.keepLabelFromAgents();
+    this.clearSlots();
+    this.approved.clear();
+    this.ended.clear();
+    this.readable = new Set(list.map((call) => call.networkUrl));
+    this.round += 1;
+    const round = this.round;
+    const engine = this.engine;
+    const top = engine.top;
+    this.composition = {
+      remoteCalls: 0,
+      peerCalls: new Map(),
+      maxRemoteCalls: MemberCalls.LIMITS.maxRemoteCalls,
+      maxCallsPerPeer: MemberCalls.LIMITS.maxCallsPerPeer,
+      agentCalls: 0,
+      maxAgentCalls: MemberCalls.LIMITS.maxAgentCalls,
+      deadline: Date.now() + this.timeLimitMs,
+    };
+    const chain = [`${top.base}::${top.network.name}`];
+    // pageCode: this run is the page's own, not a visitor's message (js/visitor-words.js).
+    const span = engine.trace.start("run", {
+      pageCode: true,
+      origin: new URL(top.base).host,
+      input: `Ask ${list.length === 1 ? "1 member's agent" : `${list.length} members' agents`}, approved on the board`,
+    });
+    // The context runTurn builds for a visitor's message, for page code instead of a model.
+    const ctx = engine._makeCtx({
+      network: top.network,
+      base: top.base,
+      bundleUrl: top.bundleUrl,
+      integrity: top.integrity,
+      manifest: top.manifest,
+      llm: top.llm,
+      slyData: {},
+      chain: chain,
+      isTop: true,
+      history: [],
+      composition: this.composition,
+    });
+    const ends = Date.now() + this.timeLimitMs;
+    const calls = list.map((call, index) => {
+      const slot = MemberCalls.SLOTS[index];
+      this.approved.set(slot, {
+        url: call.networkUrl,
+        host: new URL(call.networkUrl).host,
+        requestText: call.requestText,
+        used: false,
+      });
+      this.note("sentence", call.handle, call.networkUrl, null, call.requestText, call.yours === true);
+      return this.askOne(ctx, slot, call, span, chain, ends);
+    });
+    Promise.all(calls).then(this.endRound.bind(this, round, span));
+    return calls;
+  }
+
+  /**
+   * End a round once every call settled: decline its late calls and clear the slots.
+   *
+   * :param round: The round's number.
+   * :param span: The round's trace span.
+   * :param outcomes: The outcomes of its calls.
+   */
+  endRound(round, span, outcomes) {
+    if (this.round === round) {
+      for (const slot of this.approved.keys()) {
+        this.ended.add(slot);
+      }
+      this.approved.clear();
+      this.clearSlots();
+    }
+    const answered = outcomes.filter((outcome) => outcome.ok).length;
+    this.engine.trace.end(span, {answerPreview: `${answered} of ${outcomes.length} members' agents answered.`});
+  }
+
+  /**
+   * Ask one member through one slot, and stop waiting at the round's time limit.
+   *
+   * :param ctx: The runner context for the round.
+   * :param slot: The slot for this member.
+   * :param call: {handle, networkUrl, requestText}.
+   * :param span: The round's trace span.
+   * :param chain: The call chain, with this network.
+   * :param ends: When the round stops waiting, in milliseconds.
+   * :return: A promise of {ok: true, text} or {ok: false, problem}.
+   */
+  async askOne(ctx, slot, call, span, chain, ends) {
+    const host = new URL(call.networkUrl).host;
+    let timer;
+    const limit = new Promise((resolve) => {
+      timer = setTimeout(resolve, Math.max(0, ends - Date.now()), {ok: false, problem: `No answer from ${host} within ${Math.round(this.timeLimitMs / 1000)} seconds.`});
+    });
+    const work = dispatchToolCall(ctx, {kind: "link", reference: slot}, {request: call.requestText}, span, chain)
+      .then(MemberCalls.outcome, MemberCalls.failure.bind(null, host))
+      .then((outcome) => this.withoutBlame(outcome, host, span, call.yours === true));
+    this.running.add(work);
+    work.then(() => {
+      this.running.delete(work);
+      // A late call can bind its slot after its round ended, and the runtime then skips it
+      // at the round's time limit before any card, so verdict() never clears it (the
+      // runtime checks the limits before the card since upstream PR #154). With no round
+      // running, nothing should stay bound: clear the slots again.
+      if (!this.approved.size) {
+        this.clearSlots();
+      }
+    });
+    try {
+      return await Promise.race([work, limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Say whose limit it was when the AI, not the member's site, failed a call. A member's agent
+   * runs in this browser, on the model this page uses, and the runtime reports whatever stops it
+   * as an error "from" the member's site ("Error from localhost:8081: Today's free allowance…").
+   * With Guild Street's free AI that names the wrong one: the limit is Guild Street's (QA 12/23,
+   * M12). The words are the board's notice's own, which says when to try again and what else to do.
+   *
+   * :param outcome: The outcome from outcome() or failure().
+   * :param host: The member's site, such as "localhost:8081".
+   * :param span: The round's trace span.
+   * :param yours: True for the visitor's shop.
+   * :return: The outcome, with its problem said so when Guild Street's AI refused or failed.
+   */
+  withoutBlame(outcome, host, span, yours = false) {
+    const refused = outcome.ok ? null : this.refusedCall(host, span);
+    if (!refused || !refused.error || !outcome.problem.includes(refused.error.trim().slice(0, 200))) {
+      return outcome;
+    }
+    const lead = ModelAccess.relayLead(ModelAccess.relayLimit(refused));
+    return {ok: false, problem: `${yours ? "Your" : "Their"} agent runs on Guild Street's free AI here, and could not answer. ${lead} See the notice at the top of your board.`};
+  }
+
+  /**
+   * The last model call that Guild Street's free AI refused or failed for one member's agent in
+   * a round, from the runtime's trace.
+   *
+   * :param host: The member's site.
+   * :param span: The round's trace span.
+   * :return: The call's span, with error, relayLimit and retryAfter, or null.
+   */
+  refusedCall(host, span) {
+    const route = this.modelRoute();
+    const spans = this.engine.trace.spans;
+    if (!route || !route.paidBySite || !spans) {
+      return null;
+    }
+    const isTheirs = (each) => {
+      let theirs = false;
+      let at = each;
+      for (let steps = 0; at && steps < 50; steps += 1) {
+        theirs = theirs || (at.kind === "remote_call" && at.peerOrigin === host);
+        if (at.id === span) {
+          return theirs;
+        }
+        at = spans.get(at.parent);
+      }
+      return false;
+    };
+    return [...spans.values()].filter((each) => each.kind === "model_call" && each.status === "error" && isTheirs(each)).at(-1) || null;
+  }
+
+  /**
+   * Turn what the runtime returned for one call into an outcome.
+   *
+   * :param result: The member network's result ({text}), or the runtime's message.
+   * :return: {ok: true, text} or {ok: false, problem}.
+   */
+  static outcome(result) {
+    if (typeof result === "string") {
+      return {ok: false, problem: result.slice(0, 300)};
+    }
+    const text = result && typeof result.text === "string" ? result.text.trim() : "";
+    if (!text) {
+      return {ok: false, problem: "Their agent gave no answer: it used up its steps first."};
+    }
+    if (/^(?:Skipped|Error from)\b/.test(text)) {
+      return {ok: false, problem: text.slice(0, 300)};
+    }
+    return {ok: true, text: text.slice(0, MemberCalls.MAX_ANSWER)};
+  }
+
+  /**
+   * Turn an error from one call into an outcome.
+   *
+   * :param host: The member's site, such as "localhost:8081".
+   * :param error: The error.
+   * :return: {ok: false, problem}.
+   */
+  static failure(host, error) {
+    const message = String((error && error.message) || error);
+    if (/failed to fetch|fetch failed|networkerror|load failed/i.test(message)) {
+      return {ok: false, problem: `Could not reach ${host}: the site is down or does not let other sites read its files.`};
+    }
+    return {ok: false, problem: `Could not ask ${host}: ${message.slice(0, 240)}`};
+  }
+
+  /**
+   * Let read() read these members' sites, and no others, without asking their agents: a
+   * recorded run (js/recorded-run.js) replays the answers and reads the sites live, after
+   * the visitor's own click on the board's button, as ask() does for a live round.
+   *
+   * :param list: Up to four {networkUrl}.
+   */
+  approveReads(list) {
+    this.readable = new Set(list.map((call) => call.networkUrl));
+  }
+
+  /**
+   * Read one of a member's shared reads, such as quote_work or get_profile, through their
+   * site's bridge. Only members approved in the latest round can be read.
+   *
+   * :param member: The member, with networkUrl.
+   * :param name: The action's name.
+   * :param args: Its arguments.
+   * :return: A promise of {ok: true, result} with what the site returned, or {ok: false,
+   *   reason} when it could not be read.
+   */
+  async read(member, name, args) {
+    if (!this.readable.has(member.networkUrl)) {
+      return {ok: false, reason: "This member was not approved in the latest round."};
+    }
+    this.note("read", member.handle, member.networkUrl, name, JSON.stringify(args), member.yours === true);
+    try {
+      return await this.readBridge(member, name, args);
+    } catch (error) {
+      return {ok: false, reason: String((error && error.message) || error).slice(0, 240)};
+    }
+  }
+
+  /**
+   * Read a member's shared read through their bridge, as the runtime registers it: in a
+   * hidden frame on the member's own origin, with the member's own code. A quote is read as
+   * the site shares it, with the package's label (keepLabelFromAgents()).
+   *
+   * :param member: The member, with networkUrl.
+   * :param name: The action's name.
+   * :param args: Its arguments.
+   * :return: A promise of {ok: true, result} or {ok: false, reason}.
+   */
+  async readBridge(member, name, args) {
+    const target = new URL(member.networkUrl);
+    const scope = {
+      base: new URL("./", target).href.replace(/\/$/, ""),
+      network: target.pathname.split("/").filter(Boolean).pop(),
+    };
+    const actions = this.engine.actions;
+    let entry = MemberCalls.findAction(actions, scope, name);
+    if (!entry) {
+      const session = this.engine.registry.get(scope.base, scope.network);
+      const manifest = session ? session.manifest : (await fetchManifest(scope.base)).manifest;
+      await registerRemoteActions(actions, scope, manifest);
+      entry = MemberCalls.findAction(actions, scope, name);
+    }
+    if (!entry) {
+      return {ok: false, reason: `${target.host} does not share ${name}.`};
+    }
+    const shared = this.labelledReads.get(entry.ref) || entry;
+    validateData(shared.inputSchema, args);
+    const receipts = await actions.execute([{entry: shared, args: args}], MemberCalls.approvedRead, randomUuid());
+    const receipt = receipts && receipts[0];
+    if (receipt && receipt.status === "succeeded") {
+      return {ok: true, result: receipt.result};
+    }
+    return {ok: false, reason: (receipt && receipt.error) || "The read did not run."};
+  }
+
+  /**
+   * Find a member's shared action in the runtime's registry.
+   *
+   * :param actions: The runtime's action registry.
+   * :param scope: {base, network} of the member's site.
+   * :param name: The action's name.
+   * :return: The registered entry, or undefined.
+   */
+  static findAction(actions, scope, name) {
+    for (const entry of actions.entries.values()) {
+      if (entry.base === scope.base && entry.network === scope.network && entry.name === name) {
+        return entry;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Confirm a read: the visitor approved reading each approved member's site on the board.
+   *
+   * :return: True.
+   */
+  static async approvedRead() {
+    return true;
+  }
+}

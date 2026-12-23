@@ -1,0 +1,19 @@
+{
+  "about": "The sites whose visitors may open the Guild Street Arbiter's settle window (the shared write settle_terms), as exact origins: scheme, host and port. The bridge reads this file each time it loads: \"local\" when the arbiter's site runs on localhost, 127.0.0.1 or [::1], \"production\" everywhere else. To add a team, add its origin and upload this file; nothing is rebuilt. Never \"*\". Reads (quote_sellers, check_seller) are shared with every site, and any page can settle directly with POST /deal, so only the window needs a site on this list. Local: Guild Street's desk and member sites, and port 8086 on 127.0.0.1 and [::1] for a scratch copy of another team's site. Production: Guild Street's desk and member sites at their addresses in shared/site-addresses.json (a test keeps the two the same); add other teams after them.",
+  "local": [
+    "http://127.0.0.1:8080",
+    "http://localhost:8081",
+    "http://[::1]:8083",
+    "http://localhost:8084",
+    "http://[::1]:8085",
+    "http://127.0.0.1:8086",
+    "http://[::1]:8086"
+  ],
+  "production": [
+    "https://guildstreet.site",
+    "https://mina.guildstreet.site",
+    "https://tomas.guildstreet.site",
+    "https://aiko.guildstreet.site",
+    "https://jp.guildstreet.site"
+  ]
+}

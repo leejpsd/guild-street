@@ -1,0 +1,1271 @@
+{
+  "tool": "guild-street-t6",
+  "version": 1,
+  "dryRun": false,
+  "startedAt": "2026-12-10T04:36:09.467Z",
+  "finishedAt": "2026-12-10T04:37:13.564Z",
+  "today": "2026-12-10",
+  "baseName": "20261210-133609-claude-haiku-5-5",
+  "config": {
+    "baseUrl": "https://api.anthropic.com/v1",
+    "model": "claude-haiku-5-5",
+    "modelSource": "T6_MODEL",
+    "runs": 3,
+    "only": [
+      3,
+      5
+    ],
+    "todayPinned": null,
+    "callTimeoutMs": 120000,
+    "key": "read from T6_API_KEY; not recorded"
+  },
+  "runtime": {
+    "runtime": "sites/desk/runtime (Engine, manual agent loop, LlmClient), as a static deploy runs it",
+    "networks": "sites/desk/guild_desk.network.json and sites/members/<name>/<name>_agent.network.json, compiled by the runtime",
+    "page": "sites/desk/js/board.js, member-calls.js, member-round.js, member-answer.js on the desk tests' stand-in page",
+    "memberReads": "sites/members/<name>/bridge/bridge-actions.js (member-actions.js, member-rules.js) registered under the member's origin in place of the hidden frame"
+  },
+  "dryRouterCheck": null,
+  "refusedOrigins": [],
+  "stopped": null,
+  "totals": {
+    "modelCalls": 46,
+    "requestChars": 652289,
+    "usage": null
+  },
+  "items": [
+    {
+      "id": 3,
+      "title": "Desk and scoper: the demo sentence",
+      "kind": "observation",
+      "criterion": "Observation, no pass mark. The visitor's message: \"A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.\". separate: a package whose label names the privacy notice (privacy, policy, legal, terms) and no other part of the site. bundled: the privacy notice is named in a label together with other work. not_named: no label names it. no_packages: nothing was recorded. A heuristic on the labels; every label is in the results.",
+      "observationOnly": "The current scoper instructions have no rule about legal texts (sites/desk/guild_desk.hocon), so a separate privacy-notice package is observed, not required.",
+      "summary": {
+        "runs": 3,
+        "errors": 0,
+        "modelCalls": 17,
+        "requestChars": 257573,
+        "callsPerRun": {
+          "n": 3,
+          "median": 6,
+          "p90": 6,
+          "min": 5,
+          "max": 6
+        },
+        "wallMs": {
+          "n": 3,
+          "median": 14346,
+          "p90": 14695,
+          "min": 13709,
+          "max": 14695
+        },
+        "categories": {
+          "separate": 3
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-10T04:36:09.469Z",
+          "ms": 14672,
+          "answer": "I've set the deadline to **Thursday, Jan 7, 2027** (four weeks from today) and recorded the request on the board. The splitter recorded four work packages:\n\n| Package | Kind, size | Follows | Typical range (reference only) |\n|---|---|---|---|\n| Japanese landing page design | Design, standard | Nothing | 16–32 hours |\n| Japanese landing page build | Front-end, standard | Design | 20–40 hours |\n| Japanese landing page copy | Copywriting, standard | Nothing | 6–12 hours |\n| Privacy notice in Japanese | Translation, standard | Nothing | 6–16 hours |\n\nYou didn't mention copy, so the splitter added it. If you'll supply the Japanese text yourself, you can remove that package on the page.\n\nNo members are shown for these packages yet. Next, on the site's own page, you tick up to four members for each package and press Ask. Their agents' answers then appear there as team options, with prices and finish dates. I can't contact members or quote prices from the chat.",
+          "board": {
+            "request": "A landing page for our app in Japanese, plus translation of our English privacy notice into Japanese. Live in four weeks.",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Japanese landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Japanese landing page build",
+                "follows": "design"
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Japanese landing page copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, plus translation of our English privacy notice into Japanese. Live in four weeks.",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Japanese landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Japanese landing page build",
+                    "follows": "design"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Japanese landing page copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice in Japanese"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 14695,
+          "modelCalls": 6,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 13825,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1678
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15391,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1987
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 12999,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2696
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14762,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages",
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3069
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 18388,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 782,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2129
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 17571,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 967,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3080
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-10T04:36:24.164Z",
+          "ms": 14331,
+          "answer": "I've recorded your project on the board as four work packages, with the deadline set to Thursday, Jan 7, 2027 (28 days from today).\n\n1. **Landing page design**: design, standard\n2. **Landing page build**: front-end, standard. Waits for the design to finish.\n3. **Landing page copy in Japanese**: copywriting, standard\n4. **Privacy notice in Japanese**: translation, small\n\nGuild Street's typical ranges are 16–32 hours for design, 20–40 for the build, 6–12 for copy and 2–6 for the translation. These are references, not quotes. Members quote their own hours and price for each package.\n\nNo members have been contacted yet. You can edit the packages on the page. When you're ready, I can list members for any kind of work, and you can pick up to four to ask on the page.",
+          "board": {
+            "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": "design"
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Landing page copy in Japanese",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "small",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build",
+                    "follows": "design"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Landing page copy in Japanese"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "small",
+                    "label": "Privacy notice in Japanese"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 14346,
+          "modelCalls": 6,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 13825,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1097
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15391,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2161
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 12981,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2739
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14726,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3323
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 16084,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 744,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2460
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 17479,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 770,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2541
+            }
+          ]
+        },
+        {
+          "run": 3,
+          "startedAt": "2026-12-10T04:36:38.511Z",
+          "ms": 13696,
+          "answer": "I've split the project into four work packages on the board, with the deadline set to **Thursday, Jan 7, 2027** (28 days from today):\n\n1. **Landing page design** (design, standard): typical range 16–32 hours.\n2. **Landing page build** (front-end, standard): typical range 20–40 hours. It follows the design, so it starts once design is done.\n3. **Japanese landing page copy** (copy, standard): typical range 6–12 hours.\n4. **Privacy notice in Japanese** (translation, standard): typical range 6–16 hours. It doesn't wait on anything, since the English notice already exists.\n\nThese hour ranges are Guild Street's typical references, not quotes. You can edit the packages on the page.\n\nNext, I can look up members for each kind of work. You would then tick up to four on the page and press Ask, and their agents would reply with their own terms and dates. Should I find members now?",
+          "board": {
+            "request": "A landing page for our app in Japanese, plus translation into Japanese of our English privacy notice. Live in four weeks.",
+            "deadline": "2027-01-07",
+            "packages": [
+              {
+                "kind": "design",
+                "size": "standard",
+                "label": "Landing page design",
+                "follows": null
+              },
+              {
+                "kind": "frontend",
+                "size": "standard",
+                "label": "Landing page build",
+                "follows": "design"
+              },
+              {
+                "kind": "copy",
+                "size": "standard",
+                "label": "Japanese landing page copy",
+                "follows": null
+              },
+              {
+                "kind": "translation",
+                "size": "standard",
+                "label": "Privacy notice in Japanese",
+                "follows": null
+              }
+            ]
+          },
+          "notices": [
+            {
+              "action": "set_request",
+              "arguments": {
+                "request": "A landing page for our app in Japanese, plus translation into Japanese of our English privacy notice. Live in four weeks.",
+                "deadline": "2027-01-07"
+              }
+            },
+            {
+              "action": "set_work_packages",
+              "arguments": {
+                "packages": [
+                  {
+                    "kind": "design",
+                    "size": "standard",
+                    "label": "Landing page design"
+                  },
+                  {
+                    "kind": "frontend",
+                    "size": "standard",
+                    "label": "Landing page build",
+                    "follows": "design"
+                  },
+                  {
+                    "kind": "copy",
+                    "size": "standard",
+                    "label": "Japanese landing page copy"
+                  },
+                  {
+                    "kind": "translation",
+                    "size": "standard",
+                    "label": "Privacy notice in Japanese"
+                  }
+                ]
+              }
+            }
+          ],
+          "unexpectedContacts": [],
+          "category": "separate",
+          "wallMs": 13709,
+          "modelCalls": 5,
+          "calls": [
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 13825,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_board_state"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1706
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15391,
+              "messages": 4,
+              "toolCalls": [
+                "website_set_request",
+                "scoper"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2049
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 13061,
+              "messages": 2,
+              "toolCalls": [
+                "website_set_work_packages"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 5244
+            },
+            {
+              "agent": "scoper",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14420,
+              "messages": 4,
+              "toolCalls": [],
+              "answerChars": 607,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2060
+            },
+            {
+              "agent": "desk",
+              "model": "claude-haiku-5-5",
+              "requestChars": 17454,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 881,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2633
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "One round with four members, timed",
+      "kind": "timing",
+      "criterion": "Time from pressing Ask to the team options, for a round asking mina, tomas, aiko and jp at once (each member's limit is the board's 90 seconds). complete: every member's answer came back (stands, rejected or unclear). Median and 90th percentile over all runs.",
+      "summary": {
+        "runs": 3,
+        "errors": 0,
+        "modelCalls": 29,
+        "requestChars": 394716,
+        "callsPerRun": {
+          "n": 3,
+          "median": 10,
+          "p90": 10,
+          "min": 9,
+          "max": 10
+        },
+        "wallMs": {
+          "n": 3,
+          "median": 7067,
+          "p90": 7244,
+          "min": 7032,
+          "max": 7244
+        },
+        "roundMs": {
+          "n": 3,
+          "median": 7057,
+          "p90": 7225,
+          "min": 7020,
+          "max": 7225
+        },
+        "completeRoundMs": {
+          "n": 3,
+          "median": 7057,
+          "p90": 7225,
+          "min": 7020,
+          "max": 7225
+        },
+        "complete": 3,
+        "allStand": 3,
+        "memberMs": {
+          "mina": {
+            "n": 3,
+            "median": 4684,
+            "p90": 4710,
+            "min": 4363,
+            "max": 4710
+          },
+          "tomas": {
+            "n": 3,
+            "median": 7047,
+            "p90": 7209,
+            "min": 6344,
+            "max": 7209
+          },
+          "aiko": {
+            "n": 3,
+            "median": 6825,
+            "p90": 7009,
+            "min": 6619,
+            "max": 7009
+          },
+          "jp": {
+            "n": 3,
+            "median": 4436,
+            "p90": 4644,
+            "min": 3789,
+            "max": 4644
+          }
+        },
+        "memberStatus": {
+          "mina": {
+            "stands": 3
+          },
+          "tomas": {
+            "stands": 3
+          },
+          "aiko": {
+            "stands": 3
+          },
+          "jp": {
+            "stands": 3
+          }
+        }
+      },
+      "records": [
+        {
+          "run": 1,
+          "startedAt": "2026-12-10T04:36:52.222Z",
+          "ms": 7225,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-07?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Mina's price is $1,400 (20 hours at $70/hour), finishing by Thu, Jan 7, 2027, and the earliest finish is Wed, Dec 16, 2026. Mina's rule says \"I start after 50% is paid upfront.\" Two rounds of revisions are included.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "condition": "Mina's price is $1,400 (20 hours at $70/hour), finishing by Thu, Jan 7, 2027, and the earliest finish is Wed, Dec 16, 2026. Mina's rule says \"I start after 50% is paid upfront.\" Two rounds of revisions are included.",
+              "rulesQuoted": [
+                "I start after 50% is paid upfront.",
+                "Two rounds of revisions are included."
+              ],
+              "mismatches": [],
+              "ms": 4710
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take these, due 2027-01-07: standard design (Landing page design); standard frontend (Landing page build)?",
+              "answer": "TAKES: web design, front-end development\nDECLINES: none\nCONDITIONS: Front-end development can't finish by 2027-01-07, so its deadline moves to Fri, Jan 8, 2027 (earliest finish), because \"I don't work weekends.\" pushes the work past the deadline. The front-end work starts after the design, on Tue, Dec 22, 2026.\n\n- **Web design (standard, 24 hours):** $1,320. Finishes Mon, Dec 21, 2026, before the deadline.\n- **Front-end development (standard, 40 hours):** $2,200. Starts Tue, Dec 22, 2026, and finishes Fri, Jan 8, 2027.\n\nThe site can't book Tomás, hold dates, or take payment. You can contact Tomás through the portfolio and profile at the page link.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design",
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "Front-end development can't finish by 2027-01-07, so its deadline moves to Fri, Jan 8, 2027 (earliest finish), because \"I don't work weekends.\" pushes the work past the deadline. The front-end work starts after the design, on Tue, Dec 22, 2026.",
+              "rulesQuoted": [
+                "I don't work weekends."
+              ],
+              "mismatches": [],
+              "ms": 7209
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-07: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nStandard Japanese copywriting (12 hours at $45/hour) is $540, with earliest finish Mon, Dec 14, 2026 and no rush surcharge. It can be finished by Thu, Jan 7, 2027.\n\nAiko can't take the privacy notice translation. Her working rule says: \"I don't translate legal or medical text.\" This site can't book or hold dates, so please use Aiko's page to get in touch: file:///repo/sites/members/aiko/",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 6619
+            },
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-07?",
+              "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: JP starts once the design is final (\"I start once the design is final.\"). The quote is $2,448 for 34 hours at $72/hour, finishing by Thu, Jan 7, 2027, with an earliest finish of Wed, Dec 16, 2026. No rush surcharge applies. One round of fixes after launch is included.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "JP starts once the design is final (\"I start once the design is final.\"). The quote is $2,448 for 34 hours at $72/hour, finishing by Thu, Jan 7, 2027, with an earliest finish of Wed, Dec 16, 2026. No rush surcharge applies. One round of fixes after launch is included.",
+              "rulesQuoted": [
+                "I start once the design is final.",
+                "One round of fixes after launch is included."
+              ],
+              "mismatches": [],
+              "ms": 4436
+            }
+          ],
+          "teams": {
+            "combinations": 4,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 2,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2027-01-07",
+          "complete": true,
+          "allStand": true,
+          "wallMs": 7244,
+          "modelCalls": 10,
+          "calls": [
+            {
+              "agent": "member:jp",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11290,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1940
+            },
+            {
+              "agent": "member:mina",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2194
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11455,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2326
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11456,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2445
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15167,
+              "messages": 6,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1409
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14865,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1885
+            },
+            {
+              "agent": "member:jp",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14361,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 324,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2475
+            },
+            {
+              "agent": "member:mina",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14777,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 256,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2499
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15675,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 469,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2275
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 16737,
+              "messages": 8,
+              "toolCalls": [],
+              "answerChars": 655,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3455
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "startedAt": "2026-12-10T04:36:59.465Z",
+          "ms": 7020,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-07?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Mina's rule \"I start after 50% is paid upfront.\" applies. The price is $1,400 (20 hours at $70/hour), and the work can finish by Jan 7, 2027, with no rush surcharge. The earliest finish is Wed, Dec 16, 2026.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "condition": "Mina's rule \"I start after 50% is paid upfront.\" applies. The price is $1,400 (20 hours at $70/hour), and the work can finish by Jan 7, 2027, with no rush surcharge. The earliest finish is Wed, Dec 16, 2026.",
+              "rulesQuoted": [
+                "I start after 50% is paid upfront."
+              ],
+              "mismatches": [],
+              "ms": 4684
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take these, due 2027-01-07: standard design (Landing page design); standard frontend (Landing page build)?",
+              "answer": "TAKES: design, frontend\nDECLINES: none\nCONDITIONS: Work follows your working rules (\"I don't work weekends.\"); both kinds finish by 2027-01-07, and the rush surcharge does not apply.\n\n- Web design (standard, 24 hours): $1,320, starting Thu, Dec 10, 2026, earliest finish Mon, Dec 21, 2026.\n- Front-end development (standard, 40 hours): $2,200, starting Thu, Dec 10, 2026, earliest finish Tue, Dec 29, 2026.\n\nBoth prices are for finishing by the deadline. This site cannot book Tomás or hold dates, so to go ahead, use Tomás's page: https://example.com/tomas (the profile is a sample).",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design",
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "Work follows your working rules (\"I don't work weekends.\"); both kinds finish by 2027-01-07, and the rush surcharge does not apply.",
+              "rulesQuoted": [
+                "I don't work weekends."
+              ],
+              "mismatches": [],
+              "ms": 6344
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-07: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nI can take the Japanese landing page copy (standard, 12 hours). It can start Thu, Dec 10, 2026 and finish by Mon, Dec 14, 2026, before your due date of Thu, Jan 7, 2027. The price is $540 ($45/hour, no rush surcharge).\n\nI can't take the Privacy notice translation. Aiko's working rule \"I don't translate legal or medical text.\" rules this out.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 7009
+            },
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-07?",
+              "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: JP starts once the design is final, and one round of fixes after launch is included.\n\nStandard front-end development (34 hours at $72/hour) is $2,448, finishing by Wed, Jan 7, 2027. The earliest finish is Wed, Dec 16, 2026, and no rush surcharge applies.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "JP starts once the design is final, and one round of fixes after launch is included.",
+              "rulesQuoted": [
+                "One round of fixes after launch is included."
+              ],
+              "mismatches": [],
+              "ms": 3789
+            }
+          ],
+          "teams": {
+            "combinations": 4,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 2,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2027-01-07",
+          "complete": true,
+          "allStand": true,
+          "wallMs": 7032,
+          "modelCalls": 9,
+          "calls": [
+            {
+              "agent": "member:jp",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11290,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1386
+            },
+            {
+              "agent": "member:mina",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1655
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11455,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2266
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11456,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2439
+            },
+            {
+              "agent": "member:jp",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14361,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 310,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2393
+            },
+            {
+              "agent": "member:mina",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14777,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 248,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3022
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14865,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2390
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 16060,
+              "messages": 6,
+              "toolCalls": [],
+              "answerChars": 584,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 4069
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15644,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 395,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2169
+            }
+          ]
+        },
+        {
+          "run": 3,
+          "startedAt": "2026-12-10T04:37:06.497Z",
+          "ms": 7057,
+          "members": [
+            {
+              "handle": "mina",
+              "requestText": "Can you take a standard design package (Landing page design) due 2027-01-07?",
+              "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Mina's rule \"I start after 50% is paid upfront.\" applies. The quote is $1,400 (20 hours at $70/hour), with an earliest finish of Wed, Dec 16, 2026, well before your Jan 7, 2027 deadline. Rush pricing does not apply.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design"
+              ],
+              "declines": [],
+              "condition": "Mina's rule \"I start after 50% is paid upfront.\" applies. The quote is $1,400 (20 hours at $70/hour), with an earliest finish of Wed, Dec 16, 2026, well before your Jan 7, 2027 deadline. Rush pricing does not apply.",
+              "rulesQuoted": [
+                "I start after 50% is paid upfront."
+              ],
+              "mismatches": [],
+              "ms": 4363
+            },
+            {
+              "handle": "tomas",
+              "requestText": "Can you take these, due 2027-01-07: standard design (Landing page design); standard frontend (Landing page build)?",
+              "answer": "TAKES: web design, front-end development\nDECLINES: none\nCONDITIONS: Front-end development cannot finish by 2027-01-07 because \"I don't work weekends.\" Its earliest finish is Fri, Jan 8, 2027, so the deadline moves to that date.\n\nWeb design (standard, 24 hours): $1,320, finishing by Mon, Dec 21, 2026. Front-end development (standard, 40 hours) starts after that, on Tue, Dec 22, 2026, for $2,200.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "design",
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "Front-end development cannot finish by 2027-01-07 because \"I don't work weekends.\" Its earliest finish is Fri, Jan 8, 2027, so the deadline moves to that date.",
+              "rulesQuoted": [
+                "I don't work weekends."
+              ],
+              "mismatches": [],
+              "ms": 7047
+            },
+            {
+              "handle": "aiko",
+              "requestText": "Can you take these, due 2027-01-07: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+              "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nAiko can take the standard Japanese copywriting (landing page copy) for $540, finishing by Thu, Jan 7, 2027, with no rush surcharge. Aiko declined the privacy notice because the working rule \"I don't translate legal or medical text.\" applies to it.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "copy"
+              ],
+              "declines": [
+                "translation"
+              ],
+              "condition": null,
+              "rulesQuoted": [
+                "I don't translate legal or medical text."
+              ],
+              "mismatches": [],
+              "ms": 6825
+            },
+            {
+              "handle": "jp",
+              "requestText": "Can you take a standard frontend package (Landing page build) due 2027-01-07?",
+              "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: \"I start once the design is final.\" The quote assumes a start on Thu, Dec 10, 2026, and it finishes by Wed, Dec 16, 2026, with the price $2,448 (34 hours at $72/hour, no rush surcharge). It is feasible for the Jan 7, 2027 deadline.",
+              "problem": "",
+              "status": "stands",
+              "verdict": "Answer stands",
+              "takes": [
+                "frontend"
+              ],
+              "declines": [],
+              "condition": "\"I start once the design is final.\" The quote assumes a start on Thu, Dec 10, 2026, and it finishes by Wed, Dec 16, 2026, with the price $2,448 (34 hours at $72/hour, no rush surcharge). It is feasible for the Jan 7, 2027 deadline.",
+              "rulesQuoted": [
+                "I start once the design is final."
+              ],
+              "mismatches": [],
+              "ms": 4644
+            }
+          ],
+          "teams": {
+            "combinations": 4,
+            "nobodyTook": [
+              "Privacy notice in Japanese"
+            ],
+            "options": 2,
+            "problems": []
+          },
+          "unexpectedContacts": [],
+          "deadline": "2027-01-07",
+          "complete": true,
+          "allStand": true,
+          "wallMs": 7067,
+          "modelCalls": 10,
+          "calls": [
+            {
+              "agent": "member:mina",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11381,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1909
+            },
+            {
+              "agent": "member:jp",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11290,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1952
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11456,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2064
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 11455,
+              "messages": 2,
+              "toolCalls": [
+                "website_get_profile",
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2117
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14732,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1566
+            },
+            {
+              "agent": "member:mina",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14777,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 256,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2445
+            },
+            {
+              "agent": "member:jp",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14361,
+              "messages": 5,
+              "toolCalls": [],
+              "answerChars": 287,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2682
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 14865,
+              "messages": 5,
+              "toolCalls": [
+                "website_quote_work"
+              ],
+              "answerChars": 0,
+              "finishReason": "tool_calls",
+              "respModel": "claude-haiku-5-5",
+              "ms": 2775
+            },
+            {
+              "agent": "member:aiko",
+              "model": "claude-haiku-5-5",
+              "requestChars": 15644,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 300,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 1973
+            },
+            {
+              "agent": "member:tomas",
+              "model": "claude-haiku-5-5",
+              "requestChars": 16302,
+              "messages": 7,
+              "toolCalls": [],
+              "answerChars": 397,
+              "finishReason": "stop",
+              "respModel": "claude-haiku-5-5",
+              "ms": 3355
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
