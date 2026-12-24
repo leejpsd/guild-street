@@ -15,10 +15,17 @@
 // From the same two sources it writes "partner_sites" in the desk's agent-manifest.json: the
 // sites the desk works with, for whoever reads the manifest. Each member and Tally House (the
 // arbiter, whose address is "arbiter" in shared/site-addresses.json) has a name, a site URL, a
-// network name and one sentence on what the site does. It is information only: no runtime,
-// build or check reads the field, and peer_policy, allowed_peers and linking.imports, which
-// do decide what a page may call, stay as they are. The script replaces only that field;
-// tools/gen-shared.mjs writes "llm_router" and the rest is written by hand.
+// network name and one sentence on what the site does. The field is information for a reader:
+// no runtime, build or check reads it. From that list it writes "allowed_peers", the origins
+// of those same sites, which the runtime does enforce: with the closed peer policy the desk
+// calls no other origin on its own. So the list a person reads and the list the runtime keeps
+// cannot differ. The script replaces only those two fields; tools/gen-shared.mjs writes
+// "llm_router" and the rest, "peer_policy" too, is written by hand.
+//
+// From the same sources and the sites' manifests it writes the desk's AI Catalog,
+// sites/desk/.well-known/ai-catalog.json (tools/ai-catalog.mjs): the desk, every member and
+// Tally House, each at its agent-manifest.json. A sample member's description starts with
+// the sentence their own page has.
 //
 // shared/site-addresses.json says which addresses to use: "local" maps each handle to a
 // site on this machine, and "production" puts the handle into a pattern such as
@@ -32,6 +39,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { AiCatalog } from "./ai-catalog.mjs";
 import { GeneratedFiles } from "./generated-files.mjs";
 import { MemberGenerator } from "./gen-member.mjs";
 import { SharedTables } from "./gen-shared.mjs";
@@ -63,9 +71,19 @@ export class DirectoryGenerator {
   static TARGET = path.join(ROOT, "sites/desk/js/directory-data.js");
 
   /**
-   * The desk's manifest. This script writes its "partner_sites" only.
+   * The desk's manifest. This script writes its "partner_sites" and "allowed_peers" only.
    */
   static DESK_MANIFEST = path.join(ROOT, "sites/desk/agent-manifest.json");
+
+  /**
+   * The desk's AI Catalog.
+   */
+  static CATALOG = path.join(ROOT, "sites/desk/.well-known/ai-catalog.json");
+
+  /**
+   * The member sites, whose manifests name their networks.
+   */
+  static MEMBER_SITES = path.join(ROOT, "sites/members");
 
   /**
    * The arbiter's site, whose manifest names its network.
@@ -75,7 +93,7 @@ export class DirectoryGenerator {
   /**
    * What "partner_sites" says about itself, first.
    */
-  static PARTNER_NOTE = "For information only: the sites this desk works with. The list opens no call: peer_policy stays closed, a member's agent is asked only after the visitor approves it on the board, and Tally House settles only when the visitor presses Settle terms.";
+  static PARTNER_NOTE = "The sites this desk works with; allowed_peers lists the same sites' origins. Being listed is not consent: a member's agent is asked only after the visitor approves it on the board, and Tally House settles only when the visitor presses Settle terms.";
 
   /**
    * Tally House in "partner_sites": its name on the street, and what it does in one sentence.
@@ -110,7 +128,7 @@ export class DirectoryGenerator {
       }
       return 1;
     }
-    console.log("== members/data/*.json + shared/site-addresses.json -> partner_sites in sites/desk/agent-manifest.json");
+    console.log("== members/data/*.json + shared/site-addresses.json -> partner_sites and allowed_peers in sites/desk/agent-manifest.json");
     let deskManifest;
     try {
       deskManifest = JSON.parse(await readFile(DirectoryGenerator.DESK_MANIFEST, "utf8"));
@@ -118,9 +136,11 @@ export class DirectoryGenerator {
       console.log(`ERROR: cannot read sites/desk/agent-manifest.json: ${error.message}`);
       return 1;
     }
+    console.log("== members/data/*.json + shared/site-addresses.json + the manifests -> sites/desk/.well-known/ai-catalog.json");
     const result = await GeneratedFiles.sync(ROOT, [
+      {file: DirectoryGenerator.CATALOG, content: AiCatalog.text(built.catalog)},
       {file: DirectoryGenerator.TARGET, content: DirectoryGenerator.moduleText(built.members)},
-      {file: DirectoryGenerator.DESK_MANIFEST, content: SharedTables.manifestText(deskManifest, built.partnerSites, "partner_sites")},
+      {file: DirectoryGenerator.DESK_MANIFEST, content: DirectoryGenerator.manifestText(deskManifest, built.partnerSites)},
       ...await StreetRow.files(built.members),
     ], check);
     const ok = GeneratedFiles.report(result, check);
@@ -131,11 +151,12 @@ export class DirectoryGenerator {
   }
 
   /**
-   * Read the data files and the addresses, and work out each member's directory entry and
-   * the desk's list of partner sites.
+   * Read the data files, the addresses and the sites' manifests, and work out each member's
+   * directory entry, the desk's list of partner sites and its AI Catalog.
    *
    * :param env: The environment, whose GUILD_USE overrides "use". process.env by default.
-   * :return: {members, partnerSites, errors, warnings}. partnerSites is null with an error.
+   * :return: {members, partnerSites, catalog, errors, warnings}. partnerSites and catalog are
+   *   null with an error.
    */
   static async build(env = process.env) {
     const errors = [];
@@ -152,6 +173,7 @@ export class DirectoryGenerator {
       }
     }
     let arbiter = null;
+    let desk = null;
     if (addresses !== null) {
       const found = SharedTables.arbiterUrl(addresses);
       if (found.error) {
@@ -159,13 +181,24 @@ export class DirectoryGenerator {
       }
       try {
         const manifest = JSON.parse(await readFile(DirectoryGenerator.ARBITER_MANIFEST, "utf8"));
-        arbiter = {url: found.url, network: manifest.networks[0].name};
+        arbiter = {url: found.url, network: manifest.networks[0].name, entry: manifest.networks[0]};
       } catch (error) {
         errors.push(`cannot read the network's name in sites/arbiter/agent-manifest.json: ${error.message}`);
+      }
+      const home = SharedTables.deskUrl(addresses);
+      if (home.error) {
+        errors.push(`shared/site-addresses.json: ${home.error}`);
+      }
+      try {
+        const manifest = JSON.parse(await readFile(DirectoryGenerator.DESK_MANIFEST, "utf8"));
+        desk = {url: home.url, brand: manifest.brand, entry: manifest.networks[0]};
+      } catch (error) {
+        errors.push(`cannot read the network in sites/desk/agent-manifest.json: ${error.message}`);
       }
     }
     const members = [];
     const partners = [];
+    const listed = new Map();
     const handles = [];
     for (const name of (await readdir(DirectoryGenerator.DATA_DIR)).sort()) {
       if (!name.endsWith(".json")) {
@@ -195,8 +228,16 @@ export class DirectoryGenerator {
         errors.push(`members/data/${name} has no address: add "${handle}" to "local" in shared/site-addresses.json.`);
         continue;
       }
-      members.push(DirectoryGenerator.entry(data, siteUrl));
-      partners.push(DirectoryGenerator.partner(data, siteUrl));
+      const member = DirectoryGenerator.entry(data, siteUrl);
+      const partner = DirectoryGenerator.partner(data, siteUrl);
+      members.push(member);
+      partners.push(partner);
+      try {
+        const manifest = JSON.parse(await readFile(path.join(DirectoryGenerator.MEMBER_SITES, handle, "agent-manifest.json"), "utf8"));
+        listed.set(handle, DirectoryGenerator.listing(member, partner, manifest.networks[0]));
+      } catch (error) {
+        errors.push(`cannot read the network in sites/members/${handle}/agent-manifest.json: ${error.message}. Run npm run gen:members.`);
+      }
     }
     if (addresses !== null && addresses.local && typeof addresses.local === "object") {
       for (const handle of Object.keys(addresses.local)) {
@@ -211,6 +252,7 @@ export class DirectoryGenerator {
     return {
       members: members,
       partnerSites: errors.length ? null : DirectoryGenerator.partnerSites(partners, arbiter),
+      catalog: errors.length ? null : DirectoryGenerator.catalog(addresses, desk, listed, arbiter),
       errors: errors,
       warnings: warnings,
     };
@@ -303,6 +345,74 @@ export class DirectoryGenerator {
         about: DirectoryGenerator.ARBITER.about,
       }],
     };
+  }
+
+  /**
+   * The desk manifest's "allowed_peers": the origin of each site in "partner_sites", once.
+   *
+   * :param partnerSites: The value of "partner_sites".
+   * :return: The origins, in the list's order.
+   */
+  static allowedPeers(partnerSites) {
+    return [...new Set(partnerSites.sites.map((site) => new URL(site.url).origin))];
+  }
+
+  /**
+   * Write the desk's manifest with both lists of the sites it works with, and every other
+   * field kept, in place.
+   *
+   * :param manifest: The parsed manifest.
+   * :param partnerSites: The value of "partner_sites".
+   * :return: The file's text.
+   */
+  static manifestText(manifest, partnerSites) {
+    const listed = JSON.parse(SharedTables.manifestText(manifest, partnerSites, "partner_sites"));
+    return SharedTables.manifestText(listed, DirectoryGenerator.allowedPeers(partnerSites), "allowed_peers");
+  }
+
+  /**
+   * Describe one member for the AI Catalog, with the sentences "partner_sites" has. A sample
+   * member's description starts with the sentence that says so, where a reader that cuts a
+   * long description still shows it.
+   *
+   * :param member: The member's directory entry.
+   * :param partner: The member's "partner_sites" entry.
+   * :param network: The member's manifest's networks[0].
+   * :return: The site, as AiCatalog.document() takes it.
+   */
+  static listing(member, partner, network) {
+    return {
+      id: member.handle,
+      name: member.name,
+      siteUrl: member.siteUrl,
+      network: network,
+      description: partner.note ? `${partner.note} ${partner.about}` : partner.about,
+      tags: member.kinds,
+      sample: member.sample,
+    };
+  }
+
+  /**
+   * The AI Catalog: the desk, the members in the order of "local" in the addresses file,
+   * then Tally House.
+   *
+   * :param addresses: The validated addresses file.
+   * :param desk: {url, brand, entry} of the desk for this build's "use".
+   * :param listed: Each member's handle and listing().
+   * :param arbiter: {url, entry} of the arbiter for this build's "use".
+   * :return: The document.
+   */
+  static catalog(addresses, desk, listed, arbiter) {
+    const members = Object.keys(addresses.local).filter((handle) => listed.has(handle)).map((handle) => listed.get(handle));
+    return AiCatalog.document({
+      domain: new URL(addresses.desk.production).hostname,
+      host: desk.brand,
+      sites: [
+        {id: "desk", name: desk.brand, siteUrl: desk.url, network: desk.entry, description: desk.entry.description},
+        ...members,
+        {id: "tally-house", name: DirectoryGenerator.ARBITER.name, siteUrl: arbiter.url, network: arbiter.entry, description: DirectoryGenerator.ARBITER.about},
+      ],
+    });
   }
 
   /**

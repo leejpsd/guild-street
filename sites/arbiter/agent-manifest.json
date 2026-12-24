@@ -28,7 +28,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only. The arbiter calls no partner site."
+    "note": "Local agents and page-local actions only: this page calls no other site's agents. The arbiter's server, not this page, reads the public files of the sellers a request names."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

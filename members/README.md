@@ -36,7 +36,7 @@ member site is generated from **one public data file** by `tools/gen-member.mjs`
 
    `npm run build` runs, in order: `tools/gen-shared.mjs` (the shared package table),
    `tools/gen-member.mjs --all` (every member site), `tools/gen-directory.mjs` (the desk's
-   member directory and its manifest's `partner_sites`) and the desk's network build.
+   member directory and its manifest's `partner_sites` and `allowed_peers`) and the desk's network build.
    Running it twice changes nothing. `npm run check` does the same without writing, and
    fails when any generated file is missing, out of date or left over. To rebuild one member only:
    `node tools/gen-member.mjs <handle>`, then `node --test "sites/members/<handle>/tests/*.test.mjs"`.
@@ -421,8 +421,8 @@ without tripping this check.
 1. Reads and checks `data/<handle>.json`, and `private/<handle>.json` when there is one.
 2. Works out every file it owns in `sites/members/<handle>/`: `tools/agentify/runtime/`
    with the shared runtime fixes laid on (`shared/runtime-fixes/README.md`; today upstream
-   PR #213, which keeps the visitor's key out of a provider's error, and the relay's marked
-   refusal), the agentify skill's test helpers (`stub_*.mjs`, `scripted_model.mjs`)
+   PR #213, which keeps the visitor's key out of a provider's error, PRs #293 and #175, which
+   close two ways past the consent card and the peer policy, and the relay's marked refusal), the agentify skill's test helpers (`stub_*.mjs`, `scripted_model.mjs`)
    in `tests/`, each template file filled in, `member-data.js` (the data file as a
    module), `member.json` (the data file as plain JSON, for servers such as the arbiter)
    and, with a private file, `sealed-terms.json` (the terms sealed to the key in

@@ -1,7 +1,7 @@
 // Checks "partner_sites" in agent-manifest.json, the desk's list of the sites it works with:
 // it matches shared/site-addresses.json and the members' public data for both choices of
-// "use", says in plain words which members are sample profiles, and opens no call. Also that
-// "npm run check" catches a list that is out of date.
+// "use", says in plain words which members are sample profiles, and gives "allowed_peers", the
+// list the runtime keeps. Also that "npm run check" catches a list that is out of date.
 // Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
 // These tests read the repository's tools/, shared/ and members/; in a downloaded copy of the
 // site, without them, all but the last are skipped.
@@ -161,19 +161,60 @@ class PartnerSitesTest {
   }
 
   /**
-   * The list opens no call. The fields that do decide what the page may call are as they
-   * were, the runtime refuses every listed site as a peer, and no runtime file reads the list.
+   * The list a person reads and the list the runtime keeps are one: allowed_peers holds the
+   * origins of the listed sites, for both choices of "use", and "--check" fails when it is
+   * edited by hand, with a site added or left out.
+   *
+   * :param t: The test context from node:test.
    */
-  static async testListOpensNoCall() {
+  static async testAllowedPeersAreTheListedSites(t) {
+    const DirectoryGenerator = await PartnerSitesTest.generator(t);
+    if (DirectoryGenerator === null) {
+      return;
+    }
+    const addresses = await PartnerSitesTest.json("shared/site-addresses.json");
+    const manifest = await PartnerSitesTest.json(PartnerSitesTest.MANIFEST);
+    for (const use of ["local", "production"]) {
+      const {partnerSites} = await DirectoryGenerator.build({GUILD_USE: use});
+      const written = JSON.parse(DirectoryGenerator.manifestText(manifest, partnerSites));
+      const handles = Object.keys(addresses.local).sort();
+      const expected = [...handles.map((handle) => (use === "production" ? addresses.production.replace("{handle}", handle) : addresses.local[handle])), addresses.arbiter[use]];
+      assert.deepEqual(written.allowed_peers, expected.map((url) => new URL(url).origin), use);
+      assert.deepEqual(written.peer_policy, manifest.peer_policy);
+      assert.deepEqual(Object.keys(written), Object.keys(manifest));
+    }
+    const folder = await mkdtemp(path.join(tmpdir(), "guild-allowed-peers-"));
+    const target = DirectoryGenerator.DESK_MANIFEST;
+    const log = console.log;
+    console.log = () => {};
+    try {
+      DirectoryGenerator.DESK_MANIFEST = path.join(folder, "agent-manifest.json");
+      for (const peers of [[], [...manifest.allowed_peers, "https://extra.example"], manifest.allowed_peers.slice(1)]) {
+        await writeFile(DirectoryGenerator.DESK_MANIFEST, `${JSON.stringify({...manifest, allowed_peers: peers}, null, 2)}\n`);
+        assert.equal(await DirectoryGenerator.main(["--check"]), 1, JSON.stringify(peers));
+      }
+    } finally {
+      console.log = log;
+      DirectoryGenerator.DESK_MANIFEST = target;
+      await rm(folder, {recursive: true, force: true});
+    }
+  }
+
+  /**
+   * The runtime allows each listed site and nothing else by the site's own policy, and reads
+   * partner_sites nowhere: allowed_peers alone decides.
+   */
+  static async testListedSitesAndNoOther() {
     const manifest = await PartnerSitesTest.json(PartnerSitesTest.MANIFEST);
     assert.equal(manifest.peer_policy.mode, "closed");
-    assert.deepEqual(manifest.allowed_peers, []);
     assert.deepEqual(manifest.linking.imports, []);
     assert.ok(manifest.partner_sites.sites.length > 1);
     for (const site of manifest.partner_sites.sites) {
-      assert.equal(manifestAllowsPeer(`${site.url}${site.network}`, manifest), false, site.name);
-      // The way it is allowed: the slot the board binds after the visitor's approval.
-      assert.equal(manifestAllowsPeer(`${site.url}${site.network}`, manifest, new Set([new URL(site.url).origin])), true, site.name);
+      assert.equal(manifestAllowsPeer(`${site.url}${site.network}`, manifest), true, site.name);
+      assert.equal(manifestAllowsPeer(`${site.url}${site.network}`, {...manifest, allowed_peers: []}), false, site.name);
+    }
+    for (const other of ["https://outside.example/outside_agent", "http://localhost:1/mina_agent", "https://mina.guildstreet.site.outside.example/mina_agent"]) {
+      assert.equal(manifestAllowsPeer(other, manifest), false, other);
     }
     const runtime = new URL("../runtime/", import.meta.url);
     for (const name of (await readdir(runtime, {recursive: true})).filter((file) => file.endsWith(".js"))) {
@@ -185,4 +226,5 @@ class PartnerSitesTest {
 test("partner_sites is every member and Tally House at the shared table's addresses, local and production", PartnerSitesTest.testListIsTheAddressTable);
 test("partner_sites says which members are sample profiles, as their own pages do", PartnerSitesTest.testSamplesAreMarked);
 test("the manifest holds this build's partner_sites, and --check catches an older one", PartnerSitesTest.testManifestIsCurrent);
-test("partner_sites opens no call: the peer policy stays closed and the runtime refuses each listed site", PartnerSitesTest.testListOpensNoCall);
+test("allowed_peers is the listed sites' origins, local and production, and --check catches a hand edit", PartnerSitesTest.testAllowedPeersAreTheListedSites);
+test("the closed policy allows the listed sites and no other", PartnerSitesTest.testListedSitesAndNoOther);

@@ -198,7 +198,8 @@ export class App {
     };
     theirs.forEach((name) => window.addEventListener(name, stop, {passive: true}));
     App.anchoring(false);
-    let until = 0;
+    // moved there at once (reduced motion), the place is held as long as after a smooth trip
+    let until = there ? Date.now() + App.TRIP_MS : 0;
     let began = null;
     let done = 0;
     let aim = null;
@@ -319,16 +320,17 @@ export class App {
   static pageHeld = false;
 
   /**
-   * Where a scroll to a heading should end, so the recorded run's band leaves no strip of the
-   * step tabs showing: when its lower edge would cross them there, the scroll goes on until
-   * they are wholly under it. The heading below them is still whole, only nearer to the band.
+   * Where a scroll to a heading should end, so no strip of the step tabs is left showing: when the
+   * lower edge of the recorded run's band (on a phone, where nothing sticks, the window's top) would
+   * cross them there, the scroll goes on until they are wholly past it. The heading below them is
+   * still whole, only nearer to the edge.
    *
    * :param top: The scroll's planned end, in document pixels.
    * :return: The same end, or a few pixels further down.
    */
   static pastTabs(top) {
     const inset = App.stickyInset();
-    const tabs = inset > 0 ? document.querySelector("#board-steps") : null;
+    const tabs = typeof document === "undefined" ? null : document.querySelector("#board-steps");
     if (!tabs || typeof tabs.getBoundingClientRect !== "function") {
       return top;
     }
@@ -2012,7 +2014,7 @@ export class App {
     const members = [];
     for (const entry of this.toAskState()) {
       // The visitor's shop's network is in this site's my-shop/ folder (js/shop-host.js): it is
-      // asked through the same connector, link slots and consent path as a member.
+      // asked through the same connector and consent path as a member.
       const facts = Directory.publicMember(Directory.entry(entry.handle));
       members.push({
         ...entry,
@@ -2269,7 +2271,9 @@ export class App {
       const head = App.element("div", undefined, "package-head");
       head.append(App.element("strong", item.label, "package-label"), App.element("span", kind.label, "package-kind"));
       const range = Packages.rangeText(Packages.typicalHours(item.kind, item.size));
-      card.append(head, App.element("p", `${size.label} · Typical range: ${range}`, "package-hours"));
+      const hours = App.element("p", `${size.label} · Typical range: `, "package-hours");
+      hours.append(App.element("span", range, "package-range"));   // one figure: it never breaks across lines
+      card.append(head, hours);
       if (item.follows !== null) {
         const before = this.packageOf(item.follows);
         card.append(App.element("p", `Starts after ${before ? before.label : item.follows}`, "package-follows"));

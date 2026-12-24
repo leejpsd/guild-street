@@ -2,19 +2,23 @@
 // site.js makes one of these after the runtime boots and gives it to the board.
 //
 // How a round asks (spec 3.2 "Consent", docs/08-member-reply-protocol.md):
-// - The network declares four link slots, member_1 to member_4 (guild_desk.hocon): the
-//   runtime allows four calls to other sites per visitor message and one per network.
-//   No agent lists them, so no model can call them; page code calls them, one per member.
-// - ask() clears the slots, notes which member each slot is for and the exact sentence
-//   approved for it, then calls each slot once through the runtime, in one composition
-//   with runTurn's limits. The runtime asks engine.onLinkRequired (linkFor) for the
-//   slot's address, fetches that site's manifest and binds the slot; then it asks
-//   engine.onConsent, where site.js lets an approved call through without a second card
-//   (verdict). Any other contact still gets the runtime's card.
-// - When every call has answered, failed or run out of time, the slots are cleared again,
-//   so nothing stays bound, and a call still running from that round is declined.
+// - No agent lists a member's network in its tools (guild_desk.hocon), so no model can call
+//   one. This page code does, up to four a round: the runtime allows four calls to other
+//   sites per visitor message and one per network.
+// - ask() notes which member each call is for and the exact sentence approved for it, then
+//   makes each call once through the runtime, in one composition with runTurn's limits. The
+//   runtime asks engine.onConsent, where site.js lets an approved call through without a
+//   second card (verdict). Any other contact still gets the runtime's card.
+// - Then, before anything is fetched, the runtime holds the member's address against the peer
+//   policy this site publishes (agent-manifest.json; contact(), and again in the runtime's
+//   resolveRemote): the directory's members against allowed_peers, which the build writes
+//   from the same table as their addresses; a shop the visitor brings, by its address or kept
+//   in this browser, against peer_policy.visitor_brought (callerManifest()). An address that
+//   is neither is refused, whatever asked for it.
+// - When every call has answered, failed or run out of time, the round is over: a call still
+//   waiting for a slow site then stops, and nothing more is fetched for it.
 // - read() reads a member's shared reads (quote_work, get_profile) through that member's
-//   bridge, only for members approved in the latest round.
+//   bridge, only for members approved in the latest round, under the same peer policy.
 // - The member's agent runs in this browser too, on the same bridge, so this connector keeps
 //   the two apart (keepLabelFromAgents): the agent's quote_work takes no label, whatever the
 //   member's site shares, and only this page's own reads pass one. So no refusal by the
@@ -36,13 +40,14 @@ import { registerRemoteActions } from "../runtime/action-transport.js";
 import { randomUuid } from "../runtime/web-crypto.js";
 
 /**
- * Asks members' agents through the network's link slots and reads members' sites.
+ * Asks members' agents through the runtime and reads members' sites.
  */
 export class MemberCalls {
   /**
-   * The network's link slots, as guild_desk.hocon declares them.
+   * What a round's calls are called on the way to verdict(), one per member asked: the
+   * runtime allows four calls to other sites per message.
    */
-  static SLOTS = ["member_1", "member_2", "member_3", "member_4"];
+  static PLACES = ["member_1", "member_2", "member_3", "member_4"];
 
   /**
    * How long a round waits for each member: the runtime's own limit for one message. The
@@ -80,12 +85,12 @@ export class MemberCalls {
   constructor(engine, options = {}) {
     this.engine = engine;
     this.timeLimitMs = options.timeLimitMs || MemberCalls.TIME_LIMIT_MS;
-    // The slots of the round in progress: slot -> {url, host, requestText, used}.
+    // The calls of the round in progress: place -> {host, requestText, used}.
     this.approved = new Map();
-    // The slots of the round that just ended, whose late calls are declined.
+    // The places of the round that just ended, whose late calls are declined.
     this.ended = new Set();
-    // The network URLs the latest round approved, for read().
-    this.readable = new Set();
+    // The calls the latest round approved, for read(): network URL -> call.
+    this.readable = new Map();
     this.round = 0;
     this.composition = null;
     // What this connector sent on this visit, oldest first: each {at, kind, handle, host,
@@ -241,33 +246,73 @@ export class MemberCalls {
   }
 
   /**
-   * Clear the slots: their bindings, their stored copies and the origins they allowed.
+   * The runtime's onLinkRequired hook, in place of its prompt that asks the visitor for a
+   * URL. This site's network has no link slot, so only another site's network could ask: it
+   * gets no address, and the runtime then contacts nothing.
+   *
+   * :return: null.
    */
-  clearSlots() {
-    this.engine.clearLinks(MemberCalls.SLOTS);
+  async linkFor() {
+    return null;
   }
 
   /**
-   * The runtime's onLinkRequired hook: the address of the member approved for a slot of
-   * this site's own network, only while their round runs. Anything else gets null, and
-   * the runtime then contacts nothing.
+   * The manifest whose peer policy decides whether this page may make a call. For a member of
+   * the directory it is this site's own. For a shop the visitor brings (one they added by its
+   * address, or their own, kept in this browser) it is this site's with the policy it
+   * publishes for those, peer_policy.visitor_brought. A manifest without one leaves them
+   * under the site's own policy, which refuses what it does not list.
    *
-   * :param info: {reference, sourceNetwork, sourceOrigin}.
-   * :return: The member's network URL, or null.
+   * :param call: The call or member, with yours or added true for a shop the visitor brings.
+   * :return: The manifest, or null before the assistant has loaded.
    */
-  async linkFor(info) {
-    const top = this.engine.top;
-    if (!top || info.sourceNetwork !== top.network.name || info.sourceOrigin !== top.base) {
-      return null;
+  callerManifest(call) {
+    const manifest = this.engine.top ? this.engine.top.manifest : null;
+    const brought = manifest && manifest.peer_policy ? manifest.peer_policy.visitor_brought : null;
+    if (!brought || (call.yours !== true && call.added !== true)) {
+      return manifest;
     }
-    const entry = this.approved.get(info.reference);
-    return entry ? entry.url : null;
+    return {...manifest, allowed_peers: [], peer_policy: brought};
+  }
+
+  /**
+   * Hold a network's address against the published peer policy, with the runtime's own check.
+   *
+   * :param networkUrl: The network's address.
+   * :param call: The call or member it is for (callerManifest()).
+   * :raises Error: When the policy does not allow its origin.
+   */
+  assertAllowed(networkUrl, call) {
+    this.engine._assertAllowedPeer(networkUrl, this.callerManifest(call));
+  }
+
+  /**
+   * The runtime's step after consent, fetching a member's network, with two checks before it:
+   * the peer policy, before anything is fetched; and, once their site has answered, that the
+   * round still runs. A site that answered too late gets no further request, and its agent
+   * does not run.
+   *
+   * :param ctx: The runner context, with the runtime's own resolveRemote.
+   * :param call: The call.
+   * :param round: The round's number.
+   * :param ref: The network's address, as the runtime gives it.
+   * :param chain: The call chain.
+   * :param span: The parent trace span.
+   * :return: A promise of the runtime's session for that network.
+   */
+  async contact(ctx, call, round, ref, chain, span) {
+    this.assertAllowed(ref, call);
+    await fetchManifest(RemoteRegistry.peerOf(ref, ctx.baseOrigin).folder);
+    if (this.round !== round || !this.approved.size) {
+      throw new Error("This round has ended.");
+    }
+    return ctx.resolveRemote(ref, chain, span);
   }
 
   /**
    * Decide a consent card for site.js: let through, once, the call the visitor approved on
-   * the board for a slot (its site and its exact sentence), and decline a late call from a
-   * round that ended, clearing the slot it bound. Everything else gets the runtime's card.
+   * the board (its site and its exact sentence), and decline a late call from a round that
+   * ended. Everything else gets the runtime's card.
    *
    * :param info: What the runtime's card would show: kind, peerLabel, peerOrigin and
    *   requestText.
@@ -279,40 +324,34 @@ export class MemberCalls {
     }
     const entry = this.approved.get(info.peerLabel);
     if (entry) {
-      const bound = this.engine.top ? this.engine.top.network.getLink(info.peerLabel) : null;
-      if (!entry.used && info.peerOrigin === entry.host && info.requestText === entry.requestText && bound === entry.url) {
+      if (!entry.used && info.peerOrigin === entry.host && info.requestText === entry.requestText) {
         entry.used = true;
         return "allow";
       }
       return null;
     }
-    if (this.ended.has(info.peerLabel)) {
-      // The late call bound its slot on its way here: clear it again.
-      this.clearSlots();
-      return "decline";
-    }
-    return null;
+    return this.ended.has(info.peerLabel) ? "decline" : null;
   }
 
   /**
-   * Ask each member once, with their sentence, through one slot each, in one composition
-   * with the runtime's per-message limits. Call it only after the visitor approved these
+   * Ask each member once, with their sentence, in one composition with the runtime's
+   * per-message limits. Call it only after the visitor approved these
    * members and sentences.
    *
-   * :param list: Up to four {handle, networkUrl, requestText, yours}.
+   * :param list: Up to four {handle, networkUrl, requestText, yours, added}: yours true for
+   *   the visitor's shop, and added true for a member they added by address.
    * :return: One promise per member, in order, of {ok: true, text} or {ok: false,
    *   problem}. None rejects.
    */
   ask(list) {
-    if (list.length > MemberCalls.SLOTS.length) {
-      throw new Error(`At most ${MemberCalls.SLOTS.length} members can be asked at once.`);
+    if (list.length > MemberCalls.PLACES.length) {
+      throw new Error(`At most ${MemberCalls.PLACES.length} members can be asked at once.`);
     }
     // Reads registered before this round, by whatever way, are kept apart as well.
     this.keepLabelFromAgents();
-    this.clearSlots();
     this.approved.clear();
     this.ended.clear();
-    this.readable = new Set(list.map((call) => call.networkUrl));
+    this.approveReads(list);
     this.round += 1;
     const round = this.round;
     const engine = this.engine;
@@ -333,13 +372,14 @@ export class MemberCalls {
       origin: new URL(top.base).host,
       input: `Ask ${list.length === 1 ? "1 member's agent" : `${list.length} members' agents`}, approved on the board`,
     });
-    // The context runTurn builds for a visitor's message, for page code instead of a model.
-    const ctx = engine._makeCtx({
+    // The context runTurn builds for a visitor's message, for page code instead of a model,
+    // under the peer policy that covers the call.
+    const context = (call) => engine._makeCtx({
       network: top.network,
       base: top.base,
       bundleUrl: top.bundleUrl,
       integrity: top.integrity,
-      manifest: top.manifest,
+      manifest: this.callerManifest(call),
       llm: top.llm,
       slyData: {},
       chain: chain,
@@ -349,22 +389,22 @@ export class MemberCalls {
     });
     const ends = Date.now() + this.timeLimitMs;
     const calls = list.map((call, index) => {
-      const slot = MemberCalls.SLOTS[index];
-      this.approved.set(slot, {
-        url: call.networkUrl,
+      const place = MemberCalls.PLACES[index];
+      this.approved.set(place, {
         host: new URL(call.networkUrl).host,
         requestText: call.requestText,
         used: false,
       });
       this.note("sentence", call.handle, call.networkUrl, null, call.requestText, call.yours === true);
-      return this.askOne(ctx, slot, call, span, chain, ends);
+      const ctx = context(call);
+      return this.askOne({...ctx, resolveRemote: this.contact.bind(this, ctx, call, round)}, place, call, span, chain, ends);
     });
     Promise.all(calls).then(this.endRound.bind(this, round, span));
     return calls;
   }
 
   /**
-   * End a round once every call settled: decline its late calls and clear the slots.
+   * End a round once every call settled: its late calls stop or are declined.
    *
    * :param round: The round's number.
    * :param span: The round's trace span.
@@ -372,47 +412,37 @@ export class MemberCalls {
    */
   endRound(round, span, outcomes) {
     if (this.round === round) {
-      for (const slot of this.approved.keys()) {
-        this.ended.add(slot);
+      for (const place of this.approved.keys()) {
+        this.ended.add(place);
       }
       this.approved.clear();
-      this.clearSlots();
     }
     const answered = outcomes.filter((outcome) => outcome.ok).length;
     this.engine.trace.end(span, {answerPreview: `${answered} of ${outcomes.length} members' agents answered.`});
   }
 
   /**
-   * Ask one member through one slot, and stop waiting at the round's time limit.
+   * Ask one member, and stop waiting at the round's time limit.
    *
-   * :param ctx: The runner context for the round.
-   * :param slot: The slot for this member.
+   * :param ctx: The runner context for the call.
+   * :param place: The call's place in the round, one of PLACES.
    * :param call: {handle, networkUrl, requestText}.
    * :param span: The round's trace span.
    * :param chain: The call chain, with this network.
    * :param ends: When the round stops waiting, in milliseconds.
    * :return: A promise of {ok: true, text} or {ok: false, problem}.
    */
-  async askOne(ctx, slot, call, span, chain, ends) {
+  async askOne(ctx, place, call, span, chain, ends) {
     const host = new URL(call.networkUrl).host;
     let timer;
     const limit = new Promise((resolve) => {
       timer = setTimeout(resolve, Math.max(0, ends - Date.now()), {ok: false, problem: `No answer from ${host} within ${Math.round(this.timeLimitMs / 1000)} seconds.`});
     });
-    const work = dispatchToolCall(ctx, {kind: "link", reference: slot}, {request: call.requestText}, span, chain)
+    const work = dispatchToolCall(ctx, {kind: "remote", url: call.networkUrl, label: place}, {request: call.requestText}, span, chain)
       .then(MemberCalls.outcome, MemberCalls.failure.bind(null, host))
       .then((outcome) => this.withoutBlame(outcome, host, span, call.yours === true));
     this.running.add(work);
-    work.then(() => {
-      this.running.delete(work);
-      // A late call can bind its slot after its round ended, and the runtime then skips it
-      // at the round's time limit before any card, so verdict() never clears it (the
-      // runtime checks the limits before the card since upstream PR #154). With no round
-      // running, nothing should stay bound: clear the slots again.
-      if (!this.approved.size) {
-        this.clearSlots();
-      }
-    });
+    work.then(() => this.running.delete(work));
     try {
       return await Promise.race([work, limit]);
     } finally {
@@ -511,10 +541,10 @@ export class MemberCalls {
    * recorded run (js/recorded-run.js) replays the answers and reads the sites live, after
    * the visitor's own click on the board's button, as ask() does for a live round.
    *
-   * :param list: Up to four {networkUrl}.
+   * :param list: Up to four {networkUrl, yours, added}.
    */
   approveReads(list) {
-    this.readable = new Set(list.map((call) => call.networkUrl));
+    this.readable = new Map(list.map((call) => [call.networkUrl, call]));
   }
 
   /**
@@ -528,8 +558,14 @@ export class MemberCalls {
    *   reason} when it could not be read.
    */
   async read(member, name, args) {
-    if (!this.readable.has(member.networkUrl)) {
+    const call = this.readable.get(member.networkUrl);
+    if (!call) {
       return {ok: false, reason: "This member was not approved in the latest round."};
+    }
+    try {
+      this.assertAllowed(member.networkUrl, call);
+    } catch (error) {
+      return {ok: false, reason: String(error.message)};
     }
     this.note("read", member.handle, member.networkUrl, name, JSON.stringify(args), member.yours === true);
     try {

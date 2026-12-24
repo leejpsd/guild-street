@@ -702,7 +702,7 @@ test("end to end: a moved shop on another origin is added by address, asked, tea
   assert.deepEqual(host.requests.map((request) => [request.method, request.path]), [["GET", "/agent-manifest.json"], ["GET", "/member.json"]]);
   assert.ok(host.requests.every((request) => !request.cookie && !request.authorization && request.referer === null));
 
-  // 2. Asked through the same approval, connector, link slot and consent path as a member.
+  // 2. Asked through the same approval, connector and consent path as a member.
   host.requests.length = 0;
   assert.equal(App.page.askSelected().ok, true);
   await App.page.finished;

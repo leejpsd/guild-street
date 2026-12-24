@@ -22,12 +22,14 @@
 // site.js. It reaches site.js (the assistant) with a dynamic import, so the street works at
 // once and the run waits for the assistant to boot.
 import { App } from "./board.js";
+import { BoardArt } from "./board-art.js";
 import { Directory } from "./directory.js";
 import { KeptRequest } from "./kept-request.js";
 import { ModelAccess } from "./model-access.js";
 import { RecordedRun } from "./recorded-run.js";
 import { LotLink } from "./lot-link.js";
 import { MyShop } from "./my-shop.js";
+import { PinMoment } from "./pin-moment.js";
 import { ShopHost } from "./shop-host.js";
 import { ShopView } from "./shop-view.js";
 import { StreetPanel } from "./street-panel.js";
@@ -97,6 +99,11 @@ export class FrontDoor {
   static touched = false;
 
   /**
+   * How long "Pin it" waits, at most, for the board's pictures (js/board-art.js), in milliseconds.
+   */
+  static ART_MS = 1200;
+
+  /**
    * Note the visitor's first scroll, touch, press or key.
    */
   static watchVisitor() {
@@ -112,6 +119,7 @@ export class FrontDoor {
    */
   static start() {
     FrontDoor.watchVisitor();
+    BoardArt.whenIdle();
     KeptRequest.watch(document.querySelector("#agent-app"), () => KeptRequest.of(App.page, FrontDoor.run ? FrontDoor.run.recording.request : ""));
     FrontDoor.recording = RecordedRun.load(FrontDoor.fetchJson);
     FrontDoor.shopView = ShopView.start();
@@ -351,28 +359,37 @@ export class FrontDoor {
   }
 
   /**
-   * "Pin it": start the run the street's status line names.
+   * "Pin it": start the run the street's status line names. The street's sheet is carried over to
+   * the board where the browser can (js/pin-moment.js); the page changes the same either way.
    *
    * :param text: The request in the field.
    */
   static async onFind(text) {
     const decision = FrontDoor.decision || await FrontDoor.decided;
+    // the board's pictures are here by now, or nearly: never a bare board
+    await BoardArt.soon(FrontDoor.ART_MS);
     if (decision.mode === "recorded") {
       const run = await FrontDoor.startRecorded();
-      FrontDoor.show("board", true);
-      const title = document.querySelector(run ? "#replay-title" : "#request-heading");
-      title.focus({preventScroll: true});
+      await PinMoment.change(() => {
+        FrontDoor.show("board", true);
+        const title = document.querySelector(run ? "#replay-title" : "#request-heading");
+        title.focus({preventScroll: true});
+      });
       return;
     }
-    FrontDoor.show("board", true);
-    document.querySelector("#scope-heading").focus({preventScroll: true});
     // The same request is already on the board: go back to it, as it is.
-    if (App.page.request === text.trim() && (App.page.packages.length || App.page.splitting.size)) {
-      return;
+    const again = App.page.request === text.trim() && (App.page.packages.length || App.page.splitting.size);
+    await PinMoment.change(() => {
+      FrontDoor.show("board", true);
+      document.querySelector("#scope-heading").focus({preventScroll: true});
+      if (!again) {
+        App.page.requestField.value = text.trim();
+        App.page.setRequest(text);
+      }
+    });
+    if (!again) {
+      FrontDoor.sendToGuildmaster(text.trim());
     }
-    App.page.requestField.value = text.trim();
-    App.page.setRequest(text);
-    FrontDoor.sendToGuildmaster(text.trim());
   }
 
   /**

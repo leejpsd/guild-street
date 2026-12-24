@@ -247,6 +247,22 @@ test("left alone, the page reaches its place, holds it while what is above grows
   }
 });
 
+test("a page moved there at once, with less motion, holds its place too while the sheet grows above it", () => {
+  // Measured at 390x844: the sheet's frame was painted a frame after the page got there, and
+  // "Deal" stood 128 px too low.
+  const page = browserWindow(973, true);
+  inWindow(page, () => {
+    let place = 702;
+    App.travel(() => place, () => false);
+    page.frame();
+    assert.equal(page.scrollY, 702);
+    place = 830;
+    page.frame();
+    page.frame();
+    assert.equal(page.scrollY, 830);
+  });
+});
+
 test("a place that rounds to its neighbour on the way is no new place: the page ends where it set out for", () => {
   const page = browserWindow(1343);
   inWindow(page, () => {

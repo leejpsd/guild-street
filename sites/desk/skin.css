@@ -33,11 +33,21 @@
   font-display: swap;
   unicode-range: U+0000-0023, U+0026-002B, U+002D, U+002F, U+003A-10FFFF;
 }
-/* Atkinson's zero is slashed ($1,4Ø0); figures and $ % , . come from Nunito's plain zero. */
+/* Atkinson's zero is slashed ($1,4Ø0); figures and $ % , . come from Nunito's plain zero. Nunito is
+   the lighter face, so beside words at 600 its figures are set at 700, as wide as before: that is why
+   it has a name of its own, after "Atkinson" in every list (within one family, Chrome then drops the
+   figures to the system's serif). */
 @font-face {
-  font-family: "Atkinson";
+  font-family: "Atkinson Figures";
   src: url("fonts/nunito.woff2") format("woff2");
-  font-weight: 200 800;
+  font-weight: 200 500;
+  font-display: swap;
+  unicode-range: U+0024-0025, U+002C, U+002E, U+0030-0039;
+}
+@font-face {
+  font-family: "Atkinson Figures";
+  src: url("fonts/nunito.woff2") format("woff2");
+  font-weight: 700 800;
   font-display: swap;
   unicode-range: U+0024-0025, U+002C, U+002E, U+0030-0039;
 }
@@ -91,7 +101,7 @@
   --gs-focus: #fff2b8;
   --gs-px: 2px;               /* one art pixel on the board */
   --gs-notch: polygon(var(--gs-px) 0, calc(100% - var(--gs-px)) 0, 100% var(--gs-px), 100% calc(100% - var(--gs-px)), calc(100% - var(--gs-px)) 100%, var(--gs-px) 100%, 0 calc(100% - var(--gs-px)), 0 var(--gs-px));
-  --gs-font: "Atkinson", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gs-font: "Atkinson", "Atkinson Figures", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --gs-lettering: "Pinboard Eleven", var(--gs-font);   /* headings on the wood; the main buttons on a phone */
   --gs-lettering-7: "Pinboard Seven", var(--gs-font);  /* the main buttons on a larger screen */
   --gs-name: "Jersey 15", var(--gs-font);              /* "Guild Street" and "Deal" */
@@ -854,6 +864,8 @@ main#desk { padding-bottom: 24px; }
 @media (min-width: 1760px) {
   #settle-terms { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 }
+/* a tablet, or a wide window's narrow column: the two choices one over the other, whole */
+@media (max-width: 899px) { .give-grid { grid-template-columns: minmax(0, 1fr); } }
 /* a phone: one column; the price under the names */
 @media (max-width: 640px) {
   .team-line { grid-template-columns: minmax(0, 1fr); }

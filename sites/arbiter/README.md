@@ -6,8 +6,9 @@ partner, the arbiter's own settle window where a visitor types their limits, a s
 sellers, and a copyable page-code buyer. The HTTP API itself is `services/arbiter/`
 (`POST /deal`, `/quote`, `/check-seller`); this site calls it.
 
-Built with the agentify skill (`tools/agentify/SKILL.md`). `runtime/` is an unchanged copy of
-`tools/agentify/runtime/`: this site changes nothing in it.
+Built with the agentify skill (`tools/agentify/SKILL.md`). `runtime/` is a copy of
+`tools/agentify/runtime/` with the shared runtime fixes laid on; this site changes nothing more
+in it.
 
 ## Run it locally
 
@@ -56,7 +57,7 @@ the facts it reads, to the LLM provider you choose. It never takes a budget.
 | `fonts/` | Self-hosted, each with its SIL OFL licence beside it: Atkinson Hyperlegible Next for the text, and Guild Street's lettering (Pinboard Eleven and Seven, built from `shared/type/` by `npm run build`; sites/desk/README.md, "The lettering") for "What the sellers publish" and "Try it". Those are real text, at 16 and 10 art pixels to the em and no other size; the oak planks keep their painted words. |
 | `seal.html`, `js/seal-tool.js` | The seal tool (design 5.2). Seals in the browser; sends nothing. |
 | `guild_arbiter.hocon` | The network: one agent, `arbiter_desk`. Source of `guild_arbiter.network.json`. |
-| `agent-manifest.json`, `links.json` | The bundle files. `allowed_peers` empty: the arbiter calls no partner. |
+| `agent-manifest.json`, `links.json` | The bundle files. `allowed_peers` is empty and the peer policy closed: this page calls no other site's agents. A seller's site is read by the arbiter's server, never by this page. |
 | `site.js`, `site-actions.js` | The template's mount, and the page's three reads (local-only). |
 | `js/arbiter-actions.js` | The reads: `quote_sellers`, `check_seller` (shared too) and `get_arbiter_facts` (page only). |
 | `js/api.js` | `fetch` wrappers for the API. |
@@ -131,7 +132,8 @@ The network URL is the folder of `agent-manifest.json`, then `guild_arbiter`:
 http://localhost:8091/guild_arbiter here, `https://arbiter.guildstreet.site/guild_arbiter` in
 production (the domain is to be pointed at the host: `deploy/README.md`). Another site that calls it gets the
 two reads, and the settle window if it is registered; never the page's own read. Its visitor
-sees the consent card, then the chat's button for the window. This site calls no partner.
+sees the consent card, then the chat's button for the window. This site calls no partner's
+agents: its server reads the public files of the sellers a request names.
 
 ## Hosting
 
@@ -156,7 +158,11 @@ image (`deploy/fly/`), built after `GUILD_USE=production npm run build`.
 - The page registers a fourth read, `get_arbiter_facts` (the sample sellers' addresses and
   item ids, and the site's links), so its own assistant can quote the worked example. The
   bridge shares only the three actions of design 4.4.
-- No `links.json` slot or partner: the arbiter calls nobody.
+- No `links.json` slot or partner: this page calls no other site's agents.
+- The runtime carries upstream PRs #293 and #175 (2026-12-22): in `runtime/engine.js`, an
+  unknown answer from the consent hook is a decline, and an address supplied for a link must
+  pass the published peer policy before that site is contacted. Neither comes up on this page,
+  which calls no other site. `tests/peer-policy.test.mjs` fails without them.
 - The runtime carries upstream PR #213 (`be495ff2`, 2026-12-14), which came after the
   vendored copy: `runtime/llm.js` and `runtime/provider-http-error.js` remove the visitor's
   key from a provider's error reply, so a provider that repeats the key does not put it in

@@ -22,14 +22,13 @@
 # not told to use it. The bridge's result says that splitting a project and asking a
 # member happen on Guild Street's own page.
 #
-# Members chosen at run time. link_slots below declares four slots, member_1 to member_4:
-# the runtime allows four calls to other sites per visitor message and one per network.
-# No agent lists them in its tools, so no model can call a member. The page's own code
-# does (js/member-calls.js): after the visitor ticks members and presses Ask on the board,
-# it binds one slot to each approved member's network URL through engine.onLinkRequired,
-# asks each once with the sentence the board showed, and clears the slots afterwards.
-# The build warns about link_slots; the README's "Members chosen at run time" says why it
-# stands.
+# Members chosen at run time. No agent lists a member's network in its tools, so no model
+# can call a member. The page's own code does (js/member-calls.js): after the visitor ticks
+# up to four members and presses Ask on the board, it asks each once, through the runtime,
+# with the sentence the board showed. Which sites it may ask is in agent-manifest.json:
+# allowed_peers, written by the build, and peer_policy. The network declares no link_slots,
+# so the chat never asks the visitor for an address. The build warns that no agent calls
+# the sites in allowed_peers; the README's "Members chosen at run time" says why it stands.
 {
     "metadata": {
         "description": "Describe a project and Guild Street's desk splits it into work packages and finds independent members who take each kind of work. On the board, the visitor approves asking up to four members' own agents; code checks their answers against the members' own sites and works out team options.",
@@ -59,16 +58,6 @@
     # Turns on the render_cruse tool and per-invocation CRUSE context.
     "cruse": {
         "version": 1
-    },
-
-    # The members the visitor approves on the board, one per slot, bound by the page's
-    # code for one round and cleared before the next (js/member-calls.js). No agent lists
-    # them, so no model calls them, and the runtime never asks the visitor for a URL.
-    "link_slots": {
-        "member_1": {"description": "A member's agent network, approved on the board for one round."},
-        "member_2": {"description": "A member's agent network, approved on the board for one round."},
-        "member_3": {"description": "A member's agent network, approved on the board for one round."},
-        "member_4": {"description": "A member's agent network, approved on the board for one round."}
     },
 
     "commondefs": {

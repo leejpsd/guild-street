@@ -402,6 +402,18 @@ export class DeskEngine {
   }
 
   /**
+   * The desk's manifest for the members the directory lists now: allowed_peers holds their
+   * sites' origins, as tools/gen-directory.mjs writes it for the generated directory. The
+   * peer policy is the published one.
+   *
+   * :param manifest: The published manifest.
+   * :return: A copy.
+   */
+  static manifestFor(manifest) {
+    return {...manifest, allowed_peers: [...new Set(Directory.MEMBERS.map((member) => new URL(member.siteUrl).origin))]};
+  }
+
+  /**
    * Make the engine and connect the board to it, as site.js does after boot.
    *
    * :return: The engine.
@@ -412,7 +424,7 @@ export class DeskEngine {
     engine.top = {
       network: loaded.network,
       base: BASE,
-      manifest: loaded.manifest,
+      manifest: DeskEngine.manifestFor(loaded.manifest),
       llm: new LlmClient({baseUrl: "https://router.test/v1", apiKey: "test-key"}),
     };
     engine.userRouter = {baseUrl: "https://router.test/v1", mock: false, publisherFunded: false};

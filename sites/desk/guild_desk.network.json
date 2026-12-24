@@ -15,20 +15,6 @@
   "cruse": {
     "version": 1
   },
-  "link_slots": {
-    "member_1": {
-      "description": "A member's agent network, approved on the board for one round."
-    },
-    "member_2": {
-      "description": "A member's agent network, approved on the board for one round."
-    },
-    "member_3": {
-      "description": "A member's agent network, approved on the board for one round."
-    },
-    "member_4": {
-      "description": "A member's agent network, approved on the board for one round."
-    }
-  },
   "commondefs": {
     "replacement_strings": {
       "site_name": "Guild Street",

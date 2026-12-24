@@ -40,8 +40,6 @@ const CHOOSE_ACTION = "choose_team_option";
 const CALL_BUDGET = 16000;
 // The line that lists what the site cannot do, checked word for word.
 const CANNOT = "This site cannot take or hold payments, pay members, hire or book anyone, sign contracts, give prices or quotes of its own, message or email members, see the client's private budget cap, or ask members' agents from the chat.";
-// The network's link slots: the members the visitor approves on the board, one per slot.
-const SLOTS = ["member_1", "member_2", "member_3", "member_4"];
 
 /**
  * Integration checks for the Guild desk page.
@@ -142,8 +140,8 @@ class DeskSiteTest {
   /**
    * The network passes runtime validation, has one front agent and no demo mode, and
    * keeps its grounding rules and its list of what the site cannot do. The manifest's
-   * peer policy stays closed and lists no fixed partner: the network declares four link
-   * slots that no agent lists, so only the page's code asks members. The scoper keeps the
+   * peer policy stays closed, to the sites it lists: no agent has a call to one, so only
+   * the page's code asks members. The scoper keeps the
    * package write as its job, and the desk takes dates from the board.
    */
   static async testNetworkIsValid() {
@@ -163,10 +161,14 @@ class DeskSiteTest {
     assert.ok(instructions.includes("Do not ask the visitor to confirm an irreversible action"));
     assert.ok(!instructions.includes("When you have no website_* tools"), "Delete {peer_rules}: the template no longer has it.");
     assert.equal(loaded.manifest.peer_policy.mode, "closed", "Keep peer_policy closed: the runtime then calls only the origins in allowed_peers.");
-    // No fixed partner: the network declares four link slots, which no agent lists, so no
-    // model can call a member; only the page's code binds and calls them.
-    assert.deepEqual(Object.keys(loaded.config.link_slots), SLOTS);
-    assert.deepEqual(loaded.manifest.allowed_peers, []);
+    // Members are called by the page's code after the board's approval, never by a model: no
+    // agent lists one, and the network declares no link slot, so the chat never asks the
+    // visitor for an address. The page may call the listed sites' origins and no other,
+    // except a shop the visitor brings, which has its own part of the policy (peer-policy.test.mjs).
+    assert.equal(loaded.config.link_slots, undefined);
+    assert.deepEqual(loaded.manifest.allowed_peers, loaded.manifest.partner_sites.sites.map((site) => new URL(site.url).origin));
+    assert.deepEqual(Object.keys(loaded.manifest.peer_policy), ["mode", "deny_origins", "note", "visitor_brought"]);
+    assert.ok(loaded.manifest.peer_policy.note.includes("visitor_brought"), "The policy's own words do not name its exception.");
     assert.equal(loaded.config.link_labels, undefined);
     assert.deepEqual(loaded.manifest.linking.imports, []);
     for (const agent of ["desk", "scoper"]) {
@@ -515,7 +517,7 @@ class DeskSiteTest {
 
   /**
    * The front agent is offered the scoper and the page's website tools, and no member's
-   * network: the link slots are no agent's tools. Building the table contacts no one.
+   * network. Building the table contacts no one.
    * The scoper gets the page's website tools and no partner either.
    */
   static async testAgentsAreOfferedNoMember() {
@@ -537,8 +539,7 @@ class DeskSiteTest {
   }
 
   /**
-   * The chat cannot ask a member's agent. A model that calls a slot by name, as if it were
-   * a tool, gets "unknown tool": the runtime asks for no address and fetches nothing, and
+   * The chat cannot ask a member's agent. A model that makes up a tool for one gets "unknown tool": the runtime asks for no address and fetches nothing, and
    * the desk answers from what it has.
    */
   static async testChatCannotAskAMember() {
@@ -823,7 +824,7 @@ class DeskSiteTest {
     assert.equal(document.getElementById("package-size").validationMessage, "");
     const list = document.getElementById("package-list");
     assert.equal(list.children.length, 3);
-    assert.deepEqual(DeskHarness.allTexts(list.children[1]).slice(0, 4), ["Landing page build", "Front-end development", "Large · Typical range: 40–80 hours", "Starts after Landing page design"]);
+    assert.deepEqual(DeskHarness.allTexts(list.children[1]).slice(0, 5), ["Landing page build", "Front-end development", "Large · Typical range: ", "40–80 hours", "Starts after Landing page design"]);   // the range is a part of its own: it never breaks
     assert.equal(document.getElementById("packages-empty").hidden, true);
     assert.equal(document.getElementById("find-members").disabled, false);
     assert.equal(document.getElementById("board-status").textContent, "3 work packages on the board.");
@@ -841,7 +842,7 @@ class DeskSiteTest {
       {kind: "logo", size: "large", label: "Bakery logo", follows: null, typicalHours: [16, 32]},
       {kind: "design", size: "small", label: "Menu card", follows: "logo", typicalHours: [8, 16]},
     ]);
-    assert.deepEqual(DeskHarness.allTexts(document.getElementById("package-list").children[1]).slice(0, 4), ["Menu card", "Design", "Small · Typical range: 8–16 hours", "Starts after Bakery logo"]);
+    assert.deepEqual(DeskHarness.allTexts(document.getElementById("package-list").children[1]).slice(0, 5), ["Menu card", "Design", "Small · Typical range: ", "8–16 hours", "Starts after Bakery logo"]);
     const kept = await DeskHarness.readState();
     await assert.rejects(DeskHarness.call(WRITE_ACTION, {packages: [{kind: "photography", size: "small", label: "Photos"}]}), /Invalid arguments/);
     await assert.rejects(DeskHarness.call(WRITE_ACTION, {packages: [{kind: "logo", size: "huge", label: "Logo"}]}), /Invalid arguments/);
@@ -1324,9 +1325,9 @@ class DeskSiteTest {
 
   /**
    * After boot, site.js gives the board its connector and replaces the runtime's prompt
-   * for a link address with the connector's, which gives no address outside a round the
-   * visitor approved. It also clears any slot a previous visit left bound in the
-   * browser's storage, and the origin it allowed. A card for a call nobody approved is the
+   * for a link address with the connector's, which gives no address. A link slot an earlier
+   * version of this page left bound in the browser's storage opens nothing: this network
+   * has no slot, and the origin stays refused. A card for a call nobody approved is the
    * runtime's own.
    */
   static async testBootConnectsTheBoard() {
@@ -1343,7 +1344,6 @@ class DeskSiteTest {
     const prompt = async () => "https://anywhere.example/agent";
     engine.onLinkRequired = prompt;
     stored.set(`nsdeploy-link-v1::${BASE}::guild_desk::member_2`, "https://old.example/old_agent");
-    engine.runtimeAllowedPeers.add("https://old.example");
     const savedPage = App.page.calls;
     try {
       const calls = AssistantMount.connectMembers(engine);
@@ -1351,8 +1351,9 @@ class DeskSiteTest {
       assert.equal(App.page.calls, calls);
       assert.notEqual(engine.onLinkRequired, prompt);
       assert.equal(await engine.onLinkRequired({reference: "member_1", sourceNetwork: "guild_desk", sourceOrigin: BASE}), null);
-      assert.deepEqual([...stored.keys()], []);
+      assert.equal(loaded.network.classifyTool("member_2").kind === "link", false);
       assert.deepEqual([...engine.runtimeAllowedPeers], []);
+      assert.throws(() => engine._assertAllowedPeer("https://old.example", loaded.manifest), /old\.example is not in guild_desk's allowed_peers/);
       // A card for a call nobody approved is the runtime's.
       const shown = [];
       AssistantMount.defaultConsent = async (info) => {
@@ -1682,11 +1683,11 @@ class DeskSiteTest {
 
   /**
    * The runtime files the desk changed, each with the number of lines it adds, and the
-   * one it added: the notice before a write, and clearing the link slots the page binds
+   * one it added: the notice before a write, and the visitor's shop, kept in this browser
    * (see the README's "Runtime changes").
    * Every other file is the skill's own. Change a count only with the README's list.
    */
-  static RUNTIME_CHANGED = {"engine.js": 26, "runner.js": 16, "ui.js": 5, "llm.js": 3, "remote.js": 11};
+  static RUNTIME_CHANGED = {"engine.js": 7, "runner.js": 16, "ui.js": 5, "llm.js": 3, "remote.js": 11};
   static RUNTIME_ADDED = ["action-notice.js"];
 
   /**
@@ -1987,7 +1988,7 @@ test("the page's own controls use the same operations", DeskSiteTest.testPageCon
 test("members found follow the packages", DeskSiteTest.testCandidatesFollowThePackages);
 test("the scoper records the packages the desk asks for", DeskSiteTest.testScoperRecordsThePackages);
 test("a request typed in the chat goes on the board with a ready-made date", DeskSiteTest.testChatRequestGoesOnTheBoard);
-test("boot connects the board, replaces the URL prompt and clears old slots", DeskSiteTest.testBootConnectsTheBoard);
+test("boot connects the board, replaces the URL prompt and opens no old slot", DeskSiteTest.testBootConnectsTheBoard);
 test("the runtime is the agentify skill's copy with the shared runtime fixes, except the marked notice changes", DeskSiteTest.testRuntimeIsTheSkillsCopy);
 test("another site's run names only its tools and points to Guild Street's own page (D2)", DeskSiteTest.testCallerGetsAnHonestAnswer);
 test("the page asks for no /favicon.ico (D3)", DeskSiteTest.testPageAsksForNoFavicon);

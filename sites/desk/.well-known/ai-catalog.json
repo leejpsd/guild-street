@@ -1,0 +1,129 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "Guild Street",
+    "identifier": "guildstreet.site"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:guildstreet.site:agent:desk",
+      "displayName": "Guild Street",
+      "type": "application/json",
+      "mediaType": "application/json",
+      "url": "http://127.0.0.1:8080/agent-manifest.json",
+      "description": "Describe your project. I split it into work packages and find independent members who take each kind of work. On Guild Street's page you approve asking up to four members' own agents, and code turns their checked answers into team options.",
+      "tags": [
+        "agentified-website"
+      ],
+      "extensions": {
+        "site.guildstreet.agent": {
+          "network": "guild_desk",
+          "networkUrl": "http://127.0.0.1:8080/guild_desk"
+        }
+      }
+    },
+    {
+      "identifier": "urn:air:guildstreet.site:agent:mina",
+      "displayName": "Mina Park",
+      "type": "application/json",
+      "mediaType": "application/json",
+      "url": "http://localhost:8081/agent-manifest.json",
+      "description": "This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person. Mina Park's own site and agent: brand and web design for small food and lifestyle businesses.",
+      "tags": [
+        "agentified-website",
+        "guild-member",
+        "design",
+        "logo",
+        "sample-profile"
+      ],
+      "extensions": {
+        "site.guildstreet.agent": {
+          "network": "mina_agent",
+          "networkUrl": "http://localhost:8081/mina_agent",
+          "sampleProfile": true
+        }
+      }
+    },
+    {
+      "identifier": "urn:air:guildstreet.site:agent:tomas",
+      "displayName": "Tomás Rivera",
+      "type": "application/json",
+      "mediaType": "application/json",
+      "url": "http://[::1]:8083/agent-manifest.json",
+      "description": "This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person. Tomás Rivera's own site and agent: designer and front-end developer who builds fast, accessible websites.",
+      "tags": [
+        "agentified-website",
+        "guild-member",
+        "design",
+        "frontend",
+        "sample-profile"
+      ],
+      "extensions": {
+        "site.guildstreet.agent": {
+          "network": "tomas_agent",
+          "networkUrl": "http://[::1]:8083/tomas_agent",
+          "sampleProfile": true
+        }
+      }
+    },
+    {
+      "identifier": "urn:air:guildstreet.site:agent:aiko",
+      "displayName": "Aiko Tanaka",
+      "type": "application/json",
+      "mediaType": "application/json",
+      "url": "http://localhost:8084/agent-manifest.json",
+      "description": "This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person. Aiko Tanaka's own site and agent: English-to-Japanese translator and copywriter for shops, studios and small brands.",
+      "tags": [
+        "agentified-website",
+        "guild-member",
+        "translation",
+        "copy",
+        "sample-profile"
+      ],
+      "extensions": {
+        "site.guildstreet.agent": {
+          "network": "aiko_agent",
+          "networkUrl": "http://localhost:8084/aiko_agent",
+          "sampleProfile": true
+        }
+      }
+    },
+    {
+      "identifier": "urn:air:guildstreet.site:agent:jp",
+      "displayName": "Eddy Lee",
+      "type": "application/json",
+      "mediaType": "application/json",
+      "url": "http://[::1]:8085/agent-manifest.json",
+      "description": "Eddy Lee's own site and agent: front-end developer who builds finished designs into fast, accessible websites.",
+      "tags": [
+        "agentified-website",
+        "guild-member",
+        "frontend"
+      ],
+      "extensions": {
+        "site.guildstreet.agent": {
+          "network": "jp_agent",
+          "networkUrl": "http://[::1]:8085/jp_agent"
+        }
+      }
+    },
+    {
+      "identifier": "urn:air:guildstreet.site:agent:tally-house",
+      "displayName": "Tally House",
+      "type": "application/json",
+      "mediaType": "application/json",
+      "url": "http://127.0.0.1:8090/agent-manifest.json",
+      "description": "Guild Street's arbiter: code, not a model, settles one price and set of terms from each side's private limits by published rules, and signs the result.",
+      "tags": [
+        "agentified-website",
+        "arbiter"
+      ],
+      "extensions": {
+        "site.guildstreet.agent": {
+          "network": "guild_arbiter",
+          "networkUrl": "http://127.0.0.1:8090/guild_arbiter"
+        }
+      }
+    }
+  ]
+}

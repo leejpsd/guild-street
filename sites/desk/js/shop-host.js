@@ -2,7 +2,7 @@
 // site files (js/shop-site.js) into Cache Storage, registers the service worker that serves
 // them under my-shop/ (my-shop-sw.js), and gives the runtime the reader for this page's own
 // reads of them (runtime/remote.js, setKeptFiles). Then the shop has a real network address,
-// my-shop/<handle>_agent, and the board asks it through the same link slots, consent path,
+// my-shop/<handle>_agent, and the board asks it through the same connector, consent path,
 // limits, bridge reads and answer checker as a member (js/member-calls.js).
 //
 // - start(): with a shop open, its files are written again on every page start, so they are

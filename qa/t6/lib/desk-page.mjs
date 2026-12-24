@@ -322,7 +322,6 @@ export class DeskPage {
     const calls = new TimedCalls(engine);
     AssistantMount.calls = calls;
     engine.onLinkRequired = calls.linkFor;
-    calls.clearSlots();
     App.page.connectMembers(calls);
     this.engine = engine;
     this.calls = calls;
@@ -437,9 +436,10 @@ export class DeskPage {
 
   /**
    * Ask one member about one package with no deadline, through the board's own connector and
-   * round, without the board's directory: for a site the directory does not list.
+   * round, without the board's directory: for a site the directory does not list. The desk's
+   * peer policy refuses such a site unless the visitor added it by its address.
    *
-   * :param member: {handle, name, siteUrl}.
+   * :param member: {handle, name, siteUrl, added}: added true for a site the visitor added.
    * :param item: The package, {kind, size, label}.
    * :return: {member, state, answer}: the round's member, their answer as the board describes
    *   it, and their agent's whole text, or null when there was none.
@@ -459,6 +459,7 @@ export class DeskPage {
         siteAddress: new URL(member.siteUrl).host,
         siteUrl: member.siteUrl,
         networkUrl: `${member.siteUrl}${member.handle}_agent`,
+        ...(member.added ? {added: true} : {}),
         packages: [item.kind],
         requestText: RequestText.forPackages(packages, ""),
       }],

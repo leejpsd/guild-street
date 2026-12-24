@@ -1,4 +1,6 @@
 // Changed for Guild Street (desk): a website_* write shows a notice in the chat before it runs. See sites/desk/README.md, "Runtime changes".
+// Changed for Guild Street: an unknown answer from the consent hook is a decline, as upstream PR #293 (merge efa895f0) does. See shared/runtime-fixes/README.md.
+// Changed for Guild Street: a link the visitor or the page supplies must pass the asking network's peer policy, as upstream PR #175 (merge b760bd04) does. See shared/runtime-fixes/README.md.
 // Changed by agentic-web. See README.md in this folder for what changed.
 // engine.js — top-level orchestration: load a published network from an origin,
 // compile it (HOCON -> filter chain -> validate -> AgentNetwork), and run it. Owns
@@ -128,7 +130,7 @@ export class Engine {
     this.consentTail = Promise.resolve(); // serialize modal decisions for parallel tools
     this.onConsent = null; // UI hook: async (info) => "allow"|"always"|"decline"
     this.onLinkRequired = null; // UI hook: async ({reference,...}) => peer URL|null
-    this.runtimeAllowedPeers = new Set(); // user-entered, validated link origins
+    this.runtimeAllowedPeers = new Set(); // origins of links the publisher bound in links.json
     this.streamSequence = 0;
     this.actions = new ActionRegistry();
     this.actionPresentations = new Map();
@@ -162,7 +164,10 @@ export class Engine {
         if (Number.isFinite(composition?.deadline)) composition.deadline += Date.now() - shownAt;
       }
       if (decision === "always") { this.consent.set(info.peerOrigin, "always"); return "allow"; }
-      return decision || "allow";
+      if (decision === "allow" || decision === "decline") return decision;
+      // An unknown hook answer must not open a cross-site call.
+      console.warn(`onConsent answered ${JSON.stringify(decision)}; treated as "decline"`);
+      return "decline";
     };
     const pending = this.consentTail.then(decide, decide);
     this.consentTail = pending.then(() => undefined, () => undefined);
@@ -292,6 +297,10 @@ export class Engine {
     catch { return ""; }
   }
 
+  _forgetLink(base, networkName, reference) {
+    try { localStorage.removeItem(this._linkKey(base, networkName, reference)); } catch {}
+  }
+
   async _persistLink(base, networkName, reference, target) {
     try { localStorage.setItem(this._linkKey(base, networkName, reference), target); } catch {}
     if (this.top?.manifest?.deployment?.mode === "static") return;
@@ -334,7 +343,8 @@ export class Engine {
     return `${origin}/${entry.name}`;
   }
 
-  async resolveLink(reference, network, base, parentSpan) {
+  async resolveLink(reference, network, base, parentSpan, manifest = null) {
+    const published = network.config.links?.[reference] || null; // links.json as compiled; setLink() never changes it
     let target = network.getLink(reference) || this._storedLink(base, network.name, reference);
     let needsValidation = false;
     if (!target) {
@@ -350,6 +360,23 @@ export class Engine {
       if (!target) return null;
       needsValidation = true;
     }
+    // A link the visitor typed or saved earlier must pass the asking network's policy before the site is contacted.
+    let publishedOrigin = null;
+    try { publishedOrigin = published && new URL(published, `${base}/`).origin; } catch {}
+    const isPublished = !!publishedOrigin && publishedOrigin === normOrigin(String(target).trim());
+    if (!isPublished) {
+      let origin = null;
+      try { origin = new URL(String(target).trim()).origin; } catch {}
+      if (origin) {
+        try {
+          this._assertAllowedPeer(origin, manifest);
+        } catch (err) {
+          // A saved link the policy now refuses is dropped, so the next message asks for a link again.
+          if (!needsValidation) this._forgetLink(base, network.name, reference);
+          throw err;
+        }
+      }
+    }
     let normalized = target;
     if (needsValidation) {
       // Entering a URL is the developer's explicit request to contact that site
@@ -362,32 +389,13 @@ export class Engine {
         throw new Error(`Stored link '${reference}' is not a valid http(s) URL.`);
       }
     }
-    this.runtimeAllowedPeers.add(new URL(normalized).origin);
+    if (isPublished) this.runtimeAllowedPeers.add(new URL(normalized).origin);
     network.setLink(reference, normalized);
     await this._persistLink(base, network.name, reference, normalized);
     this.trace.note("link", {
       origin: hostOf(base), network: network.name, reference, target: normalized,
     });
     return normalized;
-  }
-
-  // Guild Street: page code binds link slots for one round of member calls and clears them
-  // before the next (sites/desk/js/member-calls.js): each binding, its stored copy, and the
-  // origin it allowed unless another link still uses that origin.
-  clearLinks(references) {
-    const network = this.top?.network;
-    if (!network) return;
-    const origins = new Set();
-    for (const reference of references) {
-      const target = network.getLink(reference) || this._storedLink(this.top.base, network.name, reference);
-      try { if (target) origins.add(new URL(target).origin); } catch {}
-      delete network.links[reference];
-      try { localStorage.removeItem(this._linkKey(this.top.base, network.name, reference)); } catch {}
-    }
-    for (const target of Object.values(network.links)) {
-      try { origins.delete(new URL(target).origin); } catch {}
-    }
-    for (const origin of origins) this.runtimeAllowedPeers.delete(origin);
   }
 
   _makeCtx({ network, base, bundleUrl, integrity, manifest, llm, slyData, chain, composition, isTop, history, turnControl }) {
@@ -414,7 +422,7 @@ export class Engine {
       onAnswerDelta: isTop ? (t) => self.onAnswerDelta?.(t) : undefined,
       resolveRemote: (ref, callChain, parentSpan) => self.resolveRemote(ref, callChain || chain, parentSpan, manifest, base),
       resolveMcp: (ref, parentSpan) => self.resolveMcp(ref, parentSpan, slyData, manifest),
-      resolveLink: (ref, parentSpan) => self.resolveLink(ref, network, base, parentSpan),
+      resolveLink: (ref, parentSpan) => self.resolveLink(ref, network, base, parentSpan, manifest),
       requestConsent: (info) => self.requestConsent(info, composition),
       confirmWebsiteActions: (items) => self.onActionConfirm(items),
       // Guild Street: without the UI's notice, runner.js offers no write as a tool.

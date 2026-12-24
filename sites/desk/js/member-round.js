@@ -197,6 +197,8 @@ export class MemberRound {
         networkUrl: member.networkUrl,
         requestText: member.requestText,
         ...(member.yours ? {yours: true} : {}),
+        // An address the visitor added: another part of the peer policy covers it.
+        ...(member.added ? {added: true} : {}),
       })));
     } catch (error) {
       pending = this.members.map(() => Promise.resolve({ok: false, problem: String(error.message || error)}));

@@ -1,5 +1,5 @@
 // Checks team formation on the desk: the sentence for each member, the approval before
-// any contact, asking through the network's link slots, reading and checking answers
+// any contact, asking through the runtime, reading and checking answers
 // against the members' own sites, and the team options.
 // Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
 // The members are scripted (tests/member_fixtures.mjs): a fake web serves their files and
@@ -34,12 +34,12 @@ class TeamTest {
   static reads = [];
 
   /**
-   * Every link address the runtime asked the page for: {reference, url}.
+   * Every network address the runtime went on to fetch for a round, in order.
    */
-  static links = [];
+  static contacts = [];
 
   /**
-   * Start the engine once and log the link addresses it is given.
+   * Start the engine once and log the networks it goes on to fetch.
    *
    * :return: The engine.
    */
@@ -48,11 +48,10 @@ class TeamTest {
       TeamTest.engine = await DeskEngine.start();
       const calls = AssistantMount.calls;
       calls.readBridge = DeskEngine.bridge(TeamTest.reads);
-      const linkFor = calls.linkFor;
-      TeamTest.engine.onLinkRequired = async (info) => {
-        const url = await linkFor(info);
-        TeamTest.links.push({reference: info.reference, url: url});
-        return url;
+      const contact = calls.contact;
+      calls.contact = function (ctx, call, round, ref, chain, span) {
+        TeamTest.contacts.push(ref);
+        return contact.call(this, ctx, call, round, ref, chain, span);
       };
     }
     return TeamTest.engine;
@@ -814,8 +813,8 @@ class TeamTest {
    * After Find members, the board shows each member's one sentence, and the visitor
    * ticks up to four. The approval lists each ticked member's name, Sample mark, site
    * address and exact sentence, and one button says how many agents it asks. Until that
-   * click nothing is fetched from any member's site, and the runtime gets no address for
-   * any slot.
+   * click nothing is fetched from any member's site, and the runtime gets no address from
+   * the page.
    */
   static async testApprovalComesFirst() {
     await TeamTest.engineReady();
@@ -867,10 +866,10 @@ class TeamTest {
     assert.equal(document.getElementById("ask-button").textContent, "Ask 4 agents");
     assert.equal(document.getElementById("ask-button").disabled, false);
     assert.ok(PAGE_HTML.includes("<p id=\"ask-note\" class=\"ask-note\">The button is your approval for the members listed here, and only them."), "The approval note is missing.");
-    // Nothing reached any member's site, and no slot has an address.
+    // Nothing reached any member's site, and the page gives no address to a network that asks.
     assert.deepEqual(FakeWeb.fetched, []);
-    assert.deepEqual(TeamTest.links, []);
-    assert.equal(await AssistantMount.calls.linkFor({reference: "member_1", sourceNetwork: "guild_desk", sourceOrigin: BASE}), null);
+    assert.deepEqual(TeamTest.contacts, []);
+    assert.equal(await TeamTest.engine.onLinkRequired({reference: "member_1", sourceNetwork: "guild_desk", sourceOrigin: BASE}), null);
     assert.equal(await AssistantMount.calls.read({networkUrl: "https://lea.example/lea_agent"}, "quote_work", {}).then((read) => read.ok), false);
     assert.deepEqual(TeamTest.reads, []);
     // No action can ask: the page's own button is the only way.
@@ -881,7 +880,7 @@ class TeamTest {
   }
 
   /**
-   * Pressing Ask asks each approved member once, through its own slot, with exactly its
+   * Pressing Ask asks each approved member once, with exactly its
    * sentence, and shows no second card for them. Tomás's agent then tries another site:
    * since the round's four calls are used, the runtime skips it before its card, so the
    * visitor is not asked about it (upstream PR #154 moved the limit checks before the
@@ -913,12 +912,12 @@ class TeamTest {
     for (const [handle, text] of firstMessages) {
       assert.equal(text, toAsk.get(handle), `${handle}'s agent got another request.`);
     }
-    // Slots in tick order, each bound once to its member.
-    assert.deepEqual(TeamTest.links, [
-      {reference: "member_1", url: "http://localhost:8081/mina_agent"},
-      {reference: "member_2", url: "http://[::1]:8083/tomas_agent"},
-      {reference: "member_3", url: "https://kenji.example/kenji_agent"},
-      {reference: "member_4", url: "https://lea.example/lea_agent"},
+    // In tick order, each member's network once.
+    assert.deepEqual(TeamTest.contacts, [
+      "http://localhost:8081/mina_agent",
+      "http://[::1]:8083/tomas_agent",
+      "https://kenji.example/kenji_agent",
+      "https://lea.example/lea_agent",
     ]);
     // No card for the approved members, and none for the site nobody approved: the
     // runtime checks the limits first, and the round's four calls are used.
@@ -978,10 +977,9 @@ class TeamTest {
       assert.ok(leaCard.includes(text), `Lea's card does not show "${text}".`);
     }
     assert.equal(document.getElementById("answers-status").textContent, "4 of 4 answered, each from its own site.");
-    // The slots are clear again: no binding, no stored copy, no allowed origin.
-    for (const slot of MemberCalls.SLOTS) {
-      assert.equal(engine.top.network.getLink(slot), null);
-    }
+    // Nothing of the round stays: no binding, no stored copy, no origin allowed beyond the
+    // manifest's own list.
+    assert.deepEqual(engine.top.network.links, {});
     assert.deepEqual(localStorage.keys().filter((key) => key.startsWith("nsdeploy-link-v1::")), []);
     assert.deepEqual([...engine.runtimeAllowedPeers], []);
     assert.equal(AssistantMount.calls.verdict({kind: "network", peerLabel: "member_1", peerOrigin: "localhost:8081", requestText: toAsk.get("mina")}), "decline");
@@ -1086,7 +1084,7 @@ class TeamTest {
   }
 
   /**
-   * A second round binds the slots again to its own members: the first round's are
+   * A second round asks its own members only: the first round's are
    * gone. Before its click nothing reaches its members' sites. Ola's answer is unclear,
    * Pia's site is down, and Ren can finish only after the deadline, so he takes the work
    * on that condition and is not left out. Nobody took the design, so there is no team
@@ -1100,15 +1098,11 @@ class TeamTest {
     for (const handle of ["ola", "pia", "ren"]) {
       assert.ok(!FakeWeb.origins().includes(MemberFixtures.origin(handle)), `${handle}'s site was contacted before the click.`);
     }
-    TeamTest.links = [];
+    TeamTest.contacts = [];
     DeskEngine.cards = [];
     document.getElementById("ask-button").dispatch("click");
     await App.page.finished;
-    assert.deepEqual(TeamTest.links.map((link) => [link.reference, link.url]), [
-      ["member_1", "https://ola.example/ola_agent"],
-      ["member_2", "https://pia.example/pia_agent"],
-      ["member_3", "https://ren.example/ren_agent"],
-    ]);
+    assert.deepEqual(TeamTest.contacts, ["https://ola.example/ola_agent", "https://pia.example/pia_agent", "https://ren.example/ren_agent"]);
     assert.deepEqual(DeskEngine.cards, []);
     const answers = new Map(App.page.getState().round.answers.map((answer) => [answer.handle, answer]));
     const ola = answers.get("ola");
@@ -1176,9 +1170,9 @@ class TeamTest {
     assert.deepEqual(DeskEngine.cards, []);
     assert.deepEqual(FakeWeb.fetched.slice(before), []);
     assert.ok(!FakeWeb.fetched.includes("https://slow.example/slow_agent.network.json"));
-    // The late call bound its slot on the way; declining it cleared the slot again.
-    assert.ok(FakeWeb.fetched.includes("https://slow.example/agent-manifest.json"));
-    assert.equal(TeamTest.engine.top.network.getLink("member_1"), null);
+    // Its first request is all there was, and nothing of the late call stays.
+    assert.deepEqual(FakeWeb.fetched.filter((url) => url.startsWith("https://slow.example/")), ["https://slow.example/agent-manifest.json"]);
+    assert.deepEqual(TeamTest.engine.top.network.links, {});
     assert.deepEqual([...TeamTest.engine.runtimeAllowedPeers], []);
   }
 
@@ -1324,7 +1318,7 @@ test("every point on the chart has a name, including teams with no label", () =>
   assert.deepEqual(plot.children.map((dot) => Boolean(dot.getAttribute("title"))), [true, true, true, true]);
   assert.equal(plot.children[2].getAttribute("title"), "Tomás Rivera + Aiko Tanaka, $4,700, done Thu, Dec 31, 2026");
 });
-test("a second round rebinds the slots; unclear, down and late members", TeamTest.testSecondRoundAndEveryKindOfAnswer);
+test("a second round asks only its own members; unclear, down and late members", TeamTest.testSecondRoundAndEveryKindOfAnswer);
 test("a member who never answers does not hold the round", TeamTest.testSilentMemberDoesNotHoldTheRound);
 test("the board refuses to ask before it can", TeamTest.testAskRefusals);
 test("an answer card shows only the verdict while their site is read, and an unread site's answer says nothing is checked (QA T41-T43, defect 4)", () => {

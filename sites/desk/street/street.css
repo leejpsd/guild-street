@@ -63,7 +63,7 @@ body[data-view="street"] { overflow-x: clip; }
   --stone-ink-2: #4a4232;
   --pine: #d4aa70;           /* the empty lot's new plank */
   --focus: #fff2b8;
-  --font: "Atkinson", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Atkinson", "Atkinson Figures", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --lettering: "Pinboard Eleven", var(--font);
   --name: "Jersey 15", var(--font);
   --ease: cubic-bezier(.16, 1, .3, 1);
@@ -483,7 +483,7 @@ body[data-view="street"] { overflow-x: clip; }
 #street .pin form::before { left: calc(18% - var(--px)); }
 #street .pin form::after { right: calc(18% - var(--px)); }
 #street .pin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-#street .pin-q { font: 700 1.75rem/1.05 var(--font); letter-spacing: -.012em; }
+#street .pin-q { font: 700 calc(16 * var(--px))/calc(16 * var(--px)) var(--lettering); }   /* the same question in the board's own letters */
 #street .pin-close {
   font: 600 1rem/1 var(--font);
   color: var(--ink);
@@ -553,13 +553,18 @@ body[data-view="street"] { overflow-x: clip; }
 #street .wood:active { transform: translateY(var(--px)); box-shadow: inset 0 var(--px) 0 var(--wood-dk); }
 #street .wood:focus-visible { clip-path: none; outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: inset 0 var(--px) 0 var(--wood-hi), inset 0 calc(var(--px) * -1) 0 var(--wood-dk); }
 
-/* v3 (A3): on a wide screen the panel's words grow with the window: at 1440 the question is 30px
-   and what you type 19px; at 1920, 36px and 22px. */
+/* "Pin it" again, the same plank as on the board */
+#street .pin .wood {
+  font: 700 calc(16 * var(--px))/calc(14 * var(--px)) var(--lettering);
+  letter-spacing: 0;
+  text-shadow: 0 var(--px) 0 var(--wood-dk);
+  padding: calc(var(--px) * 3) calc(var(--px) * 7) calc(var(--px) * 3) calc(var(--px) * 9);
+}
+/* v3 (A3): on a wide screen the panel's words grow with the window: what you type is 19px at 1440
+   and 22px at 1920. */
 @media (min-width: 900px) {
-  #street .pin-q { font-size: calc(12px + 1.25vw); }
   #street .pin textarea { font-size: calc(10px + .625vw); height: 4.4em; }
   #street .pin textarea::placeholder { font-size: .94em; }
-  #street .pin .wood { font-size: calc(8px + .75vw); padding: .7em 1.15em .8em; }
   #street .pin .example, #street .pin .pin-close { font-size: calc(8px + .5vw); }
   #street .pin .run { font-size: calc(9px + .4vw); }
   #street .pin form { gap: .8rem; padding: calc(14px + .8vw) calc(16px + .8vw) calc(16px + .6vw); }
@@ -687,7 +692,6 @@ body[data-view="street"] { overflow-x: clip; }
   #street .pin .ropes { height: calc(var(--px) * 5); }
   #street .pin .rod { left: calc(var(--px) * 2); right: calc(var(--px) * 2); }
   #street .pin form { border-left: 0; border-right: 0; padding-left: 16px; padding-right: 16px; }
-  #street .pin-q { font-size: 1.375rem; }
   #street .pin-foot .wood { flex: 1 1 100%; }
   /* p2street2: on a phone the sheet runs across the board and "Pin it" is a full row */
   #street .pinboard { padding: calc(var(--px) * 7) calc(var(--px) * 6) calc(var(--px) * 6); }

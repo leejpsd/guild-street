@@ -28,6 +28,10 @@ The headers `tools/agentify/references/bundle_and_hosting.md` ("Static hosting")
   Other agent sites and `check_partner.mjs` read them from their own origin. A member site
   also shares `member.json` and `sealed-terms.json`, and a sample seller `offer.json` and
   `sealed-terms.json`: public files, which any page may read.
+- The same two headers on the desk's `.well-known/ai-catalog.json`, the AI Catalog of the six
+  agent sites (`sites/desk/README.md`, "The AI Catalog"). The specification prefers
+  `application/ai-catalog+json` and accepts `application/json`, which is what is sent. Vercel
+  uploads `.well-known/` like any other folder, so the file needs no ignore rule.
 - `runtime/sandbox-worker.js` with
   `Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'`.
 - Nothing that blocks framing, so other sites can load `bridge/action-bridge.html` in a

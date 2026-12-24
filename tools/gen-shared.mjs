@@ -35,9 +35,9 @@
 //   base_url is the arbiter's model relay, <arbiter>llm/v1 (services/arbiter/src/llm-relay.mjs),
 //   which Guild Street pays for (publisher_funded: true); byok_router stays hosted Otari,
 //   where a visitor's own key goes. The script replaces only "llm_router" and keeps every
-//   other field as it is. tools/gen-directory.mjs writes "partner_sites" in the same way, and
-//   the rest is written by hand. tools/gen-member.mjs gives each member's manifest the same
-//   router block (SharedTables.llmRouter).
+//   other field as it is. tools/gen-directory.mjs writes "partner_sites" and
+//   "allowed_peers" in the same way, and the rest is written by hand. tools/gen-member.mjs
+//   gives each member's manifest the same router block (SharedTables.llmRouter).
 //
 // And the lettering, from shared/type/ (tools/type-face.mjs builds the fonts from their rows of
 // squares and says which site gets what):
@@ -124,7 +124,7 @@ export class SharedTables {
 
   /**
    * The desk's manifest. This script writes its "llm_router" only, and
-   * tools/gen-directory.mjs its "partner_sites".
+   * tools/gen-directory.mjs its "partner_sites" and "allowed_peers".
    */
   static DESK_MANIFEST = path.join(ROOT, "sites/desk/agent-manifest.json");
 

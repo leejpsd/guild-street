@@ -184,6 +184,10 @@ test("a scroll never ends with a strip of the step tabs under the band, and foll
     assert.equal(App.pastTabs(690), 690);
     assert.equal(App.pastTabs(676), 685);
     assert.equal(App.pastTabs(600), 600, "the tabs are all in view there");
+    // on a phone no band sticks, and the window's own top would cut them (2 px of them at 320 x 640)
+    banner.hidden = true;
+    const [from, to] = ["top", "bottom"].map((edge) => Math.ceil(170 + tabs.getBoundingClientRect()[edge]));
+    assert.deepEqual([App.pastTabs(to - 2), App.pastTabs(to + 5), App.pastTabs(from - 5)], [to, to + 5, from - 5]);
   } finally {
     globalThis.window = before;
     [banner, tabs, heading].forEach((node, i) => { node.getBoundingClientRect = boxes[i]; });

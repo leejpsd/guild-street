@@ -300,7 +300,7 @@ for (const old of [false, true]) {
 test("reads registered before a round without the registry's notice are kept apart when it starts", () => {
   const entry = {ref: "r", name: "quote_work", availability: "bridge", inputSchema: {type: "object", required: ["packageId", "label"], properties: {packageId: {type: "string"}, label: {type: "string"}}}};
   const page = {ref: "p", name: "quote_work", availability: "local-only", inputSchema: entry.inputSchema};
-  const engine = {actions: {entries: new Map([["r", entry], ["p", page]])}, clearLinks: () => { throw new Error("stop here"); }};
+  const engine = {actions: {entries: new Map([["r", entry], ["p", page]])}, trace: {start: () => { throw new Error("stop here"); }}, top: {base: "https://desk.test", network: {name: "guild_desk"}}};
   const calls = new MemberCalls(engine);
   assert.throws(() => calls.ask([]), /stop here/);
   assert.deepEqual(engine.actions.entries.get("r").inputSchema, {type: "object", required: ["packageId"], properties: {packageId: {type: "string"}}});

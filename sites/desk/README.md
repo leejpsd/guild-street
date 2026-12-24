@@ -125,7 +125,7 @@ step set are left as they were.
   says so in plain words ("Could not reach pia.example: …", "No answer from slow.example
   within 90 seconds.") and "To try again, use the Ask button above. It asks every ticked
   member again." A retry of one card alone is not offered: a round is one approval and one
-  set of slots in `js/member-calls.js`, so asking one member again while keeping the
+  set of calls in `js/member-calls.js`, so asking one member again while keeping the
   others' answers would need a change to the connector.
 - **A package no member takes.** Under Members, a package whose kind no member takes says
   "No member takes this yet", why ("No member on Guild Street takes back-end development
@@ -235,13 +235,14 @@ No number a visitor sees is made by a model:
   `shared/site-addresses.json` and `members/data/*.json`: the sites this desk works with (every
   member, then Tally House), each with its name, its address for this build's `"use"`, its
   network's name and one sentence on what it does. A sample member's entry carries the
-  sentence their own page has. It is a field of our own, **for information only**: the runtime,
-  the build and the checker read nothing from it. The fields that look close were not used,
-  because they do more than inform: `allowed_peers` would let the page call those sites at any
-  time, without the board's approval, and `linking.imports` is the host's list of link slots,
-  which the agentify guide says to leave empty. Both stay empty and `peer_policy` stays
-  closed. `tests/partner-sites.test.mjs` checks the list against both tables for `local` and
-  `production`, and that the runtime still refuses every site on it.
+  sentence their own page has. It is a field of our own, for a reader: the runtime, the
+  build and the checker read nothing from it.
+- `"allowed_peers"` in `agent-manifest.json` is written by the same script from that same list:
+  the origin of each site in it. This one the runtime does enforce, so the list a person reads
+  and the list the runtime keeps cannot differ. See "Which sites this page may call".
+  `linking.imports` stays empty, as the agentify guide says. `tests/partner-sites.test.mjs`
+  checks both lists against the two tables for `local` and `production`, that `--check` catches
+  a hand edit of either, and that the closed policy allows the listed sites and no other.
 
 The rest of the manifest is edited by hand.
 
@@ -297,13 +298,15 @@ other local pages on that host can read, so use a key with a low spending limit.
 Afterwards, select **Delete setup** under **Advanced settings (optional)** and close the
 tab. `tests/relay-route.test.mjs` checks both routes with the real runtime.
 
-Network `guild_desk`, two agents and four link slots:
+Network `guild_desk`, two agents:
 
 | Agent | Job |
 | --- | --- |
 | `desk` (front) | Talks to the visitor, records the request and deadline, hands scoping to `scoper`, searches the directory, explains members' answers, checks and team options from the board, and records the team the visitor chooses |
 | `scoper` | Splits a request into one to four packages, choosing each one's kind and size only, and records them on the board. A page to build needs design, frontend and copy unless the visitor says one is done. Order: frontend follows design, a translation of copy written in this project follows that copy, a translation of a document the visitor already has follows nothing, and nothing else unless the visitor says so. Legal text, such as a privacy notice, is always a package of its own (translation, or copy when it stays in its language), with a label that starts with the document's name, so a member can take the rest and decline it. When that would list one kind twice, it records nothing, says why and asks which part the visitor already has |
-| link slots `member_1` to `member_4` | The members the visitor approves on the board, bound by the page's code for one round. No agent lists them (see "Members chosen at run time") |
+
+No agent has a call to a member's network: the page's code asks members, after the board's
+approval (see "Members chosen at run time").
 
 The desk's instructions are 3,749 characters and the scoper's 2,894, under the build's
 5,000. One desk model call sends about 5,800 characters of system prompt and 7,750 of
@@ -496,29 +499,24 @@ the same time, so a round takes about as long as its slowest member.
    and a quote for each package. Any other site gets its own card first." The button says
    how many: **Ask 3 agents**. Nothing is fetched from any member's site before that
    click (`tests/team.test.mjs` checks it with a logging fetch).
-2. **Asking.** `MemberCalls.ask` clears the four slots, notes for each slot its member's
-   network URL, host and approved sentence, and calls each slot once through the
-   runtime's own path (`dispatchToolCall` with the slot, in a context built by the
-   engine's `_makeCtx`, as `runTurn` builds it), sharing one composition with the
-   runtime's per-message limits: 4 calls to other sites, 1 per network, 24 agent calls,
-   90 seconds. For each slot the runtime asks `engine.onLinkRequired`; the page answers
-   with the approved member's network URL, and only for this network's own slots while
-   the round runs. The runtime then fetches that site's manifest (the visitor approved the
-   site first, as the organizers asked), binds the slot and asks `engine.onConsent`. There
-   `site.js` lets the call through without a second card only when the slot, the site and
-   the sentence are exactly the approved ones and the slot is bound to the approved URL,
-   once. Any other contact, such as a site a member's agent tries to reach, gets the
-   runtime's normal card. The member's network then runs in this browser on the
+2. **Asking.** `MemberCalls.ask` notes for each approved member its host and approved
+   sentence, and calls each member's network once through the runtime's own path
+   (`dispatchToolCall`, in a context built by the engine's `_makeCtx`, as `runTurn` builds
+   it), sharing one composition with the runtime's per-message limits: 4 calls to other
+   sites, 1 per network, 24 agent calls, 90 seconds. For each call the runtime first asks
+   `engine.onConsent`. There `site.js` lets the call through without a second card only when
+   the site and the sentence are exactly the approved ones, once. Any other contact, such as a
+   site a member's agent tries to reach, gets the runtime's normal card. Then, before
+   anything is fetched, the address is held against the peer policy this site publishes
+   ("Which sites this page may call"). The member's network then runs in this browser on the
    visitor's key, with only the reads its bridge shares.
 3. **Waiting.** Each member gets 90 seconds from the click. The runtime checks its own
    limit only when a call starts, so the page keeps its own timer: at the limit the card
    says "No answer from <site> within 90 seconds." A site that is down gives "Could not
    reach <site>: the site is down or does not let other sites read its files." When every
-   call has settled, the slots are cleared again. A call still running from that round
-   (a slow site) shows no card: past the round's 90 seconds the runtime skips it before
-   its card, and otherwise the page declines it at its card. When it ends and no round is
-   running, the page clears the slots again, so the slot and the origin it bound on its
-   way do not stay.
+   call has settled, the round is over. A call still running from that round (a slow site)
+   shows no card: when the site answers at last, the call stops there, with no further
+   request to that site, and its agent does not run.
 4. **Reading and checking** (`docs/08-member-reply-protocol.md`, section 3), as each
    answer arrives. Until every read below is done the card shows only "Checking their
    own site", then the whole checked answer at once, so nothing on it moves or changes
@@ -853,8 +851,8 @@ The members' own words in it are data from another site; the desk's instructions
 The assistant cannot take payments, pay or hire anyone, sign anything, quote prices,
 message members, see the private budget cap or the other private terms, settle terms,
 read the term sheet, or ask members' agents from the chat. It has
-no tool for a member's network: the link slots are no agent's tools, and a model that
-names one gets "unknown tool".
+no tool for a member's network: no agent lists one, and a model that makes one up
+gets "unknown tool".
 
 ## Private budget cap
 
@@ -958,14 +956,31 @@ names follow `design/mock-settle.html`.
    (`#settle-needs`, which the button names with `aria-describedby`) says what is missing,
    from the same checks that turn it off: "Enter your budget cap, in whole US dollars.",
    "Tick the box above to settle without Privacy notice in Japanese.", "The board changed
-   after these answers …", the arbiter's wait after HTTP 429, "The arbiter has already
-   answered exactly this request …", and, while the request is on its way, "Waiting for the
-   arbiter's answer."
+   after these answers …", the arbiter's wait after HTTP 429, and "The arbiter has already
+   answered exactly this request …". While the request is on its way the button says
+   "Settling…" and `#settle-message` under it says "Waiting for the arbiter's answer.", in
+   that one place.
 8. **The answer opens Agreement.** A sheet (deal or no deal) moves the board to its
    Agreement step, which shows the sheet alone; **Back to your terms** returns to the
    terms. A no-deal sheet has no Back button: its **Change my terms** and **Try another
    team** go back to the Settle and Teams steps. While the request is on its way, focus
-   moves to `#settle-message` (a polite live region) which says the page waits.
+   moves to `#settle-message` (a polite live region) which says the page waits. In a live
+   run as in the recorded one the page then goes to the sheet's top (`App.scrollToTop`),
+   and stops for good the moment the visitor moves it.
+9. **The hall's tools settle it, once** (12/23, `js/deal-moment.js`;
+   `design/quest-board/p5-deal-moment`, direction B). When the signed answer comes, the
+   twine, the shears and the ladle leave their hooks on the wall beside the board: the
+   twine ties your cap round the stick, the shears shut at the agreed notch and then cut
+   the sheet through "Tally House", the ladle leaves the seal. For "No deal" the shears
+   come as far as the sheet and go home. It is drawn on canvases over the sheet that is
+   already there, and nothing is counted up: each part of the sheet is held back whole
+   (`.hold-*` in `board-world.css`) and shown at its beat. The words are in the page for a
+   screen reader from the start, focus goes where it went before, and the wax over the
+   team's limit never moves. A deal takes 2.3 seconds (the price stands alone for a third of
+   one before the shears go on), "No deal" 0.8, each after the page's trip to the sheet. Any key, press, touch or scroll ends it at once and still
+   does what it does; then every canvas and class is gone. It plays once for each sheet
+   (the receipt's id), and not at all with `prefers-reduced-motion`, forced colours, or
+   when a picture of it did not load.
 
 The budget cap is still asked in two places: the request panel's **Budget cap** and the
 settle step's. Both keep the same private value (`js/private-budget.js`), and typing in one
@@ -1003,6 +1018,20 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   "Changed:" when changed. A moved value reads "was ~~Thu, Jan 14, 2027~~, now Thu, Jan
   21, 2027": the words "was" and "now" are on the page, so a screen reader and a copy of
   the text read the earlier and the agreed value, not a range of dates.
+- **The tally stick** (`SettleStep.tallyStick`, only for a price settled halfway). Over it:
+  "The discount grows to the right, 2.5% a notch." (`STICK_SAYS`). On it: "$4,140 public
+  quotes, nothing off" at its left end, "$3,800 your cap, the most you'd pay" at the twine
+  ("your cap, needs nothing off" when the cap covers the public quotes), "$3,726 agreed at
+  10% off, the notch nearest halfway" at the cut, and under the whole of the wax "the
+  team's limit: hidden, somewhere in here", because the page does not know where. The seal
+  beside it says "signed", so its wax is not taken for the stick's. On a phone and a tablet
+  the stick stands right under the amounts, before the terms; the order in the page is the
+  same as on a wide window.
+  A cut near either end leaves its words no room beside it, so they stand in rows: near the
+  left end under three or four notches (`is-tight`, `is-tight-small`), far along it from five
+  notches on the small stick (`is-late-small`, the words end at the cut) and from seven at every
+  window (`is-late`: a wide window takes the small stick, a phone closer notches,
+  `tally-notch-s.png`). A visitor who gives every concession reaches 20% off, eight notches.
 - On a screen narrower than 640 pixels each table row becomes a short list, each value
   beside its column's name (`data-label`), so no word or address is split. On wider
   screens a cell breaks a word only when it cannot fit at all. When the last package finishes after the requested deadline,
@@ -1202,6 +1231,15 @@ styles are untouched. The fonts and the wood are the ones `fonts/` and `assets/`
   message, and the board follows it as it does now. Without scripts the board shows, as
   before; an inline line at the top of `<body>` picks the view before the modules run, so the
   board does not flash first.
+- **"Pin it" carries the sheet over** (12/23, `js/pin-moment.js`). Where the browser has View
+  Transitions, the board's wall comes up in front of the street after the nail, the visitor's
+  sheet goes to its place and opens there: 0.57 seconds after the nail's 0.32. A key, press,
+  touch, scroll or Back ends it at once. In other browsers, and with `prefers-reduced-motion`
+  or forced colours, the view changes at once, as before. The page and the focus are the same
+  either way.
+- **The board's pictures come before the board** (`js/board-art.js`): asked for once the street
+  stands and is idle, about 100 pictures, 65 kB, their names read from the style sheets' own
+  text, and with them the fonts the page declares. "Pin it" waits for them, at most 1.2 seconds, so a first visit never shows bare planks.
 - **"Ask the guildmaster"** (Stage 1 conformance, 12/15): a small wooden plank beside the
   guildmaster (`index.html` `#ask-gm`, a real `<button>` with `aria-controls="assistant"`;
   `street.js` `placeAsk()` puts it right of him, else left of him, else under his feet, clear of
@@ -1574,6 +1612,8 @@ third-party file is loaded.
   whose answer did not stand ("No answer", "Unclear", "Rejected", "Not checked") is the quiet
   paper with a dashed edge, the lantern out and a red verdict, never the green of "Answer
   stands"; a site that answered and declined every package keeps its lantern, in plain ink.
+- **The answers' bills** hang four to a row, or three, or two, where four would be narrower
+  than an address on its brass plate (`BoardGrid.bill()`).
 - **Teams**: see "Team options": the signed sheet's table, and "The only team" for one.
 - **Settle and the Agreement**: see "Private budget cap" and "Settling terms": the "$"
   field, Tally House's mark, "Show what it carries", the letterhead, the reading order,
@@ -1622,11 +1662,13 @@ and the approval.
 
 Large headings and main buttons are set in pixel fonts, one of their pixels to one art pixel
 of the picture round them. Everything else is Atkinson: the step tabs, member names, labels,
-other buttons, amounts, tables, notices, consent and long text.
+other buttons, amounts, tables, notices, consent and long text. Its figures are Nunito's
+("Atkinson Figures" in `skin.css`: a plain zero), set at 700 beside words at 600, because
+Nunito is the lighter of the two.
 
 | Font | Where | Its one size |
 | --- | --- | --- |
-| Pinboard Eleven (capitals 11 art pixels high, strokes 2 wide) | "What needs doing?", "Pin it", the headings painted on the oak ("1. Scope", "Answers"), "Open a shop"; the red planks on a phone | `calc(16 * var(--px))` |
+| Pinboard Eleven (capitals 11 art pixels high, strokes 2 wide) | "What needs doing?" and "Pin it", on the board and on the panel, the headings painted on the oak ("1. Scope", "Answers"), "Open a shop"; the red planks on a phone | `calc(16 * var(--px))` |
 | Pinboard Seven (capitals 7 high, strokes 2 wide) | the red planks ("Next step", "Settle terms") where an art pixel is 1.8 CSS pixels or more | `calc(10 * var(--px))` |
 | Jersey 15, unmodified | "Guild Street" and "Deal" | `calc(27 * var(--px))` |
 
@@ -1657,27 +1699,53 @@ other buttons, amounts, tables, notices, consent and long text.
 
 ## Members chosen at run time
 
-There is no fixed partner. `guild_desk.hocon` declares four link slots, `member_1` to
-`member_4`, because the runtime allows four calls to other sites per visitor message and
-one per partner network. No agent lists them in its `tools`, so no model is offered them
-and the runtime never asks the visitor for a URL. The page's code binds each slot to an
-approved member for one round, through `engine.onLinkRequired`, which `site.js` points at
-`MemberCalls.linkFor` after boot (replacing the runtime's own prompt for a URL), and
-clears the slots before the next round and when a round ends. The manifest's
-`allowed_peers` is empty: the runtime allows a member's origin only while a slot is bound
-to it (`runtimeAllowedPeers`), and clearing removes it again.
+No agent lists a member's network in its `tools`, so no model is offered one, and the network
+declares no `link_slots`, so the chat never asks the visitor for a URL. The members are
+chosen by the visitor on the board, and the page's code asks them (`js/member-calls.js`), up
+to four a round: the runtime allows four calls to other sites per visitor message and one per
+partner network. `site.js` also replaces the runtime's own prompt for a URL
+(`engine.onLinkRequired`) with one that gives no address, so a member's network that has a
+link slot of its own cannot make this page ask for one either.
 
-The build warns, and the warning stands:
+The network had four link slots until 2026-12-24, which the page's code bound for one round
+and cleared again. They told a reader, wrongly, that the chat asks the visitor for
+addresses, and they were how the page called sites its manifest did not list.
+
+The build warns once for each site in `allowed_peers`, and the warnings stand:
 
 ```text
-WARNING: link_slots makes the chat ask the visitor for a URL and allows that origin for the whole page. Name the partner's full URL in tools instead.
+WARNING: Manifest: allowed_peers lists http://localhost:8081, but no agent calls a network or MCP server there.
 ```
 
-The skill's rule is for a fixed partner, and the desk has none: its members are chosen by
-the visitor at run time, so no URL can go in `tools`. Neither half of the warning applies
-here. The chat never asks for a URL, because no agent lists a slot and `site.js` replaces
-the runtime's prompt; and the origin is not allowed for the whole page, because the page
-clears the slot and its origin after each round (the runtime change below).
+That is so, and on purpose: the page's code calls them, after the visitor's approval, and no
+agent can. The check looks only at agents' `tools`.
+
+## Which sites this page may call
+
+`agent-manifest.json` says it, and the runtime keeps it (`_assertAllowedPeer`), before anything
+is fetched:
+
+| The call | The policy in the manifest | Its consent |
+| --- | --- | --- |
+| A member of the directory | `peer_policy.mode: "closed"`, with the member's origin in `allowed_peers` | The board's approval: the member, their site address and the exact sentence, in every round |
+| Tally House | The same list. No network of its is called: Settle terms posts the request the page shows, and the model relay there is `llm_router` | The Settle terms button |
+| A shop the visitor brings: a site they added by its address, or their own shop under `my-shop/` | `peer_policy.visitor_brought`, `mode: "open"` | Adding the address reads that site's two public files; asking its agent takes the board's approval, as for a member |
+| Anything else | Refused | None is asked |
+
+The runtime has two policies, `closed` (only `allowed_peers`) and `open` (any http(s) origin but
+`deny_origins`), and the spec names no others (3.3 asks for a "peer policy", and
+section 1 defines it as metadata that "states which peer origins MAY be contacted"). Under `closed` a
+visitor's own address is refused too, since upstream PR #175. This site needs both, so its
+manifest states both: the site's own calls are closed to a list the build writes, and the one
+kind of call whose address cannot be known ahead of time says so, and is open. Making the whole
+site `open` would have been true as well, but would have dropped the closed list for every other
+call. `visitor_brought` is a field of our own inside `peer_policy`. The reference runtime does
+not read it, so there, and for a site that calls this network, the policy is simply closed.
+
+`MemberCalls.callerManifest()` picks the policy: the visitor's part only for a call the board
+marks as the visitor's shop or as added by address. A manifest without `visitor_brought` leaves
+those refused. The page's own reads of a member's site (`read()`), in a live and in a recorded
+run, are held to the same policy. `tests/peer-calls.test.mjs` checks each row.
 
 ## Linked sites
 
@@ -1700,7 +1768,7 @@ clears the slot and its origin after each round (the runtime change below).
   to this page, and the result's `note` says that splitting a project and asking a
   member's agent happen only on Guild Street's own page, with that page's address (the
   folder above `bridge/`, on the origin the bridge is served from). A caller's run can ask
-  no member: no agent lists a slot. `tests/agentified.test.mjs` runs the network as a
+  no member: no agent lists one. `tests/agentified.test.mjs` runs the network as a
   calling site does and checks that the model is told about no tool it is not offered and
   no board step, and gets the note.
 
@@ -1718,7 +1786,7 @@ packages:
 - **Calls to other sites, as the runtime counts them:** three of the four allowed, one
   per member network.
 - **Requests to each member's site:** four for the agent files (`agent-manifest.json`
-  twice, once when the slot is bound and once when the network is compiled, the network
+  twice, once when the page first reaches the site and once when the network is compiled, the network
   file and `links.json`), one hidden frame for its bridge's catalog, one hidden frame for
   each read its own agent makes (two or three), and one for each read the page makes:
   `get_profile` and a quote per package asked about, plus one per later package and start
@@ -1895,8 +1963,8 @@ in this browser, and the board says "only in this browser" wherever it shows.
   serves carries `Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'none';
   frame-ancestors 'self'`. Removing the shop deletes the cache: every `my-shop/` address is then
   404. Other visitors, and the server, never have the files.
-- **How it answers.** The board's connector (`js/member-calls.js`) asks it through a link slot,
-  with the same consent path (`verdict()`), the same limits and 90-second wait, the same bridge
+- **How it answers.** The board's connector (`js/member-calls.js`) asks it like a
+  member, with the same consent path (`verdict()`), the same limits and 90-second wait, the same bridge
   reads (`get_profile`, `quote_work`, in a frame at `my-shop/bridge/`, on this origin) and the same
   answer checker (`js/member-round.js`, `js/member-answer.js`). Two things in the runtime treat a
   network on the page's own origin differently from a member's: it skips the consent card for
@@ -2156,7 +2224,7 @@ listed: the member is kept in this browser only.
   site's address (host and folder) and "Added by you · kept in this browser". They are ticked
   when added, by the shop's rule (`App.withYours()` with their handle), never by the default
   ticks. From there everything is a member's: the approval and its exact sentence, the
-  connector's link slot and consent path (`MemberCalls.verdict()`), the wait, the bridge
+  connector and consent path (`MemberCalls.verdict()`), the wait, the bridge
   reads, the answer check, the team options, Choose, Settle (Tally House reads their
   `member.json` and `sealed-terms.json` from their site, as every member's) and the Agreement.
   The assistant's read lists them as members, marked `added`. Their answer card and the
@@ -2184,6 +2252,32 @@ chosen and settled by a real local Tally House (`createArbiterHandler`, reading 
 HTTP), and the page checks the signed sheet with the pinned key. No runtime file and no arbiter
 file changed.
 
+## The AI Catalog
+
+`.well-known/ai-catalog.json` lists Guild Street's six agentic sites (the desk, Mina, Tomás,
+Aiko, Eddy Lee and Tally House) so that a catalog reader, such as the NANDA Index, finds
+them from the desk's domain. The sample sellers are left out: they are plain data files, not
+agent sites. It is generated: `tools/gen-directory.mjs` writes it with `tools/ai-catalog.mjs`
+from `shared/site-addresses.json`, the members' data and the sites' manifests, `npm run check`
+fails when it is out of date, and `tests/ai-catalog.test.mjs` checks it. Publishing the file
+registers nothing anywhere.
+
+- **Format:** the [AI Catalog specification](https://github.com/Agent-Card/ai-catalog/blob/579333fa30f843e7573deab9e2b2aa6b1b28f2a2/specification/ai-catalog.md),
+  v0.9 release candidate. Each entry carries the specification's `type` and also `mediaType`,
+  the older name that the NANDA Index's reader still requires
+  ([`remoteEntry.ts`](https://github.com/projnanda/nanda-index-v2/blob/7d6b46635252f8c473fec157e200dbeb6c6d6ae3/server/src/services/remoteEntry.ts)).
+  Identifiers are `urn:air:guildstreet.site:agent:<name>`, the NANDA Index's published form.
+- **What an entry claims:** `url` is the site's `agent-manifest.json`, served as
+  `application/json`; the network's name and address are under
+  `extensions["site.guildstreet.agent"]`. The sites have no A2A or MCP endpoint, so no card of
+  either kind is listed or published.
+- **Sample profiles:** Mina's, Tomás's and Aiko's descriptions start with the sentence their
+  own pages have, and carry the tag `sample-profile`.
+- **Headers:** `vercel.json` sends it as `application/json` with
+  `Access-Control-Allow-Origin: *`. `npm run serve:desk` sends it as `application/json`
+  without the CORS header: the skill's local server (`tools/agentify/scripts/serve_site.mjs`)
+  adds that header to its own list of agent files only.
+
 ## Files
 
 - `index.html`, `styles.css`: the page and its small stylesheet (custom properties at the
@@ -2206,6 +2300,8 @@ file changed.
 - `js/model-access.js`: which run "Pin it" starts (see "Which run").
 - `js/front-door.js`: the three views (the street, the board, the shop view), "Pin it"
   for each run, and "Use your own AI".
+- `js/pin-moment.js`: "Pin it" from the street to the board, as a View Transition.
+  `js/board-art.js`: the board's pictures, loaded before it shows (see "Two views, one page").
 - `js/shop-view.js`, `js/shop-data.js`, `js/shop-preview.js`, `js/my-shop.js`: "Open a
   shop" (see there). `js/member-data.js`: the member data checks and page values, generated
   from `shared/member-data.mjs`, which `tools/gen-member.mjs` uses.
@@ -2247,14 +2343,17 @@ file changed.
 - `js/team-options.js`: every team, the unbeaten ones, the three labels and the chart.
 - `js/team-schedule.js`: generated from `services/arbiter/src/schedule.js` (see above).
 - `js/figures.js`: how money and dates are written.
-- `js/member-calls.js`: every contact with members' sites: the link slots, the approval
-  check for the consent hook, the time limit and the bridge reads, and the log of what it
+- `js/member-calls.js`: every contact with members' sites: the calls, the peer
+  policy each is held to, the approval check for the consent hook, the time limit and the bridge reads, and the log of what it
   sent (`sent`). It takes the label out of the quotes a member's agent asks for
   (`keepLabelFromAgents`, "Who decided a refusal").
 - `js/settle-terms.js`: the request to the arbiter, reading its answer, and the term sheet
   from the receipt. No DOM, no network.
 - `js/settle-step.js`: the settle step and the "What left this browser" panel. Page only;
   holds the private terms.
+- `js/deal-moment.js`: the settlement performed by the hall's tools, once for each sheet (see
+  step 9 of the settle step). Its pictures: `assets/qb/deal/`, drawn by `sprites.py` and
+  `small.py` in `design/quest-board/p5-deal-moment/tools/`.
 - `js/verify-receipt.js`: generated from `services/arbiter/src/verify.js` (see above).
 - `js/arbiter-config.js`: generated; the arbiter's address and pinned signing key (see
   above).
@@ -2296,11 +2395,17 @@ file changed.
   and that the published recording holds no key (see "Runtime changes").
   `tests/relay-refusal.test.mjs` runs the real relay in each state it declines a chat in, and
   checks that the chat and a round of members take its reply for the refusal it is.
-  `tests/partner-sites.test.mjs` checks the manifest's list of partner sites (see "Shared
-  and generated files").
+  `tests/partner-sites.test.mjs` checks the manifest's two lists of partner sites (see "Shared
+  and generated files"). `tests/peer-calls.test.mjs` checks which sites the page's code may
+  call, and `tests/peer-policy.test.mjs` the two upstream fixes behind it (see "Which sites
+  this page may call").
   `tests/v3.test.mjs` checks the v3 polish's rules (see "The v3 polish").
   `tests/shop.test.mjs` checks "Open a shop" (see there). `tests/lot.test.mjs` checks the lot
   (see "The lot"). `tests/predeploy-1217.test.mjs` checks the pre-deploy QA fixes (see there).
+  `tests/deal-moment.test.mjs` checks that a sheet is performed once, that every way out leaves
+  it as it was, that it stays still with less motion, and the stick's words;
+  `tests/pin-moment.test.mjs` checks "Pin it" with and without View Transitions and the board's
+  pictures; `tests/frame-painted.test.mjs` a second sheet's painted frame.
 
 ## Build and test
 
@@ -2420,24 +2525,27 @@ member:
 
 With no shop (no folder given) nothing changes. `tests/t28c.test.mjs` checks both behaviours.
 
-**Clearing link slots.** The organizers confirmed that page code may supply a link
-slot's address through `onLinkRequired`, but a bound slot stays bound for the life of the
-page, with no public way to clear it; the runtime also keeps the binding in the browser's
-storage and keeps the origin allowed (`runtimeAllowedPeers`). `Engine.clearLinks(slots)`
-removes, for each slot, the binding, its stored copy, and the origin it allowed unless
-another link still uses that origin. The page calls it before each round, when a round
-ends, at boot (for slots a previous visit left), and when it declines a late call.
+**The consent answer and the peer policy (upstream PRs #293 and #175, 2026-12-22).** Both are in
+`shared/runtime-fixes/`, so every generated site gets the same `engine.js`, and the desk's is that
+file with the desk's own lines added. An answer of the consent hook other than `allow`,
+`always` or `decline` is now a decline (it was a permission), and a link address that the
+visitor or the page supplies must pass the asking network's peer policy before the site is
+contacted, and no longer allows its origin for the whole page. The desk's own
+`clearLinks(references)` (T11) is gone with the link slots it cleared.
+`tests/peer-policy.test.mjs` fails without the two fixes.
+
+**What the desk adds.**
 
 | File | Change |
 | --- | --- |
 | `runtime/action-notice.js` | Added. Builds the chat entry with `textContent` only, and writes the outcome from the receipt |
 | `runtime/ui.js` | Sets `engine.onActionNotice` to show that entry in the chat (`#ns-msgs`) |
-| `runtime/engine.js` | Adds `onActionNotice`, and passes it to the runner as `noticeWebsiteAction` when the page set it. Adds `clearLinks(references)` |
+| `runtime/engine.js` | Adds `onActionNotice`, and passes it to the runner as `noticeWebsiteAction` when the page set it |
 | `runtime/runner.js` | Before a `write` on this page runs, calls `noticeWebsiteAction` with the action, its origin, its effect and the checked arguments, and gives it the receipt afterwards. Without a notice to show, no `write` action is a tool: it can then only be proposed in a chat form, which opens the runtime's dialog. So a write never runs unseen |
 
 Every change only adds lines. `tests/agentified.test.mjs` fails if any other runtime file
 differs from `tools/agentify/runtime/` with the shared fixes laid on, if a changed file loses or changes a line of the
-skill's copy, or if it adds other lines than these (engine.js 26, runner.js 16, ui.js 5,
+skill's copy, or if it adds other lines than these (engine.js 7, runner.js 16, ui.js 5,
 llm.js 3, remote.js 11).
 
 The v2 board (D1, D1b), the first screen with the recorded run (D2) and its fixes (D2b) changed

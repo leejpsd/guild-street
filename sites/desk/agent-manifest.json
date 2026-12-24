@@ -23,14 +23,25 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "http://localhost:8084",
+    "http://[::1]:8085",
+    "http://localhost:8081",
+    "http://[::1]:8083",
+    "http://127.0.0.1:8090"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Calls no fixed partner. The page binds link slots member_1 to member_4 to the members the visitor approves on the board, for one round, and the runtime allows only those origins while they are bound. Every other origin is refused, and any contact still needs the visitor's approval first."
+    "note": "This site calls only the origins in allowed_peers: the sites in partner_sites, from the same table. No agent here can call another site. The page asks a member's agent only after the visitor approves that member and the exact sentence on the board. The one exception is a shop the visitor brings, under visitor_brought.",
+    "visitor_brought": {
+      "mode": "open",
+      "deny_origins": [],
+      "note": "Only for a shop the visitor brings: a member's site whose address they type under Add a member by address, or their own shop, kept in this browser under my-shop/. Its address can't be listed ahead of time. It is asked only after the visitor approves it and the exact sentence on the board, again in every round."
+    }
   },
   "partner_sites": {
-    "note": "For information only: the sites this desk works with. The list opens no call: peer_policy stays closed, a member's agent is asked only after the visitor approves it on the board, and Tally House settles only when the visitor presses Settle terms.",
+    "note": "The sites this desk works with; allowed_peers lists the same sites' origins. Being listed is not consent: a member's agent is asked only after the visitor approves it on the board, and Tally House settles only when the visitor presses Settle terms.",
     "sites": [
       {
         "name": "Aiko Tanaka",

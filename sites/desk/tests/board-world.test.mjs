@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { App, DeskHarness, SettleStep } from "./site_harness.mjs";
+import { BoardGrid } from "../js/board-grid.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const CSS = read("../board-world.css");
@@ -28,7 +29,7 @@ test("board-world.css: no gradient, glow, glass, filter or root variables; motio
   assert.doesNotMatch(BARE, /:root\s*\{/, "variables on the page's root");
   assert.doesNotMatch(BARE, /rotate|scale\(/, "turning or scaling");
   assert.doesNotMatch(BARE, /text-transform:\s*uppercase/, "an all-caps label");
-  const animations = [...BARE.matchAll(/animation:\s*([^;]+);/g)].map((match) => match[1]).filter((value) => value !== "none !important");
+  const animations = [...BARE.matchAll(/animation:\s*([^;]+);/g)].map((match) => match[1]).filter((value) => !["none", "none !important"].includes(value));
   assert.ok(animations.length > 0);
   for (const value of animations) {
     assert.match(value, /steps\(\d+/, `motion not in whole steps: ${value}`);
@@ -45,6 +46,16 @@ test("the board takes the street's own art pixel, on its roots, never the page's
   assert.match(GRID, /getComputedStyle\(desk\)\.getPropertyValue\("--px"\)/, "board-grid.js reads the street's --px");
   assert.match(GRID, /addEventListener\("boardgrid"/);
   assert.doesNotMatch(GRID, /documentElement\.style\.setProperty/);
+});
+
+test("a member's bill is never narrower than an address on its brass plate, except where one row cannot help it", () => {
+  // the row at 1536 x 864 at 125%, 1366 x 768, 1100, 727 and 641 pixels wide: how many bills hang side by side
+  for (const [row, unit, count] of [[380, 2.4, 4], [430, 2, 4], [298, 2, 3], [311, 2, 3], [278, 2, 2]]) {
+    const bill = BoardGrid.bill(row, unit);
+    assert.ok(bill * unit >= BoardGrid.PLATE, `${bill * unit}px at a row of ${row}`);
+    assert.equal(Math.floor((row + BoardGrid.BETWEEN) / (bill + BoardGrid.BETWEEN)), count, `a row of ${row}`);
+  }
+  assert.deepEqual([BoardGrid.bill(900, 2), BoardGrid.bill(120, 2)], [110, 80]);
 });
 
 test("the page loads the board's world after the skin and has the new places", () => {
@@ -77,16 +88,51 @@ test("the tally stick: the cut from Tally House's sentence, the string from the 
   assert.equal(stick.getAttribute("aria-hidden"), "true");
   // every amount on the stick is the receipt's or the cap sent: $4,140 public, $3,800 cap, $3,726 agreed
   assert.deepEqual(marks.children.map((mark) => mark.children.map((part) => part.textContent).join(" ")), [
-    "$4,140 public quotes",
-    "$3,800 your cap",
-    "$3,726 cut at 10% off, halfway",
-    "the team's limit, under wax",
+    "$4,140 public quotes, nothing off",
+    "$3,800 your cap, the most you'd pay",
+    "$3,726 agreed at 10% off, the notch nearest halfway",
+    "the team's limit: hidden, somewhere in here",
   ]);
+  assert.equal(figure.className, "tally-figure");
   // nothing drawn for a price not settled halfway, or without Tally House's own figure
   assert.equal(SettleStep.tallyStick({...HALFWAY, basis: "public-quotes"}, BODY, SENTENCE), null);
   assert.equal(SettleStep.tallyStick({...HALFWAY, basis: "budget-shared"}, BODY, SENTENCE), null);
   assert.equal(SettleStep.tallyStick(HALFWAY, BODY, "Settled at the public quotes."), null);
   assert.equal(SettleStep.tallyStick(HALFWAY, {mandate: {}}, SENTENCE), null);
+});
+
+test("the stick says what it is, and only where there is a stick", () => {
+  const said = (receipt, sentence) => SettleStep.chirographParts(receipt, BODY, true, sentence)[1].children.map((part) => part.className);
+  const half = SettleStep.chirographParts(HALFWAY, BODY, true, SENTENCE)[1];
+  assert.deepEqual(half.children.map((part) => part.className || part.tag), ["h4", "tally-says", "tally-figure"]);
+  assert.equal(half.children[1].textContent, "The discount grows to the right, 2.5% a notch.");
+  // the arbiter's two other prices, the public quotes and the budget shared, are no notch nearest
+  // halfway: no stick, and none of its words
+  assert.ok(!said({...HALFWAY, basis: "budget-shared"}, "No 2.5% step lies between the discount the budget needed and the most the team's own terms allow, so the budget is shared in proportion to the public quotes: every member takes the same share off.").includes("tally-says"));
+  assert.ok(!said({...HALFWAY, basis: "public-quotes"}, "At the public quotes.").includes("tally-says"));
+});
+
+test("a cap that covers the public quotes needed no discount, and the stick says that", () => {
+  const figure = SettleStep.tallyStick({...HALFWAY, total: {cents: 403650, currency: "USD"}}, {mandate: {budgetCap: {amount: 5000, currency: "USD"}}}, "Settled halfway between the discount the budget needed and the most the team's own terms allow, in steps of 2.5%: 2.5% off every public quote.");
+  assert.equal(figure.getAttribute("style"), "--cols: 7; --cut-n: 1; --need-n: 0");
+  assert.equal(figure.className, "tally-figure is-tight is-tight-small", "a cut near the left end: the labels in rows");
+  const need = figure.children[0].children[1];
+  assert.equal(need.className, "tally-at is-need is-covered");
+  assert.equal(need.children.map((part) => part.textContent).join(" "), "$5,000 your cap, needs nothing off");
+});
+
+test("a cut far along the stick, a large discount, keeps its words on the paper", () => {
+  const cut = (cents, cap, percent) => SettleStep.tallyStick({...HALFWAY, total: {cents, currency: "USD"}}, {mandate: {budgetCap: {amount: cap, currency: "USD"}}}, `Settled halfway between the discount the budget needed and the most the team's own terms allow, in steps of 2.5%: ${percent}% off every public quote.`);
+  // four notches, the recorded run: one row over the stick and one under it, at every window
+  assert.equal(cut(372600, 3800, 10).className, "tally-figure");
+  // from five the small stick has no room right of the cut; from seven no stick has
+  assert.equal(cut(351900, 3600, 15).className, "tally-figure is-late-small");
+  assert.equal(cut(331200, 3450, 20).className, "tally-figure is-late-small is-late");
+  // the notches moved closer on a phone are the same wood, cut to fourteen art pixels
+  const css = readFileSync(new URL("../board-world.css", import.meta.url), "utf8");
+  assert.match(css, /\.is-late \{ --cell: calc\(14 \* var\(--u\)\); \}/);
+  const png = readFileSync(new URL("../assets/qb/tally-notch-s.png", import.meta.url));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [14, 15]);
 });
 
 test("the chirograph: the cut and Tally House's half; the seal only on a trusted sheet", () => {

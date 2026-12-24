@@ -34,6 +34,7 @@
 //    "What goes to Tally House" list says so, and the sheet's dates are today's.
 import { ARBITER_SIGNING_KEYS } from "./arbiter-config.js";
 import { App } from "./board.js";
+import { DealMoment } from "./deal-moment.js";
 import { Directory } from "./directory.js";
 import { Figures } from "./figures.js";
 import { PrivateBudget } from "./private-budget.js";
@@ -419,6 +420,10 @@ export class SettleStep {
       return;
     }
     this.renderTeam(context.option);
+    // The pictures the settlement is performed with, while the visitor fills in the terms.
+    if (DealMoment.allowed()) {
+      DealMoment.load();
+    }
     // The client confirms leaving packages out for each team and round, never once for all.
     const shownFor = `${context.round.id}|${context.option.id}`;
     if (this.shownFor !== shownFor) {
@@ -460,10 +465,6 @@ export class SettleStep {
     } else if (text !== null && this.isAnswered(context, text)) {
       needs.push("The arbiter has already answered exactly this request. Change your terms, or choose another team, to settle again.");
     }
-    // While the request is on its way, the line next to the button says why it is off.
-    if (this.pending !== null) {
-      needs.push(SettleStep.WAITING);
-    }
     if (built.ok) {
       this.shown = {text: text, body: built.body};
       document.querySelector("#settle-body").textContent = this.shown.text;
@@ -482,6 +483,8 @@ export class SettleStep {
       document.querySelector("#settle-approval").textContent = "The request appears here, exactly as it will be sent, once your terms are in.";
     }
     document.querySelector("#settle-needs").textContent = needs.join(" ");
+    // While the request is on its way the button is off and says "Settling…", and the message under
+    // it, which has the focus, says what the page waits for (settle()): once, not in two lines.
     this.button.disabled = needs.length > 0 || this.pending !== null;
     this.button.textContent = this.pending !== null ? "Settling…" : "Settle terms";
     this.renderAnswer(context);
@@ -708,11 +711,14 @@ export class SettleStep {
       } else {
         document.querySelector("#settle-result-title").focus();
       }
-      // In the recorded run (the video's), the sheet itself goes to the top of the window, so
-      // "Deal", the amounts and Tally House's half are seen together (design/quest-board/p2b2).
-      if (this.page.replay && typeof App.scrollToTop === "function") {
-        App.scrollToTop(document.querySelector("#settle-result"));
+      // The sheet itself goes to the top of the window, so "Deal", the amounts and Tally House's
+      // half are seen together (design/quest-board/p2b2), in a live run as in the recorded one. The
+      // page's trip there ends the moment the visitor moves the page (board.js travel()).
+      if (typeof App.scrollToTop === "function") {
+        App.scrollToTop(this.result);
       }
+      // Then the hall's tools settle it before the visitor's eyes, once for each sheet.
+      DealMoment.play(this.result, {id: answer.signed.receipt.id, outcome: this.outcome});
     } else if (answer.ok) {
       document.querySelector("#settle-message").focus();
     } else if (this.button.disabled) {
@@ -950,7 +956,7 @@ export class SettleStep {
     half.append(App.element("h4", "Tally House's half"));
     const stick = SettleStep.tallyStick(receipt, body, price);
     if (stick) {
-      half.append(stick);
+      half.append(App.element("p", SettleStep.STICK_SAYS, "tally-says"), stick);
     }
     const parts = [cut, half];
     if (trusted) {
@@ -961,6 +967,18 @@ export class SettleStep {
     }
     return parts;
   }
+
+  /**
+   * One notch on the stick, in percent off the public quotes: Tally House's own step.
+   */
+  static NOTCH = 2.5;
+
+  /**
+   * What the stick is, over it (12/23: the owner and three first readers could not tell): what it
+   * measures, which way it grows, and one notch. True of every stick; with no stick, as on a sheet
+   * with no deal, it is not shown.
+   */
+  static STICK_SAYS = `The discount grows to the right, ${SettleStep.NOTCH}% a notch.`;
 
   /**
    * The tally stick for a price settled halfway: where the settled discount and the discount
@@ -988,10 +1006,14 @@ export class SettleStep {
     }
     // Positions in notches (2.5% each) from the stick's left end, where the public quotes stand:
     // the style sheet multiplies them by the notch's width in art pixels (board-world.css).
-    const notches = (percent) => Math.round((percent / 2.5) * 100) / 100;
-    const cols = Math.ceil(agreed / 2.5) + 6;
+    const notches = (percent) => Math.round((percent / SettleStep.NOTCH) * 100) / 100;
+    const cols = Math.ceil(agreed / SettleStep.NOTCH) + 6;
     const currency = receipt.publicTotal.currency || (receipt.total && receipt.total.currency) || "USD";
-    const figure = App.element("figure", undefined, "tally-figure");
+    // Where the cut is near the stick's left end, or far along it (a large discount), the labels have
+    // no room side by side, sooner on the smaller stick: they stand in rows (board-world.css).
+    const at = notches(agreed);
+    const near = [at < 3 ? "is-tight" : "", at < 4 ? "is-tight-small" : "", at > 4 ? "is-late-small" : "", at > 6 ? "is-late" : ""];
+    const figure = App.element("figure", undefined, ["tally-figure", ...near].filter(Boolean).join(" "));
     figure.setAttribute("style", `--cols: ${cols}; --cut-n: ${notches(agreed)}; --need-n: ${notches(needed)}`);
     const stick = App.element("div", undefined, "tally-stick");
     stick.setAttribute("aria-hidden", "true");
@@ -1008,11 +1030,16 @@ export class SettleStep {
       item.append(App.element("span", words, "tally-words"));
       return item;
     };
+    // Each says whose it is. The price falls on a notch, the one nearest halfway (the arbiter's
+    // README and settle.js); halfway between what, the sheet's own first line says. A cap that covers
+    // the public quotes needed no discount. The team's limit may be anywhere from the cut on, the
+    // cut included, so it is said of the wax's whole length and marked nowhere.
+    const covered = !(needed > 0);
     marks.append(
-      mark("is-public", Figures.money(publicCents, currency), "public quotes"),
-      mark("is-need", Figures.money(cap * 100, currency), "your cap"),
-      mark("is-cut", Figures.money(totalCents, currency), `cut at ${said[1]}% off, halfway`),
-      mark("is-wax", "", "the team's limit, under wax"),
+      mark("is-public", Figures.money(publicCents, currency), "public quotes, nothing off"),
+      mark(covered ? "is-need is-covered" : "is-need", Figures.money(cap * 100, currency), covered ? "your cap, needs nothing off" : "your cap, the most you'd pay"),
+      mark("is-cut", Figures.money(totalCents, currency), `agreed at ${said[1]}% off, the notch nearest halfway`),
+      mark("is-wax", "", "the team's limit: hidden, somewhere in here"),
     );
     figure.append(marks, stick);
     return figure;

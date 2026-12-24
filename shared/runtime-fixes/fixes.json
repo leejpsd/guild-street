@@ -2,6 +2,12 @@
   "about": "Runtime files that Guild Street's sites take from runtime/ here instead of tools/agentify/runtime/. Each is the vendored file with an upstream fix laid on, and in llm.js one change of Guild Street's own, described under own. base_sha256 is the SHA-256 of the vendored file it was made from: the generators refuse to build when the vendored file changes, so a newer upstream copy is never overwritten by an old patched one. See README.md.",
   "fixes": [
     {
+      "file": "engine.js",
+      "base_sha256": "bdd389d80cf48456f44edd4e44f96b4d91d37176e042257b3a35f5a79da51ddc",
+      "upstream": "cognizant-ai-labs/agentic-web PR #293, merge efa895f06791b88423f8b880e98f5e64975fc872 (2026-12-22), and PR #175, merge b760bd04baf1cd9bea08883f1d22763149583e6e (2026-12-22)",
+      "why": "requestConsent takes only \"allow\", \"always\" and \"decline\"; any other answer of the consent hook declines the call (#293). resolveLink checks a link the visitor or the page supplies, or one saved earlier, against the asking network's peer policy before the site is contacted, and no longer allows its origin for the whole page (#175)."
+    },
+    {
       "file": "llm.js",
       "base_sha256": "ac335272a4de8bdcb70c9b72827e6e46b18d40cf56588aa182274a852c4033a0",
       "upstream": "cognizant-ai-labs/agentic-web PR #213, merge be495ff20bb06af2034dd466513d21cba6d7f4e5 (2026-12-14)",

@@ -22,6 +22,9 @@ import { makeDeps, makeKeys, ROOT, SCENE_NOW, SCENE_SITES, sceneRequest, sceneWe
 import { attemptsHeaders } from "../../../services/arbiter/server.mjs";
 import { ARBITER_SIGNING_KEYS, ARBITER_URL } from "../js/arbiter-config.js";
 
+// after the harness: it brings in the board, which needs the stand-in page first
+const { DealMoment } = await import("../js/deal-moment.js");
+
 DemoFixtures.install();
 
 /**
@@ -339,6 +342,29 @@ class DemoTest {
   }
 
   /**
+   * What the page does with a sheet that has come: where it scrolls, and what is performed.
+   *
+   * :param press: What makes it come.
+   * :return: The two, in order, in words.
+   */
+  static async watchSheet(press) {
+    const seen = [];
+    const kept = [App.scrollToTop, DealMoment.play];
+    const name = (sheet) => (sheet === document.getElementById("settle-result") ? "settle-result" : "something else");
+    App.scrollToTop = (sheet) => seen.push(`to the top: ${name(sheet)}`);
+    DealMoment.play = (sheet, {id, outcome}) => {
+      seen.push(`performed: ${name(sheet)}, ${id}, ${outcome}`);
+      return null;
+    };
+    try {
+      await press();
+    } finally {
+      [App.scrollToTop, DealMoment.play] = kept;
+    }
+    return seen;
+  }
+
+  /**
    * The text of an element as a copy of the page would give it: every text, with nothing
    * added between them.
    *
@@ -424,7 +450,11 @@ class DemoTest {
         ["Settle without:", "Privacy notice in Japanese"],
       ]);
       const fetchedBefore = FakeWeb.fetched.length;
-      await DemoTest.pressSettle();
+      const seen = await DemoTest.watchSheet(() => DemoTest.pressSettle());
+      // The sheet goes to the window's top, in this live run as in the recorded one, and then the
+      // settlement is performed on it: once, for this sheet's id.
+      assert.deepEqual(seen, ["to the top: settle-result", `performed: settle-result, ${SettleStep.step.answer.answer.signed.receipt.id}, deal`]);
+      SettleStep.step.render();
       // Exactly the shown text went, once, to the arbiter; then its public keys were read.
       assert.deepEqual(DemoTest.arbiterCalls, [
         {url: "http://127.0.0.1:8090/settle", method: "POST", body: shown},
@@ -697,7 +727,8 @@ class DemoTest {
     const restore = await DemoTest.serveArbiter();
     try {
       DemoTest.set("settle-extra-days", "0", "change");
-      await DemoTest.pressSettle();
+      const seen = await DemoTest.watchSheet(() => DemoTest.pressSettle());
+      assert.deepEqual(seen, ["to the top: settle-result", `performed: settle-result, ${SettleStep.step.answer.answer.signed.receipt.id}, no-deal`]);
       assert.equal(document.getElementById("settle-result-title").textContent, "No deal");
       assert.equal(document.getElementById("result-from-text").textContent, "From Tally House, the arbiter");
       // QA step 1, defect 3: the step is not called an agreement when there is no deal, it

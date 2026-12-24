@@ -214,7 +214,7 @@ export class RuleCases {
     if (!profile.registered) {
       await DeskPage.shareReads(page.engine, profile.site);
     }
-    const done = await page.askMember({handle: profile.site.handle, name: profile.data.name, siteUrl: profile.site.siteUrl}, {kind: item.kind, size: item.size, label: item.label});
+    const done = await page.askMember({handle: profile.site.handle, name: profile.data.name, siteUrl: profile.site.siteUrl, added: !profile.registered}, {kind: item.kind, size: item.size, label: item.label});
     const member = done.member;
     const read = !["no_answer", "unclear"].includes(member.status);
     const taken = member.takes.includes(item.kind) || member.refusedBySite.includes(item.kind);

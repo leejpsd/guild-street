@@ -540,8 +540,8 @@ class BoardStepsTest {
 
   /**
    * The line next to Settle terms names what is missing, the button points to it
-   * (aria-describedby), and while the request is on its way it says the page waits for
-   * the arbiter. A sheet opens the Agreement step; Back and the no-deal buttons return
+   * (aria-describedby). While the request is on its way the message line, and only that,
+   * says the page waits for the arbiter. A sheet opens the Agreement step; Back and the no-deal buttons return
    * to the step that holds what to change.
    */
   static async testWhySettleIsOff() {
@@ -593,7 +593,8 @@ class BoardStepsTest {
       button.dispatch("click");
       assert.equal(button.disabled, true);
       assert.equal(button.textContent, "Settling…");
-      assert.equal(needs.textContent, "Waiting for the arbiter's answer.");
+      // said once, in the message line below, which has the focus: not here too
+      assert.equal(needs.textContent, "");
       // QA step 1, defect 1: the button went off under the focus, so focus moves to the
       // message line, a polite live region that says the page waits.
       assert.deepEqual(DeskHarness.focusedIds(), ["settle-message"]);

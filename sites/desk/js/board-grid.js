@@ -41,6 +41,26 @@ export class BoardGrid {
   static FINE = 1.8;
 
   /**
+   * The narrowest bill, in CSS pixels, that holds a member's address on its brass plate
+   * ("tomas.guildstreet.site"), and the gap between two bills in art pixels.
+   */
+  static PLATE = 188;
+  static BETWEEN = 7;
+
+  /**
+   * A member's bill in art pixels, 80 to 110: four to the board's row (the street's four shops),
+   * or three, or two, where four would be narrower than an address.
+   *
+   * :param row: The row's width in art pixels.
+   * :param unit: The art pixel in CSS pixels.
+   */
+  static bill(row, unit) {
+    const across = (count) => Math.floor((row - BoardGrid.BETWEEN * (count - 1)) / count);
+    const count = [4, 3].find((many) => across(many) * unit >= BoardGrid.PLATE) || 2;
+    return Math.max(80, Math.min(110, across(count)));
+  }
+
+  /**
    * The current art pixel: {n, dpr, unit}, unit in CSS pixels.
    */
   static grid() {
@@ -87,9 +107,7 @@ export class BoardGrid {
       root.style.setProperty("--qb-c1", `${board}px`);
       root.style.setProperty("--qb-c2", `${two ? counter : frame}px`);
       root.style.setProperty("--qb-gap", `${gap}px`);
-      // a member's bill: four to the board's row (the street's four shops), 80 to 110 art pixels
-      const row = Math.floor((board - 28 * unit) / unit);
-      root.style.setProperty("--qb-bill", `${Math.max(80, Math.min(110, Math.floor((row - 21) / 4))) * unit}px`);
+      root.style.setProperty("--qb-bill", `${BoardGrid.bill(Math.floor((board - 28 * unit) / unit), unit) * unit}px`);
     }
   }
 
@@ -359,6 +377,11 @@ export class FrameSnap {
     const base = mode === "states" ? match[1].replace(/-(?:hover|down)\.png$/, ".png") : match[1];
     const key = `${width}x${height}@${unit}|${base}`;
     if (!width || !height || element.dataset.frameKey === key) {
+      // the same frame as before, on an element whose classes were set anew (the second sheet of the
+      // same size on the Agreement step): it is painted already, and says so again
+      if (width && height && element.style.getPropertyValue("--qb-frame")) {
+        element.classList.add("is-painted");
+      }
       return;
     }
     element.dataset.frameKey = key;

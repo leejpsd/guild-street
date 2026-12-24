@@ -57,6 +57,33 @@ shows that part, as upstream left open.
 Every site's `tests/key-leak.test.mjs` runs the real model client against a stand-in
 provider that repeats a fake key, and fails without the fix.
 
+### Upstream PR #293: an unknown consent answer
+
+Merged 2026-12-22 (UTC) as `efa895f06791b88423f8b880e98f5e64975fc872` (issue #284).
+`engine.requestConsent` treated every answer of the consent hook other than `decline` as
+permission: a hook that answered `deny`, `no`, `null` or nothing still opened the call.
+
+### Upstream PR #175: a supplied link and the peer policy
+
+Merged 2026-12-22 (UTC) as `b760bd04baf1cd9bea08883f1d22763149583e6e` (issue #63, item 1).
+`engine.resolveLink` contacted whatever address the visitor or the page gave for a link slot,
+and then allowed its origin for every network on the page. Neither step looked at the published
+`peer_policy`, so a closed policy did not close this way out.
+
+| File | Change |
+| --- | --- |
+| `runtime/engine.js` | #293: `requestConsent` returns only `allow` or `decline`; any other answer of the hook is a decline, with a console warning. `always` and the headless default (no hook) are as before |
+| `runtime/engine.js` | #175: `resolveLink` takes the asking network's manifest and holds a supplied or saved address to its policy before contacting the site. A saved address the policy refuses is forgotten (`_forgetLink`). Only a link the publisher bound in `links.json` still goes into `runtimeAllowedPeers` |
+
+The changed lines are upstream's, with one difference: upstream's `resolveLink` has a parameter
+`composition` before `manifest`, from an earlier change (#171) that the vendored copy does not
+have, so here `manifest` is the fifth parameter, not the sixth. Upstream also added lines about
+both to `runtime/README.md`, which is not copied here, and corrected the comment over
+`consent()` in `templates/site.js`: the sites' own `site.js` say the same now.
+
+Every site's `tests/peer-policy.test.mjs` runs the real engine against a stand-in site, and
+fails without the two fixes.
+
 ### Guild Street's own: the relay's refusal comes as a chat reply
 
 When Guild Street's model relay cannot serve a valid chat (its allowance is used up, too many

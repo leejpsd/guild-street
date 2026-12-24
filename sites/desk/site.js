@@ -104,9 +104,9 @@ export class AssistantMount {
   }
 
   /**
-   * Give the board the connector that asks members' agents through the network's link
-   * slots, and make it the runtime's source of link addresses, in place of the runtime's
-   * prompt that asks the visitor for a URL. Clear any slot a previous visit left bound.
+   * Give the board the connector that asks members' agents, and make it the runtime's
+   * source of link addresses, in place of the runtime's prompt that asks the visitor for a
+   * URL: it gives none.
    *
    * :param engine: The runtime's engine.
    * :return: The connector.
@@ -115,7 +115,6 @@ export class AssistantMount {
     const calls = new MemberCalls(engine);
     AssistantMount.calls = calls;
     engine.onLinkRequired = calls.linkFor;
-    calls.clearSlots();
     if (App.page) {
       App.page.connectMembers(calls);
     }
@@ -507,7 +506,7 @@ export class AssistantMount {
    *
    * :param info: What the card shows, such as the partner's label and host and the request.
    * :return: The card's answer, unchanged: "allow", "always" or "decline". The runtime
-   *   allows the call when this returns nothing.
+   *   declines the call when this returns anything else.
    */
   static async consent(info) {
     // A call the visitor approved on the board, to that site with that sentence, gets no

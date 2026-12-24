@@ -85,7 +85,7 @@ GUILD_USE=production npm run check
 `GUILD_USE=production` picks the production addresses and keys for this build without
 editing a committed file: the desk's directory and arbiter address, the arbiter's site and
 examples, and every member's and sample seller's sealed terms, now sealed to the
-production key. `check` must end without an error (the `link_slots` warning is expected).
+production key. `check` must end without an error (five `allowed_peers` warnings are expected: the page's code, not an agent, calls the listed sites).
 
 The repository now holds production builds of the generated files. Deploy (steps 4 and 5)
 before you change anything else, and go back to local builds afterwards (step 6). Do not
