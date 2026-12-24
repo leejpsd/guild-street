@@ -1,4 +1,4 @@
-// What a term sheet says about its price, in plain words (design/quest-board/p11-letters). Tally
+// What a term sheet says about its price, in plain words (design/quest-board/p11-letters, p13-polish). Tally
 // House gets two private numbers, the visitor's cap and what the members' own sealed terms come to,
 // and sets the price between them. This module says so for each way the price can be set, and says
 // nothing where it would not be true. The sheet's own signed sentence stays whole under "How it was
@@ -6,11 +6,16 @@
 //
 // - Every amount is the signed receipt's own, or the cap of the request this page sent. The only
 //   thing worked out here is the difference between two of them.
-// - "Halfway" never stands alone. The price is not the exact middle: it is the discount off the
-//   public quotes, in steps of 2.5%, nearest to it (services/arbiter/src/core.js splitPrice()).
-// - The team's lowest price is hidden only when every member's sealed terms were used. A member
-//   without them accepts nothing below the public quote (sealedTerms in the receipt).
-// - The team did not see the cap, except on a sheet whose total is the cap.
+// - "Halfway" is never exact. The price is the discount off the public quotes, in steps of 2.5%,
+//   that comes nearest to it (services/arbiter/src/core.js splitPrice(): the nearest step always lies
+//   between the two limits). So the line over the letters says "about halfway between them", and the
+//   slip right under it says what the discount is, that discounts come in steps, and that this is the
+//   step nearest halfway: one thing at a time, in that order.
+// - The team's lowest price is hidden only when every member's sealed terms were used. A member's site
+//   with none that Tally House can open (sealedTerms in the receipt) is said as that fact, never as
+//   what the person would or would not take.
+// - The team never saw the cap, except where the price is the cap itself: the sheet they get shows that
+//   number, so the letter says so, whether a step landed on the cap or none fitted.
 //
 // PRIVATE: it is given the cap, so only the settle step uses it (js/settle-step.js).
 import { Figures } from "./figures.js";
@@ -40,17 +45,18 @@ export class PriceWords {
    *
    * :param receipt: The signed receipt, a deal or no deal.
    * :param body: The request this page sent, for its cap.
-   * :return: {kind, lede, says, theirs, yours, price, strung, agreed, range}:
+   * :return: {kind, lede, says, theirs, yours, price, agreed, range}:
    *   kind: how the price was set: "between" your cap and their lowest price, "above" (the cap is
    *     above the public quotes, so between those and their lowest price), "none" (halfway is
-   *     nothing off), "open" (someone accepts nothing below the public quote), "shared" (the total
-   *     is the cap), "apart" (no deal: no price fits both), or "plain" (none of these can be said);
+   *     nothing off), "open" (someone's site has no terms sealed for Tally House), "shared" (no step
+   *     fitted: the total is the cap), "apart" (no deal: no price fits both), or "plain" (none of
+   *     these can be said);
    *   lede: the first line under the title;
    *   says: the line over the letters, or "";
-   *   theirs, yours: the two letters, or null: {sum, what, who, letter}; a sum of null is hidden,
-   *     one of "" is a letter whose note was taken out, and letter is false for an open sheet;
-   *   price: the price on its slip, or null: {sum, rule};
-   *   strung: whether a string joins the letters;
+   *   theirs, yours: the two letters, or null: {sum, what, who, letter}; a sum of null is sealed,
+   *     and letter is false for an open sheet;
+   *   price: the price on its slip, or null: {sum, off, rule}: what it is of the public quotes, and
+   *     why it is that, each "" when there is nothing to say;
    *   agreed: the head of the agreed column;
    *   range: what the price tells of the lowest price, or "".
    */
@@ -59,7 +65,7 @@ export class PriceWords {
     const party = PriceWords.party(receipt);
     const members = receipt.members || [];
     const sealed = members.length > 0 && members.every((member) => member.sealedTerms === "used");
-    const words = {kind: "plain", lede: "", says: "", theirs: null, yours: null, price: null, strung: false, agreed: "Agreed", range: ""};
+    const words = {kind: "plain", lede: "", says: "", theirs: null, yours: null, price: null, agreed: "Agreed", range: ""};
     const theirs = {
       sum: null,
       what: party.one ? `${party.whose} lowest price` : "The team's lowest price",
@@ -67,8 +73,10 @@ export class PriceWords {
       letter: true,
     };
     const unseen = party.one ? `${party.who} never saw it` : "the team never saw it";
+    // a price that is the cap to the cent: the number is on the sheet
+    const seen = `now the price, so ${party.one ? party.who : "the team"} sees it`;
     if (receipt.outcome !== "deal") {
-      return PriceWords.noDeal(words, receipt, {cap, party, sealed, theirs, unseen});
+      return PriceWords.noDeal(words, receipt, {cap, party, members, sealed, theirs, unseen});
     }
     const quotes = receipt.publicTotal || receipt.total;
     const total = receipt.total;
@@ -81,43 +89,51 @@ export class PriceWords {
       ? `${pay}, ${yours} and no less than ${party.whose} lowest price.`
       : `${pay}, ${yours}. The team gets no less than its lowest price.`;
     words.lede = `${pay}.`;
-    words.price = {sum: total.display, rule: ""};
+    words.price = {sum: total.display, off: "", rule: ""};
     const pct = receipt.discount && Number.isFinite(receipt.discount.pct) ? receipt.discount.pct : null;
     const step = receipt.discount && Number.isFinite(receipt.discount.stepPct) ? receipt.discount.stepPct : null;
     if (most === null || step === null) {
       return words;
     }
+    const steps = `Discounts come in ${step}% steps;`;
     const range = `The price tells you a range for ${party.whose} lowest price, never the number itself.`;
     if (receipt.basis === "halfway" && pct > 0 && sealed && total.cents <= most) {
       const above = most > quotes.cents;
       const less = above ? quotes.cents - total.cents : most - total.cents;
-      Object.assign(words, {
+      const read = "Only Tally House read both letters.";
+      let says = `${read} It set the price about halfway between them.`;
+      if (above) {
+        says = `Your cap covers the ${party.quotes}, so the price is about halfway from ${party.one ? "it" : "them"} to ${party.whose} lowest price.`;
+      } else if (less === 0) {
+        says = `${read} Halfway between them, rounded to a discount step, comes to your cap.`;
+      }
+      let yours = {sum: capText, what: "Your cap", who: unseen, letter: true};
+      if (above) {
+        yours = {sum: quotes.display, what: party.one ? "Public quote" : "Public quotes", who: `your cap is higher, and ${unseen}`, letter: false};
+      } else if (less === 0) {
+        yours.who = seen;
+      }
+      return Object.assign(words, {
         kind: above ? "above" : "between",
         lede: above
           ? both(`which is ${Figures.money(less, total.currency)} under the ${party.quotes}`)
           : both(less > 0 ? `which is ${Figures.money(less, total.currency)} under your cap` : "your whole cap"),
-        says: above
-          ? `Your cap covers the ${party.quotes}. Tally House set the price between ${party.one ? "it" : "them"} and ${party.whose} lowest price.`
-          : "Only Tally House read both letters. It set the price between them.",
+        says: says,
         theirs: theirs,
-        yours: above
-          ? {sum: quotes.display, what: party.one ? "Public quote" : "Public quotes", who: `your cap is higher, and ${unseen}`, letter: false}
-          : {sum: capText, what: "Your cap", who: unseen, letter: true},
-        price: {sum: total.display, rule: `Halfway, to the nearest ${step}% step, is ${pct}% off the ${party.quotes}.`},
-        strung: true,
+        yours: yours,
+        price: {sum: total.display, off: `${pct}% off the ${party.quotes}.`, rule: `${steps} this is the step nearest halfway.`},
         agreed: `Agreed, ${pct}%\u00a0off`,
         range: range,
       });
-      return words;
     }
     if (receipt.basis === "budget-shared" && sealed && total.cents === most && total.cents < quotes.cents) {
       return Object.assign(words, {
         kind: "shared",
         lede: both("your whole cap"),
-        says: `No ${step}% step off the ${party.quotes} fell between the two letters, so your cap is the price.`,
+        says: `Only Tally House read both letters. No ${step}% discount step fell between them, so the price is your cap.`,
         theirs: theirs,
-        yours: {sum: "", what: "Your cap", who: "this sheet shows it", letter: true},
-        price: {sum: total.display, rule: party.one ? "Your whole cap." : "Your cap, split in proportion to the public quotes."},
+        yours: {sum: capText, what: "Your cap", who: seen, letter: true},
+        price: {sum: total.display, off: "Your whole cap.", rule: party.one ? "" : "Every member takes the same share off."},
         range: range,
       });
     }
@@ -126,30 +142,50 @@ export class PriceWords {
       if (sealed) {
         return Object.assign(words, {
           kind: "none",
-          price: {sum: total.display, rule: `Halfway from the ${party.quotes} to ${party.whose} lowest price, to the nearest ${step}% step, is nothing off.`},
+          price: {sum: total.display, off: `Nothing off the ${party.quotes}.`, rule: `${steps} halfway to ${party.whose} lowest price was too small for one.`},
           range: range,
         });
       }
-      // who accepts nothing below the public quote, in the arbiter's own words
-      const open = /^At the public quotes: (.+? accepts? nothing below (?:the|their) public quotes?), /.exec(String(receipt.discount.text || ""));
+      const unsealed = PriceWords.unsealed(members);
       return Object.assign(words, {
         kind: "open",
-        price: {sum: total.display, rule: open ? `${open[1]}, so nothing came off.` : ""},
+        price: {sum: total.display, off: "", rule: unsealed && `${unsealed}, so the ${party.quotes} ${party.one ? "is" : "are"} the price.`},
       });
     }
     return words;
   }
 
   /**
+   * Whose sites have no terms that Tally House can open: none published, or sealed to another arbiter.
+   * It is a fact of the site, which the receipt states of each member (sealedTerms).
+   *
+   * :param members: The receipt's members.
+   * :return: Such as "Eddy Lee's site has no terms sealed for Tally House", or "" when the receipt
+   *   says it of nobody.
+   */
+  static unsealed(members) {
+    const names = members.filter((member) => ["none", "other-arbiter"].includes(member.sealedTerms)).map((member) => `${member.name}'s`);
+    if (names.length < 2) {
+      return names.length ? `${names[0]} site has no terms sealed for Tally House` : "";
+    }
+    return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} sites have no terms sealed for Tally House`;
+  }
+
+  /**
    * The words when there is no deal. The arbiter names no reason: only a larger budget's being one of
    * the changes that might help says that the price was in the way, and not the dates.
    */
-  static noDeal(words, receipt, {cap, party, sealed, theirs, unseen}) {
+  static noDeal(words, receipt, {cap, party, members, sealed, theirs, unseen}) {
     const price = (receipt.hints || []).some((hint) => hint.id === "larger-budget");
     if (!price) {
       return Object.assign(words, {lede: "Not on these terms."});
     }
     words.lede = "Tally House found no price that fits both limits.";
+    const unsealed = PriceWords.unsealed(members);
+    if (unsealed) {
+      // no discount then, for anyone on the team, so what was in the way is public: the quotes
+      words.lede = `The ${party.quotes} ${party.one ? "is" : "come to"} more than your cap. ${unsealed}, so nothing can come off.`;
+    }
     if (!sealed || cap === null) {
       return words;
     }

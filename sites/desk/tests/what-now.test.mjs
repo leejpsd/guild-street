@@ -19,21 +19,26 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const RECORDING = JSON.parse(read("../recordings/scene-one.json"));
 
 test("the band says the recorded run's three facts once: a recording, its day, what is live", () => {
-  const band = RecordedRun.whatText(RECORDING);
-  for (const fact of [/words are a recording/, /Thu, Dec 10, 2026/, /Member sites and Tally House answer live, today/]) {
-    assert.equal((band.match(new RegExp(fact, "g")) || []).length, 1, `${fact} in "${band}"`);
+  const live = {deal: /member sites and Tally House answered live, just now/, "other-request": /Tally House signed this sheet for another request/, unverified: /this sheet is not verified as from Tally House/};
+  for (const outcome of [null, "deal", "no-deal", "unverified", "other-request"]) {
+    const band = RecordedRun.whatText(RECORDING, outcome);
+    for (const fact of [/words were recorded on/, /Thu, Dec 10, 2026/, outcome === null ? /member sites and Tally House answer live, today/ : live[outcome] || live.deal]) {
+      assert.equal((band.match(new RegExp(fact, "g")) || []).length, 1, `${fact} in "${band}"`);
+    }
+    // one sentence, short enough for two lines on a 390 px phone
+    assert.match(band, /^[^.\n]+\.$/);
+    assert.ok(band.length <= 110, `${band.length} characters`);
   }
-  // two sentences, short enough for two lines on a 390 px phone
-  assert.equal(band.split(".\n").length, 2);
-  assert.ok(band.length <= 118, `${band.length} characters`);
 });
 
-test("on a wide window the band's two sentences share one line, so the agreement under it is seen down to its signature at 1536x864; a phone's note takes \"Unverified sheet\" on two lines", () => {
+test("on a wide window the band's sentence has one line, so the agreement under it is seen down to its signature at 1536x864; a phone's note takes \"Unverified sheet\" on two lines", () => {
   const css = read("../board-world.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  const two = css.indexOf(".replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; white-space: pre-line;");
-  const one = css.search(/@media \(min-width: 1340px\) \{\s*#desk \.replay\.is-folded \.replay-what \{ grid-column: 1 \/ -1; max-width: none; margin: calc\(1 \* var\(--u\)\) 0 0; white-space: normal; \}/);
+  const two = css.indexOf(".replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; margin:");
+  const one = css.search(/@media \(min-width: 1340px\) \{\s*#desk \.replay\.is-folded \.replay-what \{ grid-column: 1 \/ -1; max-width: none; margin: calc\(1 \* var\(--u\)\) 0 0; \}/);
   assert.ok(two > 0 && one > two, "The one-line rule is missing or comes before the rule it changes.");
-  // narrower, "Use your own AI" stands on the sentences' row, so they keep to their own columns
+  // it stands with the price, not before it, when the settlement is performed (js/deal-moment.js)
+  assert.match(css, /#desk:has\(#settle-result\.hold-price\) \.replay\.is-done \.replay-what, [^{]*\{ opacity: 0; \}/);
+  // narrower, "Use your own AI" stands on the sentence's row, so it keeps to its own columns
   assert.match(css, /@media \(min-width: 760px\) and \(max-width: 1339px\) \{[^@]*\.replay-own \{ grid-column: 4; grid-row: 2;/);
   const phone = css.slice(css.indexOf("repeat(6, round(down, calc((100% - 10 * var(--u)) / 6), var(--u)))"));
   assert.match(phone.slice(0, phone.indexOf("\n}\n")), /\[aria-current="step"\] \.step-name \{[^}]*white-space: normal;/);

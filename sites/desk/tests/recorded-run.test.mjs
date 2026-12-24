@@ -234,10 +234,10 @@ async function testWholeRun() {
   // the board's dates counted from the recording's day.
   assert.equal(run.begin().ok, true);
   assert.equal($("#replay").hidden, false);
-  // The band says the run's status once for every step: the words are a recording, the day its
-  // dates count from, and what answers live. The recording's own deadline is not in it (blind
+  // The band says the run's status once for every step: the words are a recording, its
+  // day, and what answers live. The recording's own deadline is not in it (blind
   // review 12/15: two deadlines on one screen); that and the model are under the fold.
-  assert.equal($("#replay-what").textContent, "The AI's words are a recording, with dates from Thu, Dec 10, 2026.\nMember sites and Tally House answer live, today.");
+  assert.equal($("#replay-what").textContent, "The AI's words were recorded on Thu, Dec 10, 2026; member sites and Tally House answer live, today.");
   assert.doesNotMatch($("#replay-what").textContent, /Jan 7|2027/);
   assert.equal(RECORDING.sources.browser.model, RECORDING.model);
   assert.equal(RECORDING.sources.trial.model, RECORDING.model);
@@ -458,6 +458,10 @@ async function testWholeRun() {
   assert.equal(receipt.publicTotal.display, "$4,140");
   assert.equal(receipt.total.display, "$3,726");
   assert.equal(receipt.discount.pct, 10);
+  // The one term that changed is one this request allowed, and the sheet says so (a first reader 12/24
+  // asked who changed "Changed: 50% of each member's amount...", and from what).
+  assert.deepEqual([receipt.terms.upfront.changed, receipt.terms.upfront.pct, answer.body.mandate.canGive.upfrontUpToPct], [true, 50, 50]);
+  assert.ok(texts($("#settle-result-body")).includes("You allowed this: 50% of each member's amount is paid before work starts."), texts($("#settle-result-body")).join("\n"));
   // The sheet's dates differ from the team's, always, in a recorded run: the band says why at
   // every step, and the sheet does not say it again (12/24).
   assert.ok(SettleStep.step.answer.differences.length > 0);
@@ -468,13 +472,20 @@ async function testWholeRun() {
   // data-step); the stand-in page has no observer, so the test does it.
   run.render();
   assert.equal($("#replay-next").hidden, true);
-  assert.equal($("#replay-next-what").textContent, "This price is not from the recording: Tally House set it live, just now.");
-  // The line says what this sheet is: a price, an answer without one, or a sheet no one vouches for.
-  App.page.setAgreementShown(true, "no-deal");
-  assert.equal(run.nextStep().label, "This answer is not from the recording: Tally House gave it live, just now.");
-  App.page.setAgreementShown(true, "unverified");
-  assert.equal(run.nextStep().label, "The recording ends here. This sheet is not verified as from Tally House.");
-  App.page.setAgreementShown(true, "deal");
+  // One sentence says what was recorded and what was not, and no other line stands beside it; its
+  // second half is what this sheet is.
+  const band = (outcome) => {
+    App.page.setAgreementShown(true, outcome);
+    run.render();
+    assert.equal($("#replay-next-what").textContent, "");
+    assert.equal($("#result-recorded").textContent, $("#replay-what").textContent);
+    return $("#replay-what").textContent;
+  };
+  const recorded = "The AI's words were recorded on Thu, Dec 10, 2026;";
+  assert.equal(band("no-deal"), `${recorded} member sites and Tally House answered live, just now.`);
+  assert.equal(band("unverified"), `${recorded} this sheet is not verified as from Tally House.`);
+  assert.equal(band("other-request"), `${recorded} Tally House signed this sheet for another request.`);
+  assert.equal(band("deal"), `${recorded} member sites and Tally House answered live, just now.`);
   // The run is over: on a phone the bar leaves the window's foot (skin.css, #replay.is-done).
   assert.match($("#replay").className, /\bis-done\b/);
 

@@ -586,7 +586,7 @@ export class App {
       case "empty":
         return "The guildmaster's answer came back empty, so no packages were added. Ask again in the chat.";
       case "steps":
-        return `The guildmaster used up his ${Figures.count(ended.steps, "step", "steps")} before he could answer, so no packages were added. Ask him again in the chat, or send a shorter request.`;
+        return `The guildmaster used up his ${Figures.count(ended.steps, "step", "steps")} before he could answer, so no packages were added. Ask again in the chat, or send a shorter request.`;
       case "unsent":
         return "The guildmaster did not start on your request, so no packages were added. Send it to him in the chat.";
       case "refused":
@@ -628,6 +628,7 @@ export class App {
     "deal": "Agreement",
     "no-deal": "No deal",
     "unverified": "Unverified sheet",
+    "other-request": "Not this request",
   };
 
   /**
@@ -773,7 +774,7 @@ export class App {
     // nothing on the board.
     this.step = "scope";
     // Whether the settle step shows the arbiter's answer as a sheet, which opens the
-    // Agreement step, and what the sheet says ("deal", "no-deal" or "unverified"). The
+    // Agreement step, and what the sheet says ("deal", "no-deal", "unverified" or "other-request"). The
     // sheet is the arbiter's public answer; js/settle-step.js says so, and these two are
     // all the board learns from that module.
     this.agreementShown = false;
@@ -4052,7 +4053,8 @@ export class App {
    * Agreement step, and what the sheet says, so the step is named for it.
    *
    * :param shown: True while a sheet is shown.
-   * :param outcome: "deal", "no-deal" or "unverified"; "deal" when not given.
+   * :param outcome: "deal", "no-deal", "unverified" (its signature did not check) or
+   *   "other-request" (it did, but the sheet answers another request); "deal" when not given.
    */
   setAgreementShown(shown, outcome = "deal") {
     const kind = Object.hasOwn(App.AGREEMENT_NAMES, outcome) ? outcome : "deal";
@@ -4295,9 +4297,10 @@ export class App {
    * it gave none. Before any
    * round no member has a state. On Settle and the Agreement only Tally House is lit: the
    * terms go to it, not to the shops. It is lit only while no sheet has failed its check:
-   * when the sheet shown is unverified (a bad signature, or an answer to another request) it
-   * is not lit, and says "not verified". A member is named as the street names them, by
-   * the first word of their name ("Mina", "JP"), or by their handle when they have no name.
+   * when the signature of the sheet shown did not check it is not lit, and says "not
+   * verified". A sheet that answers another request is still Tally House's own. A member is
+   * named as the street names them, by the first word of their name ("Mina", "JP"), or by
+   * their handle when they have no name.
    *
    * T28 part C: with a shop open in this browser, your house comes after Tally House (README
    * 4.9): "in this browser" until a round asks it, then as a member's, and nothing while

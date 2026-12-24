@@ -203,8 +203,9 @@ class DemoTest {
    * pins the in-memory arbiter's signing key in the page (SettleStep.pinnedKeys), as a
    * build with that arbiter's keys would.
    *
-   * :param options: {now, change, status, pinned, served, keysDown, callerLimit, headers}:
-   *   the arbiter's clock (the scene's Monday by default); a function that changes the
+   * :param options: {now, ask, change, status, pinned, served, keysDown, callerLimit, headers}:
+   *   the arbiter's clock (the scene's Monday by default); a function that changes the request
+   *   before it is settled, for an answer to another one; a function that changes the
    *   signed answer before it is sent, as a forger would; a status and body to answer with
    *   instead of settling; the key set the page pins instead of this arbiter's; the key set
    *   GET /keys serves instead of this arbiter's; true to fail GET /keys alone; the
@@ -243,7 +244,8 @@ class DemoTest {
       }
       // The arbiter's own settle(), and its server's Tally-Attempts from what it counted.
       const report = {};
-      const result = await settle(JSON.parse(init.body), deps, {caller: "desk", attempts: report});
+      const asked = JSON.parse(init.body);
+      const result = await settle(options.ask ? options.ask(asked) : asked, deps, {caller: "desk", attempts: report});
       const body = options.change ? options.change(structuredClone(result.body)) : result.body;
       return new Response(JSON.stringify(body), {status: result.status, headers: Object.assign({}, attemptsHeaders(report), options.headers || {})});
     };
@@ -505,10 +507,10 @@ class DemoTest {
       ]);
       const texts = DeskHarness.allTexts(body);
       for (const text of [
-        // JP has no sealed terms, so the team allows no discount: what you pay, then why, and the
+        // JP's site has no sealed terms, so there is no discount: what you pay, then why, and the
         // arbiter's own sentence under how the sheet was checked.
         "You pay $4,388, the public quotes with nothing off. The team never saw your cap.",
-        "Eddy accepts nothing below the public quote, so nothing came off.",
+        "Eddy Lee's site has no terms sealed for Tally House, so the public quotes are the price.",
         "How Tally House put it: “At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount.”",
         "The last package finishes Fri, Jan 15, 2027, after your deadline, Thu, Jan 14, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed.",
         "Not covered: Privacy notice in Japanese.",
@@ -627,6 +629,42 @@ class DemoTest {
       assert.ok(texts.includes("The signature does not check: The signature does not match this receipt: it was changed, or another key signed it. Do not rely on this sheet."), texts.join("\n"));
       assert.equal(DemoTest.find(document.getElementById("settle-result-body"), (node) => node.className === "verify is-unverified").length, 1);
       DemoTest.assertUnverified("Deal");
+    } finally {
+      restore();
+    }
+  }
+
+  /**
+   * A sheet Tally House signed, but for another request. Its signature is checked and it checks,
+   * so the page says both: whose sheet it is, from the letterhead to the signature line, and that
+   * it is not to be relied on here. Nothing calls it unverified (first readers 12/24: the head said
+   * "Unverified sheet, said to be issued by" and the foot "Signed by Tally House").
+   */
+  static async testSheetForAnotherRequest() {
+    const restore = await DemoTest.serveArbiter({ask: (body) => ({...body, deadline: "2027-01-21"})});
+    try {
+      await DemoTest.pressSettle();
+      const step = SettleStep.step;
+      assert.equal(step.answer.check.ok, true, "The signature was not checked, or did not check.");
+      assert.equal(SettleTerms.matchesRequest(step.answer.answer.signed.receipt, step.answer.body), false);
+      assert.equal(step.outcome, "other-request");
+      assert.equal(document.getElementById("result-from-text").textContent, "From Tally House, the arbiter");
+      assert.equal(document.getElementById("settle-result-title").textContent, "Not this request");
+      assert.equal(document.getElementById("settle-result").className, "sheet result is-unverified");
+      assert.match(document.getElementById("settle-result-id").textContent, /^Issued by arbiter\.test, /);
+      const body = document.getElementById("settle-result-body");
+      assert.equal(DemoTest.text(body.children[0]), "Tally House signed this sheet, but for another request: its deadline, packages or team differ. Do not rely on it.");
+      const texts = DeskHarness.allTexts(body);
+      assert.ok(texts.includes("Signed by Tally House."), texts.join("\n"));
+      assert.ok(texts.some((text) => text.endsWith("the signature matches this sheet.")), texts.join("\n"));
+      const shown = [document.getElementById("result-from-text").textContent, document.getElementById("settle-result-id").textContent, ...texts].join("\n");
+      assert.doesNotMatch(shown, /unverified|not verified|said to be|did not check/i);
+      // and nothing on it looks settled
+      for (const gone of [SettleTerms.NO_FEE, /You pay/, /You allowed this/, /you never saw it/]) {
+        assert.ok(!texts.some((text) => (gone instanceof RegExp ? gone.test(text) : text === gone)), String(gone));
+      }
+      assert.deepEqual([App.page.agreementShown, App.page.agreementOutcome], [true, "other-request"]);
+      assert.equal(App.AGREEMENT_NAMES[App.page.agreementOutcome], "Not this request");
     } finally {
       restore();
     }
@@ -923,6 +961,7 @@ test("the team leaves the notice out once and dates the build after the design f
 test("scene A, settled: private terms, the approval, the signed sheet and what left this browser", DemoTest.testSceneASettles);
 test("the sheet says in one line when its dates differ from the option's", DemoTest.testSheetSaysWhenDatesDiffer);
 test("a sheet changed after signing fails the check in this browser", DemoTest.testChangedSheetFailsTheCheck);
+test("a sheet signed for another request: Tally House's from head to foot, and not to be relied on", DemoTest.testSheetForAnotherRequest);
 test("no deal shows only the arbiter's hints", DemoTest.testNoDealShowsOnlyHints);
 test("a sheet signed with a key this site was not built with fails the check", DemoTest.testOtherKeyFailsTheCheck);
 test("the arbiter's published keys only inform: a different or unreadable set leaves the check", DemoTest.testPublishedKeysOnlyInform);

@@ -478,17 +478,33 @@ export class RecordedRun {
   }
 
   /**
+   * What is live in the recorded run, the second half of its one sentence: while the board is on its
+   * way, and once Tally House has answered, by what its sheet says (App.AGREEMENT_NAMES).
+   */
+  static LIVE = "member sites and Tally House answer live, today";
+  static ANSWERED = {
+    "deal": "member sites and Tally House answered live, just now",
+    "no-deal": "member sites and Tally House answered live, just now",
+    "unverified": "this sheet is not verified as from Tally House",
+    "other-request": "Tally House signed this sheet for another request",
+  };
+
+  /**
    * The recorded run's status, said once for every step, in the band: the AI's words are a
-   * recording, the day its dates count from, and what runs live. No step repeats it (12/24);
-   * the models, the recording's own deadline and what is replayed are under "How it was
-   * recorded" (howText()). The recorded deadline stays out of this line: two deadlines on one
-   * screen confused a blind reviewer (12/15).
+   * recording, its day, and what runs live. No step repeats it (12/24); the models, the
+   * recording's own deadline and what is replayed are under "How it was recorded" (howText()).
+   * The recorded deadline stays out of this line: two deadlines on one screen confused a blind
+   * reviewer (12/15). One sentence says both halves: with a second line at the agreement ("This
+   * price is not from the recording: Tally House set it live, just now.") three readers of three
+   * could not tell what was recorded (12/24).
    *
    * :param recording: The recording.
-   * :return: Two sentences, a line break between them: on a phone the page draws it as a space.
+   * :param outcome: What Tally House's sheet says, or null while there is none.
+   * :return: The sentence.
    */
-  static whatText(recording) {
-    return `The AI's words are a recording, with dates from ${Figures.dayText(recording.recordedOn)}.\nMember sites and Tally House answer live, today.`;
+  static whatText(recording, outcome = null) {
+    const live = outcome === null ? RecordedRun.LIVE : (RecordedRun.ANSWERED[outcome] || RecordedRun.ANSWERED.deal);
+    return `The AI's words were recorded on ${Figures.dayText(recording.recordedOn)}; ${live}.`;
   }
 
   /**
@@ -548,14 +564,6 @@ export class RecordedRun {
    */
   static LONG_WORDS = 80;
 
-  // The run's last line, by what the sheet says (App.AGREEMENT_NAMES). "Tally House answered
-  // live. The recorded run ends here." left 4 readers of 12 unsure what was recorded and what
-  // was not (12/24), so the line names the one thing they are looking at.
-  static DONE = {
-    "deal": "This price is not from the recording: Tally House set it live, just now.",
-    "no-deal": "This answer is not from the recording: Tally House gave it live, just now.",
-    "unverified": "The recording ends here. This sheet is not verified as from Tally House.",
-  };
   static PUT_BACK = "Put back the recorded request";
 
   /**
@@ -977,7 +985,8 @@ export class RecordedRun {
       return {id: "settle-step", label: "Settle with this team"};
     }
     if (page.agreementShown) {
-      return {id: "done", label: RecordedRun.DONE[page.agreementOutcome] || RecordedRun.DONE.deal};
+      // nothing is next: what the sheet is, the band's one sentence says (whatText())
+      return {id: "done", label: ""};
     }
     const button = document.querySelector("#settle-button");
     // The recorded terms are filled in once, and only into an empty form: never over what
@@ -1455,13 +1464,16 @@ export class RecordedRun {
     if (!this.started) {
       return;
     }
-    document.querySelector("#replay-what").textContent = RecordedRun.whatText(this.recording);
+    const step = this.nextStep();
+    const done = step.id === "done";
+    const status = RecordedRun.whatText(this.recording, done ? this.page.agreementOutcome : null);
+    document.querySelector("#replay-what").textContent = status;
     // R5 (pre-deploy QA recheck 12/17): the same sentence once more at the agreement, for a phone,
     // where the run's end puts the bar back in the band at the top, out of the window (skin.css
     // shows this one only there)
     const atAgreement = RecordedRun.find("#result-recorded");
     if (atAgreement) {
-      atAgreement.textContent = RecordedRun.whatText(this.recording);
+      atAgreement.textContent = status;
     }
     const how = RecordedRun.find("#replay-how-text");
     if (how) {
@@ -1473,9 +1485,7 @@ export class RecordedRun {
     // phone its buttons are a bar at the foot). It used to fold only once the board had
     // packages, which moved "Next step" after the first step (blind review 12/15).
     App.setClass(banner, "is-folded", true);
-    const step = this.nextStep();
     const button = document.querySelector("#replay-next");
-    const done = step.id === "done";
     button.hidden = done;
     button.textContent = step.id === "other-request" ? RecordedRun.PUT_BACK : RecordedRun.NEXT;
     // While answers are replayed and checked, or while Settle is off, the button stays

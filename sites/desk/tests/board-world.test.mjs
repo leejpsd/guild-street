@@ -89,7 +89,7 @@ test("the chirograph: the cut, then how the price was set, the letters with the 
   assert.equal(cut.getAttribute("aria-hidden"), "true");
   assert.equal(half.getAttribute("aria-label"), "How the price was set");
   assert.deepEqual(half.children.map((part) => part.className), ["letters-say", "two-letters is-between", "verify"]);
-  assert.equal(half.children[0].textContent, "Only Tally House read both letters. It set the price between them.");
+  assert.equal(half.children[0].textContent, "Only Tally House read both letters. It set the price about halfway between them.");
   // where nothing is said over the letters, the half still has its heading for a screen reader
   const open = PriceWords.of({...HALFWAY, basis: "public-quotes", total: HALFWAY.publicTotal, discount: {pct: 0, stepPct: 2.5, text: ""}}, BODY);
   const title = SettleStep.chirographParts(open, Letters.build(open), [])[1].children[0];

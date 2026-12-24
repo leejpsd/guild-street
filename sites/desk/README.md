@@ -94,7 +94,7 @@ step set are left as they were.
 | 2. Members | packages are on the board and members were found for them | `#members-heading` |
 | 3. Teams | the latest round is done (every member answered or ran out of time) | `#teams-heading` |
 | 4. Settle | a team is chosen | `#settle-heading` |
-| 5. Agreement | the settle step shows the arbiter's sheet (`setAgreementShown(shown, outcome)`, the one thing the board hears from `js/settle-step.js`: whether a sheet is shown and what it says; the step is named "Agreement", "No deal" or "Unverified sheet" for it) | `#settle-result-title` |
+| 5. Agreement | the settle step shows the arbiter's sheet (`setAgreementShown(shown, outcome)`, the one thing the board hears from `js/settle-step.js`: whether a sheet is shown and what it says; the step is named "Agreement", "No deal", "Unverified sheet" or "Not this request" for it) | `#settle-result-title` |
 
 - **Moving.** **Find members for each package** moves to Members; **Ask** keeps the
   visitor there while the answers arrive; **See teams** moves to Teams; **Choose** (the
@@ -986,11 +986,10 @@ names follow `design/mock-settle.html`.
    left. …" when one guarded member has fewer left than the team, or "Tally House settles up to 30
    times in an hour from your network address: 4 left." when five or fewer are left. The
    street's members never meet the team limit: three are samples, and JP, though real, has no sealed terms, so the limit does not guard him.
-6. **A total brought down to the cap says so.** When the arbiter shared the budget (basis
-   `budget-shared`: no 2.5% step fitted) and the total equals the budget cap of the
-   request sent, the sheet says under the amounts: "When the budget is the limit, the
-   total is the budget." A price settled halfway at a step stays under the cap and does
-   not say it, even when a step lands on the cap to the cent.
+6. **A total that is the cap says so.** "You pay $3,700, your whole cap.", whether the arbiter
+   shared the budget (basis `budget-shared`: no 2.5% step fitted) or a step landed on the
+   cap to the cent. How each came about is under the cut, in its own words (see "How the
+   price was set" below).
 7. **Why Settle terms is off.** While the button is off, the line under it
    (`#settle-needs`, which the button names with `aria-describedby`) says what is missing,
    from the same checks that turn it off: "Enter your budget cap, in whole US dollars.",
@@ -1048,21 +1047,38 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   (`js/price-words.js`), one set for each way the price can be set, and nothing where it would
   not be true. The first line, under "Deal", says what you pay and what each side got: "You pay
   $3,726, which is $74 under your cap. The team gets no less than its lowest price." Under the cut
-  stand two opened letters (`js/letters.js`), "The team's lowest price", covered, "you never saw
-  it", and "Your cap $3,800", "the team never saw it"; a string joins them, and the price hangs from
-  it on a slip: "$3,726. Halfway, to the nearest 2.5% step, is 10% off the public quotes."
-  - "Halfway" is never said without its rounding: the price is the 2.5% step nearest halfway, not
-    the exact middle.
-  - A cap above the public quotes: the price is between the quotes and the team's lowest price, so
-    the right side is an open sheet with the quotes, not a letter.
-  - The budget shared (basis `budget-shared`): the total is the cap, so the sheet says that it shows
-    it; the letter is empty and no string joins the two.
-  - Halfway rounds to nothing off, or someone accepts nothing below the public quote (a member
-    without sealed terms, `sealedTerms` in the receipt): the price alone, with the reason. Only a
-    lowest price that was sealed is called hidden.
+  stand two opened letters (`js/letters.js`), "The team's lowest price", its sum under wax that says
+  "sealed", "you never saw it", and "Your cap $3,800", "the team never saw it"; a string joins them,
+  and the price hangs from it on a slip. The number under the wax is not in the page, nor in the
+  receipt: "sealed" is all the eye and a screen reader get. A letter is read what it is, its sum, who
+  never saw it, though the sum stands on top.
+  - How the price came about is said in three steps, in this order (`design/quest-board/p13-polish`;
+    three first readers of three stopped at "Halfway, to the nearest 2.5% step, is 10% off the public
+    quotes."): over the letters "Only Tally House read both letters. It set the price about halfway
+    between them."; on the slip "10% off the public quotes."; under it "Discounts come in 2.5% steps;
+    this is the step nearest halfway." "Halfway" is never said as exact. That the step nearest halfway
+    always lies between the two limits is a property of the arbiter's `splitPrice()`, and tested.
+  - The price is the cap to the cent: it is not said to lie between the two, but "Halfway between them,
+    rounded to a discount step, comes to your cap.", and your letter says "now the price, so the team
+    sees it": the number is on the sheet they get.
+  - A cap above the public quotes: "Your cap covers the public quotes, so the price is about halfway
+    from them to the team's lowest price.", and the right side is an open sheet with the quotes, not a
+    letter.
+  - The budget shared (basis `budget-shared`): "No 2.5% discount step fell between them, so the price
+    is your cap." Your letter shows the cap, "now the price, so the team sees it", and the slip hangs
+    from your letter and a nail, not from the team's letter.
+  - Halfway rounds to nothing off: the price alone, with the reason.
+  - A member's site with no terms that Tally House can open (`sealedTerms` "none" or "other-arbiter" in
+    the receipt; JP's, or a visitor's own shop): the price alone, and that fact: "Eddy Lee's site has no
+    terms sealed for Tally House, so the public quotes are the price." The page does not say what
+    a person would accept; JP is a real one. Only a lowest price that was sealed is called sealed.
   - "No deal": the two letters with loose string ends, only when "A larger budget" is one of the
-    arbiter's hints; for any other reason nothing is said of the price.
+    arbiter's hints; for any other reason nothing is said of the price. With a site without sealed terms on the
+    team: "The public quotes come to more than your cap. Eddy Lee's site has no terms sealed for Tally
+    House, so nothing can come off."
   - One member: her first name in the team's place ("Mina's lowest price").
+  - The price on the slip is the sheet's one large number; the total in the table is as large as the
+    public total beside it.
   - A sheet whose signature does not check, or that answers another request, has none of it.
   The arbiter's own signed sentence (`receipt.discount.text`) stands whole under **How it was
   checked** ("How Tally House put it: …"), with one line on what the price gives away ("The price
@@ -1070,12 +1086,15 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   House's table, "What each side can learn". A version 2 receipt has no sentence and no picture.
   The words are ordinary text; only the things under them are drawn, on one canvas, one art pixel to
   one canvas pixel, placed by where the words are and drawn again whenever their room, an art pixel or
-  the fonts change. Where the slip does not fit between the letters it hangs under them (a phone).
+  the fonts change. Where the slip does not fit between the letters it hangs under them (a phone), its string from
+  the middle of each letter's foot, then the seal, and who signed under the seal.
   `design/quest-board/p11-letters/tools/sweep.mjs` measures every case in a real browser from 320 to
   2560 px.
 - The terms: the deadline (the requested one struck through when it moved), and the upfront,
-  revisions and portfolio texts as the arbiter wrote them, marked "Changed:" when changed. The
-  receipt does not say what a changed term was before. The price is in the amounts and on its slip,
+  revisions and portfolio texts as the arbiter wrote them. One the arbiter changed starts "You
+  allowed this:", where the request sent allows it (`SettleTerms.allowed()`; the arbiter changes a term
+  only within what the client can give, so a sheet that answers the request always does), and
+  "Changed:" on a sheet not to rely on. The receipt does not say what a changed term was before. The price is in the amounts and on its slip,
   and is not said a third time here. A moved value reads "was ~~Thu, Jan 14, 2027~~, now Thu, Jan
   21, 2027": the words "was" and "now" are on the page, so a screen reader and a copy of
   the text read the earlier and the agreed value, not a range of dates.
@@ -1100,14 +1119,19 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   person. This sheet is a record of agreed terms, not a contract."
 
 A sheet whose signature does not check, or that does not answer the request sent (another
-deadline, packages or team), looks unsettled from the top down: when the signature does
+deadline, packages or team), looks unsettled: darker paper, no letters, no seal, no line about
+fees. The two are said apart, because the signature is checked first and either can be so:
+one that checks on a sheet for another request is still Tally House's. That sheet's title is
+"Not this request", its letterhead "From Tally House, the arbiter", its id line "Issued by …",
+its first line "Tally House signed this sheet, but for another request: its deadline,
+packages or team differ. Do not rely on it.", and its signature line "Signed by Tally House.
+Anyone can check the signature." When the signature does
 not check, the letterhead reads "Not verified as from Tally House, the arbiter"; the title
-is "Not verified" (or "Not this request"); the id line reads "Unverified
+is "Not verified"; the id line reads "Unverified
 sheet, said to be issued by arbiter.guildstreet.site, Dec 15, 2026, 4:56 AM GMT+9"; the first line is "This sheet says “Deal”, but its
 signature did not check in this browser, so nothing on it is confirmed. Do not rely on
 it."; the signature line is "Not verified: the signature did not check in this browser"
-with the reason; the download reads "Download the sheet as it came (JSON)"; and the line
-about fees is left out. No deal
+with the reason; and the download reads "Download the sheet as it came (JSON)". No deal
 shows "Not on these terms. The arbiter's answer names no one's limits, yours or the
 members': only the kinds of change that might help.", the arbiter's hints as it wrote them,
 "Not covered", the signature check, and **Change my terms** and **Try another team**. A
@@ -1127,17 +1151,16 @@ covered: Privacy notice in Japanese."; signature checked.
 
 JP's page is Eddy Lee's own page (T29: a real member, `sample: false`), and he runs the arbiter, so JP has no private
 terms (`members/private/jp.json` does not exist) and his site publishes no
-`sealed-terms.json`: he accepts only his public quote, and any team with him settles at
-the public quotes. A test settles scene A from the files the generator wrote under
+`sealed-terms.json`: any team with him settles at the public quotes. A test settles scene A from the files the generator wrote under
 `sites/members/` (with the local development keys; skipped without them) and gets the
 same $4,388, due Thu, Jan 21, 2027. The tight-budget scenes therefore put Tomás (sealed
 terms) on the front end: Mina's design, Tomás's front end (Mon, Jan 4 to Thu, Jan 21,
 2027, $2,200) and Aiko's copy, $4,140 at the public quotes, due Mon, Jan 25, 2027. With a
-$3,800 budget and up to 50% upfront the sheet reads "Changed: 50% of each member's amount
+$3,800 budget and up to 50% upfront the sheet reads "You allowed this: 50% of each member's amount
 is paid before work starts.", "… in steps of 2.5%: 10% off every public quote." and
 $1,260, $1,980 and $486, total $3,726; with
 $3,700 the budget is shared ($1,251.21, $1,966.18 and $482.61) and the sheet says the
-total is the budget. The working is written out in `services/arbiter/tests/settle.test.mjs`.
+price is your cap. The working is written out in `services/arbiter/tests/settle.test.mjs`.
 
 ### The contract with the arbiter
 
@@ -1443,14 +1466,16 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   with what it does, the page's one **Use your own AI**, and **How it was recorded** (folded:
   both runs, their day and model from the recording's `sources`, the recording's own deadline
   and this run's, which dates count from which day, and what is live). Under the line, always
-  visible and not folded: "The AI's words are a recording, with dates from Thu, Dec 10, 2026.
-  Member sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`;
-  one line from 1340 px, two under it and at 390 px, three at 360 px). At the video's size
+  visible and not folded, one sentence: "The AI's words were recorded on Thu, Dec 10, 2026; member
+  sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`):
+  one line from 1340 px at every outcome, two or three below that. At the video's size
   (1536x864) that one line keeps "Signed by Tally House" whole in the window when the
-  agreement opens. When the sheet stands, the next step's place says what it is
-  (`RecordedRun.DONE`): "This price is not from the recording: Tally House set it live, just
-  now."; "This answer is not from the recording: Tally House gave it live, just now." for "No
-  deal"; and "The recording ends here. This sheet is not verified as from Tally House."
+  agreement opens. When the sheet stands, the same sentence ends for what it is
+  (`RecordedRun.ANSWERED`): "… answered live, just now." for a deal and no deal, "… this sheet is
+  not verified as from Tally House." and "… Tally House signed this sheet for another request."
+  There is no second line then: with "This price is not from the recording: Tally House set it
+  live, just now." beside it, none of three first readers could say what was recorded. While the
+  settlement is performed the sentence comes with the price, not before it (`.hold-price`).
 - **The run's status is said there and nowhere else** (12/24). The band is in view at every
   step, so the steps say only what they alone know: the day over a sentence ("Was sent on Thu,
   Dec 10, 2026:", which its `due 2027-01-07` counts from, while the request above counts from

@@ -206,9 +206,9 @@ class BoardV2Test {
   }
 
   /**
-   * Tally House is lit only while no sheet has failed its check. A sheet that does not verify
-   * (a bad signature, or an answer to another request) leaves it unlit, says "not verified",
-   * and the list's name says what happened instead of who was asked.
+   * Tally House is lit only while no sheet has failed its check. A sheet whose signature does
+   * not check leaves it unlit, says "not verified", and the list's name says what happened
+   * instead of who was asked. One it signed for another request is still its own.
    */
   static testTallyHouseLitOnlyWhenTheSheetVerified() {
     const arbiter = (step, unverified) => App.castState(null, step, unverified).at(-1);
@@ -227,6 +227,10 @@ class BoardV2Test {
       App.page.setAgreementShown(true, "no-deal");
       App.page.renderCast("agreement");
       assert.equal(document.getElementById("cast").children.at(-1).getAttribute("data-state"), "lit", "A signed no-deal sheet is still Tally House's.");
+      App.page.setAgreementShown(true, "other-request");
+      App.page.renderCast("agreement");
+      assert.equal(document.getElementById("cast").children.at(-1).getAttribute("data-state"), "lit", "A sheet signed for another request is still Tally House's.");
+      assert.equal(document.getElementById("cast").getAttribute("aria-label"), "The street: Tally House, the arbiter, answered with this sheet");
     } finally {
       App.page.setAgreementShown(false);
       App.page.castKey = null;

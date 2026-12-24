@@ -1,8 +1,8 @@
 // The two letters, the string between them and the price that hangs on it: the picture under the
 // agreement's cut (design/quest-board/p11-letters; js/settle-step.js chirographParts()). Each private
 // number is a note in its own opened envelope, stitched like the field it was written in at the Settle
-// step (assets/qb/field-private.png). The team's is covered. A slip with the price hangs from the
-// string that joins them, and Tally House's seal hangs from the slip.
+// step (assets/qb/field-private.png). The team's is under wax that says "sealed". A slip with the price
+// hangs from the string that joins them, and Tally House's seal hangs from the slip.
 //
 // The words are ordinary text in the page; only the things they stand on are drawn, on one canvas under
 // them, one art pixel to one canvas pixel, in the board's own colours. Everything is placed by where the
@@ -63,7 +63,8 @@ export class Letters {
 
   // ------------------------------------------------------------------ the markup
   /**
-   * The picture's words, in the order they are read.
+   * The picture's words, in the order they are read: of a letter what it is, its sum, and who never saw
+   * it. The sum stands over the other two (board-world.css .post).
    *
    * :param words: From PriceWords.of().
    * :param seal: What hangs from the price's slip, or null.
@@ -80,25 +81,19 @@ export class Letters {
       return node;
     };
     const post = (letter, side) => {
-      const node = App.element("div", undefined, `post is-${side}${letter.letter ? "" : " is-open"}${letter.sum === "" ? " is-empty" : ""}`);
+      const node = App.element("div", undefined, `post is-${side}${letter.letter ? "" : " is-open"}`);
+      add(node, "p", letter.what, "post-what");
       const sum = add(node, "p", undefined, "post-sum");
       if (letter.sum === null) {
-        // the dollar sign stands before the cover, so it reads as a sum that is hidden
-        const dollar = add(sum, "span", "$", "post-dollar");
-        dollar.setAttribute("aria-hidden", "true");
-        add(sum, "span", undefined, "post-wax").setAttribute("aria-hidden", "true");
-        add(sum, "span", "Hidden", "post-hidden");
+        // a sum, by its dollar sign, and what became of it, in words on the wax: the eye and a screen
+        // reader get the same word, and the number itself is nowhere in the page
+        add(sum, "span", "$", "post-dollar").setAttribute("aria-hidden", "true");
+        add(sum, "span", "sealed", "post-wax");
       } else {
-        // a letter whose note was taken out keeps the note's room
-        sum.textContent = letter.sum || "\u00a0";
+        sum.textContent = letter.sum;
         Letters.long(sum, letter.sum);
-        if (letter.sum === "") {
-          sum.setAttribute("aria-hidden", "true");
-        }
       }
-      const text = add(node, "div", undefined, "post-text");
-      add(text, "p", letter.what, "post-what");
-      add(text, "p", letter.who, "post-who");
+      add(node, "p", letter.who, "post-who");
       return node;
     };
     if (words.theirs) {
@@ -107,9 +102,11 @@ export class Letters {
     if (words.price) {
       const slip = add(scene, "div", undefined, "price-slip");
       Letters.long(add(slip, "p", words.price.sum, "price-sum"), words.price.sum);
-      if (words.price.rule) {
-        // "2.5% step" and "10% off" each stay on one line
-        add(slip, "p", words.price.rule.replace(/% (?=step|off)/g, "%\u00a0"), "price-rule");
+      for (const name of ["off", "rule"]) {
+        if (words.price[name]) {
+          // "2.5% steps" and "10% off" each stay on one line
+          add(slip, "p", words.price[name].replace(/% (?=step|off)/g, "%\u00a0"), `price-${name}`);
+        }
       }
       if (seal) {
         slip.append(seal);
@@ -171,7 +168,7 @@ export class Letters {
       if (!node) {
         return null;
       }
-      return {...box(node), note: box(node.querySelector(".post-sum")), text: box(node.querySelector(".post-text")), wax: box(node.querySelector(".post-wax")), open: node.classList.contains("is-open"), empty: node.classList.contains("is-empty")};
+      return {...box(node), note: box(node.querySelector(".post-sum")), text: box(node.querySelector(".post-what")), wax: box(node.querySelector(".post-wax")), open: node.classList.contains("is-open")};
     };
     const [theirs, yours] = [letter("theirs"), letter("yours")];
     if (theirs) {
@@ -193,27 +190,37 @@ export class Letters {
   }
 
   /**
-   * The string: from your letter down to the slip's knot and up to theirs. Without letters to join
-   * it hangs from two nails, and with no price each letter keeps its own loose end.
+   * The string: from your letter down to the slip's knot and up to theirs. A price that is your cap,
+   * because no step fitted, hangs from your letter and a nail, not from theirs. Without letters to
+   * join it hangs from two nails, and with no price each letter keeps its own loose end.
    *
    * :param plan: From plan(), without its string.
-   * :return: {from, to, knot}, each {x, y}, and nailed, or null when nothing is strung.
+   * :return: {from, to, knot, nails}: the first three {x, y}, and the ends that are on a nail; or null
+   *   when nothing is strung.
    */
   static string(plan) {
     const {theirs, yours, slip, stacked, kind} = plan;
-    if (kind === "shared" || (!slip && kind !== "apart")) {
+    if (!slip && kind !== "apart") {
       return null;
     }
     if (!theirs || !yours) {
       const mid = slip.x + Math.floor(slip.w / 2);
-      return {from: {x: mid + 30, y: 3}, to: {x: mid - 30, y: 3}, knot: {x: mid, y: slip.y + 1}, nailed: true};
+      const nails = [{x: mid + 30, y: 3}, {x: mid - 30, y: 3}];
+      return {from: nails[0], to: nails[1], knot: {x: mid, y: slip.y + 1}, nails: nails};
     }
     // out from under the envelope's fold; an open sheet has none, and takes its string as high
     const side = (letter) => letter.y + Letters.fold(letter.open ? theirs : letter) + 1;
-    const ends = stacked
-      ? {from: {x: yours.x + 14, y: yours.y + yours.h + 1}, to: {x: theirs.x + theirs.w - 15, y: theirs.y + theirs.h + 1}}
-      : {from: {x: yours.x, y: side(yours)}, to: {x: theirs.x + theirs.w - 1, y: side(theirs)}};
-    return {...ends, knot: slip ? {x: slip.x + Math.floor(slip.w / 2), y: slip.y + 1} : null};
+    // over a slip that hangs under them, through a hole in the middle of each letter's foot
+    const foot = (letter) => ({x: letter.x + Math.floor(letter.w / 2), y: letter.y + letter.h - 3});
+    const [from, to] = stacked
+      ? [foot(yours), foot(theirs)]
+      : [{x: yours.x, y: side(yours)}, {x: theirs.x + theirs.w - 1, y: side(theirs)}];
+    const knot = slip ? {x: slip.x + Math.floor(slip.w / 2), y: slip.y + 1} : null;
+    if (kind === "shared") {
+      const nail = stacked ? {x: knot.x - 30, y: slip.y - 9} : {x: Math.floor((theirs.x + theirs.w + slip.x) / 2), y: from.y};
+      return {from: from, to: nail, knot: knot, nails: [nail]};
+    }
+    return {from: from, to: to, knot: knot, nails: []};
   }
 
   // ------------------------------------------------------------------ the drawing
@@ -233,6 +240,12 @@ export class Letters {
         (letter.open ? Letters.sheet : Letters.envelope)(pen, letter);
       }
     }
+    if (plan.stacked && plan.string) {
+      // the hole in a letter's foot that its end of the string comes through
+      for (const end of [plan.string.from, plan.string.to].filter((one) => !plan.string.nails.includes(one))) {
+        Letters.rect(pen, Letters.C.ink, end.x - 1, end.y - 2, 3, 2);
+      }
+    }
     if (plan.kind === "apart") {
       Letters.ends(pen, plan.string, plan.stacked);
       return;
@@ -242,7 +255,7 @@ export class Letters {
     }
     if (plan.string && strung > 0) {
       Letters.twine(pen, plan.string, strung, sag);
-      for (const end of plan.string.nailed ? [plan.string.from, plan.string.to] : []) {
+      for (const end of plan.string.nails) {
         Letters.pixels(pen, Letters.NAIL, Letters.C.wax, end.x - 2, end.y - 2);
       }
       if (slip !== null) {
@@ -297,7 +310,7 @@ export class Letters {
    * An opened envelope, its flap up behind the note that stands in it. The pocket's front comes down
    * to a point, and the words are written on it under that.
    */
-  static envelope(pen, {x, y, w, h, note, text, wax, empty}) {
+  static envelope(pen, {x, y, w, h, note, text, wax}) {
     const C = Letters.C;
     const half = w / 2;
     const dip = Letters.dip(w);
@@ -321,7 +334,7 @@ export class Letters {
     // inside, behind the note
     Letters.rect(pen, C.line, x, y + fold, w, dip + 2);
     Letters.rect(pen, C.deep, x, y + fold, w, 1);
-    if (note && !empty) {
+    if (note) {
       Letters.note(pen, {x: note.x, y: note.y - 2, w: note.w, h: y + fold + dip + 2 - note.y});
     }
     if (wax) {

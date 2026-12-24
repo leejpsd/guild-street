@@ -391,7 +391,7 @@ function testFoldedBannerKeepsItsHeight() {
   assert.match(inside, /\.replay\.is-folded \.replay-what \{ grid-column: 2; grid-row: 1;/);
   // Only the next step's words that say why the replay stopped or Settle failed are long.
   assert.ok(RecordedRun.LONG_WORDS >= 60 && RecordedRun.LONG_WORDS <= 90);
-  for (const label of ["Replay the packages the AI made from this request.", "Find members for each package.", "Their recorded answers are being replayed and checked against their sites…", "See teams.", "Choose the team the recording chose.", "Settle with this team.", "Fill in the private terms the client gave in the recording.", "Settle terms with Tally House, live.", ...Object.values(RecordedRun.DONE)]) {
+  for (const label of ["Replay the packages the AI made from this request.", "Find members for each package.", "Their recorded answers are being replayed and checked against their sites…", "See teams.", "Choose the team the recording chose.", "Settle with this team.", "Fill in the private terms the client gave in the recording.", "Settle terms with Tally House, live."]) {
     assert.ok(label.length <= RecordedRun.LONG_WORDS, `${label} would wrap and change the banner's height.`);
   }
 }

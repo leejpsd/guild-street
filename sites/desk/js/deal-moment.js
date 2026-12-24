@@ -134,9 +134,9 @@ export class DealStage {
     this.string = P.scene && Letters.plotted && ["between", "above"].includes(Letters.plotted.kind) ? Letters.plotted.string : null;
     this.first = this.string ? 0 : DealStage.DEAL.back;
     if (this.string) {
-      // the twine stands beside each letter, or under it where the string joins their feet, never on one
+      // the twine stands beside each letter, or under its foot where the string goes through that, never on one
       const {from, to} = this.string;
-      const lift = Letters.plotted.stacked ? 2 : 13;
+      const lift = Letters.plotted.stacked ? -4 : 13;
       this.at.coil = this.rack.full ? this.rack.coil : off(P.scene.y + from.y - lift - 1);
       this.at.mine = {x: P.scene.x + from.x - 23, y: P.scene.y + from.y - lift};
       this.at.theirs = {x: P.scene.x + to.x + 3, y: P.scene.y + to.y - lift};

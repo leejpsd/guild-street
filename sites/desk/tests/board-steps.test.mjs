@@ -459,7 +459,7 @@ class BoardStepsTest {
     App.page.setRequest("A landing page, live in four weeks.");
     const cases = [
       [{noAnswer: "empty"}, "The guildmaster's answer came back empty, so no packages were added. Ask again in the chat."],
-      [{noAnswer: "steps", maxSteps: 12}, "The guildmaster used up his 12 steps before he could answer, so no packages were added. Ask him again in the chat, or send a shorter request."],
+      [{noAnswer: "steps", maxSteps: 12}, "The guildmaster used up his 12 steps before he could answer, so no packages were added. Ask again in the chat, or send a shorter request."],
       [{error: "Failed to fetch"}, "The guildmaster could not answer, so no packages were added. The chat says why."],
     ];
     for (const [end, says] of cases) {
@@ -852,6 +852,9 @@ class BoardStepsTest {
     assert.equal(document.getElementById("step-agreement-name").textContent, "No deal");
     App.page.setAgreementShown(true, "unverified");
     assert.equal(BoardStepsTest.steps().where, "Step 5 of 5: Unverified sheet");
+    // one that Tally House did sign, for another request, is not called that
+    App.page.setAgreementShown(true, "other-request");
+    assert.equal(BoardStepsTest.steps().where, "Step 5 of 5: Not this request");
     // Back to the terms: the Settle step's own heading and line return.
     App.page.goToStep("settle");
     assert.equal(document.getElementById("settle-heading").textContent, "4. Settle the terms");

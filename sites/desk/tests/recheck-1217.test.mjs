@@ -103,11 +103,12 @@ test("R5: the recorded run's honest sentence is under the agreement's title too,
   run.recording = { recordedOn: "2026-12-10" };
   run.started = true;
   run.message = "";
-  run.nextStep = () => ({ id: "done", label: "The run is over." });
+  run.page = { agreementOutcome: "deal" };
+  run.nextStep = () => ({ id: "done", label: "" });
   run.renderTermsNote = () => {};
   try {
     run.render();
-    assert.equal($("#result-recorded").textContent, RecordedRun.whatText(run.recording));
+    assert.equal($("#result-recorded").textContent, RecordedRun.whatText(run.recording, "deal"));
   } finally {
     RecordedRun.howText = howText;
     $("#replay").hidden = true;

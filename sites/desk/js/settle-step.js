@@ -22,8 +22,9 @@
 //    line on what you pay, the amounts, the terms, what is not covered, how the price was
 //    set (two letters and the price between them, js/letters.js) with who signed it, the
 //    schedule and the fee line, so a screen reader meets it as the eye does. A sheet whose
-//    signature does not check, or that answers another request, says so from the
-//    letterhead and the title down: nothing on it looks settled, with no letters and no seal.
+//    signature does not check says so from the letterhead and the title down; one that Tally
+//    House did sign, but for another request, from the title down. Nothing on either looks
+//    settled, with no letters and no seal.
 // 5. The same request is not sent twice: once the arbiter answered it, Settle stays off
 //    until the terms or the team change. When the arbiter refuses more attempts (HTTP
 //    429), the page says when the team can be settled again, from its retryAt. When the
@@ -125,7 +126,7 @@ export class SettleStep {
     this.finished = Promise.resolve();
     // The answer the result shows now, so it is built once, not on every change.
     this.drawn = null;
-    // What the sheet shown says, "deal", "no-deal" or "unverified" (TITLES), or
+    // What the sheet shown says, "deal", "no-deal", "unverified" or "other-request", or
     // null when none is shown. The board names its Agreement step for it.
     this.outcome = null;
     // The last request the arbiter answered, {round, option, text}, so the same request is
@@ -861,14 +862,16 @@ export class SettleStep {
       return;
     }
     // A sheet is shown as settled only when its signature checks with the pinned key and it
-    // answers the request sent. Otherwise the letterhead, the title and the first line all
-    // say not to rely on it.
+    // answers the request sent. Otherwise the title and the first line say not to rely on it, and
+    // where the signature did not check, so does the letterhead.
     const signatureOk = this.answer.check.ok;
     const matches = SettleTerms.matchesRequest(receipt, this.answer.body);
     const trusted = signatureOk && matches;
     const said = SettleStep.TITLES[sheet.outcome];
     this.result.hidden = false;
-    this.outcome = trusted ? sheet.outcome : "unverified";
+    // A signature that checks on a sheet for another request is still Tally House's: the page says
+    // both, and calls only a sheet whose signature did not check "unverified".
+    this.outcome = trusted ? sheet.outcome : (signatureOk ? "other-request" : "unverified");
     // A no-deal sheet has its own buttons back to what to change; one way back is enough.
     document.querySelector("#agreement-back").hidden = this.outcome === "no-deal";
     let look = sheet.outcome === "deal" ? "is-deal" : "is-nodeal";
@@ -882,7 +885,7 @@ export class SettleStep {
     // Who issued it and when, in words, on one line; the sheet's id and its exact time are
     // under "How it was checked" (verifyParts()).
     const issued = `${SettleStep.hostOf(sheet.issuer)}, ${SettleStep.issuedText(sheet.issuedAt)}`;
-    document.querySelector("#settle-result-id").textContent = trusted
+    document.querySelector("#settle-result-id").textContent = signatureOk
       ? `Issued by ${issued}`
       : `Unverified sheet, said to be issued by ${issued}`;
     // In reading order, the order the sheet shows: the terms (for a deal, what you pay, the
@@ -896,14 +899,15 @@ export class SettleStep {
     let parts;
     const schedule = [];
     if (sheet.outcome === "deal") {
-      const deal = this.dealParts(sheet, words);
+      const deal = this.dealParts(sheet, words, (id) => trusted && SettleTerms.allowed(id, receipt.terms, this.answer.body.mandate.canGive));
       parts = deal.terms;
       schedule.push(deal.work);
     } else {
       parts = this.noDealParts(sheet, words, letters);
     }
     if (!matches) {
-      parts.unshift(App.element("p", "This sheet does not answer the request sent: its deadline, packages or team differ. Do not rely on it.", "answer-problem"));
+      const other = signatureOk ? "Tally House signed this sheet, but for another request" : "This sheet does not answer the request sent";
+      parts.unshift(App.element("p", `${other}: its deadline, packages or team differ. Do not rely on it.`, "answer-problem"));
     }
     if (!signatureOk) {
       parts.unshift(App.element("p", `This sheet says “${said}”, but its signature did not check in this browser, so nothing on it is confirmed. Do not rely on it.`, "answer-problem"));
@@ -1059,9 +1063,11 @@ export class SettleStep {
    *
    * :param sheet: From SettleTerms.sheet().
    * :param words: From PriceWords.of(), or null for a sheet not to rely on.
+   * :param allowed: Says whether the client's own request allowed a changed term, by its id
+   *   (SettleTerms.allowed()): a first reader asked who changed it, and from what.
    * :return: {terms, work}: the parts in order, and the schedule's table.
    */
-  dealParts(sheet, words = null) {
+  dealParts(sheet, words = null, allowed = () => false) {
     const parts = [];
     if (words) {
       parts.push(App.element("p", words.lede, "price-why"));
@@ -1101,7 +1107,7 @@ export class SettleStep {
     traded.setAttribute("aria-label", "Terms");
     traded.append(SettleStep.trade("Deadline", sheet.deadline.changed, SettleStep.moved(sheet.deadline.changed ? sheet.deadline.requested : null, sheet.deadline.agreed)));
     for (const term of sheet.terms) {
-      traded.append(SettleStep.trade(term.title, term.changed, [term.changed ? `Changed: ${term.text}` : term.text]));
+      traded.append(SettleStep.trade(term.title, term.changed, [term.changed ? `${allowed(term.id) ? "You allowed this" : "Changed"}: ${term.text}` : term.text]));
     }
     parts.push(traded);
     if (sheet.late) {
