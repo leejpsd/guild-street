@@ -330,6 +330,9 @@ and the line that decides it. An AI coding agent does the reading; nothing of th
   are in [`interop/mandate-desk-return-cases/`](interop/mandate-desk-return-cases/).
 - [Agent Customs](https://github.com/montbaga/agent-customs/issues/118): two points from reading
   Agent Customs 1.5.1 were changed in 1.5.2, on 2026-12-24.
+- [Firm Offer](https://github.com/kovalov/firm-offer), at its request, on 2026-12-25: 14 public
+  cases in [`interop/firm-offer-return-cases/`](interop/firm-offer-return-cases/). Its three
+  claims held in our reading.
 
 To ask for a read, open an issue here with your repository and the commit.
 
