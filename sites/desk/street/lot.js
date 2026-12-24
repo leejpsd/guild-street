@@ -416,8 +416,9 @@ export class Lot {
       if (back) this.backToSign();
     });
     this.el.close.addEventListener('click', () => { c.closeCard(); this.changed(); this.backToSign(); });
-    this.el.jobBtn.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(); });
-    this.el.next?.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(); });
+    // the pressed one goes along: Escape in the job panel gives focus back to it
+    this.el.jobBtn.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(this.el.jobBtn); });
+    this.el.next?.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(this.el.next); });
     this.el.editLink.addEventListener('click', (ev) => { if (!ownTab(ev)) return; ev.preventDefault(); c.closeCard(); this.changed(); this.edit?.(); });
     this.el.ownAi.addEventListener('click', () => { c.closeCard(); this.changed(); this.ownAi?.(); });
     // the card stays while the pointer is on it; leaving it for the street closes it unless pinned

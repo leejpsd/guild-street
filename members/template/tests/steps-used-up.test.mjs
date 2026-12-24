@@ -1,7 +1,8 @@
-// A visitor's message whose agent uses up its steps ends in a sentence that says so, never in
-// silence (spec section 6: an over-budget request gives a visible error). Checks Guild Street's
-// own runtime fix in shared/runtime-fixes/runtime/runner.js. The runtime runs for real on this
-// site's published network, with a scripted model that calls a tool every time.
+// A visitor's message never ends in silence (spec section 6: an over-budget request gives a
+// visible error): when the agent uses up its steps, or the model sends back an empty answer, the
+// chat gets a notice that says which. Checks Guild Street's own runtime fixes in
+// shared/runtime-fixes/runtime/runner.js and ui.js. The runtime runs for real on this site's
+// published network, with a scripted model.
 // Run from the repository root: node --test "sites/members/*/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -11,13 +12,13 @@ import { AgentNetwork } from "../runtime/kernel.js";
 import { executeToolCalls } from "../runtime/runner.js";
 
 /**
- * Turns whose agent calls a tool at every step.
+ * Turns that end without an answer.
  */
 class StepsUsedUpTest {
   static BASE = "https://this-site.test";
 
   /**
-   * What the chat shows after its warning sign (runtime/ui.js shows a failed turn's message).
+   * What the chat's notice says when the steps ran out (runtime/ui.js showStop()).
    *
    * :param steps: The step limit.
    * :return: The sentence.
@@ -78,20 +79,101 @@ class StepsUsedUpTest {
     const note = engine.trace.events.find((event) => event.kind === "step_limit");
     assert.deepEqual([note.phase, note.agent, note.maxSteps], ["note", engine.top.network.findFrontMan(), 12]);
     const run = engine.trace.events.find((event) => event.kind === "run" && event.phase === "end");
-    assert.deepEqual([run.status, run.error], ["error", StepsUsedUpTest.sentence("12 steps")]);
+    assert.deepEqual([run.status, run.error, run.noAnswer, run.maxSteps], ["error", StepsUsedUpTest.sentence("12 steps"), "steps", 12]);
     assert.deepEqual(engine.history, []);
   }
 
   /**
    * An answer on the last step is an answer, and a model that sends nothing at all without
-   * running out of steps is not said to have run out.
+   * running out of steps is not said to have run out: its answer came back empty. That is
+   * asked for once, never again by itself, and the conversation keeps no empty answer.
    */
   static async testOnlyWhenTheStepsRanOut() {
     const last = await StepsUsedUpTest.page(null, (count) => (count === 12 ? {content: "Done.", toolCalls: []} : StepsUsedUpTest.call("look_again")));
     assert.equal((await last.engine.runTurn("Hello")).text, "Done.");
-    const empty = await StepsUsedUpTest.page(null, () => ({content: "", toolCalls: []}));
-    assert.equal((await empty.engine.runTurn("Hello")).text, "");
-    assert.ok(!empty.engine.trace.events.some((event) => event.kind === "step_limit"));
+    for (const nothing of ["", " \n ", null]) {
+      const {engine, calls} = await StepsUsedUpTest.page(null, () => ({content: nothing ?? "", toolCalls: []}));
+      await assert.rejects(engine.runTurn("Hello"), {message: "The assistant's answer came back empty, so ask again.", stopTitle: "No answer"});
+      assert.equal(calls.count, 1);
+      assert.deepEqual(engine.trace.events.filter((event) => /^(step_limit|empty_answer)$/.test(event.kind)).map((event) => [event.kind, event.agent]), [["empty_answer", engine.top.network.findFrontMan()]]);
+      const run = engine.trace.events.find((event) => event.kind === "run" && event.phase === "end");
+      assert.deepEqual([run.status, run.noAnswer, run.maxSteps], ["error", "empty", undefined]);
+      assert.deepEqual(engine.history, []);
+    }
+  }
+
+  /**
+   * When a write of this page went through before the empty message, the notice says only that
+   * the closing words are missing, never to ask again for what is there. A write the site
+   * refused, or a read, changed nothing.
+   */
+  static async testAfterAChange() {
+    for (const [effect, result, message, title] of [
+      ["write", {ok: true}, "The assistant's last message came back empty. What it changed on this page stays.", "No closing words"],
+      ["write", {ok: false, reason: "No."}, "The assistant's answer came back empty, so ask again.", "No answer"],
+      ["read", {ok: true}, "The assistant's answer came back empty, so ask again.", "No answer"],
+    ]) {
+      const {engine} = await StepsUsedUpTest.page({tools: [{name: "front", function: {description: "Front."}, instructions: "Answer.", tools: []}]}, (count) => (count === 1 ? StepsUsedUpTest.call("website_note_it") : {content: "", toolCalls: []}));
+      let ran = 0;
+      engine.onActionNotice = () => null;
+      engine.top.manifest = {...engine.top.manifest, actions: {agentTools: ["note_it"]}};
+      engine.actions.register({base: engine.top.base, network: engine.top.network.name}, {name: "note_it", description: "Notes it.", inputSchema: {type: "object", properties: {}}, effect: effect}, () => {
+        ran += 1;
+        return result;
+      });
+      await assert.rejects(engine.runTurn("Hello"), {message: message, stopTitle: title});
+      assert.equal(ran, 1);
+    }
+  }
+
+  /**
+   * A form the agent made is the answer: an empty text beside it is not a turn without one.
+   */
+  static async testAFormIsAnAnswer() {
+    const form = '```cruse-ui\n{"version": 1, "components": [{"kind": "form", "title": "One thing", "schema": {"type": "object", "properties": {"name": {"type": "string"}}}}]}\n```';
+    const {engine} = await StepsUsedUpTest.page(null, () => ({content: form, toolCalls: []}));
+    const result = await engine.runTurn("Hello");
+    assert.deepEqual([result.text, result.presentation.components.length], ["", 1]);
+    assert.ok(!engine.trace.events.some((event) => event.kind === "empty_answer"));
+  }
+
+  /**
+   * The notice in the chat (runtime/ui.js showStop()): a status with a class of its own, on the
+   * page before its words are, with the turn's title over its sentence and no warning sign. An
+   * error with no title of its own, such as a provider's, gets "No answer"; words the page put
+   * in first stay.
+   */
+  static async testTheNotice() {
+    const source = await readFile(new URL("../runtime/ui.js", import.meta.url), "utf8");
+    assert.equal(source.match(/showStop\(msgs, err\);/g).length, 1);
+    const element = (tag) => ({tag: tag, children: [], attributes: {}, own: "", append(...nodes) {
+      this.children.push(...nodes);
+    }, get firstChild() {
+      return this.children[0] || null;
+    }, setAttribute(name, value) {
+      this.attributes[name] = value;
+    }, set textContent(text) {
+      this.children = text ? [text] : [];
+    }, get textContent() {
+      return this.children.map((node) => (typeof node === "string" ? node : node.textContent)).join("");
+    }});
+    const waiting = [];
+    const show = new Function("document", "setTimeout", `${source.match(/\nfunction addBubble[\s\S]*?\n}\n/)[0]}${source.match(/\nfunction showStop[\s\S]*?\n}\n/)[0]}return showStop;`)({createElement: element}, (run) => waiting.push(run));
+    for (const [error, words] of [[Object.assign(new Error("Why."), {stopTitle: "Stopped"}), "Stopped Why."], [new Error("Refused."), "No answer Refused."]]) {
+      const list = {children: [], scrollTop: 0, scrollHeight: 9, appendChild(node) {
+        this.children.push(node);
+      }};
+      show(list, error);
+      const [notice] = list.children;
+      assert.deepEqual([notice.className, notice.attributes.role, notice.textContent], ["ns-msg bot ns-stop", "status", ""]);
+      waiting.pop()();
+      assert.equal(notice.textContent, words);
+      assert.deepEqual([notice.children[0].tag, notice.children[0].className, list.scrollTop], ["strong", "ns-stop-title", 9]);
+      show(list, error);
+      list.children[1].textContent = "The page's own words.";
+      waiting.pop()();
+      assert.equal(list.children[1].textContent, "The page's own words.");
+    }
   }
 
   /**
@@ -143,6 +225,9 @@ class StepsUsedUpTest {
 }
 
 test("a message that uses up the agent's steps ends in a sentence that says so", StepsUsedUpTest.testTheSiteSaysSo);
-test("an answer on the last step, and an empty one, are not said to have run out of steps", StepsUsedUpTest.testOnlyWhenTheStepsRanOut);
+test("an answer on the last step is one, and an empty one is said to be empty, not out of steps", StepsUsedUpTest.testOnlyWhenTheStepsRanOut);
+test("after a change to the page an empty message only lacks its closing words", StepsUsedUpTest.testAfterAChange);
+test("a form without words is an answer", StepsUsedUpTest.testAFormIsAnAnswer);
+test("the chat shows a notice of its own shape, as a status", StepsUsedUpTest.testTheNotice);
 test("each agent's steps are its own", StepsUsedUpTest.testEachAgentHasItsOwnSteps);
 test("a partner's network keeps its empty answer, and the LangChain loop is covered too", StepsUsedUpTest.testPartnersAndTheOtherLoop);

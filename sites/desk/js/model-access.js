@@ -122,6 +122,20 @@ export class ModelAccess {
   }
 
   /**
+   * Say whether a trace event is Guild Street's relay answering a model call of a live run, with
+   * words or with a tool to call. A reply with neither is no sign that the AI answers.
+   *
+   * :param detail: The runtime's trace event.
+   * :param decision: The run's decision, or null.
+   * :return: True for an answered model call on the relay.
+   */
+  static relayAnswered(detail, decision) {
+    return Boolean(decision && decision.mode === "live" && decision.reason === "relay"
+      && detail && detail.kind === "model_call" && detail.phase === "end" && detail.status === "ok"
+      && (detail.contentChars > 0 || (detail.toolCalls || []).length > 0));
+  }
+
+  /**
    * The first words of each refusal sentence of Guild Street's relay (RELAY_MESSAGES in
    * services/arbiter/src/llm-relay.mjs), by the limit it names, for a relay that does not
    * send Guild-Relay-Limit yet. tests/recorded-run.test.mjs checks them against the relay's.
@@ -179,6 +193,17 @@ export class ModelAccess {
    */
   static relayLead(limit) {
     return limit === null ? "Can't reach the AI now." : ModelAccess.RELAY_LEADS[limit];
+  }
+
+  /**
+   * The same sentence for a member's card, which stays after the AI answers again: what holds
+   * only now, in the notice, is said there as what happened.
+   *
+   * :param limit: What relayLimit() gave.
+   * :return: The sentence.
+   */
+  static relayLeadThen(limit) {
+    return {null: "The AI could not be reached.", "busy": "Guild Street's free AI was busy."}[limit] || ModelAccess.relayLead(limit);
   }
 
   /**

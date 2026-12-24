@@ -330,6 +330,7 @@ the agentify runtime's own: leave them as they are.
 FILES
 
 - index.html, styles.css, assistant.css, page.js: the page and its quote form
+- early-press.js: keeps a press on the quote form that comes before the page has loaded
 - fonts/: the lettering on the quote form's button, each font with its licence beside it
 - site.js, site-actions.js, member-actions.js: the agent on the page and its three reads
 - member-rules.js, package-kinds.js: the rules for profiles, dates and quotes

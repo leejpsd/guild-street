@@ -344,7 +344,7 @@ export class TeamOptions {
       const label = itemOf(kind).label;
       const other = itemOf(missing).label;
       if (itemOf(kind).follows === missing) {
-        return `${label} waits for ${other} on your board, and nobody took ${other}, so no team can be dated. Ask other members for it, or remove the wait.`;
+        return `${label} waits for ${other} on your board, and nobody took ${other}, so no team can be dated. Remove the wait to date the rest.`;
       }
       return `${label} waits for ${other}, which nobody took (${nameOf(kind)}'s site: starts after ${TeamOptions.kindName(missing)}), so no team with ${nameOf(kind)} on ${label} can be dated.`;
     }

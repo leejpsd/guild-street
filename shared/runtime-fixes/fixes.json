@@ -1,5 +1,5 @@
 {
-  "about": "Runtime files that Guild Street's sites take from runtime/ here instead of tools/agentify/runtime/. Each is the vendored file with an upstream fix laid on, and in llm.js one change of Guild Street's own, described under own. base_sha256 is the SHA-256 of the vendored file it was made from: the generators refuse to build when the vendored file changes, so a newer upstream copy is never overwritten by an old patched one. See README.md.",
+  "about": "Runtime files that Guild Street's sites take from runtime/ here instead of tools/agentify/runtime/. Each is the vendored file with an upstream fix laid on, and in llm.js one change of Guild Street's own, described under own; runner.js and ui.js carry only changes of Guild Street's own. base_sha256 is the SHA-256 of the vendored file it was made from: the generators refuse to build when the vendored file changes, so a newer upstream copy is never overwritten by an old patched one. See README.md.",
   "fixes": [
     {
       "file": "engine.js",
@@ -24,7 +24,13 @@
       "file": "runner.js",
       "base_sha256": "9b141f9abd46aef506c169d08296c4169cf892961fefef84b4b8fbecb2443217",
       "upstream": "main fails such a turn since cognizant-ai-labs/agentic-web PR #200 (merged 2026-12-16), after the vendored copy, with a message that names the agent; nothing to send.",
-      "why": "An agent that calls a tool at every step stops at max_steps with no answer. For a visitor's own message the turn now fails with a sentence that says so, so the chat shows an error instead of nothing; the trace gets a step_limit note for any agent."
+      "why": "An agent that calls a tool at every step stops at max_steps with no answer, and a model can send back an empty message with steps left. For a visitor's own message the turn now fails with a sentence that says which, so the chat shows a notice instead of nothing; the trace gets a step_limit or empty_answer note for any agent, and the turn's span the reason (noAnswer)."
+    },
+    {
+      "file": "ui.js",
+      "base_sha256": "572cbfd5c25f256db42f4111c4bb9201facd43253be5a2b94d86382b1c4c9994",
+      "upstream": "none: Guild Street's own.",
+      "why": "A turn that ends without an answer showed its reason in the same chat bubble as an answer, marked only by a warning sign. It now shows a notice with a title of its own (.ns-stop), as a status for screen readers."
     }
   ]
 }

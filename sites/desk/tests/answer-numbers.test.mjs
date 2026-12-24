@@ -18,6 +18,9 @@ import { AnswerNumbers } from "../js/answer-numbers.js";
 import { MemberRound } from "../js/member-round.js";
 import { App, DeskHarness } from "./site_harness.mjs";
 import { MemberRules } from "../../../members/template/member-rules.js";
+// The arbiter itself, on fake member sites with the sample members' data, as tests/demo.test.mjs uses it.
+import { settle } from "../../../services/arbiter/src/settle.js";
+import { makeDeps, makeKeys, SCENE_LABELS, SCENE_NOW, SCENE_SITES, sceneRequest, sceneWeb } from "../../../services/arbiter/tests/helpers.mjs";
 
 const NOW = Date.parse("2026-12-09T03:00:00Z");
 const DESIGN = {kind: "design", size: "standard", label: "Landing page design"};
@@ -42,18 +45,19 @@ for (const handle of Object.keys(ASKED)) {
  * :param sentence: The sentence, as a note after the three lines or on the CONDITIONS line.
  * :param condition: True for the CONDITIONS line.
  * :param data: Other member data than the handle's own.
+ * :param when: Another day and deadline than the tests' own: {now, today, deadline}.
  * :return: The member of the round.
  */
-async function answer(handle, sentence, condition = false, data = members[handle]) {
+async function answer(handle, sentence, condition = false, data = members[handle], when = {now: NOW, today: "2026-12-09", deadline: "2027-01-18"}) {
   const {packages, lines} = ASKED[handle];
   const text = condition ? `${lines}\nCONDITIONS: ${sentence}` : `${lines}\nCONDITIONS: none\n\n${sentence}`;
   const round = new MemberRound({
-    id: 1, scope: "", packages: packages, deadline: "2027-01-18", today: "2026-12-09",
+    id: 1, scope: "", packages: packages, deadline: when.deadline, today: when.today,
     members: [{handle: handle, name: data.name, sample: true, siteAddress: "m.example", siteUrl: "https://m.example/", networkUrl: "https://m.example/agent", packages: packages.map((item) => item.kind), requestText: "Can you take it?"}],
   });
   await round.run({
     ask: (list) => list.map(() => Promise.resolve({ok: true, text: text})),
-    read: async (member, name, args) => ({ok: true, result: JSON.parse(JSON.stringify(name === "get_profile" ? MemberRules.profile(data, "https://m.example/", NOW) : MemberRules.quote(data, args, NOW)))}),
+    read: async (member, name, args) => ({ok: true, result: JSON.parse(JSON.stringify(name === "get_profile" ? MemberRules.profile(data, "https://m.example/", when.now) : MemberRules.quote(data, args, when.now)))}),
   }, () => {});
   return round.members[0];
 }
@@ -180,6 +184,129 @@ test("a date with slashes, dots, ordinals or in words, a weekday and \"tomorrow\
     "You may first want to send the brief.", "Maybe 5 working days.",
   ]);
   await stand("tomas", ["I don't work on Saturday or Sunday."]);
+});
+
+test("a right date with another day's name stands, and the card says so: the real answers of 12/24, and other ways to write it", async () => {
+  // Word for word from the desk on production (qa/p7-prod/logs: A-m390, D-w, X-m390fail). The
+  // deadline is a Thursday, and each site had given it as "Thu, Jan 21, 2027".
+  const when = {now: Date.parse("2026-12-24T05:00:00Z"), today: "2026-12-24", deadline: "2027-01-21"};
+  const on = (handle, sentence, condition = false) => answer(handle, sentence, condition, members[handle], when);
+  const cardOf = (member) => App.answerCard(new MemberRound({id: 1, scope: "", packages: [DESIGN, BUILD, COPY, NOTICE], deadline: when.deadline, today: when.today, members: []}).answerState(member));
+  const notes = (card) => DeskHarness.allTexts(card).filter((text) => text.startsWith("Same date"));
+  const slips = [
+    ["mina", "A standard brand and web design package is $1,400 (20 hours at $70/hour), priced for finishing by Wed, Jan 21, 2027. It can start Thu, Dec 24, with the earliest finish on Wed, Dec 30, and no rush surcharge applies. Two rounds of revisions are included. This site can't hold the date or take payment, so Mina's page at https://mina.guildstreet.site/ is the next step.", "Wed, Jan 21, 2027"],
+    ["tomas", "Standard front-end development (40 hours at $55/hour) is $2,200. It can finish by Tue, Jan 21, 2027, well before the deadline, with the earliest finish on Tue, Jan 12, 2027. Rush pricing does not apply. The profile does not list Japanese among Tomás's languages, so confirm that with Tomás through the page: https://tomas.guildstreet.site/", "Tue, Jan 21, 2027"],
+    ["tomas", "The standard front-end development package (40 hours at $55/hour) is $2,200. It can finish by Tue, Jan 21, 2027, with an earliest finish of Tue, Jan 12, 2027. No rush surcharge applies.", "Tue, Jan 21, 2027"],
+  ];
+  const oneBuild = ASKED.tomas;
+  ASKED.tomas = {packages: [BUILD], lines: "TAKES: front-end development\nDECLINES: none"};
+  try {
+    for (const [handle, sentence, said] of slips) {
+      const member = await on(handle, sentence);
+      // The date is the site's, so the answer stands (docs/08, section 3), and not without a word.
+      assert.equal(member.status, "stands", sentence);
+      assert.equal(MemberRound.verdict(member), "Answer stands");
+      assert.deepEqual(member.mismatches, []);
+      assert.deepEqual(member.weekdaySlips, [{said: said, day: "Thu, Jan 21, 2027", bySite: true}]);
+      const card = cardOf(member);
+      assert.deepEqual(notes(card), [`Same date, wrong weekday: their agent wrote ${said}; their site states Thu, Jan 21, 2027.`]);
+      // Right under the verdict, in the open: not in a list, not in "All their agent wrote".
+      const body = card.children[0].children.find((child) => child.className === "shop-body");
+      assert.deepEqual(body.children.slice(0, 3).map((child) => child.className), ["verdict", "weekday-slip", "claims"]);
+      assert.equal(body.children[0].textContent, "Answer stands");
+    }
+    // The real answers with the right day stand, and so does each slip once its day is right.
+    for (const [handle, sentence] of [
+      ["mina", slips[0][1].replace("Wed, Jan 21", "Thu, Jan 21")],
+      ["tomas", slips[1][1].replace("Tue, Jan 21", "Thu, Jan 21")],
+      ["tomas", "The standard front-end package (40 hours at $55/hour) is $2,200. It can finish by Tue, Jan 12, 2027, ahead of your Thu, Jan 21, 2027 deadline, with no rush surcharge."],
+      ["aiko", "Aiko can take the Japanese landing page copy: standard Japanese copywriting, 12 hours at $45/hour, $540. It can finish by Thu, Jan 21, 2027, with no rush surcharge. The earliest finish is Mon, Dec 28, 2026. Aiko declines the privacy notice translation. Aiko's working rules say \"I don't translate legal or medical text,\" and a privacy notice is a legal document. You can find Aiko's page at https://aiko.guildstreet.site/."],
+      ["mina", "The work is feasible by your deadline, and the earliest finish is Wed, Dec 30, 2026. Two rounds of revisions are included. This site cannot book Mina or take payment, so you can get in touch through Mina's page at https://mina.guildstreet.site/."],
+    ]) {
+      const member = await on(handle, sentence);
+      assert.deepEqual([member.status, member.mismatches, member.weekdaySlips], ["stands", [], []], sentence);
+      assert.deepEqual(notes(cardOf(member)), [], sentence);
+    }
+  } finally {
+    ASKED.tomas = oneBuild;
+  }
+  // Other ways to write a day and its date.
+  for (const [sentence, said] of [
+    ["Finished by Wednesday, January 21st, 2027.", "Wed, Jan 21, 2027"],
+    ["Finished by Wed 21 January 2027.", "Wed, Jan 21, 2027"],
+    ["Finished by **Fri, Jan 21, 2027**.", "Fri, Jan 21, 2027"],
+    ["Finished by Sat 2027-01-21.", "Sat, Jan 21, 2027"],
+    ["Finished by 2027-01-21 (Wed).", "Wed, Jan 21, 2027"],
+    ["Finished by Wednesday (Jan 21, 2027).", "Wed, Jan 21, 2027"],
+    ["Finished by Wed, 01/21/2027.", "Wed, Jan 21, 2027"],
+  ]) {
+    const member = await on("mina", sentence);
+    assert.deepEqual([member.status, member.mismatches, member.weekdaySlips], ["stands", [], [{said: said, day: "Thu, Jan 21, 2027", bySite: true}]], sentence);
+  }
+  assert.deepEqual((await on("mina", "The earliest finish is Tue, Dec 30, 2026.")).weekdaySlips, [{said: "Tue, Dec 30, 2026", day: "Wed, Dec 30, 2026", bySite: true}]);
+  // Two in one answer are two lines; the same one twice is one.
+  assert.deepEqual((await on("mina", "Finished by Wed, Jan 21, 2027. The earliest finish is Tue, Dec 30, 2026, well before Wed, Jan 21, 2027.")).weekdaySlips.map((entry) => entry.said), ["Wed, Jan 21, 2027", "Tue, Dec 30, 2026"]);
+  const condition = await on("mina", "Mina starts after 50% is paid upfront, and the work is finished by Wed, Jan 21, 2027.", true);
+  assert.deepEqual([condition.status, condition.weekdaySlips.map((entry) => entry.said)], ["stands", ["Wed, Jan 21, 2027"]]);
+  // A date the site did not give is one mismatch, as before, whatever its day, and no slip.
+  const wrong = await on("mina", "Finished by Wed, Jan 22, 2027.");
+  assert.deepEqual([wrong.status, wrong.mismatches.map((entry) => entry.said), wrong.weekdaySlips], ["rejected", ["Fri, Jan 22, 2027"], []]);
+  // Beside a real mismatch the slip changes nothing: rejected, and the card gives the reason first.
+  const both = await on("mina", "Finished by Wed, Jan 21, 2027, at $1,330.");
+  assert.deepEqual([both.status, both.mismatches.map((entry) => entry.said), both.weekdaySlips.length], ["rejected", ["$1,330"], 1]);
+  const order = cardOf(both).children[0].children.find((child) => child.className === "shop-body").children.map((child) => child.className);
+  assert.equal(order[0], "verdict");
+  assert.ok(order.indexOf("mismatches") > 0 && order.indexOf("weekday-slip") === order.indexOf("mismatches") + 1, order.join(" "));
+  // The visitor's own shop, and a date no quote gave back: only what is so is said.
+  assert.equal(App.weekdayNote({said: "Wed, Jan 21, 2027", day: "Thu, Jan 21, 2027", bySite: true}, true), "Same date, wrong weekday: your agent wrote Wed, Jan 21, 2027; your shop's page states Thu, Jan 21, 2027.");
+  assert.equal(App.weekdayNote({said: "Wed, Jan 21, 2027", day: "Thu, Jan 21, 2027", bySite: false}, false), "Same date, wrong weekday: their agent wrote Wed, Jan 21, 2027; that day is Thu, Jan 21, 2027.");
+  // The day right, or none; a date without its year; a day alone; and the end of a week's range.
+  for (const sentence of [
+    "Finished by Thursday, 21 January 2027.", "Finished by Thurs. Jan 21, 2027.", "Finished by Thu 2027-01-21.", "Finished by 2027-01-21 (Thu).", "Finished by Jan 21, 2027.",
+    "Finished by Wed, Jan 21.", "It can start Wed, Dec 24.", "Ask me anything before Friday.", "I work Monday to Friday.",
+    "I work Mon-Fri, Jan 21, 2027 is fine.", "I work Monday to Friday, Jan 21, 2027 is fine.",
+  ]) {
+    const member = await on("mina", sentence);
+    assert.deepEqual([member.status, member.mismatches, member.weekdaySlips], ["stands", [], []], sentence);
+  }
+});
+
+test("two members with the right date and another day's name: the team of three stays, and Tally House signs $3,726", async () => {
+  // As on production on 12/24, where Mina's agent and Tomás's each slipped in one round.
+  const packages = [
+    {kind: "design", size: "standard", label: SCENE_LABELS.design}, {kind: "frontend", size: "standard", label: SCENE_LABELS.frontend},
+    {kind: "copy", size: "standard", label: SCENE_LABELS.copy}, {kind: "translation", size: "small", label: SCENE_LABELS.translation},
+  ];
+  const asked = {mina: ["design"], tomas: ["frontend"], aiko: ["copy", "translation"]};
+  const answers = {
+    mina: "TAKES: design\nDECLINES: none\nCONDITIONS: none\n\nIt can be finished by Tue, Jan 25, 2027 for $1,400.",
+    tomas: "TAKES: frontend\nDECLINES: none\nCONDITIONS: none\n\nIt is $2,200, priced for finishing by Wed, Jan 25, 2027.",
+    aiko: "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nIt is $540, done by Mon, Jan 25, 2027. My rule: \"I don't translate legal or medical text.\"",
+  };
+  const round = new MemberRound({
+    id: 1, scope: "", packages: packages, deadline: "2027-01-25", today: "2027-01-04",
+    members: Object.keys(asked).map((handle) => ({handle: handle, name: members[handle].name, sample: true, siteAddress: `${handle}.example`, siteUrl: SCENE_SITES[handle], networkUrl: `https://${handle}.example/agent`, packages: asked[handle], requestText: "Can you take it?"})),
+  });
+  await round.run({
+    ask: (list) => list.map((call) => Promise.resolve({ok: true, text: answers[Object.keys(answers).find((handle) => call.networkUrl === `https://${handle}.example/agent`)]})),
+    read: async (member, name, args) => ({ok: true, result: JSON.parse(JSON.stringify(name === "get_profile" ? MemberRules.profile(members[member.handle], member.siteUrl, SCENE_NOW) : MemberRules.quote(members[member.handle], args, SCENE_NOW)))}),
+  }, () => {});
+  const state = round.state();
+  assert.deepEqual(state.answers.map((entry) => [entry.handle, entry.status, entry.verdict, (entry.weekdaySlips || []).map((slip) => slip.said)]), [
+    ["mina", "stands", "Answer stands", ["Tue, Jan 25, 2027"]],
+    ["tomas", "stands", "Answer stands", ["Wed, Jan 25, 2027"]],
+    ["aiko", "stands", "Answer stands", []],
+  ]);
+  const [team] = state.teams.options;
+  assert.deepEqual([team.members, team.price, team.work.map((entry) => [entry.handle, entry.kind])], [3, "$4,140", [["mina", "design"], ["tomas", "frontend"], ["aiko", "copy"]]]);
+  // The slip stays on the member's card: no date with another day's name in the teams.
+  assert.ok(!/Tue, Jan 25|Wed, Jan 25|weekdaySlips|Same date/.test(JSON.stringify(state.teams)));
+  // The same team at Tally House, as the page would send it.
+  const body = sceneRequest("2027-01-25", 3800, {upfrontUpToPct: 50}, null, "tomas");
+  assert.deepEqual(team.work.map((entry) => ({site: entry.siteUrl, packages: [entry.kind]})), body.team);
+  const keys = await makeKeys();
+  const {receipt} = (await settle(body, makeDeps(keys, await sceneWeb(keys), {now: SCENE_NOW}), {caller: "desk"})).body;
+  assert.deepEqual([receipt.outcome, receipt.publicTotal.display, receipt.total.display, receipt.discount.pct], ["deal", "$4,140", "$3,726", 10]);
 });
 
 test("an offer without a number is a concession too; the same words about the dates or the rush are not", async () => {

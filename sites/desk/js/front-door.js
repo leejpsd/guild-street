@@ -27,6 +27,7 @@ import { Directory } from "./directory.js";
 import { KeptRequest } from "./kept-request.js";
 import { ModelAccess } from "./model-access.js";
 import { RecordedRun } from "./recorded-run.js";
+import { RelayCalls } from "./relay-calls.js";
 import { LotLink } from "./lot-link.js";
 import { MyShop } from "./my-shop.js";
 import { PinMoment } from "./pin-moment.js";
@@ -133,7 +134,7 @@ export class FrontDoor {
       shop: LotLink.shopOf(shop.record()),
       go: () => FrontDoor.lotLink.intoShop(),
       edit: () => FrontDoor.lotLink.editShop(),
-      job: () => FrontDoor.putOnJob(),
+      job: (from) => FrontDoor.putOnJob(from),
       ownAi: FrontDoor.ownAi,
     });
     FrontDoor.street = startStreet({
@@ -265,18 +266,10 @@ export class FrontDoor {
       KeptRequest.putBack(App.page, kept, document.querySelector("#ns-input"));
     }
     // The relay took the run at its /models read; a model call it refuses later (its limit
-    // per address, a busy provider) offers the recorded run, in a new tab.
+    // per address, a busy provider) offers the recorded run, in a new tab. Once it answers a
+    // call again, the same notice says so (js/relay-calls.js).
     if (engine && engine.trace && typeof engine.trace.addEventListener === "function") {
-      engine.trace.addEventListener("event", (event) => {
-        if (ModelAccess.relayRefused(event.detail || {}, FrontDoor.decision)) {
-          // One notice on the board: which limit and when, from the relay's own headers
-          // (the desk's runtime keeps Retry-After and Guild-Relay-Limit in the trace).
-          RecordedRun.offerSwitch(location.href, event.detail || {}, {onOwnAi: FrontDoor.ownAi});
-          // The runtime's own line for this refusal, in the chat, becomes a pointer to it.
-          RecordedRun.pointChatAtNotice(document.querySelector("#ns-msgs"));
-          FrontDoor.showNotice();
-        }
-      });
+      engine.trace.addEventListener("event", (event) => FrontDoor.onRelayCall(event.detail || {}));
     }
     // On the board view with no model and nothing on it yet, the recorded run is the way in.
     // A visitor who asked the guildmaster came for his chat: it stays, with the AI model
@@ -308,6 +301,31 @@ export class FrontDoor {
     document.querySelector("#board").style.scrollMarginTop = "100000px";
     window.scrollTo({top: 0, left: 0, behavior: "instant"});
     return true;
+  }
+
+  /**
+   * Keep the board's notice about Guild Street's relay true to its last calls: which limit and
+   * when, from the relay's own headers (the desk's runtime keeps Retry-After and
+   * Guild-Relay-Limit in the trace), and, once it answers again, that it does. Only a failure
+   * with no answer since brings the notice into the window; what the board already shows is not
+   * touched.
+   *
+   * :param detail: The runtime's trace event.
+   */
+  static onRelayCall(detail) {
+    const now = RelayCalls.page.take(detail, FrontDoor.decision);
+    if (now === "failed") {
+      RecordedRun.offerSwitch(location.href, detail, {onOwnAi: FrontDoor.ownAi});
+    } else if (now === "answering") {
+      RecordedRun.sayAnswering(RelayCalls.page);
+    }
+    if (ModelAccess.relayRefused(detail, FrontDoor.decision)) {
+      // The runtime's own line for this failure, in the chat, becomes a pointer to the notice.
+      RecordedRun.pointChatAtNotice(document.querySelector("#ns-msgs"));
+    }
+    if (now === "failed") {
+      FrontDoor.showNotice();
+    }
   }
 
   /**
@@ -390,7 +408,7 @@ export class FrontDoor {
       }
     });
     if (!again && !FrontDoor.sendToGuildmaster(text.trim())) {
-      App.page.setReading(false);
+      App.page.endTurn({reason: "unsent"});
     }
   }
 
@@ -508,9 +526,14 @@ export class FrontDoor {
    * already written and a line that says where the shop is asked. Nothing is sent: "Find a
    * team", then the board's own Ask, do that.
    *
+   * Closing the job panel gives focus back to the button pressed. The card's button has closed
+   * with its card, and the shop view's is on another view: then to the plank under the shop's
+   * sign, which says and does the same.
+   *
+   * :param from: The button pressed on the street, or null from the shop view.
    * :return: A promise of the end.
    */
-  static async putOnJob() {
+  static async putOnJob(from = null) {
     const decision = FrontDoor.decision || await FrontDoor.decided;
     if (decision && decision.mode === "recorded") {
       await FrontDoor.seeOnBoard();
@@ -544,7 +567,7 @@ export class FrontDoor {
     panel.clearHint();
     document.querySelector("#yours-asked-text").textContent = job.line;
     document.querySelector("#yours-asked").hidden = !job.line;
-    panel.open();
+    panel.open(from, document.querySelector("#lot-next"));
   }
 
   /**

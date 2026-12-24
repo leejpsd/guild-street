@@ -176,6 +176,43 @@ test("3. a CONDITIONS sentence that only restates the quote is not a condition",
   }
   assert.equal(read("none").condition, null);
   assert.equal(read("**none**").condition, null);
+  // "None." with the quote after it, word for word from production (qa/p7-prod/logs/D-m-llm.json,
+  // QA 12/24, item 13): it was shown as "Condition: None." and counted as one.
+  const none = read("none. Standard copy is $540 (12 hours at $45/hour), finishing by Thu, Jan 21, 2027, with no rush surcharge.", "copy");
+  assert.equal(none.condition, null);
+  assert.equal(none.aside, "None. Standard copy is $540 (12 hours at $45/hour), finishing by Thu, Jan 21, 2027, with no rush surcharge.");
+  for (const line of [
+    "None. The price is $540. The earliest finish is Mon, Dec 28, 2026.",
+    "None; the copy is $540.",
+    "None, the deadline works.",
+    "None - it fits your deadline.",
+    "None (the copy is $540).",
+    "None: well before your deadline.",
+  ]) {
+    assert.equal(read(line).condition, null, line);
+    assert.ok(read(line).aside, line);
+  }
+  for (const line of ["None.", "none!", "None needed.", "None required.", "None apply."]) {
+    assert.deepEqual([read(line).condition, read(line).aside], [null, undefined], line);
+  }
+  // What follows is a condition after all: never lost, whatever words it is in.
+  for (const line of [
+    "None beyond the 50% paid upfront.",
+    "None beyond the 20% rush surcharge.",
+    "None beyond Mina's usual start, Jan 4, 2027.",
+    "None other than the price of $540, paid on delivery.",
+    "None except that the brief arrives by Mon, Dec 28, 2026.",
+    "None, but Mina starts after 50% is paid upfront.",
+    "None, as long as the brief is final.",
+    "Nonetheless, 50% is paid upfront.",
+  ]) {
+    assert.deepEqual([read(line).condition, read(line).aside], [line, undefined], line);
+  }
+  const after = read("None. Mina starts after 50% is paid upfront. The price is $1,400.", "design");
+  assert.equal(after.condition, "Mina starts after 50% is paid upfront.");
+  assert.equal(after.aside, "None. The price is $1,400.");
+  const beyond = read("None beyond the 20% rush surcharge. The price is $1,400.", "design");
+  assert.equal(beyond.condition, "None beyond the 20% rush surcharge.");
   // A team counts conditions from the condition only: the quote is no condition.
   assert.equal([quote, fits, mixed].filter((parsed) => parsed.condition !== null).length, 1);
   // Figures in a set-aside sentence are still checked against the member's site.

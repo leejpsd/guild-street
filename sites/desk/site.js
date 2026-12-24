@@ -13,6 +13,7 @@
 import { App } from "./js/board.js";
 import { Figures } from "./js/figures.js";
 import { MemberCalls } from "./js/member-calls.js";
+import { RelayCalls } from "./js/relay-calls.js";
 import { VisitorWords } from "./js/visitor-words.js";
 
 /**
@@ -182,9 +183,10 @@ export class AssistantMount {
    * Pass one trace event on to the board when it starts or ends a scoper call on this
    * site (a member's agent runs in this browser too, on its own site's host), or starts or
    * ends a visitor's turn: its end ends any call left open, such as one that failed, and the
-   * guildmaster's reading of the request (App.setReading()).
+   * guildmaster's reading of the request, and says whether he answered (App.endTurn()).
    *
-   * :param event: A trace event: {phase, kind, id, tool, origin, pageCode, input}.
+   * :param event: A trace event: {phase, kind, id, tool, origin, pageCode, input, status,
+   *   noAnswer, maxSteps}.
    * :param host: This page's host, such as "127.0.0.1:8080".
    */
   static onSplitTrace(event, host) {
@@ -200,9 +202,30 @@ export class AssistantMount {
       }
       App.page.readingStarted();
     } else if (event.kind === "run" && event.phase === "end" && !event.pageCode) {
-      App.page.setReading(false);
-      App.page.setSplitting(null, false);
+      App.page.endTurn(AssistantMount.turnEnd(event));
     }
+  }
+
+  /**
+   * How a visitor's turn ended, for the board, from the runtime's trace: the reason the
+   * runtime gave for a turn without an answer (runtime/runner.js, noAnswer), or that it failed,
+   * and then whether the board shows the relay's refusal (RecordedRun.offerSwitch()).
+   *
+   * :param event: The turn's end: {status, noAnswer, maxSteps, durationMs}.
+   * :return: Null when he answered, else {reason, steps} as App.noAnswerText() takes it.
+   */
+  static turnEnd(event) {
+    if (event.status !== "error") {
+      return null;
+    }
+    if (event.noAnswer) {
+      return {reason: event.noAnswer, steps: event.maxSteps};
+    }
+    // The notice stays once the AI answers again, so a later turn that failed for a reason of its
+    // own is not put down to it.
+    const notice = document.querySelector("#relay-down");
+    const theirs = !RelayCalls.page.isAnswering() || RelayCalls.page.failedSince(Date.now() - (event.durationMs || 0));
+    return {reason: notice && !notice.hidden && theirs ? "refused" : "failed"};
   }
 
   /**

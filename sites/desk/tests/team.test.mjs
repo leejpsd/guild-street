@@ -707,7 +707,7 @@ class TeamTest {
     const board = packages.map((item) => (item.kind === "frontend" ? {...item, follows: "design"} : item));
     const none = await TeamOptions.compute({packages: board, members: [tomas, aiko], quote: TeamTest.handQuotes(table, []), deadline: "2026-12-14"});
     assert.deepEqual(none.combinations, []);
-    assert.deepEqual(none.problems, ["Landing page build waits for Landing page design on your board, and nobody took Landing page design, so no team can be dated. Ask other members for it, or remove the wait."]);
+    assert.deepEqual(none.problems, ["Landing page build waits for Landing page design on your board, and nobody took Landing page design, so no team can be dated. Remove the wait to date the rest."]);
     // Mina's site says her design starts after front end, and JP's front end starts after
     // design: with both, the team waits in a loop. Copy follows front end on the board,
     // so it is held up too, but it is not part of the loop.

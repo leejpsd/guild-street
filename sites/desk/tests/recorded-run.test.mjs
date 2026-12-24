@@ -344,10 +344,14 @@ async function testWholeRun() {
   assert.deepEqual(App.page.getState().toAsk.map((entry) => [entry.handle, entry.requestText]), RECORDING.members.map((member) => [member.handle, member.sentence]));
   assert.equal($("#ask-button").textContent, "Replay 3 recorded answers");
   assert.equal($("#ask-note").textContent, App.REPLAY_ASK_NOTE);
-  // The label over each sentence says it was sent, not that it will be; whose words they are and
-  // their own due date are the band's and its fold's (12/24). The sentences are untouched.
-  assert.ok(texts($("#ask-list")).includes("Was sent:"));
-  assert.ok(!texts($("#ask-list")).includes("Will be sent:"));
+  // The label over each sentence says the day it was sent, which its due date counts from: the
+  // request on the board counts from today (pre-deploy QA 12/24, item 9). The sentences are
+  // untouched, and nothing says that one the visitor's change made was sent.
+  const labels = () => texts($("#ask-list")).filter((text) => /sent|recording/i.test(text));
+  assert.deepEqual(labels(), RECORDING.members.map(() => "Was sent on Thu, Dec 10, 2026:"));
+  assert.ok(texts($("#ask-list")).some((text) => text.includes("due 2027-01-07")));
+  assert.equal(App.askLabel("Can you take a logo?", App.page.replay), "Not in the recording:");
+  assert.equal(App.askLabel("Can you take a logo?", null), "Will be sent:");
 
   // Replay: each answer is the recording's, checked against the site read now.
   assert.equal(run.next().id, "ask");

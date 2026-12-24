@@ -12,6 +12,7 @@
   <script type="module" src="site.js"></script>
 </head>
 <body class="hall">
+  <script src="js/early-press.js"></script>
   <div class="street-front" aria-hidden="true"><div class="street-view"></div></div>
   <div class="cornice" aria-hidden="true"></div>
   <header class="hall-top">
@@ -44,7 +45,7 @@
       </div>
 
       <div class="try-actions">
-        <button id="try-go" class="plank plank-red" type="button">Try it</button>
+        <button id="try-go" class="plank plank-red" type="button" data-early="try-status">Try it</button>
       </div>
       <p id="try-status" class="status" role="status"></p>
       <div id="board-readout" class="readout" role="status" aria-live="polite"></div>
@@ -53,7 +54,7 @@
 
       <div class="try-inputs">
         <div id="try-quote" class="bills"><p class="status">Asking Tally House for the sellers' public prices…</p></div>
-        <form id="try-form" class="letter" novalidate hidden>
+        <form id="try-form" class="letter" method="dialog" novalidate hidden>
           <h2 class="letter-title">Your limits, sealed</h2>
           <p class="letter-note">This example's own limits. Change them and settle again. This page sends them to Tally House only, in one request (POST /deal), with the public request. The assistant on this page never sees them.</p>
           <div id="try-fields"></div>
@@ -144,7 +145,7 @@
   ]
 }</pre>
       <p class="field-note">The folder must be reachable on the public internet over https (or http on a public address) on port 443 or 80, each file at most 64 KB, with no redirect to another host. The full format: <a data-api-href="rules" href="#">the arbiter's rules</a>.</p>
-      <form id="check-form" class="panel" novalidate>
+      <form id="check-form" class="panel" method="dialog" data-early="check-result" novalidate>
         <div class="field">
           <label for="check-site">Your folder's address</label>
           <input id="check-site" name="check-site" type="url" inputmode="url" autocomplete="off" placeholder="https://your-site.example/deals/" maxlength="200" required>

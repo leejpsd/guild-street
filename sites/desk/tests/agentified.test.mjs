@@ -900,7 +900,7 @@ class DeskSiteTest {
     const tooLong = "Keep the Logo package's label to 40 characters and 6 words: members see it.";
     const cases = [
       // Through the tool, as the model would send them.
-      [{packages: [one, {...one}]}, `A board holds one Logo package, and this list has 2: “Logo” and “Logo”. Make them one package, named in one label. ${App.ONE_PACKAGE}`, "kind"],
+      [{packages: [one, {...one}]}, `A board holds one Logo package, and this list has 2: “Logo” and “Logo”. Make them one package, named in one label of at most ${Packages.LABEL_LIMIT}. ${App.ONE_PACKAGE}`, "kind"],
       [{packages: [{...one, label: "   "}]}, "Give the Logo package a short label.", "label"],
       [{packages: [{...one, label: "Logo for jo@example.com"}]}, email, "label"],
       [{packages: [{...one, label: "Call 010 1234 5678"}]}, digits, "label"],
@@ -1506,7 +1506,7 @@ class DeskSiteTest {
     document.getElementById("package-list").children[2].children.at(-1).children[0].dispatch("click");
     kind.value = "frontend";
     form.dispatch("submit");
-    assert.equal(document.getElementById("package-message").textContent, "A board holds one Front-end development package, and this list has 2: “Shop pages” and “Shop words”. Make them one package, named in one label.");
+    assert.equal(document.getElementById("package-message").textContent, "A board holds one Front-end development package, and this list has 2: “Shop pages” and “Shop words”. Make them one package, named in one label of at most 40 characters and 6 words.");
     assert.deepEqual(await DeskHarness.readState(), kept);
     // Removing the package being edited ends the edit: the next save adds.
     document.getElementById("remove-package").dispatch("click");

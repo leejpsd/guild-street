@@ -28,6 +28,17 @@ test("the band says the recorded run's three facts once: a recording, its day, w
   assert.ok(band.length <= 118, `${band.length} characters`);
 });
 
+test("on a wide window the band's two sentences share one line, so the agreement under it is seen down to its signature at 1536x864; a phone's note takes \"Unverified sheet\" on two lines", () => {
+  const css = read("../board-world.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const two = css.indexOf(".replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; white-space: pre-line;");
+  const one = css.search(/@media \(min-width: 1340px\) \{\s*#desk \.replay\.is-folded \.replay-what \{ grid-column: 1 \/ -1; max-width: none; margin: calc\(1 \* var\(--u\)\) 0 0; white-space: normal; \}/);
+  assert.ok(two > 0 && one > two, "The one-line rule is missing or comes before the rule it changes.");
+  // narrower, "Use your own AI" stands on the sentences' row, so they keep to their own columns
+  assert.match(css, /@media \(min-width: 760px\) and \(max-width: 1339px\) \{[^@]*\.replay-own \{ grid-column: 4; grid-row: 2;/);
+  const phone = css.slice(css.indexOf("repeat(6, round(down, calc((100% - 10 * var(--u)) / 6), var(--u)))"));
+  assert.match(phone.slice(0, phone.indexOf("\n}\n")), /\[aria-current="step"\] \.step-name \{[^}]*white-space: normal;/);
+});
+
 test("no step repeats the band, and no fact a step used to say is lost", () => {
   const steps = [read("../js/board.js"), read("../js/settle-step.js"), PAGE_HTML].join("\n");
   for (const gone of [
@@ -101,7 +112,7 @@ test("a later visit: the plank is under the sign from the start, and never twice
 test("the plank is one real button after the sign and its card, and does what the card's button does", () => {
   assert.ok(PAGE_HTML.includes('<button class="wood lot-next" id="lot-next" type="button" hidden>Put your shop on a job</button>'));
   const lot = read("../street/lot.js");
-  assert.match(lot, /this\.el\.next\?\.addEventListener\('click', \(\) => \{ c\.closeCard\(\); this\.changed\(\); this\.job\?\.\(\); \}\);/);
+  assert.match(lot, /this\.el\.next\?\.addEventListener\('click', \(\) => \{ c\.closeCard\(\); this\.changed\(\); this\.job\?\.\(this\.el\.next\); \}\);/);
   assert.ok(lot.includes("box.after(...[this.el.tip, this.el.go, this.el.card, this.el.next].filter(Boolean));"));
   assert.match(read("../street/street.css"), /#street \.wood\.ask-gm, #street \.wood\.lot-next \{[^}]*min-height: 28px;[^}]*max\(13px,/);
 });

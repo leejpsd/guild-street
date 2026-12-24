@@ -178,6 +178,45 @@ function testOpenCloseFocusEsc() {
   $("#pin-close").dispatch("click");
   assert.equal(panel.isOpen, false);
   assert.equal($("#note-example").focused, true);
+  // Pre-deploy QA 12/24, defect 5: opened from the visitor's shop, focus goes back to the plank
+  // pressed; when the button pressed has gone with its card, to the plank that says the same;
+  // with neither, to the sheet. What takes it is brought into the window only when it is out of it.
+  const plank = $("#lot-next");
+  const inCard = $("#lot-job");
+  const moved = [];
+  const at = (id, top) => {
+    const node = $(id);
+    node.getBoundingClientRect = () => ({top: top, bottom: top + 28});
+    node.scrollIntoView = (options) => moved.push([id, options.block, options.behavior]);
+  };
+  const close = (...from) => {
+    panel.open(...from);
+    clearFocus();
+    document.body.dispatch("keydown", {key: "Escape"});
+  };
+  const noWindow = typeof globalThis.window === "undefined";
+  globalThis.window = globalThis.window || {};
+  const wasIn = globalThis.window.innerHeight;
+  globalThis.window.innerHeight = 844;
+  plank.hidden = false;
+  inCard.hidden = true;
+  at("#lot-next", 600);
+  at("#sheet-job", -442);
+  close(plank, plank);
+  assert.equal(plank.focused, true, "Focus did not come back to the plank.");
+  close(inCard, plank);
+  assert.equal(plank.focused, true, "Focus went to a button that no longer shows.");
+  assert.deepEqual(moved, [], "The street scrolled though the plank was in the window.");
+  plank.hidden = true;
+  close(null, plank);
+  assert.equal($("#sheet-job").focused, true);
+  assert.deepEqual(moved, [["#sheet-job", "center", "instant"]]);
+  delete plank.getBoundingClientRect;
+  delete $("#sheet-job").getBoundingClientRect;
+  globalThis.window.innerHeight = wasIn;
+  if (noWindow) {
+    delete globalThis.window;
+  }
   $("#sheet-job").value = "";
   $("#job").value = "";
 }

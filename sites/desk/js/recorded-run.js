@@ -451,7 +451,8 @@ export class RecordedRun {
    * The replay facts the board labels its steps with (App.page.replay). They never hold the
    * recorded client's terms.
    *
-   * :return: {recordedOn, model, deadline, deadlineDays, log}.
+   * :return: {recordedOn, model, deadline, deadlineDays, sentences, log}: sentences are the ones
+   *   its members' agents were sent, which the board writes again byte for byte.
    */
   replayFacts() {
     return {
@@ -459,6 +460,7 @@ export class RecordedRun {
       model: this.recording.model,
       deadline: this.recording.deadline.date,
       deadlineDays: this.recording.deadline.days,
+      sentences: this.recording.members.map((member) => member.sentence),
       log: [],
     };
   }
@@ -735,7 +737,7 @@ export class RecordedRun {
    * notice on the board: which limit and when to try again (relayNotice()), a link that
    * opens the recorded run in a new tab, so the board here stays as it is, and "use your own
    * AI". The notice is a polite live region (index.html), so it is read out when it appears.
-   * The runtime's own line in the chat ("⚠️ Too many messages…") is a second notice for the
+   * The runtime's own notice in the chat ("No answer. Too many messages…") is a second one for the
    * same refusal: pointChatAtNotice() puts a pointer to this one in its place.
    *
    * :param href: This page's address.
@@ -775,21 +777,51 @@ export class RecordedRun {
   }
 
   /**
+   * The first words of the notice once Guild Street's relay has answered a call since a failure.
+   */
+  static ANSWERING_LEAD = "The AI is answering again.";
+
+  /**
+   * Change the board's notice once the relay answers again: that it does, how many calls failed
+   * and when (the last one's end, on the visitor's clock), and what to do about a missing answer.
+   * The notice stays, since the chat and the members' cards point to it for the answer that is
+   * missing; the ways round the relay go, as it is no longer in the way.
+   *
+   * :param calls: The page's record (RelayCalls): failed and failedAt are read.
+   * :param now: Now, in milliseconds.
+   */
+  static sayAnswering(calls, now = Date.now()) {
+    const node = RecordedRun.find("#relay-down");
+    if (!node) {
+      return;
+    }
+    // The clock's own minute, as a clock on the wall showed it then; timeText() rounds up.
+    const at = RecordedRun.timeText(Math.floor(calls.failedAt / 60000) * 60000, now);
+    const failed = calls.failed === 1 ? `One call to it failed at ${at}` : `${calls.failed} calls to it failed, the last at ${at}`;
+    // Shown before its words are set, so a screen reader's live region reads them.
+    node.hidden = false;
+    const lead = document.createElement("strong");
+    lead.textContent = RecordedRun.ANSWERING_LEAD;
+    node.replaceChildren(lead, ` ${failed}. If an answer is missing, ask again.`);
+    node.setAttribute("data-limit", "");
+  }
+
+  /**
    * What the chat says in place of the runtime's own refusal line, which repeats the board's
-   * notice in other words ("⚠️ Too many messages from this address…").
+   * notice in other words ("Too many messages from this address…").
    */
   static CHAT_POINTER = "No answer. See the notice at the top of your board.";
 
   /**
-   * Replace one chat bubble that is the runtime's own error line ("⚠️ …", from the relay's
-   * refusal) by a pointer to the board's notice, so a refusal shows one notice with its
-   * time, not two. Any other bubble is left as it is.
+   * Replace the runtime's own notice of a turn that ended without an answer (runtime/ui.js
+   * showStop(), for the relay's refusal) by a pointer to the board's notice, so a refusal shows
+   * one notice with its time, not two. Any other bubble is left as it is.
    *
    * :param node: A node the chat added.
    * :return: True when it was replaced.
    */
   static pointAtNotice(node) {
-    if (!node || typeof node.textContent !== "string" || !/\bns-msg\b/.test(String(node.className || "")) || !/\bbot\b/.test(String(node.className || "")) || !node.textContent.trim().startsWith("\u26A0")) {
+    if (!node || typeof node.textContent !== "string" || !/\bns-msg\b/.test(String(node.className || "")) || !/\bns-stop\b/.test(String(node.className || ""))) {
       return false;
     }
     node.textContent = RecordedRun.CHAT_POINTER;

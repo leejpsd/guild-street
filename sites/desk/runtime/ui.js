@@ -1,4 +1,5 @@
 // Changed for Guild Street (desk): a website_* write shows a notice in the chat before it runs. See sites/desk/README.md, "Runtime changes".
+// Changed for Guild Street: a turn that ends without an answer shows a notice that says so and why, not a chat bubble that looks like an answer. See shared/runtime-fixes/README.md.
 // ui.js — the themeable chat + execution-trace inspector.
 // Changed by agentic-web. See README.md in this folder for what changed.
 //
@@ -239,6 +240,9 @@ fieldset.ns-w-row{min-width:0;margin:0;padding:0;border:0}
 .ns-msg{max-width:85%;padding:8px 12px;border-radius:var(--ns-radius,12px);white-space:pre-wrap;line-height:1.4}
 .ns-msg.user{align-self:flex-end;background:var(--ns-user-bg,var(--ns-primary,#2563eb));color:var(--ns-user-fg,#fff)}
 .ns-msg.bot{align-self:flex-start;background:var(--ns-msgbg,#f1f3f5)}
+.ns-msg.ns-stop{background:none;border:1px dashed var(--ns-accent,#b91c1c);white-space:normal}
+.ns-msg.ns-stop:empty{border-color:transparent}
+.ns-stop-title{display:block}
 .ns-turn-status{display:flex;align-items:center;gap:8px;max-width:min(85%,680px);min-width:0;white-space:normal;color:var(--ns-muted,#666)}
 .ns-turn-status-spinner{width:12px;height:12px;flex:0 0 12px;border:2px solid var(--ns-primary,#2563eb);border-top-color:transparent;border-radius:50%;animation:ns-spin .8s linear infinite}
 .ns-turn-status-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
@@ -679,7 +683,7 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
       requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
     } catch (err) {
       turnStatusController.clear();
-      addBubble(msgs, "bot", "⚠️ " + err.message);
+      showStop(msgs, err);
     } finally {
       turnStatusController.clear();
       if (activeTurnStream === stream) activeTurnStream = null;
@@ -1529,6 +1533,24 @@ function addBubble(msgs, cls, text) {
   msgs.appendChild(el);
   msgs.scrollTop = msgs.scrollHeight;
   return el;
+}
+
+// A turn that ended without an answer: a notice with a title and the reason, which looks
+// like no one's words. It is a status, in the page before its words are, so that a screen
+// reader says them. Words the page has put in it by then stay.
+function showStop(msgs, err) {
+  const el = addBubble(msgs, "bot ns-stop", "");
+  el.setAttribute("role", "status");
+  setTimeout(() => {
+    if (el.firstChild) return;
+    const title = document.createElement("strong");
+    title.className = "ns-stop-title";
+    title.textContent = err.stopTitle || "No answer";
+    const reason = document.createElement("span");
+    reason.textContent = err.message;
+    el.append(title, " ", reason);
+    msgs.scrollTop = msgs.scrollHeight;
+  }, 60);
 }
 
 // --- CRUSE generative-UI: parse a fenced ```cruse-ui {json}``` block ---------

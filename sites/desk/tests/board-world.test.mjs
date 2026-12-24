@@ -138,6 +138,9 @@ test("on the oak the working line's seconds and a team group's name are cream, c
   // the oak's lightest plank
   assert.ok(contrast(colour("qb-cream-2"), "#82492c") > 4.5);
   assert.match(css, /#desk \.step-status \.elapsed \{ color: var\(--qb-cream-2\);/);
+  // and so are the seconds under a member's bill while their agent is asked (QA 12/24, item 12)
+  assert.match(css, /#desk \.answers-board \.verdict \.elapsed \{ color: var\(--qb-cream-2\); font-weight: 600;/);
+  assert.match(css, /#desk \.answers-board \.shop\.is-waiting \.verdict \{ color: var\(--qb-cream\); font-size: \.9375rem;/);
   // a knot stands 14 art pixels over its bundle; the id is what beats the rule for words on paper
   const heading = /#desk #team-options \.team-group-heading \{ margin: 0 0 calc\((\d+) \* var\(--u\)\); color: var\(--qb-cream\);/.exec(css);
   assert.ok(Number(heading[1]) > 14);

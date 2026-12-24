@@ -1,7 +1,7 @@
 // Checks the v3b fixes (QA on the v3 port, qa/v3-report.md defects 1 to 5) on the desk's real
 // page code, with a stand-in window whose elements move as the page scrolls:
 // - a relay refusal shows one notice: the board's (a polite live region), and the chat's own
-//   "⚠️ …" line becomes a pointer to it;
+//   notice becomes a pointer to it;
 // - Settle opens in one view wherever the page was, however the team was chosen, and stays in
 //   view as the sentence above the button grows; the recorded run shows what goes to Tally
 //   House before it settles;
@@ -83,12 +83,12 @@ function atStep(step, run) {
 
 /**
  * One relay refusal is said once: the board's notice is a polite live region, and the
- * runtime's own "⚠️ …" line in the chat is replaced by a pointer to it (a message sent from
+ * runtime's own notice in the chat is replaced by a pointer to it (a message sent from
  * the street's Pin it unfolds the chat, so both used to show).
  */
 function testARefusalIsSaidOnce() {
   assert.match(PAGE, /<p id="relay-down" class="relay-down" role="status" aria-live="polite" hidden>/);
-  const own = "⚠️ Too many messages from this address in the last few minutes. Wait a little, or connect your own AI account in ⚙ AI model settings.";
+  const own = "Too many messages from this address in the last few minutes. Wait a little, or connect your own AI account in ⚙ AI model settings.";
   const bubble = (className, text) => {
     const node = new StubElement("div");
     node.className = className;
@@ -96,17 +96,17 @@ function testARefusalIsSaidOnce() {
     return node;
   };
   // The runtime's error line becomes the pointer; nothing of the refusal is said twice.
-  const line = bubble("ns-msg bot", own);
+  const line = bubble("ns-msg bot ns-stop", own);
   assert.equal(RecordedRun.pointAtNotice(line), true);
   assert.equal(line.textContent, RecordedRun.CHAT_POINTER);
   assert.doesNotMatch(line.textContent, /too many|free AI|allowance|try again|minutes/i);
   assert.equal(line.getAttribute("data-relay-pointer"), "");
   // The visitor's own message, and the guildmaster's answers, are left as they are.
-  const mine = bubble("ns-msg user", "⚠️ my own words");
+  const mine = bubble("ns-msg user", "my own words");
   const answer = bubble("ns-msg bot", "Here are the packages.");
   assert.equal(RecordedRun.pointAtNotice(mine), false);
   assert.equal(RecordedRun.pointAtNotice(answer), false);
-  assert.equal(mine.textContent, "⚠️ my own words");
+  assert.equal(mine.textContent, "my own words");
   assert.equal(RecordedRun.pointAtNotice(null), false);
   // The watch: it waits for the line, skips other bubbles, and ends once it has replaced it.
   const watchers = [];
@@ -130,7 +130,7 @@ function testARefusalIsSaidOnce() {
   const first = RecordedRun.pointChatAtNotice(messages, FakeObserver, 1000000);
   assert.equal(first, watchers[0]);
   assert.deepEqual(first.options, {childList: true});
-  const later = bubble("ns-msg bot", own);
+  const later = bubble("ns-msg bot ns-stop", "");
   first.callback([{addedNodes: [mine, answer]}]);
   assert.equal(first.live, true);
   first.callback([{addedNodes: [later]}]);

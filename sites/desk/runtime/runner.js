@@ -1,5 +1,5 @@
 // Changed for Guild Street (desk): a website_* write shows a notice in the chat before it runs. See sites/desk/README.md, "Runtime changes".
-// Changed for Guild Street: a visitor's message whose agent uses up its steps ends in an error that says so, never in silence. See shared/runtime-fixes/README.md.
+// Changed for Guild Street: a visitor's message whose agent uses up its steps, or whose model sends back an empty answer, ends in a notice that says so, never in silence. See shared/runtime-fixes/README.md.
 // runner.js — the AgentRunner intrinsic.
 // Changed by agentic-web. See README.md in this folder for what changed.
 //
@@ -406,6 +406,9 @@ export async function dispatchToolCall(ctx, entry, args, parentSpan, chain) {
       ? ctx.noticeWebsiteAction({ action: registered.name, origin: new URL(registered.base).origin, effect: registered.effect, arguments: plan[0].args })
       : null;
     const receipts = await ctx.actions.execute(plan, confirm, crypto.randomUUID());
+    // For a turn that ends without words: whether it changed this page first (noAnswer).
+    if (registered.effect !== "read" && ctx.isTop && ctx.composition
+      && receipts?.[0]?.status === "succeeded" && receipts[0].result?.ok !== false) ctx.composition.changedPage = true;
     // Guild Street: the notice's outcome, from the receipt; null when nothing ran.
     notice?.done(receipts?.[0] || null);
     return receipts?.[0] || { action: entry.ref, status: "cancelled", message: "Customer declined; nothing was submitted." };
@@ -538,6 +541,21 @@ function stepLimit(ctx, spec) {
   return Math.min(spec?.max_steps || ctx.network.config.max_steps || 12, ctx.maxSteps || Infinity);
 }
 
+// The error that ends a visitor's message no words came back for: what the chat shows in place
+// of an answer (ui.js showStop), a short title and one sentence. The turn's span keeps the
+// reason, so page code can say it too.
+function noAnswer(ctx, runSpan, reason, maxSteps) {
+  const changed = reason === "empty" && ctx.composition?.changedPage === true;
+  const error = new Error(reason === "steps"
+    ? `The assistant used up its ${maxSteps} step${maxSteps === 1 ? "" : "s"} for this message and stopped before it could answer, so ask again or send a shorter request.`
+    : changed
+      ? "The assistant's last message came back empty. What it changed on this page stays."
+      : "The assistant's answer came back empty, so ask again.");
+  error.stopTitle = reason === "steps" ? "Stopped" : changed ? "No closing words" : "No answer";
+  ctx.trace.update(runSpan, { noAnswer: reason, ...(reason === "steps" ? { maxSteps } : {}) });
+  return error;
+}
+
 // Dispatcher: the LangChain.js runner when enabled, else the dependency-free
 // reference loop. Either way neuro-san-web owns multi-agent orchestration.
 export async function runAgent(ctx, agentName, userText, parentSpan, chain) {
@@ -589,15 +607,17 @@ export async function runAgent(ctx, agentName, userText, parentSpan, chain) {
   ctx.actions?.validatePresentation(result, local.allowedActionRefs);
   for (const ref of proposalRefs(result)) ctx.allowedActionRefs?.add(ref);
   ctx.trace.note("presentation_proposal", { parent: parentSpan, ...source, presentation: result.presentation, issues: result.presentationIssues });
-  // Both loops stop after the last step's tool calls, with no answer. The trace says so for
-  // every agent. A visitor's message must not end in silence, so its front agent's turn
-  // fails, and the chat shows this sentence as an error, not as the agent's words. A form
-  // or widget the agent already made is shown instead.
+  // Both loops stop after the last step's tool calls, with no answer, and a model can send
+  // back an empty message with steps left. The trace says so for every agent. A visitor's
+  // message must not end in silence, so its front agent's turn fails, and the chat says why in
+  // a notice, not as the agent's words. A form or widget the agent already made is shown
+  // instead. Nothing is asked again by itself: each model call is paid for.
   const maxSteps = stepLimit(ctx, ctx.network.getAgentSpec(agentName));
-  if (!result.text.trim() && local.toolRounds >= maxSteps) {
-    ctx.trace.note("step_limit", { parent: parentSpan, ...source, maxSteps });
+  const outOfSteps = local.toolRounds >= maxSteps;
+  if (!result.text.trim() && (outOfSteps || !result.presentation)) {
+    ctx.trace.note(outOfSteps ? "step_limit" : "empty_answer", { parent: parentSpan, ...source, ...(outOfSteps ? { maxSteps } : {}) });
     if (ctx.isTop && agentName === ctx.frontMan && !result.presentation) {
-      throw new Error(`The assistant used up its ${maxSteps} step${maxSteps === 1 ? "" : "s"} for this message and stopped before it could answer, so ask again or send a shorter request.`);
+      throw noAnswer(ctx, parentSpan, outOfSteps ? "steps" : "empty", maxSteps);
     }
   }
   ctx.trace.note("agent_result", { parent: parentSpan, ...source, text: result.text, presentation: result.presentation });

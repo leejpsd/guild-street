@@ -741,7 +741,7 @@ h1, h2 { --lh: 1.2; }
   .card-portfolio { grid-column: 2; grid-row: 3; }
   .quote-form { grid-template-columns: round(down, 120px, var(--u)) minmax(0, 1fr); }
   .quote-form label { margin-top: 0; }
-  .quote-form .form-note, .quote-form button { grid-column: 2; }
+  .quote-form .form-note, .quote-form button, .quote-form noscript { grid-column: 2; }
 }
 
 /* ---- a phone: the street and the sign, who is behind the house, the ledger, then what the

@@ -104,6 +104,7 @@ first working day on or after it.
 | `index.html`, `styles.css`, `assistant.css` | The page and its styles |
 | `fonts/` | Guild Street's lettering, on the quote form's button: two pixel fonts, each inside a style sheet, with its SIL OFL licence beside it. Built from `shared/type/` by `npm run build` |
 | `page.js` | The page's script: start date, addresses and the quote form, and the sign over the door, which shows the whole address this site is served from, on more than one line where a phone has no room for it on one |
+| `early-press.js` | A plain script, first in the page: "Get a quote" pressed before `page.js` has loaded is never sent by the browser (which would reload the page with the form in its address); the page says it is still loading and answers once it can. The form is `method="dialog"`, so without scripts it does nothing |
 | `member-data.js` | `mina`'s public data, copied from `members/data/mina.json` |
 | `member.json` | The same public data as plain JSON, for servers such as Guild Street's arbiter, which reads it to work out quotes |
 | `street.png` | Only for a member with a house on Guild Street: the street seen from this member's door, drawn by the street's own code when the site was made (the page opens with it) |
@@ -119,7 +120,7 @@ first working day on or after it.
 | `agent-mcp.json`, `.well-known/` | Discovery files the build writes |
 | `bridge/` | The action bridge other agent sites load; `bridge-actions.js` lists the shared reads |
 | `vercel.json` | The headers below, for Vercel (`deploy/vercel.md`); other hosts ignore it |
-| `runtime/` | The agentify skill's browser runtime, with Guild Street's shared runtime fixes laid on (`shared/runtime-fixes/`): `llm.js` and `provider-http-error.js` carry upstream PR #213, so a provider that repeats the visitor's key in an error reply does not put it in the chat or the trace; `llm.js` also takes a chat reply with a `Guild-Relay-Limit` header from the relay as the refusal it is, never as the agent's answer; `engine.js` carries upstream PRs #293 and #175, so an unknown answer from the consent hook is a decline, and an address supplied for a link must pass the published peer policy before that site is contacted; `runner.js` ends a visitor's message whose agent used up its steps in a sentence that says so, instead of nothing. Each fixed file is marked on its first line |
+| `runtime/` | The agentify skill's browser runtime, with Guild Street's shared runtime fixes laid on (`shared/runtime-fixes/`): `llm.js` and `provider-http-error.js` carry upstream PR #213, so a provider that repeats the visitor's key in an error reply does not put it in the chat or the trace; `llm.js` also takes a chat reply with a `Guild-Relay-Limit` header from the relay as the refusal it is, never as the agent's answer; `engine.js` carries upstream PRs #293 and #175, so an unknown answer from the consent hook is a decline, and an address supplied for a link must pass the published peer policy before that site is contacted; `runner.js` ends a visitor's message whose agent used up its steps, or whose model sent back an empty answer, with a sentence that says which, instead of nothing; `ui.js` shows that sentence, and the reason of any other failed turn, in a notice of its own shape, not in the bubble answers come in. Each fixed file is marked on its first line |
 | `tests/` | Node tests |
 
 ## Test
@@ -137,7 +138,7 @@ the trace. `tests/relay-refusal.test.mjs` fails if the relay's sentence, sent as
 with `Guild-Relay-Limit`, is taken for the agent's answer. `tests/peer-policy.test.mjs` fails if
 this site's published peer policy lets an address through that it does not list, or if anything
 but a plain yes opens a call. `tests/steps-used-up.test.mjs` fails if a message that uses up the
-agent's steps ends with nothing in the chat.
+agent's steps, or gets an empty answer, ends with nothing in the chat.
 
 `npm run check` checks every generated file, this site's included, and runs the agentify
 skill's build check on this network:

@@ -123,8 +123,26 @@ const result = await verifyReceipt(signed, PINNED_KEYS);   // then check issuer,
       document.querySelector(`#snippet-${name}`).textContent = text;
     }
     document.querySelector("#pinned-key").textContent = JSON.stringify(ARBITER_SIGNING_KEYS, null, 2);
-    document.querySelector("#check-form").addEventListener("submit", Landing.checkFolder);
+    const check = document.querySelector("#check-form");
+    check.addEventListener("submit", Landing.checkFolder);
+    if (Landing.takeHeld(check)) {
+      Landing.checkFolder({preventDefault: () => {}});
+    }
     new TryIt().start();
+  }
+
+  /**
+   * Whether a form or button was pressed before this code had loaded (js/early-press.js): the
+   * press is acted on now, once.
+   *
+   * :param pressed: The form or button.
+   * :return: True when it was.
+   */
+  static takeHeld(pressed) {
+    const held = Boolean(pressed.dataset.held);
+    delete pressed.dataset.early;
+    delete pressed.dataset.held;
+    return held;
   }
 
   /**
@@ -212,6 +230,9 @@ export class TryIt {
     this.go.addEventListener("click", this.tryExample.bind(this));
     this.formElement.addEventListener("submit", this.settle.bind(this));
     this.ready = this.load();
+    if (Landing.takeHeld(this.go)) {
+      this.tryExample();
+    }
     await this.ready;
   }
 

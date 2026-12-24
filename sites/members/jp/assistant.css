@@ -127,6 +127,11 @@
    above the visitor's first message. */
 #agent-app .ns-msgs > .ns-msg.bot:only-child { display: none; }
 #agent-app .ns-msg.bot { border: var(--px) solid #dcc59c; }
+/* A turn that ended without an answer (runtime/ui.js): a notice in a dashed frame, with no
+   paper of its own, so it does not read as the agent's words. */
+#agent-app .ns-msg.ns-stop { align-self: stretch; max-width: 100%; border: var(--px) dashed #943537; background: #f7ecd0; }
+#agent-app .ns-msg.ns-stop:empty { border-color: transparent; background: none; }
+#agent-app .ns-stop-title { color: #943537; }
 #agent-app .ns-inputbar { padding: calc(2 * var(--px)) 0 0; background: none; border-top: 0; align-items: stretch; }
 #agent-app .ns-inputbar input,
 #agent-app .ns-inputbar textarea {

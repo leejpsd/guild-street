@@ -43,6 +43,13 @@ export class Packages {
   static MAX_LABEL_WORDS = 6;
 
   /**
+   * Both limits in words, for every refusal that asks for a label: a model that is told only
+   * to make one label for two pieces may write one too long and be refused again (pre-deploy
+   * QA 12/24).
+   */
+  static LABEL_LIMIT = `${Packages.MAX_LABEL} characters and ${Packages.MAX_LABEL_WORDS} words`;
+
+  /**
    * Words a label may not hold because they only appear when someone states a budget or a
    * currency, matched as whole words in any case. Members see the label, so it never
    * carries a budget or an amount. Digits are refused anyway, so ordinary scope words
@@ -409,7 +416,7 @@ export class Packages {
       }
     }
     if (label.length > Packages.MAX_LABEL || label.split(/\s+/).length > Packages.MAX_LABEL_WORDS) {
-      return `Keep the ${kindLabel} package's label to ${Packages.MAX_LABEL} characters and ${Packages.MAX_LABEL_WORDS} words: members see it.`;
+      return `Keep the ${kindLabel} package's label to ${Packages.LABEL_LIMIT}: members see it.`;
     }
     return null;
   }
@@ -469,7 +476,7 @@ export class Packages {
     const repeated = Packages.repeatedKind(list);
     if (repeated !== null) {
       const labels = repeated.labels.map((label) => `“${label}”`);
-      return Packages.refusal(`A board holds one ${repeated.kind.label} package, and this list has ${labels.length}: ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}. Make them one package, named in one label.`, "kind");
+      return Packages.refusal(`A board holds one ${repeated.kind.label} package, and this list has ${labels.length}: ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}. Make them one package, named in one label of at most ${Packages.LABEL_LIMIT}.`, "kind");
     }
     if (list.length > Packages.MAX_PACKAGES) {
       // Say what to do, so the splitter records once more instead of asking the visitor

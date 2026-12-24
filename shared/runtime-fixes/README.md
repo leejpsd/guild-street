@@ -15,7 +15,7 @@ instead:
 site) copy that runtime, so `npm run build` puts the fix in each site's `runtime/` and
 `npm run check` fails while a site lacks it. The desk keeps its own runtime copy:
 `sites/desk/tests/agentified.test.mjs` fails unless the desk carries the same files byte for
-byte, or with only its own marked lines added in `llm.js` (copy them by hand, see
+byte, or with only its own marked lines added (copy the changes by hand, see
 `sites/desk/README.md`, "Runtime changes").
 
 ## When `tools/agentify/` is refreshed
@@ -26,8 +26,8 @@ Then, for each fix:
 
 - If the new upstream copy has the fix, delete `runtime/<file>` and its entry in
   `fixes.json`, and copy the new file to `sites/desk/runtime/` (unless the desk changes it).
-  `llm.js` and `runner.js` stay: lay Guild Street's own changes (below) on the new copies and
-  update `base_sha256`.
+  `llm.js`, `runner.js` and `ui.js` stay: lay Guild Street's own changes (below) on the new
+  copies and update `base_sha256`.
 - If not, lay the fix on the new copy here and update `base_sha256`.
 
 Run `npm run build`, `npm run check` and `npm test`.
@@ -101,23 +101,24 @@ A reply with no such header, and every reply on the visitor's own key, is read a
 The desk's and each member site's `tests/relay-refusal.test.mjs` fail without it. (The
 arbiter's site runs on the visitor's own key, so it never calls the relay.)
 
-### Guild Street's own: a message that uses up the agent's steps
+### Guild Street's own: a message that ends without an answer
 
 An agent makes at most `max_steps` model calls for one message (12 unless its network says
 otherwise). When the model asks for a tool in every one of them, both tool loops (`runner.js`
 and the bundled LangChain one) stop with an empty text. The chat shows no bubble for an empty
 answer, so a visitor who asked saw nothing at all, with nothing in the console. The Agentic Web
-spec's section 6 asks for a visible error on an over-budget request.
+spec's section 6 asks for a visible error on an over-budget request. A model can also send back an empty message with steps left (QA 12/24):
+the same silence, for another reason.
 
 | File | Change |
 | --- | --- |
-| `runtime/runner.js` | `executeToolCalls` counts the rounds of tool calls of the agent whose context it runs in, which both loops call once a step. `runAgent` then knows an empty text that comes from the limit from one the model gave: it notes `step_limit` in the trace, with the agent and the limit, and for the front agent of the visitor's own message it throws "The assistant used up its 12 steps for this message and stopped before it could answer, so ask again or send a shorter request.", with the limit from the network. The chat shows that as an error, never as the agent's words, the run's trace span fails with it, and the conversation keeps no empty answer |
+| `runtime/runner.js` | `executeToolCalls` counts the rounds of tool calls of the agent whose context it runs in, which both loops call once a step. `runAgent` then knows an empty text that comes from the limit from one the model gave: it notes `step_limit` in the trace, with the agent and the limit, and for the front agent of the visitor's own message it throws "The assistant used up its 12 steps for this message and stopped before it could answer, so ask again or send a shorter request.", with the limit from the network. An empty text with steps left is noted as `empty_answer` and throws "The assistant's answer came back empty, so ask again.", or, when a `write` of this page had succeeded in the same turn, "The assistant's last message came back empty. What it changed on this page stays." The chat shows the sentence in a notice, never as the agent's words, the run's trace span fails with it and says which it was (`noAnswer`: `steps` or `empty`, with `maxSteps`), and the conversation keeps no empty answer |
+| `runtime/ui.js` | A failed turn's message goes in a notice of its own, `.ns-stop`: a title ("Stopped", "No answer" or "No closing words") over the sentence, in a dashed frame each site's stylesheet draws, with `role="status"`. It was "⚠️" and the sentence in the bubble answers come in. Every failed turn uses it, so a refusal by the relay or the provider does too. The empty element is on the page before its words are, so that screen readers say them, and words the page puts in it first stay (`RecordedRun.pointAtNotice()` on the desk) |
 
-Nothing else changes. If the agent had already made a form or widget, the turn ends with that,
-as before. An agent called by another agent, and a network called by another site, still return
+Nothing is asked again by itself: each model call is paid for, by the visitor or for them. If the
+agent had already made a form or widget, the turn ends with that, as before. An agent called by another agent, and a network called by another site, still return
 an empty text (`tools/agentify/references/linking.md` tells callers what it means;
-`sites/desk/js/member-calls.js` says it on the member's card). An empty answer from the model
-itself, with steps left, is still an empty answer.
+`sites/desk/js/member-calls.js` says it on the member's card).
 
 Upstream's `main` has a fix of its own since PR #200 (merged 2026-12-16; read at `4eff5fc`),
 later than the vendored copy: the default loop fails for every agent with "Agent desk used all 12

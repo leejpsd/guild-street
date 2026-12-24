@@ -24,7 +24,9 @@
 //   js/member-answer.js and js/answer-numbers.js), makes
 //   the answer "Rejected: not what the member's site quoted". A package the site can only
 //   finish after the deadline is not a mismatch: the agent takes it with the condition that
-//   the deadline moves (protocol section 2). No agent negotiates: an answer that offers a
+//   the deadline moves (protocol section 2). Nor is a right date with another day's name
+//   ("Wed, Jan 21, 2027" for a Thursday): the answer stands, and its card says so
+//   (MemberAnswer.weekdaySlips()). No agent negotiates: an answer that offers a
 //   price concession its site does not state ("10% off", "for free", "I'll waive the rush
 //   fee") is "Rejected: the agent offered a discount its site does not quote"
 //   (js/member-answer.js).
@@ -144,6 +146,9 @@ export class MemberRound {
       fullText: "",
       problem: "",
       mismatches: [],
+      // Right dates with another day's name (MemberAnswer.weekdaySlips()): shown, never a
+      // reason to leave the answer out.
+      weekdaySlips: [],
       // The replay facts when the connector replayed this answer from a recording
       // (js/recorded-run.js): {recordedOn}. null for an answer asked live.
       replayed: null,
@@ -439,6 +444,7 @@ export class MemberRound {
     });
     mismatches.push(...MemberAnswer.mismatches(text, site, member.rulesQuoted, echoes));
     member.mismatches = mismatches;
+    member.weekdaySlips = MemberAnswer.weekdaySlips(text, site, member.rulesQuoted, echoes);
     member.status = mismatches.length ? "rejected" : "stands";
   }
 
@@ -941,6 +947,9 @@ export class MemberRound {
     }
     if (member.mismatches.length) {
       state.mismatches = member.mismatches.map((entry) => ({...entry, site: [...entry.site]}));
+    }
+    if (member.weekdaySlips.length) {
+      state.weekdaySlips = member.weekdaySlips.map((entry) => ({...entry}));
     }
     return state;
   }

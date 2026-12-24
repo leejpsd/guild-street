@@ -119,6 +119,13 @@ step set are left as they were.
   ends it too), a `tool` span named `scoper` on this site's host starts and ends a split, and
   the end of a turn ends any left open. A turn that recorded nothing leaves "Nothing changed
   on the board: the guildmaster's answer is in the chat."
+- **A turn without an answer.** When the model's last message is empty, he uses up his steps, or
+  a model call fails, the chat shows a notice in a dashed frame (`runtime/ui.js`, `.ns-stop`) and
+  the board says the reason itself, since on a phone the chat is below the window: "The
+  guildmaster's answer came back empty, so no packages were added. Ask him again in the chat."
+  (`App.endTurn()`, `App.noAnswerText()`; `site.js` `turnEnd()` reads the reason from the end
+  of the turn's span). Packages recorded before that stay, with no such line. Nothing is asked
+  again by itself: a model call costs whoever pays for it.
 - **What he asks back.** A choice in the chat is slips of paper in his ledger, a form has the
   counter's fields and planks (`board-world.css`, `.ns-widget`); the markup is the runtime's.
 - **Waiting for members.** Each answer card says "Asking localhost:8081…" (its site's
@@ -384,7 +391,7 @@ Two of the assistant's writes are checked by code, because instructions alone di
   builds no page ("Translate our privacy notice", "A new logo for our website") and a
   board with no request (the visitor's latest message is read instead) are not refused.
   A board holds one package of each kind. A list with two of a kind is refused with what to do,
-  one package that names both, and the board's note then says that they are one, or which piece
+  one package that names both in a label within the label's limits (`Packages.LABEL_LIMIT`), and the board's note then says that they are one, or which piece
   the label leaves out (`Packages.repeatedKind()`, `App.repeatedNote()`). The limit of four
   packages is unchanged; the schema lets up to eight
   through so a list of five gets the site's refusal, which says to record four now and name
@@ -643,9 +650,15 @@ the same time, so a round takes about as long as its slowest member.
      A number the site does not give is a mismatch like any other. Two kinds are let through
      on purpose, because an honest answer turned away is worse than a stray number: a number
      that counts the packages, people or steps talked about, and one in a name ("WCAG 2.2",
-     "step 1"). A right date with a wrong weekday also stands: real models write that in
-     answers that are otherwise true. How well it does, on answers and sentences it was not
-     written with, is in `qa/headline/README.md`.
+     "step 1"). A date of the site's written with another day's name is no mismatch either: the
+     date is right, so the answer stands and the member stays in the teams. The card says so
+     right under "Answer stands" *(2026-12-24, `MemberAnswer.weekdaySlips()`; it passed without a
+     word before)*: "Same date, wrong weekday: their agent wrote Wed, Jan 21, 2027; their site
+     states Thu, Jan 21, 2027." Only a date with its year is read so, since the year decides the
+     weekday. A date that is itself wrong is rejected as before, whatever its day; on a card
+     rejected for something else the line comes after the reasons. It stays on the card: the dates
+     in Teams and the agreement are from code. How well the check does, on answers and sentences it
+     was not written with, is in `qa/headline/README.md`.
    - **No agent negotiates.** An agent only reads its owner's rules; every figure comes
      from code. So, in what is left once the quoted rules, the sentence the agent was
      sent and the board's labels are taken out, the page also looks for price
@@ -765,8 +778,8 @@ it the outcome, and code checks what it says:
   your board agrees)"; the same member's previous package adds "same member".
 - A team that cannot be dated is left out with one line saying why: a package that waits
   for one nobody took ("Landing page build waits for Landing page design on your board,
-  and nobody took Landing page design, so no team can be dated. Ask other members for it,
-  or remove the wait.", or, from a member's rule, "… which nobody took (Eddy Lee's site: starts
+  and nobody took Landing page design, so no team can be dated. Remove the wait to date the
+  rest.", or, from a member's rule, "… which nobody took (Eddy Lee's site: starts
   after Design), so no team with JP on Landing page build can be dated."), packages that
   wait for each other through members' rules, or a package the member's site will not
   quote.
@@ -791,7 +804,10 @@ it the outcome, and code checks what it says:
   of them.
 - If no team can be formed and some package was taken by nobody, the notes say "Nobody
   took <package>, so no team covers every package. Ask other members, or change that
-  package." (or "No answer that stands takes <package>, …", as above).
+  package." (or "No answer that stands takes <package>, …", as above). Other members are
+  named only when somebody else takes it at its size and was not asked; with nobody left the
+  line ends "Change that package to go on.", or "Ask again the members who did not answer, or
+  change that package." when one of them gave no answer (`App.adviceFor()`).
 - A team a member's site cannot quote (for example one that does not take `notBefore`)
   is left out, with the site's reason. Teams priced in another currency than most are
   left out, with a note.
@@ -841,7 +857,8 @@ settlement step can read the chosen option:
   `declines` (each `{kind, label}`, with `siteRule` when the member's word list refuses it,
   and, but for an answer recorded under an earlier protocol, `decidedBy` and the `rules` it
   rests on: "Who decided a refusal"), `condition`, `rulesQuoted`, `agentNote`, `agentText` for an unclear answer,
-  `problem` and `mismatches` (`{type, said, site}`).
+  `problem`, `mismatches` (`{type, said, site}`) and `weekdaySlips` (`{said, day, bySite}`: a right date
+  with another day's name, which the card says and nothing else uses).
 - `teams`: `nobodyTook` (labels); of those, `notAllAnswered` (someone asked gave no answer
   that stands, or nobody was asked) and `notAsked` (no member was asked about it, such as
   a package no member takes); the number of `combinations`, the `unbeaten` ids,
@@ -1234,7 +1251,9 @@ styles are untouched. The fonts and the wood are the ones `fonts/` and `assets/`
   1440, 806px at 1920). The guildmaster's line still hides while it is open (docs/11 4.6). It has
   the field, "Use an example", "Pin it",
   Close and a status line. Focus goes to the field; Close and Esc close it and give focus back
-  to the board. An empty "Pin it" says "Write the job in a sentence, or use the
+  to what opened it: the board's sheet or its example, or the plank under the visitor's shop
+  (also for the card's button and the shop view's, which are gone by then). What takes focus is
+  brought into the window when it is outside it (`StreetPanel.focusInView()`). An empty "Pin it" says "Write the job in a sentence, or use the
   example." in the panel's ink. Under reduced motion the panel shows its end states at once.
 - **The status line** says which run "Pin it" starts (`js/model-access.js`): "Read by
   anthropic/claude-haiku-5.5." with the model from the network's own configuration, or the
@@ -1336,7 +1355,12 @@ your own AI." ("Your network address has used today's free AI on Guild Street. I
 …", "Today's free AI on Guild Street is used up. …", "Guild Street's free AI is busy. Try
 again in a few seconds, …"); with no `Retry-After` no time is said; any other failure, and a
 relay with no key, says "**Can't reach the AI now.** See the recorded run in a new tab, or use
-your own AI." Every one of them ends with both ways on (QA 12/23, F5). The link opens `?recorded#board`
+your own AI." Every one of them ends with both ways on (QA 12/23, F5). Once the relay answers a
+call again (`js/relay-calls.js`: one that started after the failed call did, or, after one of the
+relay's limits, after the refusal), the notice reads "**The AI is answering again.** One call to it
+failed at 2:05 PM. If an answer is missing, ask again.", without the two ways on
+(`RecordedRun.sayAnswering()`). It stays, because the chat and the members' cards point to it, and
+a later failure brings the full notice back *(2026-12-24)*. The link opens `?recorded#board`
 in a new tab, so the visitor's board here stays as it is, and a judge behind a shared address
 still sees the keyless run (D2b, QA defect 4).
 "Use your own AI" (on the street, in the banner and under the chat) opens **AI model settings**
@@ -1407,9 +1431,13 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   and this run's, which dates count from which day, and what is live). Under the line, always
   visible and not folded: "The AI's words are a recording, with dates from Thu, Dec 10, 2026.
   Member sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`;
-  two lines on a desktop, two at 390 px, three at 360 px).
+  one line from 1340 px, two under it and at 390 px, three at 360 px). At the video's size
+  (1536x864) that one line keeps "Signed by the arbiter" whole at the window's foot when the
+  agreement opens.
 - **The run's status is said there and nowhere else** (12/24). The band is in view at every
-  step, so the steps say only what they alone know: "Was sent:" over a sentence, what the
+  step, so the steps say only what they alone know: the day over a sentence ("Was sent on Thu,
+  Dec 10, 2026:", which its `due 2027-01-07` counts from, while the request above counts from
+  today; "Not in the recording:" over one the visitor's change made, `App.askLabel()`), what the
   button does, how many answers were checked now. The one repeat is `#result-recorded`, on a
   phone's agreement only, where the band has scrolled away. `tests/what-now.test.mjs` holds
   the list of sentences that left the steps and the place of each one's fact.
@@ -2250,6 +2278,23 @@ From `qa/p5-prod-report.md` and the list before it. Each has a test that fails o
 | When the desk's own network did not load, the page said "No AI is on" and nothing said why | The line under the conversation gives the reason in one sentence: a mistake in the network, with the missing tool's name, a file that could not be read, or an error. The street and the pinned request say it in place of the link to one's own AI, which would not help | `site.js` (`AssistantMount.whyNot`), `js/model-access.js`, `js/street-panel.js`, `tests/not-loaded.test.mjs` |
 | "What left this browser" listed a sentence as sent although the visitor had declined it, or the peer policy had refused the site | The connector noted it before the runtime had decided. It is noted as sent only once the runtime lets it go; otherwise it is under "Not sent", with the reason | `js/member-calls.js` (`noteUnsent`), `js/not-sent.js`, `tests/not-sent.test.mjs` |
 
+## Second QA gate of 12/24
+
+| What was wrong | Now | Where |
+| --- | --- | --- |
+| An empty answer from the model showed nothing in the chat, and the board said the answer was there; used-up steps read like an answer | A notice of its own shape in the chat says that no answer came and why, and the board says the reason itself. No second try is made | `runtime/runner.js`, `runtime/ui.js`, `js/board.js` (`noAnswerText()`), `tests/steps-used-up.test.mjs`, `tests/board-steps.test.mjs` |
+| "Ask other members" with nobody left to ask, in the line under Teams | Other members are named only when somebody else takes that package at its size and was not asked | `js/board.js` (`adviceFor()`), `js/team-options.js`, `tests/board-steps.test.mjs` |
+| At 1536x864 the recorded run's band had grown a line, and the window's foot cut "Signed by the arbiter" in half | The band's two sentences share one line from 1340 px | `board-world.css` |
+| At 390x844, Escape in the job panel opened from the plank gave focus to the board's field, 442 px above the window's top | Focus goes back to the plank, in the window | `js/street-panel.js`, `js/front-door.js`, `street/lot.js`, `tests/street.test.mjs` |
+| "Unverified sheet" ran 29 px out of its step note on a phone | It takes two lines | `board-world.css` |
+| In the recorded run the sentences "Was sent:" said due 2027-01-07 and the board another deadline, with no word at Members on why | The label gives the day they were sent | `js/board.js` (`askLabel()`), `tests/recorded-run.test.mjs` |
+| The refusal for two packages of one kind did not say how long the one label may be | It says so, from the same constants the label is checked by | `js/packages.js` (`LABEL_LIMIT`), `tests/two-of-a-kind.test.mjs` |
+| One failed model call left "Can't reach the AI now" up to the end of a run in which every later call was answered (on production) | Once the relay answers a call again the notice says so, how many calls failed and when; while they go on failing it stays as it was. A member's card says "The AI could not be reached", which stays true | `js/relay-calls.js`, `js/front-door.js` (`onRelayCall()`), `js/recorded-run.js` (`sayAnswering()`), `js/model-access.js`, `site.js` (`turnEnd()`), `tests/relay-refusal.test.mjs` |
+| The seconds beside "Asking mina.guildstreet.site…" were brown ink on the brown board, 1.5 to 1 | The split line's cream, about 9 to 1. The line is 15 px in a bill's column, where the split line's 18 would break anew at ten seconds, and 18 px on a phone | `board-world.css`, `tests/board-world.test.mjs` |
+| "CONDITIONS: none. Standard copy is $540…" was shown and counted as the condition "None." | A line that starts with "none" and then only restates the quote is no condition, and the card keeps it whole as such; "None beyond the 50% upfront" and a condition written after "None." stay conditions | `js/member-answer.js` (`conditionParts()`), `tests/blind-a.test.mjs` |
+| A date of the site's with another day's name ("Wed, Jan 21, 2027" for a Thursday) stood without a word, in 3 of 6 real answers on production | The answer still stands, since the date is the site's (`docs/08`, section 3), and one line under "Answer stands" gives both days: "Same date, wrong weekday: …". A wrong date is rejected as before. Only a date with its year is checked; "Wed, Jan 21" and a day alone are read as before. The members' agents are also told to write no weekday, which was not tried on a real model yet | `js/member-answer.js` (`weekdaySlips()`), `js/member-round.js`, `js/board.js` (`weekdayNote()`), `board-world.css`, `members/template/network.hocon`, `tests/answer-numbers.test.mjs` |
+| At 320 px wide "tomas.guildstreet.site" in "Who does what, and when" ended on the paper's torn edge | The column names there are narrower up to 374 px, so the addresses, and the dates, fit | `board-world.css` |
+
 ## Add a member by address
 
 The street is not closed to the four members in the directory. On the Members step, under the
@@ -2363,6 +2408,8 @@ registers nothing anywhere.
   step's field (see there). `tests/member_host.mjs`: a host for a member's site with its own
   `vercel.json` headers, for the tests and for trying it locally.
 - `js/model-access.js`: which run "Pin it" starts (see "Which run").
+- `js/relay-calls.js`: which of the page's calls Guild Street's relay failed, and whether it has
+  answered one since, for the board's notice.
 - `js/early-press.js`: before the modules load: the view the address names, and forms held
   instead of sent (see "Two views, one page"). A plain script, not a module.
 - `js/front-door.js`: the three views (the street, the board, the shop view), "Pin it"
@@ -2595,12 +2642,16 @@ member:
 
 With no shop (no folder given) nothing changes. `tests/t28c.test.mjs` checks both behaviours.
 
-**A message that uses up the agent's steps (Guild Street's own, 2026-12-24).** An agent that
-calls a tool at every step stops at `max_steps` (12 here) with no answer, and the chat showed
-nothing (QA 12/24, defect 3). `runtime/runner.js`, from `shared/runtime-fixes/`, now fails such a
-turn of the visitor's own, so the chat shows "⚠️ The assistant used up its 12 steps for this
-message and stopped before it could answer, so ask again or send a shorter request." as an error,
-never as the agent's words, and the trace keeps it with a `step_limit` note. A form the agent
+**A message that ends without an answer (Guild Street's own, 2026-12-24).** An agent that
+calls a tool at every step stops at `max_steps` (12 here) with no answer, a model can send back an
+empty message with steps left, and the chat showed nothing for either. `runtime/runner.js`, from
+`shared/runtime-fixes/`, now fails such a turn of the visitor's own, and the trace keeps it with a
+`step_limit` or `empty_answer` note. `runtime/ui.js`, from the same folder, shows the reason of any
+failed turn in a notice of its own shape, never as the agent's words: "Stopped" over "The
+assistant used up its 12 steps for this message and stopped before it could answer, so ask again
+or send a shorter request.", "No answer" over "The assistant's answer came back empty, so ask
+again.", or, once a change to the page went through, "No closing words" over "The assistant's
+last message came back empty. What it changed on this page stays." A form the agent
 already made is shown instead. A network another site calls still answers with an empty text,
 which a member's card explains (`js/member-calls.js`). `tests/steps-used-up.test.mjs` fails
 without it.

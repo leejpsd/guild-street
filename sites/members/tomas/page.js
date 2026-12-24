@@ -55,12 +55,31 @@ export class MemberPage {
     // The earliest deadline the rules accept: a date that is still today somewhere, so a
     // visitor behind this member's time zone can pick their own today.
     this.deadlineField.min = MemberRules.earliestToday();
-    this.packageField.value = MEMBER.packages[0].id;
+    // What the visitor chose before this code had loaded stays chosen.
+    if (!MemberRules.findPackage(MEMBER, this.packageField.value)) {
+      this.packageField.value = MEMBER.packages[0].id;
+    }
     this.showSizes();
     this.form.addEventListener("submit", this.onSubmit.bind(this));
     this.packageField.addEventListener("change", this.showSizes.bind(this));
     for (const field of this.fields()) {
       field.addEventListener("input", MemberPage.clearMessage.bind(null, field));
+    }
+    this.actOnHeld();
+  }
+
+  /**
+   * "Get a quote" pressed before this code had loaded (early-press.js): answer it now, once. The
+   * page takes its final sizes in the same moment and grows above the form, so once it has, the
+   * answer is brought back to where the visitor is looking, if it left the window.
+   */
+  actOnHeld() {
+    const held = this.form.dataset.held;
+    delete this.form.dataset.early;
+    delete this.form.dataset.held;
+    if (held) {
+      this.onSubmit({preventDefault: () => {}});
+      requestAnimationFrame(() => requestAnimationFrame(() => this.result.scrollIntoView({block: "nearest"})));
     }
   }
 

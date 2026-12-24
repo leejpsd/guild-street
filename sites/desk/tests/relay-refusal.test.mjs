@@ -19,6 +19,7 @@ import { RELAY_MODELS } from "../../../services/arbiter/src/policy.js";
 const { ModelAccess } = await import("../js/model-access.js");
 const { MemberCalls } = await import("../js/member-calls.js");
 const { RecordedRun } = await import("../js/recorded-run.js");
+const { RelayCalls } = await import("../js/relay-calls.js");
 
 // The members' files come from the fixtures' fake web; the model client stays the real one,
 // and what it sends goes to the relay under test.
@@ -35,8 +36,9 @@ const VISITOR_KEY = "sk-test-VISITOR-KEY-0000-1111-2222";
 /**
  * Each reason the relay declines a chat for: its sentence, relay options that bring it about,
  * and the board's notice for it (up to the time, which each run has its own). A member's card
- * says the notice's first sentence.
+ * says the notice's first sentence, or, where that speaks of now, what happened (CARD_LEADS).
  */
+const CARD_LEADS = {"not-configured": "The AI could not be reached.", "busy": "Guild Street's free AI was busy."};
 const REASONS = {
   "not-configured": {sentence: RELAY_MESSAGES.notConfigured, options: () => ({apiKey: ""}), notice: /^Can't reach the AI now\. See the recorded run in a new tab, or use your own AI\.$/},
   "busy": {sentence: RELAY_MESSAGES.busy, options: () => ({}), busy: true, notice: /^Guild Street's free AI is busy\. .*see the recorded run in a new tab, or use your own AI\.$/},
@@ -291,7 +293,7 @@ test("a round of members: a declined agent gives no answer, no card is drawn fro
         assert.equal(answer.status, "no_answer");
         assert.equal(answer.agentText, undefined, "The relay's sentence stands as the agent's words.");
         // Whose limit it is: Guild Street's, in the notice's own words, never the member's site's.
-        assert.equal(answer.problem, `Their agent runs on Guild Street's free AI here, and could not answer. ${/^[^.]+\./.exec(now.notice)[0]} See the notice at the top of your board.`);
+        assert.equal(answer.problem, `Their agent runs on Guild Street's free AI here, and could not answer. ${CARD_LEADS[reason] || /^[^.]+\./.exec(now.notice)[0]} See the notice at the top of your board.`);
       }
       // Nobody answered, so no site was read to check an answer.
       assert.deepEqual(now.reads, []);
@@ -335,4 +337,96 @@ test("only a call that Guild Street's free AI refused is said to be its limit: a
   // an answer is left as it is
   const answer = {ok: true, text: "TAKES: design"};
   assert.equal(MemberCalls.prototype.withoutBlame.call({}, answer, "mina.test", "r2"), answer);
+});
+
+test("one failed call, and then the AI answers: the notice says so, and stays as it was while the failures go on", async (t) => {
+  const live = {mode: "live", reason: "relay"};
+  // The real relay and the real client; the provider behind it fails call by call, as told.
+  const upstream = [];
+  const {base} = await serveRelay(t, {fetchImpl: async () => {
+    const fails = upstream.shift();
+    return fails
+      ? new Response("no", {status: 502})
+      : new Response(`data: ${JSON.stringify({model: MODEL, choices: [{index: 0, delta: {content: "TAKES: design"}, finish_reason: "stop"}]})}\n\ndata: [DONE]\n\n`, {status: 200, headers: {"Content-Type": "text/event-stream"}});
+  }});
+  const trace = new TraceBus();
+  const client = new LlmClient({baseUrl: base, apiKey: "", trace: trace, publisherFunded: true});
+  const calls = new RelayCalls();
+  const notice = document.querySelector("#relay-down");
+  notice.hidden = true;
+  const at = new Date(2026, 11, 24, 14, 5, 40).getTime();
+  // As FrontDoor.onRelayCall() does with each event.
+  trace.addEventListener("event", (event) => {
+    const now = calls.take(event.detail, live, at);
+    if (now === "failed") {
+      RecordedRun.offerSwitch("http://127.0.0.1:8080/#board", event.detail, {now: at});
+    } else if (now === "answering") {
+      RecordedRun.sayAnswering(calls, at);
+    }
+  });
+  const call = async (fails) => {
+    upstream.push(fails);
+    await client.chat({model: MODEL, messages: [{role: "user", content: "Hello"}], origin: "test"}).catch(() => {});
+    return words(notice);
+  };
+  const down = "Can't reach the AI now. See the recorded run in a new tab, or use your own AI.";
+  await call(false);
+  assert.equal(notice.hidden, true, "An answered call shows no notice.");
+  assert.equal(await call(true), down);
+  assert.equal(notice.hidden, false);
+  assert.equal(await call(true), down, "It stays while the calls go on failing.");
+  assert.equal(await call(false), "The AI is answering again. 2 calls to it failed, the last at 2:05 PM. If an answer is missing, ask again.");
+  assert.equal(notice.hidden, false, "The chat and the cards point to it.");
+  assert.equal(notice.children[0].tag, "strong");
+  assert.ok(!notice.children.some((child) => child.tag === "a" || child.tag === "button"), "A way round the relay is still offered.");
+  assert.equal(await call(false), "The AI is answering again. 2 calls to it failed, the last at 2:05 PM. If an answer is missing, ask again.");
+  assert.equal(await call(true), down, "A later failure is said again in full.");
+  notice.hidden = true;
+});
+
+test("calls overlap: one started after the failed one shows the AI answers, and a limit is over only for a call started after it", () => {
+  const live = {mode: "live", reason: "relay"};
+  const end = (startedAt, durationMs, more = {}) => ({kind: "model_call", phase: "end", status: "ok", contentChars: 12, toolCalls: [], startedAt: startedAt, durationMs: durationMs, ...more});
+  const failed = (startedAt, durationMs, more = {}) => end(startedAt, durationMs, {status: "error", error: RELAY_MESSAGES.upstream("HTTP 502"), ...more});
+  const after = (...events) => {
+    const calls = new RelayCalls();
+    return events.map((event) => calls.take(event, live, 1000));
+  };
+  // The guildmaster's closing call fails slowly, while members asked meanwhile have answered.
+  assert.deepEqual(after(end(10, 5), failed(20, 60000), end(70000, 900)), [null, "failed", "answering"]);
+  assert.deepEqual(after(end(3000, 900), failed(20, 60000)), [null, "answering"]);
+  // A call that started before the failed one says nothing about what came after it.
+  assert.deepEqual(after(failed(20, 5), end(10, 900)), ["failed", null]);
+  // Too many requests: a call sent beside the refused one was the last one let through.
+  const limit = {relayLimit: "burst", retryAfter: "300"};
+  assert.deepEqual(after(failed(20, 5, limit), end(21, 900), end(400000, 900)), ["failed", null, "answering"]);
+  // An answer without words or a tool is no sign that the AI answers; a tool call is one.
+  assert.deepEqual(after(failed(20, 5), end(30, 5, {contentChars: 0}), end(40, 5, {contentChars: 0, toolCalls: ["quote_work"]})), ["failed", null, "answering"]);
+  // Only this page's calls on Guild Street's relay count.
+  const calls = new RelayCalls();
+  assert.equal(calls.take(failed(20, 5), {mode: "live", reason: "own-key"}), null);
+  assert.equal(calls.take(end(30, 5), live), null);
+  assert.equal(calls.isAnswering(), false);
+  assert.equal(calls.failedSince(0), false);
+});
+
+test("a turn that fails for a reason of its own, once the AI answers again, is not put down to the old notice", () => {
+  const live = {mode: "live", reason: "relay"};
+  const notice = document.querySelector("#relay-down");
+  const kept = RelayCalls.page;
+  RelayCalls.page = new RelayCalls();
+  try {
+    const now = Date.now();
+    RelayCalls.page.take({kind: "model_call", phase: "end", status: "error", error: "x", startedAt: 10, durationMs: 5}, live, now - 60000);
+    RecordedRun.offerSwitch("http://127.0.0.1:8080/#board", {}, {now: now});
+    assert.equal(AssistantMount.turnEnd({status: "error", durationMs: 200000}).reason, "refused");
+    RelayCalls.page.take({kind: "model_call", phase: "end", status: "ok", contentChars: 5, startedAt: 90, durationMs: 5}, live, now - 30000);
+    RecordedRun.sayAnswering(RelayCalls.page, now);
+    assert.equal(notice.hidden, false);
+    assert.equal(AssistantMount.turnEnd({status: "error", durationMs: 2000}).reason, "failed");
+    assert.equal(AssistantMount.turnEnd({status: "error", durationMs: 200000}).reason, "refused", "The failed call was in this turn.");
+  } finally {
+    RelayCalls.page = kept;
+    notice.hidden = true;
+  }
 });

@@ -126,7 +126,7 @@ const note = (name) => `Part of ${name}'s shop, downloaded from Guild Street. Ed
  * template in Guild Street's repository, or that they must not be edited.
  */
 const SWAPPED = [
-  "assistant.css", "bridge/action-bridge.html", "bridge/bridge-actions.js", "fonts/pinboard-eleven.css",
+  "assistant.css", "bridge/action-bridge.html", "bridge/bridge-actions.js", "early-press.js", "fonts/pinboard-eleven.css",
   "fonts/pinboard-seven.css", "index.html", "member-actions.js",
   "member-data.js", "member-rules.js", "noorhaddad_agent.hocon", "package-kinds.js", "page.js", "site-actions.js",
   "site.js", "styles.css",

@@ -442,6 +442,76 @@ class BoardStepsTest {
   }
 
   /**
+   * A turn that ends without an answer (QA 12/24, defects 1 and 6): the board says which, and
+   * never that an answer is in the chat. Packages recorded before it stay, with no such line; a
+   * later turn that answers, or starts, takes the old line away; and a scoper that ended first
+   * does not leave its line wrong.
+   */
+  static testATurnWithoutAnAnswer() {
+    DeskHarness.clearBoard();
+    const host = new URL(BASE).host;
+    const at = (id) => document.getElementById(id);
+    const run = (phase, more = {}) => AssistantMount.onSplitTrace({phase: phase, kind: "run", id: "r1", origin: host, ...more}, host);
+    const tool = (phase) => AssistantMount.onSplitTrace({phase: phase, kind: "tool", id: "s1", tool: "scoper", origin: host}, host);
+    const failed = (more) => run("end", {status: "error", ...more});
+    const notice = at("relay-down");
+    notice.hidden = true;
+    App.page.setRequest("A landing page, live in four weeks.");
+    const cases = [
+      [{noAnswer: "empty"}, "The guildmaster's answer came back empty, so no packages were added. Ask him again in the chat."],
+      [{noAnswer: "steps", maxSteps: 12}, "The guildmaster used up his 12 steps before he could answer, so no packages were added. Ask him again in the chat, or send a shorter request."],
+      [{error: "Failed to fetch"}, "The guildmaster could not answer, so no packages were added. The chat says why."],
+    ];
+    for (const [end, says] of cases) {
+      App.page.setReading(true);
+      run("start");
+      failed(end);
+      assert.equal(at("split-line").hidden, false);
+      assert.equal(at("split-status").textContent, says);
+      assert.equal(at("board-status").textContent, says);
+      assert.doesNotMatch(says, /answer is in the chat/);
+      assert.equal(at("packages-empty").hidden, false);
+      // The next turn starts: how the last one ended is no longer said.
+      run("start", {input: "What is a work package?"});
+      assert.equal(at("split-line").hidden, true);
+      run("end", {status: "ok"});
+      assert.equal(at("split-line").hidden, true);
+    }
+    // The relay refused: the board's own notice says why, the chat only points to it.
+    notice.hidden = false;
+    App.page.setReading(true);
+    run("start");
+    failed({error: "Too many messages"});
+    assert.equal(at("split-status").textContent, "The guildmaster could not answer, so no packages were added. The notice at the top of your board says why.");
+    notice.hidden = true;
+    // The scoper ended with nothing recorded, and then the turn did, without an answer.
+    run("start", {input: "Split it again."});
+    tool("start");
+    tool("end");
+    assert.equal(at("split-status").textContent, App.SPLIT_ENDED);
+    failed({noAnswer: "empty"});
+    assert.equal(at("split-status").textContent, cases[0][1]);
+    assert.equal(at("board-status").textContent, cases[0][1]);
+    // The packages are there, and only his closing words are missing: no line at all.
+    App.page.setReading(true);
+    run("start");
+    tool("start");
+    assert.equal(App.page.setWorkPackages([{kind: "logo", size: "small", label: "Bakery logo"}]).ok, true);
+    tool("end");
+    failed({noAnswer: "empty"});
+    assert.equal(at("split-line").hidden, true);
+    assert.equal(App.page.packages.length, 1);
+    assert.equal(at("board-status").textContent, "1 work package on the board.");
+    // His turn never started.
+    assert.equal(App.page.removePackage("logo").ok, true);
+    App.page.setReading(true);
+    App.page.endTurn({reason: "unsent"});
+    assert.equal(at("split-status").textContent, "The guildmaster did not start on your request, so no packages were added. Send it to him in the chat.");
+    App.page.requestGiven = false;
+    DeskHarness.clearBoard();
+  }
+
+  /**
    * A package no member takes gets a note on its group under Members: why, from the
    * directory, and what to do next, with buttons. It is never a dead end.
    */
@@ -591,6 +661,34 @@ class BoardStepsTest {
     assert.ok(DeskHarness.allTexts(document.getElementById("team-notes")).includes("Nobody took Landing page build, so no team covers every package. Ask other members, or change that package."));
     assert.equal(next.children[0].textContent, "Next: change the packages, ask other members or change your request.");
     assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Ask other members", "Change packages", "Change your request"]);
+    // Pre-deploy QA 12/24, defect 3: with nobody else on the street who takes it, neither the
+    // line nor the box names other members, and what is left can be done.
+    const everybody = Directory.findMembers;
+    const only = (...handles) => {
+      Directory.findMembers = function find(...given) {
+        const found = everybody.apply(this, given);
+        return {...found, members: found.members.filter((member) => handles.includes(member.handle))};
+      };
+    };
+    try {
+      only("kenji");
+      App.page.renderRound();
+      const lines = () => DeskHarness.allTexts(document.getElementById("team-notes"));
+      assert.ok(lines().includes("Nobody took Landing page build, so no team covers every package. Change that package to go on."), lines().join(" | "));
+      assert.equal(next.children[0].textContent, "Next: change the packages or change your request.");
+      assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Change packages", "Change your request"]);
+      // Pia's site is down: nobody else is left, but she may answer when asked again.
+      only("kenji", "pia");
+      BoardStepsTest.fillBoard([{kind: "frontend", size: "standard", label: "Landing page build"}]);
+      BoardStepsTest.findMembers();
+      BoardStepsTest.tick([["kenji", "frontend"], ["pia", "frontend"]]);
+      document.getElementById("ask-button").dispatch("click");
+      await App.page.finished;
+      assert.ok(lines().includes("No answer that stands takes Landing page build, so no team covers every package. Ask again the members who did not answer, or change that package."), lines().join(" | "));
+      assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Ask again", "Change packages", "Change your request"]);
+    } finally {
+      Directory.findMembers = everybody;
+    }
     // The board changed after the answers: the old round's next steps are not offered.
     App.page.setDeadline("2026-12-22");
     assert.equal(next.hidden, true);
@@ -796,6 +894,7 @@ test("going back keeps the members found, the ticks and the packages", BoardStep
 test("waiting: each card says which site it asks, and the step who is still asked", BoardStepsTest.testWaitingForAnswers);
 test("waiting: the Scope step says while the request is split", BoardStepsTest.testSplittingIsShown);
 test("waiting: from \"Pin it\" on, the board says the guildmaster is at the request", BoardStepsTest.testRequestIsWithTheGuildmaster);
+test("waiting: a turn without an answer is said as one, never as an answer in the chat", BoardStepsTest.testATurnWithoutAnAnswer);
 test("a package no member takes says why and what to do next", BoardStepsTest.testPackageNoMemberTakes);
 test("after a round, a package nobody took or was asked about has a next step", BoardStepsTest.testNobodyTookHasANextStep);
 test("the line next to Settle terms says why it is off", BoardStepsTest.testWhySettleIsOff);

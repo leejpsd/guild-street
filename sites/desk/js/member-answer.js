@@ -391,7 +391,7 @@ export class MemberAnswer {
     // The CONDITIONS line, less its sentences that only restate the quote (blind review 12/15:
     // "Condition: Standard English to Japanese translation is 16 hours at $45/hour, $720
     // total, …" was shown and counted as a condition). Those sentences are kept as aside.
-    const split = /^none\.?$/i.test(MemberAnswer.plainLine(condition)) ? {condition: null, aside: ""} : MemberAnswer.conditionParts(MemberAnswer.plainLine(condition));
+    const split = MemberAnswer.conditionParts(MemberAnswer.plainLine(condition));
     const parsed = {
       ok: true,
       takes: asked.filter((kind) => takes.kinds.includes(kind)),
@@ -423,24 +423,41 @@ export class MemberAnswer {
   static QUOTE_WORDS = /[$€£¥]\s?\d|\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|h)\b|\b\d{4}-\d{2}-\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\d+(?:\.\d+)?\s?%|\b(?:fits?|meets?|within|well before|before your|no rush|on time|quoted?|price|priced|total)\b/i;
 
   /**
+   * A CONDITIONS line that says there is none, before anything that follows it: "None.",
+   * "none - the date works", "None needed." BUT_NONE names a condition after all: "None beyond
+   * the 50% upfront", whatever words come next.
+   */
+  static NONE_FIRST = /^none(?:\s+(?:needed|required|apply|applies))?\s*(?:$|[.!,;:(–—]|-\s)\s*/i;
+  static BUT_NONE = /^none\s+(?:beyond|besides|except|other|apart|aside|outside|but|save)\b/i;
+
+  /**
    * Split a CONDITIONS line into what is a condition and what only restates the member's
    * quote. A sentence (or a clause after ";") with none of CONDITION_WORDS and one of
    * QUOTE_WORDS restates the quote: it is no condition, and is set aside, never dropped (the
    * card keeps it under "All their agent wrote"). Every other sentence stays, in its own
-   * words; a line where every sentence stays is returned whole. Figures are checked in the
-   * whole answer either way (mismatches()).
+   * words; a line where every sentence stays is returned whole. "None." is no condition either
+   * (QA 12/24 on production, item 13: "none. Standard copy is $540…" was shown and counted as
+   * the condition "None."): it goes aside with the sentences after it that restate the quote,
+   * and a condition written after it stays one. Figures are checked in the whole answer either
+   * way (mismatches()).
    *
-   * :param line: The text after "CONDITIONS:", not "none".
-   * :return: {condition, aside}: the condition, or null when the line only restates the
-   *   quote; and the sentences set aside, or "".
+   * :param line: The text after "CONDITIONS:".
+   * :return: {condition, aside}: the condition, or null when the line says "none" or only
+   *   restates the quote; and the sentences set aside, or "".
    */
   static conditionParts(line) {
     const text = String(line || "").trim();
     const pieces = text.split(/(?<=[.!?…]["”’)\]]?)\s+(?=["“'‘(\[A-Z0-9$€£¥])|;\s+/).map((piece) => piece.trim()).filter(Boolean);
     const kept = [];
     const aside = [];
-    for (const piece of pieces) {
-      const restates = !MemberAnswer.CONDITION_WORDS.test(piece) && MemberAnswer.QUOTE_WORDS.test(piece);
+    const none = MemberAnswer.NONE_FIRST.exec(text);
+    if (none !== null && none[0].length === text.length) {
+      return {condition: null, aside: ""};
+    }
+    for (const [at, piece] of pieces.entries()) {
+      const restates = !MemberAnswer.BUT_NONE.test(piece) && (at === 0 && none !== null
+        ? !MemberAnswer.CONDITION_WORDS.test(piece.replace(MemberAnswer.NONE_FIRST, ""))
+        : !MemberAnswer.CONDITION_WORDS.test(piece) && MemberAnswer.QUOTE_WORDS.test(piece));
       (restates ? aside : kept).push(piece);
     }
     if (!aside.length) {
@@ -1136,11 +1153,12 @@ export class MemberAnswer {
    *   and the kinds asked about or offered. Any may be left out.
    * :return: {money: [{cents, currency}], hours: [number], dates: [YYYY-MM-DD], percents:
    *   [number], offers: [{kind, value, said}], ruleFigures: [{type, cents, currency,
-   *   hours, value, rule}], quoted, numbers}, where offers are the concessions the site's
+   *   hours, value, rule}], quoted, datesBack, numbers}, where offers are the concessions the site's
    *   own words state, ruleFigures the figures that count only in their rule's context,
    *   quoted the {money, hours, dates, percents} the quotes themselves gave, which a card
-   *   calls "quoted" (listing()), and numbers what the check of every other number looks in
-   *   (AnswerNumbers.site()).
+   *   calls "quoted" (listing()), datesBack every date the quotes hold, the request's own
+   *   deadline and today with them (weekdaySlips()), and numbers what the check of every other
+   *   number looks in (AnswerNumbers.site()).
    */
   static siteFigures(quotes, dates, own = {}) {
     const site = {
@@ -1151,6 +1169,7 @@ export class MemberAnswer {
       offers: [],
       ruleFigures: [],
       quoted: {money: [], hours: [], dates: [], percents: []},
+      datesBack: [],
     };
     const {quoted} = site;
     const texts = [];
@@ -1213,6 +1232,7 @@ export class MemberAnswer {
           const value = quote[field] && quote[field].date;
           if (Figures.isDate(value)) {
             site.dates.push(value);
+            site.datesBack.push(value);
             // The deadline and today are the request's, not something the site quoted.
             if (field !== "deadline" && field !== "today") {
               quoted.dates.push(value);
@@ -1445,6 +1465,36 @@ export class MemberAnswer {
    *   "number" (one with no unit). Empty when the answer agrees.
    */
   static mismatches(text, site, rules, echoes = []) {
+    return MemberAnswer.differences(text, site, rules, echoes).filter((entry) => entry.type !== "weekday");
+  }
+
+  /**
+   * Find the dates in an answer that the site gave and the agent wrote with another day's name
+   * (weekdaySlip()). The date is right, so the answer stands (docs/08, section 3: "A right date
+   * with the wrong weekday still passes"); the card says so under the verdict, so it does not
+   * pass without a word. Never a reason to reject, and never in place of one.
+   *
+   * The parameters are those of mismatches().
+   *
+   * :return: The slips, each {said, day, bySite}: the date as the agent wrote it, the same date
+   *   with its own day, and false when none of the site's quotes gave that date back, only the
+   *   request did. One written twice is given once. Empty when every day is right.
+   */
+  static weekdaySlips(text, site, rules, echoes = []) {
+    return MemberAnswer.differences(text, site, rules, echoes)
+      .filter((entry, index, all) => entry.type === "weekday" && all.findIndex((other) => other.type === "weekday" && other.said === entry.said) === index)
+      .map(({said, day, bySite}) => ({said: said, day: day, bySite: bySite}));
+  }
+
+  /**
+   * Read every difference between an answer and its site: what mismatches() returns, and the
+   * right dates with another day's name (weekdaySlips()), as type "weekday".
+   *
+   * The parameters are those of mismatches().
+   *
+   * :return: The differences, in the order they are found.
+   */
+  static differences(text, site, rules, echoes) {
     // The text as the agent wrote it, and as the visitor reads it (plainText(): a table row
     // is a sentence with its column names, "Hours: 28"). A figure in either is checked, so
     // neither a table nor a label hides one (blind QA 12/15).
@@ -1591,7 +1641,8 @@ export class MemberAnswer {
   }
 
   /**
-   * Add to found every figure of money, hours or date in a text that the site did not give.
+   * Add to found every figure of money, hours or date in a text that the site did not give, and
+   * every date it did give that has another day's name, as type "weekday".
    *
    * :param scan: The normalized text.
    * :param site: The site's figures, from siteFigures().
@@ -1627,8 +1678,45 @@ export class MemberAnswer {
           said: MemberAnswer.dateSaid(figure.dates[0]),
           ...MemberAnswer.listing(site.quoted.dates.map(Figures.dayText), []),
         });
+      } else {
+        const slip = MemberAnswer.weekdaySlip(scan, figure);
+        if (slip !== null) {
+          // Not a mismatch: mismatches() leaves it out, and weekdaySlips() gives it.
+          found.push({type: "weekday", said: slip.said, day: Figures.dayText(slip.date), bySite: site.datesBack.includes(slip.date)});
+        }
       }
     }
+  }
+
+  /**
+   * A date the site gave, written with another day's name: "Wed, Jan 21, 2027" where the site
+   * says "Thu, Jan 21, 2027" (QA 12/24 on production: 3 of 6 real answers). Read only
+   * for a date with its year, since the year decides the weekday, and for a day's name right
+   * before it ("Wednesday, 21 January 2027") or in brackets right after it ("2027-01-21 (Wed)").
+   * The end of a week's range is no name of this day: "I work Mon-Fri, Jan 4, 2027 is free".
+   *
+   * :param scan: The normalized text.
+   * :param figure: The date: {dates, index, end}.
+   * :return: {said, date}: the date with the day the answer wrote, and the date itself as
+   *   YYYY-MM-DD; or null when the day is right, or none is written.
+   */
+  static weekdaySlip(scan, figure) {
+    const day = figure.dates[0];
+    if (day.year === null) {
+      return null;
+    }
+    const before = AnswerNumbers.once`\\b(${AnswerNumbers.WEEKDAY}),?\\s*\\(?(?:the )?$`.exec(scan.slice(0, figure.index));
+    const after = AnswerNumbers.once`^\\s*\\((${AnswerNumbers.WEEKDAY})\\)`.exec(scan.slice(figure.end));
+    if (before === null ? after === null : AnswerNumbers.once`\\b${AnswerNumbers.WEEKDAY}\\s*(?:-|–|—|/|&|,|\\b(?:to|through|thru|till|until|and|or)\\b)\\s*$`.test(scan.slice(0, before.index))) {
+      return null;
+    }
+    const wrote = AnswerNumbers.WEEKDAYS.findIndex((name) => name.startsWith((before || after)[1].slice(0, 3)));
+    const date = `${day.year}-${String(day.month).padStart(2, "0")}-${String(day.day).padStart(2, "0")}`;
+    if (wrote === Figures.toDate(date).getUTCDay()) {
+      return null;
+    }
+    const name = AnswerNumbers.WEEKDAYS[wrote].slice(0, 3);
+    return {said: Figures.dayText(date).replace(/^\w+/, name.charAt(0).toUpperCase() + name.slice(1)), date: date};
   }
 
   /**

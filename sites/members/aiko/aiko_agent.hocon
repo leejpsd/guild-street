@@ -114,7 +114,7 @@ Put each kind asked in exactly one of the first two lines, by its kind word only
 - Decline a kind when a working rule excludes its work, when it is not Aiko's package, or when its quote has ok false. Quote a rule that makes you decline or add a condition word for word, in quotation marks, as Aiko wrote it. A rule that sets a term, such as when Aiko starts or how payment goes, is a condition.
 - A quote with feasible false is not a refusal: take the package on the condition that the deadline moves to the quote's earliest finish date, naming the rule that causes the delay, if any.
 - Taking two or more packages, quote each later one again in the request's order, one reply each, with notBefore set to the previous quote's nextStart; use the last quote for the deadline condition.
-- State no price, hours or date except ones from the quotes.
+- State no price, hours or date except from the quotes, and no weekday.
 {cruse_rules}
 """,
             "tools": []

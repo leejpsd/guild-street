@@ -236,7 +236,7 @@ export class StreetPanel {
     // waving once it has); what had focus before it opened, to give it back.
     this.isOpen = false;
     this.opened = false;
-    this.opener = null;
+    this.openers = [];
     // The run "Pin it" starts: null while the page checks, else {mode, model}.
     this.decision = null;
     this.board.addEventListener("submit", this.onSheetSubmit.bind(this));
@@ -269,16 +269,18 @@ export class StreetPanel {
   /**
    * Open the panel: the paper hangs from the top with the field, and focus moves to it.
    *
-   * :param from: What had focus, to give it back on Close (the example note, the sheet).
+   * :param from: What opened it, to give it focus back on Close (the example note, the sheet,
+   *   the plank under the visitor's shop), and what stands in for one that has gone by then: the
+   *   first that shows takes it, else the sheet's field.
    */
-  open(from = null) {
+  open(...from) {
     if (this.isOpen) {
       StreetPanel.focus(this.field);
       return;
     }
     this.isOpen = true;
     this.opened = true;
-    this.opener = from;
+    this.openers = from;
     this.panel.hidden = false;
     this.stage.dataset.open = "true";
     if (typeof this.hooks.opening === "function") {
@@ -308,7 +310,7 @@ export class StreetPanel {
     this.carry(this.field, this.sheetField);
     this.filled();
     if (refocus) {
-      StreetPanel.focus(this.opener && this.opener.isConnected !== false ? this.opener : this.sheetField);
+      StreetPanel.focusInView(this.openers.find(StreetPanel.shows) || this.sheetField);
     }
     const hide = () => {
       if (!this.isOpen) {
@@ -688,5 +690,34 @@ export class StreetPanel {
     if (node && typeof node.focus === "function") {
       node.focus({preventScroll: true});
     }
+  }
+
+  /**
+   * Move focus to an element, and bring it into the window when it is outside it: on a phone the
+   * street is taller than the window, and focus given back to the sheet from the lot's end of it
+   * was 442 px above the window's top (pre-deploy QA 12/24, defect 5). In view, nothing scrolls.
+   *
+   * :param node: The element.
+   */
+  static focusInView(node) {
+    StreetPanel.focus(node);
+    if (!node || typeof node.getBoundingClientRect !== "function" || typeof node.scrollIntoView !== "function" || typeof window === "undefined") {
+      return;
+    }
+    const box = node.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) {
+      node.scrollIntoView({block: "center", behavior: "instant"});
+    }
+  }
+
+  /**
+   * Say whether an element is on the page and shown, so it can take focus.
+   *
+   * :param node: The element, or nothing.
+   * :return: True when it shows.
+   */
+  static shows(node) {
+    return Boolean(node) && node.isConnected !== false && !node.hidden
+      && (typeof node.getClientRects !== "function" || node.getClientRects().length > 0);
   }
 }

@@ -572,6 +572,31 @@ export class App {
   static SPLIT_ENDED = "Nothing changed on the board: the guildmaster's answer is in the chat.";
 
   /**
+   * What it says when his turn ended with no answer at all, so nobody is sent to the chat for
+   * one (QA 12/24, defects 1 and 6): the reason is said here, since on a phone the chat is
+   * below the window.
+   *
+   * :param ended: How his turn ended: {reason, steps}: "empty" (the model sent back nothing),
+   *   "steps" (he used up his steps, with how many), "unsent" (his turn never started),
+   *   "refused" (the relay declined; the board's notice says why) or "failed" (anything else).
+   * :return: The sentence.
+   */
+  static noAnswerText(ended) {
+    switch (ended.reason) {
+      case "empty":
+        return "The guildmaster's answer came back empty, so no packages were added. Ask him again in the chat.";
+      case "steps":
+        return `The guildmaster used up his ${Figures.count(ended.steps, "step", "steps")} before he could answer, so no packages were added. Ask him again in the chat, or send a shorter request.`;
+      case "unsent":
+        return "The guildmaster did not start on your request, so no packages were added. Send it to him in the chat.";
+      case "refused":
+        return "The guildmaster could not answer, so no packages were added. The notice at the top of your board says why.";
+      default:
+        return "The guildmaster could not answer, so no packages were added. The chat says why.";
+    }
+  }
+
+  /**
    * The board's steps, in order: each one's id, its name in the step list, and the heading
    * that takes focus when the visitor moves to it. The page shows one step at a time
    * (styles.css reads data-step on #desk).
@@ -766,6 +791,8 @@ export class App {
     // the board's version when one ended without recording anything (renderSplit()), or null.
     this.splitFrom = null;
     this.splitEndedAt = null;
+    // What the Scope step says then: his answer is in the chat, or he gave none (endTurn()).
+    this.splitEnding = App.SPLIT_ENDED;
     // When the visitor approved the latest round, in milliseconds, for the seconds each
     // waiting answer card shows; null before the first round.
     this.askedAt = null;
@@ -2697,6 +2724,23 @@ export class App {
   }
 
   /**
+   * The words over a sentence to a member's agent. In a recorded run, the day it was sent: its
+   * due date counts from that day, and the request on the board from today, so without the day
+   * one page gave one request two deadlines (pre-deploy QA 12/24). A sentence the visitor's own
+   * change made was never sent, and nothing replays for it.
+   *
+   * :param sentence: The sentence the board writes.
+   * :param replay: The board's replay facts, {recordedOn, sentences}, or null in a live run.
+   * :return: The label.
+   */
+  static askLabel(sentence, replay) {
+    if (!replay) {
+      return "Will be sent:";
+    }
+    return (replay.sentences || []).includes(sentence) ? `Was sent on ${Figures.dayText(replay.recordedOn)}:` : "Not in the recording:";
+  }
+
+  /**
    * The redraw itself (renderAsk()).
    */
   drawAsk() {
@@ -2720,7 +2764,7 @@ export class App {
       } else {
         head.append(App.element("span", entry.siteAddress, "addr"));
       }
-      item.append(head, App.element("p", this.replay ? "Was sent:" : "Will be sent:", "ask-label"), App.element("p", entry.requestText, "rules-text"));
+      item.append(head, App.element("p", App.askLabel(entry.requestText, this.replay), "ask-label"), App.element("p", entry.requestText, "rules-text"));
       items.push(item);
     }
     this.askList.replaceChildren(...items);
@@ -3230,6 +3274,21 @@ export class App {
   }
 
   /**
+   * Say that an answer gives a right date with another day's name: what the agent wrote, what
+   * the member's site states, and that only the weekday is wrong. The answer stands with it.
+   *
+   * :param slip: One of the answer's weekdaySlips (MemberAnswer.weekdaySlips()).
+   * :param yours: True for the visitor's own shop.
+   * :return: The sentence.
+   */
+  static weekdayNote(slip, yours) {
+    const agent = yours ? "your agent" : "their agent";
+    // The site's quotes give the deadline back; when none did, the day is the calendar's.
+    const right = slip.bySite ? `${yours ? "your shop's page" : "their site"} states ${slip.day}` : `that day is ${slip.day}`;
+    return `Same date, wrong weekday: ${agent} wrote ${slip.said}; ${right}.`;
+  }
+
+  /**
    * Build one member's answer card: what their agent decided, the owner's rule it quoted,
    * and beside it the numbers from the member's own site; or why the answer was left out.
    *
@@ -3294,6 +3353,12 @@ export class App {
         verdict.append(" ", seconds);
       }
       track(seconds);
+    }
+    // Right under "Answer stands"; on a card turned away for something else, after the reasons,
+    // so it neither softens nor hides them.
+    const slips = (answer.weekdaySlips || []).map((slip) => App.element("p", App.weekdayNote(slip, yours), "weekday-slip"));
+    if (answer.status === "stands") {
+      body.append(...slips);
     }
     if (answer.takes) {
       const claims = App.element("ul", undefined, "claims");
@@ -3412,6 +3477,9 @@ export class App {
       }
       body.append(list);
     }
+    if (answer.status !== "stands") {
+      body.append(...slips);
+    }
     if (!waiting && answer.status !== "stands") {
       body.append(App.element("p", "Left out of the team options.", "left-out"));
     }
@@ -3514,7 +3582,7 @@ export class App {
     // took. Without, it is one reason there is no option.
     if (!teams.options.length) {
       for (const item of this.round.teams.uncovered) {
-        notes.push(App.element("li", `${this.nobodyTookText([item], (entry) => entry.label)}, so no team covers every package. Ask other members, or change that package.`));
+        notes.push(App.element("li", `${this.nobodyTookText([item], (entry) => entry.label)}, so no team covers every package. ${this.adviceFor(item)}`));
       }
     }
     for (const entry of teams.leftOut) {
@@ -3613,6 +3681,35 @@ export class App {
   }
 
   /**
+   * Say whether a member asked about a package gave no answer, because their site or agent
+   * could not be reached: they may answer when asked again.
+   *
+   * :param item: A package of the round, {kind, label}.
+   * :return: True when at least one of them may still answer.
+   */
+  mayAnswerAgain(item) {
+    return this.round.members.some((member) => member.packages.includes(item.kind) && ["no_answer", "unchecked"].includes(member.status));
+  }
+
+  /**
+   * What the visitor can do about one package nobody took, only as far as it can be done
+   * here: other members are named only when somebody else takes it at its size and was not
+   * asked (pre-deploy QA 12/24, defect 3: with nobody left to ask, the line still said "Ask
+   * other members" while the box above it had no such button).
+   *
+   * :param item: The package, {kind, label}.
+   * :return: The sentence.
+   */
+  adviceFor(item) {
+    if (this.otherTakers(item).length) {
+      return "Ask other members, or change that package.";
+    }
+    return this.mayAnswerAgain(item)
+      ? "Ask again the members who did not answer, or change that package."
+      : "Change that package to go on.";
+  }
+
+  /**
    * Under the team summary, say what the visitor can do about the packages nobody took in
    * the latest round, with buttons, so such a package is never a dead end: with team
    * options, choose one and settle without them (the settle step asks to confirm that);
@@ -3648,9 +3745,7 @@ export class App {
     }
     const labels = TeamOptions.listText(missing.map((item) => item.label));
     const others = missing.some((item) => this.otherTakers(item).length > 0);
-    // A member asked about a missing package whose site or agent gave no answer may answer
-    // when asked again.
-    const retry = missing.some((item) => this.round.members.some((member) => member.packages.includes(item.kind) && ["no_answer", "unchecked"].includes(member.status)));
+    const retry = missing.some((item) => this.mayAnswerAgain(item));
     const ways = [];
     if (hasTeams) {
       ways.push(`choose a team below and settle without ${labels}`);
@@ -3996,7 +4091,7 @@ export class App {
     this.readingTimer = null;
     if (on) {
       this.requestGiven = true;
-      this.readingTimer = setTimeout(() => this.setReading(false), App.READING_MS);
+      this.readingTimer = setTimeout(() => this.endTurn({reason: "unsent"}), App.READING_MS);
       // A waiting timer must not keep Node's test process alive.
       if (this.readingTimer && typeof this.readingTimer.unref === "function") {
         this.readingTimer.unref();
@@ -4008,11 +4103,35 @@ export class App {
   }
 
   /**
-   * His turn started, so its end will say when the board has stopped waiting.
+   * His turn started, so its end will say when the board has stopped waiting. How the turn
+   * before it ended is no longer news.
    */
   readingStarted() {
     clearTimeout(this.readingTimer);
     this.readingTimer = null;
+    if (this.splitEndedAt !== null) {
+      this.splitEndedAt = null;
+      App.holdPage(() => this.renderSplit());
+    }
+  }
+
+  /**
+   * His turn ended, or never started: the board stops waiting for him, and when no packages
+   * came of it the Scope step says how it ended.
+   *
+   * :param ended: Null when he answered, else {reason, steps} as noAnswerText() takes it.
+   */
+  endTurn(ended = null) {
+    const says = ended ? App.noAnswerText(ended) : App.SPLIT_ENDED;
+    // The scoper may have ended before he did: the line is up already, and may be wrong now.
+    const correct = this.splitEndedAt === this.version && !this.working() && this.splitEnding !== says;
+    this.splitEnding = says;
+    this.setReading(false);
+    this.setSplitting(null, false);
+    if (correct) {
+      this.announce(says);
+      App.holdPage(() => this.renderSplit());
+    }
   }
 
   /**
@@ -4028,6 +4147,7 @@ export class App {
       this.splitSince = Date.now();
       this.splitFrom = JSON.stringify(this.packages);
       this.splitEndedAt = null;
+      this.splitEnding = App.SPLIT_ENDED;
       this.announce(App.SPLITTING);
     } else if (!now) {
       this.splitSince = null;
@@ -4037,7 +4157,7 @@ export class App {
       // recorded has announced itself (setWorkPackages()).
       if (before && this.splitFrom === JSON.stringify(this.packages)) {
         this.splitEndedAt = this.version;
-        this.announce(App.SPLIT_ENDED);
+        this.announce(this.splitEnding);
       }
     }
     App.holdPage(() => {
@@ -4059,7 +4179,7 @@ export class App {
     const ended = !splitting && this.splitEndedAt === this.version;
     document.querySelector("#split-line").hidden = !splitting && !ended;
     App.setClass(document.querySelector("#split-line"), "is-working", splitting);
-    document.querySelector("#split-status").textContent = splitting ? App.SPLITTING : (ended ? App.SPLIT_ENDED : "");
+    document.querySelector("#split-status").textContent = splitting ? App.SPLITTING : (ended ? this.splitEnding : "");
     document.querySelector("#split-elapsed").textContent = splitting ? App.secondsText(Date.now() - this.splitSince) : "";
   }
 
@@ -4312,7 +4432,7 @@ export class App {
    * Mark the board as a recorded run's, or as a live one with null, and show it: the
    * approval and the answer cards then say what was replayed and what runs now.
    *
-   * :param replay: {recordedOn, model, deadline, deadlineDays, log}, or null.
+   * :param replay: {recordedOn, model, deadline, deadlineDays, sentences, log}, or null.
    */
   setReplay(replay) {
     this.replay = replay;

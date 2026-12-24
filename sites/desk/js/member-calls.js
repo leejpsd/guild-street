@@ -506,7 +506,9 @@ export class MemberCalls {
    * runs in this browser, on the model this page uses, and the runtime reports whatever stops it
    * as an error "from" the member's site ("Error from localhost:8081: Today's free allowance…").
    * With Guild Street's free AI that names the wrong one: the limit is Guild Street's (QA 12/23,
-   * M12). The words are the board's notice's own, which says when to try again and what else to do.
+   * M12). The words are the board's notice's own, which says when to try again and what else to do;
+   * but the card keeps them after the AI answers again, so they are in the past where the notice
+   * speaks of now.
    *
    * :param outcome: The outcome from outcome() or failure().
    * :param host: The member's site, such as "localhost:8081".
@@ -519,7 +521,7 @@ export class MemberCalls {
     if (!refused || !refused.error || !outcome.problem.includes(refused.error.trim().slice(0, 200))) {
       return outcome;
     }
-    const lead = ModelAccess.relayLead(ModelAccess.relayLimit(refused));
+    const lead = ModelAccess.relayLeadThen(ModelAccess.relayLimit(refused));
     return {ok: false, problem: `${yours ? "Your" : "Their"} agent runs on Guild Street's free AI here, and could not answer. ${lead} See the notice at the top of your board.`};
   }
 

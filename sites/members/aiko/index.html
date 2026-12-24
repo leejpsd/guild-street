@@ -16,6 +16,7 @@
     <script type="module" src="site.js"></script>
   </head>
   <body>
+    <script src="early-press.js"></script>
     <main class="member-page" data-handle="aiko">
       <div class="house">
       <header class="profile-head">
@@ -127,7 +128,7 @@
           <section id="quote" class="card card-quote" aria-labelledby="quote-heading">
             <h2 id="quote-heading">Get a quote</h2>
             <p class="card-note">Worked out from Aiko's public rate, Aiko's own hours for each size and availability. Aiko's agent uses the same calculation.</p>
-            <form id="quote-form" class="quote-form" novalidate>
+            <form id="quote-form" class="quote-form" method="dialog" data-early="quote-result" novalidate>
               <label for="quote-package">Kind of work</label>
               <select id="quote-package" name="packageId">
                 <option value="translation">English to Japanese translation</option>
@@ -149,6 +150,7 @@
               <input id="quote-notbefore" name="notBefore" type="date" aria-describedby="quote-notbefore-note">
               <p id="quote-notbefore-note" class="form-note">For work that follows another package: Aiko starts on the first working day on or after this date.</p>
               <button type="submit">Get a quote</button>
+              <noscript><p class="form-note">The quote is worked out in your browser, so this form needs JavaScript.</p></noscript>
             </form>
             <div id="quote-result" class="quote-result" role="status" aria-live="polite"></div>
           </section>
