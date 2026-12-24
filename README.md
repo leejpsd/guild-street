@@ -320,6 +320,19 @@ It is one consented test by one team, not adoption. The exchange is in
 [discussion #242](https://github.com/cognizant-ai-labs/agentic-web/discussions/242) and
 [JM-03/mandate-desk#2](https://github.com/JM-03/mandate-desk/issues/2).
 
+## Read for other entries
+
+I read other entries' public code and send back cases they can run: an input, the expected output
+and the line that decides it. An AI coding agent does the reading; nothing of theirs is run.
+
+- [Mandate Desk](https://github.com/JM-03/mandate-desk/issues/2): 20 cases on 2026-12-24. Of those
+  it could run, it reported every prediction right, and it fixed 12 the same day. The public cases
+  are in [`interop/mandate-desk-return-cases/`](interop/mandate-desk-return-cases/).
+- [Agent Customs](https://github.com/montbaga/agent-customs/issues/118): two points from reading
+  Agent Customs 1.5.1 were changed in 1.5.2, on 2026-12-24.
+
+To ask for a read, open an issue here with your repository and the commit.
+
 ## Contributions to the challenge's kit
 
 Things found while building this, sent to the organizers' repository on 2026-12-24:
