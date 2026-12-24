@@ -20,6 +20,11 @@ Live:
 - Two sellers that are not freelancers: <https://harbor-inn.guildstreet.site/>,
   <https://lantern-walks.guildstreet.site/>
 
+The six agent sites are published as an AI Catalog at
+<https://guildstreet.site/.well-known/ai-catalog.json>, and the domain is listed in the
+[NANDA Index](https://nandaindex.org/) as `urn:air:guildstreet.site:catalog:root` (checked
+2026-12-24). The listing shows who controls the domain; it does not check that an agent works.
+
 ## What is real and what is sample
 
 Mina, Tomás and Aiko are sample profiles: their names, rates, rules and private limits are
