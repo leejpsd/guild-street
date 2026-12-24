@@ -302,10 +302,11 @@ tests with our consent and published them in its own
 [EVIDENCE.md](https://github.com/JM-03/mandate-desk/blob/d57036b/EVIDENCE.md)
 ("Guild Street interop + Tally House trap-pack"):
 
-- Its buyer desk called a freelancer's site here, `jp.guildstreet.site`, the maker's real page.
-  `quote_work` answered 34 hours at $72, $2,448, from the site's own data. The desk's private
-  ceiling of $2,600 was never sent: the action's schema is closed and has no field for one.
-  Nothing was booked.
+- Its buyer desk read a freelancer's site here, `jp.guildstreet.site`, the maker's real page,
+  and quoted the standard front-end package from the site's published data: 34 hours at $72,
+  $2,448. Its record says "only static GETs": it does not say that the site's agent answered
+  or that the `quote_work` action ran. The desk's private ceiling of $2,600 was never sent, and
+  the action's schema is closed and has no field for one. Nothing was booked.
 - It settled three times through Tally House with a sample shop on another domain whose sealed
   limit is published nowhere: public $240, caps $216, $204 and $192, settled at $204, $198 and
   $192. From the three receipts it could narrow the shop's sealed maximum discount only to a
