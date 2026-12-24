@@ -307,9 +307,3 @@ test("11. with the relay off, AI model settings say no AI is available, not that
     document.provide("#ns-in-use", []);
   }
 });
-
-test("12. a live run has no recorded-run line under the asked members' sentences", () => {
-  App.page.setReplay(null);
-  assert.equal(document.getElementById("ask-recorded-note").hidden, true);
-  assert.equal(document.getElementById("ask-recorded-note").textContent, "");
-});

@@ -171,6 +171,10 @@ image (`deploy/fly/`), built after `GUILD_USE=production npm run build`.
   `tests/key-leak.test.mjs` fails without the fix. `llm.js` also has Guild Street's own
   change for its model relay's refusals (`shared/runtime-fixes/README.md`), which this site,
   on the visitor's own key, never meets.
+- The runtime carries a fix of Guild Street's own in `runtime/runner.js`
+  (`shared/runtime-fixes/`): a visitor's message whose agent uses up its steps ends in a
+  sentence that says so, as an error in the chat, instead of nothing.
+  `tests/steps-used-up.test.mjs` fails without it.
 - One origin in production: the arbiter's Node server serves this site (design 10, item 2,
   with the headers of `bundle_and_hosting.md`). Locally it also runs on its own origin, and
   the window then posts to the API across origins (CORS `*`, no cookies).

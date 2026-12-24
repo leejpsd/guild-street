@@ -163,16 +163,16 @@ test("\"Pin it\" waits for the board's pictures, changes the page whole, and sen
     for (const mode of ["recorded", "live", "live again"]) {
       const log = [];
       const again = mode === "live again";
-      const page = {request: again ? "A logo" : "", packages: again ? [{}] : [], splitting: new Set(), requestField: {}, setRequest: (text) => log.push(`request ${text}`)};
+      const page = {request: again ? "A logo" : "", packages: again ? [{}] : [], splitting: new Set(), requestField: {}, setRequest: (text) => log.push(`request ${text}`), setReading: (on) => log.push(`reading ${on}`)};
       const door = await frontDoor({
         App: {page: page},
         BoardArt: {soon: async (most) => log.push(most > 0 && most <= 1500 ? "pictures" : "a wait without end")},
         PinMoment: {change: async (update) => { log.push("change"); update(); log.push("changed"); }},
       });
-      Object.assign(door, {decision: {mode: mode.split(" ")[0]}, startRecorded: async () => { log.push("run"); return {}; }, show: (view, push) => log.push(`${view} ${push}`), sendToGuildmaster: (text) => log.push(`send ${text}`)});
+      Object.assign(door, {decision: {mode: mode.split(" ")[0]}, startRecorded: async () => { log.push("run"); return {}; }, show: (view, push) => log.push(`${view} ${push}`), sendToGuildmaster: (text) => log.push(`send ${text}`) > 0});
       DeskHarness.clearFocus();
       await door.onFind(" A logo ");
-      const middle = {recorded: ["pictures", "run", "change", "board true", "changed"], live: ["pictures", "change", "board true", "request  A logo ", "changed", "send A logo"], "live again": ["pictures", "change", "board true", "changed"]}[mode];
+      const middle = {recorded: ["pictures", "run", "change", "board true", "changed"], live: ["pictures", "change", "board true", "request  A logo ", "reading true", "changed", "send A logo"], "live again": ["pictures", "change", "board true", "changed"]}[mode];
       assert.deepEqual(log, middle, mode);
       assert.deepEqual(DeskHarness.focusedIds(), [mode === "recorded" ? "replay-title" : "scope-heading"]);
     }

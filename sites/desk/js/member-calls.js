@@ -26,7 +26,10 @@
 //   itself (docs/08, sections 2 and 4). It holds for a site made from an older template too.
 // - Every sentence and every read is noted in "sent" as it goes, word for word, for the
 //   page's "What left this browser" panel (js/settle-step.js). The log holds only what
-//   this connector sends: the approved sentences and the reads' arguments.
+//   this connector sends: the approved sentences and the reads' arguments. A sentence goes
+//   once its consent, the peer policy and the member's own files have let it: one that was
+//   declined, refused or never got that far is in "unsent" instead, with the reason
+//   (js/not-sent.js).
 // - The visitor's shop (T28 part C) is asked and read exactly so: its network address is in
 //   this site's my-shop/ folder (js/shop-host.js), and the runtime treats it as a site of its
 //   own (runtime/remote.js, isKept), so its call comes to verdict() like a member's. Its notes
@@ -97,6 +100,11 @@ export class MemberCalls {
     // name, text}, where kind is "sentence" or "read", name is the read's action, and text
     // is exactly what went: the sentence, or the read's arguments as JSON.
     this.sent = [];
+    // The approved sentences that went nowhere, oldest first: each {at, handle, host, text,
+    // reason, yours}.
+    this.unsent = [];
+    // Called after each change to the two lists, so the page can show it (site.js).
+    this.onLog = null;
     // Every call to a member's agent still running, late ones included, so a test can wait
     // for them to end instead of waiting a while.
     this.running = new Set();
@@ -187,6 +195,37 @@ export class MemberCalls {
       entry.yours = true;
     }
     this.sent.push(entry);
+    this.logged();
+  }
+
+  /**
+   * Note a sentence of a round that went nowhere, and why.
+   *
+   * :param call: The call.
+   * :param outcome: Its outcome, {ok: false, problem}.
+   * :param round: The round's number.
+   */
+  noteUnsent(call, outcome, round) {
+    let reason = String(outcome.problem || "");
+    if (/^The user declined\b/.test(reason)) {
+      // verdict() declines a late call of a round that ended; any other decline is the visitor's.
+      reason = this.round === round && this.approved.size ? "You declined it." : "The round had ended.";
+    }
+    const entry = {at: Date.now(), handle: call.handle, host: new URL(call.networkUrl).host, text: call.requestText, reason: reason};
+    if (call.yours === true) {
+      entry.yours = true;
+    }
+    this.unsent.push(entry);
+    this.logged();
+  }
+
+  /**
+   * Tell the page that a list changed.
+   */
+  logged() {
+    if (typeof this.onLog === "function") {
+      this.onLog();
+    }
   }
 
   /**
@@ -287,7 +326,8 @@ export class MemberCalls {
   }
 
   /**
-   * The runtime's step after consent, fetching a member's network, with two checks before it:
+   * The runtime's step after consent, fetching a member's network, with two checks before it,
+   * and the note that the sentence goes once it is fetched:
    * the peer policy, before anything is fetched; and, once their site has answered, that the
    * round still runs. A site that answered too late gets no further request, and its agent
    * does not run.
@@ -306,7 +346,11 @@ export class MemberCalls {
     if (this.round !== round || !this.approved.size) {
       throw new Error("This round has ended.");
     }
-    return ctx.resolveRemote(ref, chain, span);
+    const session = await ctx.resolveRemote(ref, chain, span);
+    // The runtime now gives the member's agent the sentence, in this same step.
+    call.went = true;
+    this.note("sentence", call.handle, call.networkUrl, null, call.requestText, call.yours === true);
+    return session;
   }
 
   /**
@@ -388,16 +432,16 @@ export class MemberCalls {
       composition: this.composition,
     });
     const ends = Date.now() + this.timeLimitMs;
-    const calls = list.map((call, index) => {
+    const calls = list.map((given, index) => {
+      const call = {...given, went: false};
       const place = MemberCalls.PLACES[index];
       this.approved.set(place, {
         host: new URL(call.networkUrl).host,
         requestText: call.requestText,
         used: false,
       });
-      this.note("sentence", call.handle, call.networkUrl, null, call.requestText, call.yours === true);
       const ctx = context(call);
-      return this.askOne({...ctx, resolveRemote: this.contact.bind(this, ctx, call, round)}, place, call, span, chain, ends);
+      return this.askOne({...ctx, resolveRemote: this.contact.bind(this, ctx, call, round)}, place, call, span, chain, ends, round);
     });
     Promise.all(calls).then(this.endRound.bind(this, round, span));
     return calls;
@@ -430,9 +474,10 @@ export class MemberCalls {
    * :param span: The round's trace span.
    * :param chain: The call chain, with this network.
    * :param ends: When the round stops waiting, in milliseconds.
+   * :param round: The round's number.
    * :return: A promise of {ok: true, text} or {ok: false, problem}.
    */
-  async askOne(ctx, place, call, span, chain, ends) {
+  async askOne(ctx, place, call, span, chain, ends, round) {
     const host = new URL(call.networkUrl).host;
     let timer;
     const limit = new Promise((resolve) => {
@@ -440,6 +485,12 @@ export class MemberCalls {
     });
     const work = dispatchToolCall(ctx, {kind: "remote", url: call.networkUrl, label: place}, {request: call.requestText}, span, chain)
       .then(MemberCalls.outcome, MemberCalls.failure.bind(null, host))
+      .then((outcome) => {
+        if (!call.went) {
+          this.noteUnsent(call, outcome, round);
+        }
+        return outcome;
+      })
       .then((outcome) => this.withoutBlame(outcome, host, span, call.yours === true));
     this.running.add(work);
     work.then(() => this.running.delete(work));

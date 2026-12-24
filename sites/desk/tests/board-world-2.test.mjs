@@ -78,7 +78,7 @@ test("one weight per job: the way on is madder and larger, Back is words, off is
   assert.match(CSS, /body\[data-view\] #desk :is\(input, select\)\.is-private \{ border-image-source: url\("assets\/qb\/field-private\.png"\); \}/);
 });
 
-test("the recorded run's team says once where its dates come from; the sheet's stick comes before the signature", () => {
+test("a recorded team repeats nothing the band says; the sheet's stick comes before the signature", () => {
   const page = Object.create(App.prototype);
   page.round = {deadline: "", members: []};
   page.replay = {recordedOn: "2026-12-10"};
@@ -88,11 +88,10 @@ test("the recorded run's team says once where its dates come from; the sheet's s
     conditions: [],
   };
   const row = page.optionRow(option, null, 1);
-  const line = row.children.find((child) => child.className === "option-recorded");
-  assert.ok(line);
-  assert.equal(line.textContent, "Dates as recorded, counted from Thu, Dec 10, 2026.");
-  page.replay = null;
-  assert.ok(!page.optionRow(option, null, 1).children.some((child) => child.className === "option-recorded"));
+  const live = Object.create(App.prototype);
+  Object.assign(live, {round: page.round, replay: null});
+  const words = (node) => [node.textContent, ...(node.children || []).flatMap(words)].filter(Boolean);
+  assert.deepEqual(words(row), words(live.optionRow(option, null, 1)));
   // the chirograph's place goes into the sheet's body right before the signature
   assert.ok(SETTLE.indexOf("parts.push(chiro);") > 0 && SETTLE.indexOf("parts.push(chiro);") < SETTLE.indexOf("parts.push(...this.verifyParts(answer.signed, this.answer.check));"));
 });

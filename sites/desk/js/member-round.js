@@ -235,7 +235,7 @@ export class MemberRound {
         deadline: this.deadline,
       });
     } catch (error) {
-      return {uncovered: [], combinations: [], labels: {}, yoursLabels: {}, options: [], problems: [`The team options could not be worked out: ${String(error.message || error)}`], noneOnTime: false};
+      return {uncovered: [], yoursOnly: [], combinations: [], labels: {}, yoursLabels: {}, options: [], problems: [`The team options could not be worked out: ${String(error.message || error)}`], noneOnTime: false};
     }
   }
 
@@ -1011,10 +1011,11 @@ export class MemberRound {
    * takes, or one the visitor ticked nobody for, was asked of no one.
    *
    * :param kind: The package's kind.
+   * :param street: True to count only members with their own site, not the visitor's shop.
    * :return: True when at least one member was asked about it.
    */
-  wasAsked(kind) {
-    return this.members.some((member) => member.packages.includes(kind));
+  wasAsked(kind, street = false) {
+    return this.members.some((member) => member.packages.includes(kind) && !(street && member.yours));
   }
 
   /**
@@ -1042,7 +1043,7 @@ export class MemberRound {
       // nobody was asked about, so nobody took them only among the answers that stand.
       notAllAnswered: teams.uncovered.filter((item) => !this.everyoneAnswered(item.kind)).map((item) => item.label),
       // Of those, the packages no member was asked about, such as one no member takes.
-      notAsked: teams.uncovered.filter((item) => !this.wasAsked(item.kind)).map((item) => item.label),
+      notAsked: teams.uncovered.filter((item) => !this.wasAsked(item.kind, assistant)).map((item) => item.label),
       combinations: teams.combinations.length,
       unbeaten: teams.combinations.filter((combination) => combination.unbeaten).map((combination) => combination.id),
       options: teams.options.map(this.optionState.bind(this)),
@@ -1067,6 +1068,9 @@ export class MemberRound {
     const keep = (combination) => !combination.withYours;
     return {
       ...teams,
+      // among the members, nobody took what only the shop did
+      uncovered: [...teams.uncovered, ...(teams.yoursOnly || [])],
+      yoursOnly: [],
       combinations: teams.combinations.filter(keep),
       options: teams.options.filter(keep),
       yoursLabels: {},

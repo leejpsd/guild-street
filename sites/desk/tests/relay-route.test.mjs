@@ -205,7 +205,7 @@ class RelayRouteTest {
     assert.ok(page.includes("<p id=\"relay-note\" class=\"assistant-note\">Checking whether Guild Street's free AI is on now…</p>"));
     assert.equal(page.split("Guild Street pays for this demo's AI").length, 1);
     assert.equal(ModelAccess.relayNote({mode: "live", reason: "relay"}), "Guild Street pays for this demo's AI during judging, up to a daily limit. Your messages pass through our relay to the model provider; the relay keeps no copy.");
-    for (const reason of ["relay-off", "no-key", "mock", "no-runtime"]) {
+    for (const reason of ["relay-off", "no-key", "mock"]) {
       assert.equal(ModelAccess.relayNote({mode: "recorded", reason: reason}), "No AI model is available from Guild Street right now: its free AI is off. The board shows a recorded run instead; to run it live, connect your own AI account in AI model settings.", reason);
     }
     assert.equal(ModelAccess.relayNote({mode: "live", reason: "own-key"}), "Your own AI account is connected: your messages and the board's data go straight to your provider, on your key.");

@@ -256,17 +256,17 @@ body[data-view="street"] { overflow-x: clip; }
   0%, 25% { opacity: 1; }
   50%, 100% { opacity: 0; }
 }
-/* The notes: their paper is drawn in the street; these are their words, laid over it. One has words
-   from the start, the example, by a short name (a button: the panel opens with the whole request).
-   The other two get their words once a job has been pinned (try first, explain after). Iron-gall
-   ink on parchment, 13:1. Sized in art pixels (12px at the least), set a step smaller where a small
+/* The notes: their paper is drawn in the street; these are their words, laid over it. The example, by
+   a short name (a button: the panel opens with the whole request), and two that say how it works,
+   there from the first visit (12/24). One weight for the three, so none is louder than the others.
+   Iron-gall ink on parchment, 13:1. Sized in art pixels (12px at the least), set a step smaller where a small
    art pixel leaves them too big for their paper (street.js fitWords()). */
 #street .note {
   position: absolute; z-index: 2;
   margin: 0;
   padding: calc(var(--px) * 4) calc(var(--px) * 4) calc(var(--px) * 3);
   color: var(--ink);
-  font: 700 max(12px, calc(var(--px) * var(--u-note)))/1.2 var(--font);
+  font: 600 max(12px, calc(var(--px) * var(--u-note)))/1.2 var(--font);
   letter-spacing: .002em;
   overflow: hidden;
   text-wrap: pretty;
@@ -276,7 +276,6 @@ body[data-view="street"] { overflow-x: clip; }
 #street .note-example {
   display: block;
   text-align: left;
-  font-weight: 600;
   background: none;
   border: 0;
   border-radius: 0;
@@ -293,8 +292,9 @@ body[data-view="street"] { overflow-x: clip; }
 #street .gm-hit { position: absolute; z-index: 2; cursor: pointer; }
 /* Stage 1 conformance: "Ask the guildmaster", a small plank hung on two chains under the board's
    foot beam (street.js placeAsk()). It opens his chat on the board. p2street2: lighter than "Pin it"
-   (13px against 18px, a thinner plank), so the street has one main action. */
-#street .wood.ask-gm {
+   (13px against 18px, a thinner plank), so the street has one main action. The plank under your
+   own shop's sign (what to do next, street/lot.js) is the same kind. */
+#street .wood.ask-gm, #street .wood.lot-next {
   position: absolute; left: 0; top: 0; z-index: 4;
   display: inline-flex; align-items: center;
   min-height: 28px;
@@ -302,7 +302,8 @@ body[data-view="street"] { overflow-x: clip; }
   font: 700 max(13px, calc(var(--px) * 6.5))/1 var(--font);
   white-space: nowrap;
 }
-#street .stage[data-open] .ask-gm { visibility: hidden; }
+@media (max-width: 359px) { #street .wood.lot-next { min-height: 26px; padding-block: var(--px); } }   /* room under the sign for it */
+#street .stage[data-open] :is(.ask-gm, .lot-next) { visibility: hidden; }
 #street .tally-hit { position: absolute; z-index: 1; display: block; cursor: pointer; }
 
 /* ------------------------------------------------------------ the signs (phase 2)
@@ -674,7 +675,9 @@ body[data-view="street"] { overflow-x: clip; }
   #street .lot-card[data-place="sheet"], #street .lot-card[data-place="sheet"][data-kind="note"] { width: auto; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 899px) {
-  #street .lot-card .lot-card-foot .wood { flex: 1 1 100%; }
+  /* the button and its link on one row, so the sheet leaves your sign in view above it */
+  #street .lot-card .lot-card-foot { gap: .25rem .625rem; }
+  #street .lot-card .lot-card-foot .wood { flex: 1 1 auto; padding-inline: .5rem; }
 }
 @media (forced-colors: active) {
   #street .lot-tip, #street .lot-card { border: 2px solid CanvasText; }
@@ -696,6 +699,10 @@ body[data-view="street"] { overflow-x: clip; }
   /* p2street2: on a phone the sheet runs across the board and "Pin it" is a full row */
   #street .pinboard { padding: calc(var(--px) * 7) calc(var(--px) * 6) calc(var(--px) * 6); }
   #street .pin-it { justify-self: stretch; }
+  /* the phone's two slips are small: their words take the paper's whole width, on two close lines */
+  #street .note-how, #street .note-tally { padding: calc(var(--px) * 3) var(--px) var(--px) calc(var(--px) * 4); line-height: 1.12; }
+  /* the smallest art pixel (320 to 383px at 2x): the example's three lines close up too */
+  #street .stage[data-fine] .note-example { padding: calc(var(--px) * 3) var(--px) var(--px) calc(var(--px) * 4); line-height: 1.12; }
 }
 
 /* p2street2: under reduced motion nothing on the board moves: no nailing (the nail is simply there),

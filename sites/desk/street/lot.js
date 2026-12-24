@@ -232,7 +232,7 @@ export class Lot {
     this.bring = false;
     this.marks = [];                  // when the motion reached each moment, for checks: [name, ms]
     const $ = (s) => document.querySelector(s);
-    this.el = { hit: $('#lot-hit'), tip: $('#lot-tip'), go: $('#lot-go'), card: $('#lot-card'), title: $('#lot-card-title'), line: $('#lot-card-line'), rec: $('#lot-card-recorded'), cant: $('#lot-card-cant'), jobBtn: $('#lot-job'), editLink: $('#lot-edit'), ownAi: $('#lot-own-ai'), close: $('#lot-card-close'), veil: $('#lot-veil'), world: $('#world') };
+    this.el = { hit: $('#lot-hit'), tip: $('#lot-tip'), go: $('#lot-go'), card: $('#lot-card'), title: $('#lot-card-title'), line: $('#lot-card-line'), how: $('#lot-card-how'), next: $('#lot-next'), rec: $('#lot-card-recorded'), cant: $('#lot-card-cant'), jobBtn: $('#lot-job'), editLink: $('#lot-edit'), ownAi: $('#lot-own-ai'), close: $('#lot-card-close'), veil: $('#lot-veil'), world: $('#world') };
   }
 
   now() { return this.frozen ?? performance.now(); }
@@ -267,12 +267,18 @@ export class Lot {
    * the layout as it will be once built (the picture painted ahead), with nothing here changed.
    */
   layout(L, ahead = false) {
-    if (ahead) { L.houses.push(yoursHouse(L.lot)); L.lot.built = true; return ['yours']; }
+    if (ahead) { L.houses.push(yoursHouse(L.lot)); L.lot.built = true; this.moveSign(L); return ['yours']; }
     this.lot = L.lot;
     this.o = yoursHouse(L.lot);
     this.spr = null;
-    if (this.built) { L.houses.push(this.o); L.lot.built = true; }
+    if (this.built) { L.houses.push(this.o); L.lot.built = true; this.moveSign(L); }
+    this.stake = (L.signs || []).find((s) => s.handle === 'lot') || null;
     return this.built ? ['yours'] : [];
+  }
+  /** Built, your sign may stand on another spot than "Open a shop" (layout.js signBuilt). */
+  moveSign(L) {
+    const at = L.lot.signBuilt, sign = (L.signs || []).find((s) => s.handle === 'lot');
+    if (at && sign) { sign.from = [sign.x, sign.y]; [sign.x, sign.y] = at; }
   }
   sprites() {
     if (!this.spr) {
@@ -306,6 +312,7 @@ export class Lot {
     }
     if (!this.el.tip.hidden) this.placeAbove(this.el.tip, 10);
     if (!this.el.go.hidden) this.placeGo();
+    this.placeNext();
     this.placeCard();
   }
   /** Every frame, before the lot is drawn: the clock moves the sequence on; the camera and the colour follow. */
@@ -410,6 +417,7 @@ export class Lot {
     });
     this.el.close.addEventListener('click', () => { c.closeCard(); this.changed(); this.backToSign(); });
     this.el.jobBtn.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(); });
+    this.el.next?.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(); });
     this.el.editLink.addEventListener('click', (ev) => { if (!ownTab(ev)) return; ev.preventDefault(); c.closeCard(); this.changed(); this.edit?.(); });
     this.el.ownAi.addEventListener('click', () => { c.closeCard(); this.changed(); this.ownAi?.(); });
     // the card stays while the pointer is on it; leaving it for the street closes it unless pinned
@@ -487,9 +495,9 @@ export class Lot {
     this.sign = plank;
     this.signKind = view.kind;
     this.R?.letter?.(plank);   // p2street2: its words in pixel letters (street.js letterPlank())
-    // the tag, the touch button and the card come right after the sign, so Tab goes from the
-    // sign into the card's buttons
-    box.after(this.el.tip, this.el.go, this.el.card);
+    // the tag, the touch button, the card and the plank come right after the sign, so Tab goes
+    // from the sign into the card's buttons, then to what to do next
+    box.after(...[this.el.tip, this.el.go, this.el.card, this.el.next].filter(Boolean));
     this.el.hit.classList.toggle('is-built', c.built);
     this.el.world.setAttribute('aria-label', c.streetLabel());
   }
@@ -534,7 +542,24 @@ export class Lot {
     if (look.go && goWas) this.placeGo();
     document.querySelector('.sign[data-handle="lot"]')?.classList.toggle('hover', Boolean(view.hover));
     if (view.kind === 'button') this.sign?.setAttribute('aria-expanded', String(view.expanded));
+    this.renderNext(c.nextView());
     this.renderCard(c.cardView());
+  }
+
+  // What to do next with your shop: a plank under its sign.
+  renderNext(words) {
+    const next = this.el.next;
+    if (!next) return;
+    if (!words) {
+      const had = next === document.activeElement;
+      next.hidden = true;
+      if (had) this.backToSign();
+      return;
+    }
+    if (!next.hidden && next.textContent === words) return;
+    next.textContent = words;
+    next.hidden = false;
+    this.placeNext();
   }
 
   // The card over your house: "Your shop is open in this browser" once, just built; "Your shop"
@@ -546,6 +571,7 @@ export class Lot {
     this.el.title.textContent = view.title;
     card.dataset.kind = view.kind;
     this.el.line.hidden = !view.line;
+    if (this.el.how) this.el.how.hidden = !view.how;
     this.el.rec.hidden = !view.recorded;
     if (this.el.cant) this.el.cant.hidden = !view.cant;
     this.el.jobBtn.hidden = !view.job;
@@ -570,15 +596,16 @@ export class Lot {
     const over = el.parentElement, o = over.getBoundingClientRect();
     if (el !== this.el.card) this.R?.fit?.(el);   // grid: the tag and the button grown to whole art pixels
     const W = over.clientWidth, Hh = over.clientHeight, w = el.offsetWidth, h = el.offsetHeight;
-    const keep = [...document.querySelectorAll('.sign:not([hidden]) .plank, #pinboard .q, #say:not([hidden])')]
-      .map((n) => n.getBoundingClientRect()).map((r) => [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]);
+    const keep = [...document.querySelectorAll('.sign:not([hidden]) .plank, #pinboard .q, #say:not([hidden]), #lot-next:not([hidden])')]
+      .filter((n) => n !== el).map((n) => { const r = n.getBoundingClientRect(), m = el === this.el.next && n === this.sign ? 0 : 6; return [r.left - o.left - m, r.top - o.top - m, r.right - o.left + m, r.bottom - o.top + m]; });   // 6px clear of each; the plank hangs close under its own sign
     // the card never covers the house it is about: its whole body, with a margin (blind review
     // 12/15: "Your shop is open in this browser" covered the new house's lower part)
     const b0 = this.box, onHouse = house
       ? ([x, y]) => x < b0.x + b0.w + 12 && x + w > b0.x - 12 && y < b0.y + b0.h + 12 && y + h > b0.y - 12
       : () => false;
-    const fits = ([x, y]) => x >= 8 && y >= 8 && x + w <= W - 8 && y + h <= Hh - 8;
-    const overlap = ([x, y]) => keep.reduce((sum, [l, t, r, b]) => sum + Math.max(0, Math.min(x + w, r + 6) - Math.max(x, l - 6)) * Math.max(0, Math.min(y + h, b + 6) - Math.max(y, t - 6)), 0);
+    const foot = el === this.el.next ? 0 : 8;   // the plank may stand at the picture's foot, under a phone's sign
+    const fits = ([x, y]) => x >= 8 && y >= 8 && x + w <= W - 8 && y + h <= Hh - foot;
+    const overlap = ([x, y]) => keep.reduce((sum, [l, t, r, b]) => sum + Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + h, b) - Math.max(y, t)), 0);
     const clampX = (x) => Math.max(8, Math.min(W - w - 8, x));
     const spots = tries(w, h).map(([x, y]) => [clampX(x), y]);
     // first the places clear of the house; among them, the first clear of everything else, or
@@ -619,6 +646,20 @@ export class Lot {
       [b.x + b.w + 8, b.y + b.h * 0.45 - h / 2],
       [b.x + b.w / 2 - w / 2, b.y + b.h + 6],
     ], { house: true });
+  }
+  // the plank with what to do next: under your sign, on the same stake; or beside the sign, or
+  // over the house
+  placeNext() {
+    const next = this.el.next, sg = this.box && next && !next.hidden ? this.lotSignBox() : null;
+    if (!sg) return;
+    const b = this.box, foot = sg.y + sg.h, high = next.parentElement.clientHeight;
+    const x = this.stake ? this.R.P(this.stake.x, this.stake.y)[0] * this.R.k : sg.x + sg.w / 2;
+    this.placeFree(next, (w, h) => [
+      // at the foot of a small phone's street, as far down as the picture goes
+      [x - w / 2, Math.max(foot, Math.min(foot + 2 * this.R.k, high - h))],
+      [sg.x - w - 8, sg.y + sg.h - h],
+      [b.x + b.w / 2 - w / 2, b.y - h - 6],
+    ]);
   }
   // the card: on a phone, a sheet along the bottom of the screen (the house stays in view above
   // it); on a wide screen, hung from your sign on two strings, or over the house, or beside it

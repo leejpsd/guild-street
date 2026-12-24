@@ -43,7 +43,7 @@ class DemoTest {
   static async testScoperKeepsLegalTextApart() {
     const loaded = await DeskHarness.load();
     const scoper = loaded.network.getAgentSpec("scoper").instructions;
-    assert.ok(scoper.includes("- Legal text, such as a privacy notice or terms, is always a package of its own, never part of another: translation if it is put into another language, otherwise copy. A privacy notice the visitor already has, put into Japanese, is translation. Start its label with the document's name, such as \"Privacy notice in Japanese\". Words for the pages are then copy. If that would list one kind twice, record nothing, say why, and ask the visitor which part they already have."));
+    assert.ok(scoper.includes("- Legal text, such as a privacy notice or terms, is a package of its own, never part of another except as the next rule says: translation if it is put into another language, otherwise copy. A privacy notice the visitor already has, put into Japanese, is translation. Start its label with the document's name, such as \"Privacy notice in Japanese\". Words for the pages are then copy.\n- A board holds one package of each kind. When the project has two pieces of one kind, such as two documents to translate, record one package for both: name both in its label, a legal document first, such as \"Privacy notice and app store page\", choose the size for all of that work, and say in your answer that they are one package, which a member takes or declines whole."));
     // A page to build needs its three kinds, and only these orders are set (T42).
     assert.ok(scoper.includes("- A page or site that must be built needs design, frontend and copy, unless the visitor says one of them is already done. The board checks this rule and refuses an incomplete list; fix the list and record again."));
     assert.ok(scoper.includes("- Order: frontend follows design; a translation of text written in this project follows that copy; a translation of a document the visitor already has follows nothing. Set no other order unless the visitor gives one."));
@@ -171,9 +171,9 @@ class DemoTest {
       "Needs a later deadline: you asked for Thu, Jan 14, 2027; this team is done Fri, Jan 15, 2027, 1 day later.",
       "Not covered: Privacy notice in Japanese",
       "3 members · 1 condition",
-      // v3 (B6): a condition is the site's rule when the agent's condition holds one; else the
-      // agent's own words (cut only with "…"; Mina's fits).
-      "Each condition as the member's site states it, or in their agent's words where it quoted no rule. Where a date differs, this team's dates above are the ones that count.",
+      // A condition is the site's rule when the agent's condition is that rule; else the
+      // agent's own words, whole.
+      "Each condition as the member's site states it, or in their agent's words. Where a date differs, this team's dates above are the ones that count.",
       "Mina Park: “50% is paid upfront before I start.”",
     ]) {
       assert.ok(row.includes(text), `The team option does not show "${text}".`);

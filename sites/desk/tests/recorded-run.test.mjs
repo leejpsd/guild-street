@@ -234,16 +234,16 @@ async function testWholeRun() {
   // the board's dates counted from the recording's day.
   assert.equal(run.begin().ok, true);
   assert.equal($("#replay").hidden, false);
-  // Blind review 12/15: the band is one line, and says the words are a recording and Tally
-  // House answers live; the day, the model and the recording's own deadline are under "How
-  // it was recorded", the one place the recording's dates show.
-  assert.equal($("#replay-what").textContent, "The AI's words are a recording. Member sites and Tally House answer live.");
-  assert.doesNotMatch($("#replay-what").textContent, /\b20\d\d\b|Dec 10|Jan 7/);
+  // The band says the run's status once for every step: the words are a recording, the day its
+  // dates count from, and what answers live. The recording's own deadline is not in it (blind
+  // review 12/15: two deadlines on one screen); that and the model are under the fold.
+  assert.equal($("#replay-what").textContent, "The AI's words are a recording, with dates from Thu, Dec 10, 2026.\nMember sites and Tally House answer live, today.");
+  assert.doesNotMatch($("#replay-what").textContent, /Jan 7|2027/);
   assert.equal(RECORDING.sources.browser.model, RECORDING.model);
   assert.equal(RECORDING.sources.trial.model, RECORDING.model);
   assert.ok(RECORDING.sources.browser.startedAt.startsWith(RECORDING.recordedOn), "The browser run was not on the recording's day.");
   assert.ok(RECORDING.sources.trial.what.includes(`started ${RECORDING.recordedOn} `), "The trial was not on the recording's day.");
-  assert.equal($("#replay-how-text").textContent, "Two real runs on Thu, Dec 10, 2026, both on anthropic/claude-haiku-5.5. One, in a browser, split this request into the packages on the board. The other asked each member's agent about the same packages; their answers are replayed here word for word. The recorded request was due in four weeks, on Thu, Jan 7, 2027: that date is in the sentences its members were asked. This run's deadline is the same 28 days from today. Live now: each member's site is read to check the answers, the team options are worked out, and your terms go to Tally House.");
+  assert.equal($("#replay-how-text").textContent, "Two real runs on Thu, Dec 10, 2026, both on anthropic/claude-haiku-5.5. One, in a browser, split this request into the packages on the board. The other asked each member's agent about the same packages, in the sentences shown at Members; their answers are replayed here word for word. The recorded request was due in four weeks, on Thu, Jan 7, 2027: that date is in the sentences its members were asked. This run's deadline is the same 28 days from today. The answers' and the teams' dates count from the recording's day; Tally House dates its sheet from today. Live now: each member's site is read to check the answers, the team options are worked out, and your terms go to Tally House.");
   // Two models would each be named by its run.
   assert.match(RecordedRun.howText({...RECORDING, sources: {...RECORDING.sources, trial: {...RECORDING.sources.trial, model: "other/model"}}}), /^Two real runs on Thu, Dec 10, 2026\. One, in a browser on anthropic\/claude-haiku-5\.5, split this request into the packages on the board\. The other, on other\/model, asked each member's agent/);
   // The band has one shape from the first step, so "Next step" never moves (blind review 12/15).
@@ -344,10 +344,10 @@ async function testWholeRun() {
   assert.deepEqual(App.page.getState().toAsk.map((entry) => [entry.handle, entry.requestText]), RECORDING.members.map((member) => [member.handle, member.sentence]));
   assert.equal($("#ask-button").textContent, "Replay 3 recorded answers");
   assert.equal($("#ask-note").textContent, App.REPLAY_ASK_NOTE);
-  // One honest line under the rows: the sentences are the recording's, with its own due date
-  // (blind QA 12/15, defect 1); the sentences themselves are untouched.
-  assert.equal($("#ask-recorded-note").hidden, false);
-  assert.equal($("#ask-recorded-note").textContent, "These are the recording's sentences, sent on Thu, Dec 10, 2026. Their due date, 2027-01-07, is the recording's own; the deadline at the top is this run's.");
+  // The label over each sentence says it was sent, not that it will be; whose words they are and
+  // their own due date are the band's and its fold's (12/24). The sentences are untouched.
+  assert.ok(texts($("#ask-list")).includes("Was sent:"));
+  assert.ok(!texts($("#ask-list")).includes("Will be sent:"));
 
   // Replay: each answer is the recording's, checked against the site read now.
   assert.equal(run.next().id, "ask");
@@ -362,8 +362,8 @@ async function testWholeRun() {
     assert.deepEqual(kept.siteCheck, {state: "matched", detail: ""});
   }
   assert.deepEqual(round.members.map((member) => [member.handle, member.takes, member.declines]), [["mina", ["design"], []], ["tomas", ["frontend"], []], ["aiko", ["copy"], ["translation"]]]);
-  // One recorded note, in the answers' line, not on each card (B5).
-  assert.equal($("#answers-status").textContent, "3 of 3 answered in the recording, each replayed word for word and checked against its own site now. Their dates count from the day of the recording.");
+  // What happened now is the answers' line; that they are replayed is the band's (12/24).
+  assert.equal($("#answers-status").textContent, "3 of 3 answered, each checked against its own site now.");
   const cards = $("#answer-list").children;
   assert.equal(cards.length, 3);
   for (const card of cards) {
@@ -454,8 +454,10 @@ async function testWholeRun() {
   assert.equal(receipt.publicTotal.display, "$4,140");
   assert.equal(receipt.total.display, "$3,726");
   assert.equal(receipt.discount.pct, 10);
-  // Each set of dates says where it comes from, the recording's with its day (design/quest-board/p2b2).
-  assert.ok(texts($("#settle-result-body")).includes(`Tally House dated this sheet from today, live. The team's dates on the board count from the recording's day, ${Figures.dayText(App.page.replay.recordedOn)}.`));
+  // The sheet's dates differ from the team's, always, in a recorded run: the band says why at
+  // every step, and the sheet does not say it again (12/24).
+  assert.ok(SettleStep.step.answer.differences.length > 0);
+  assert.ok(!texts($("#settle-result-body")).some((text) => /count from the|differ from this option/.test(text)));
   assert.equal(App.page.currentStep(), "agreement");
   assert.equal(run.nextStep().id, "done");
   // The page shows the banner again when the board's step changes (js/front-door.js watches
@@ -485,9 +487,7 @@ async function testWholeRun() {
   assert.ok(facts.includes("0 sentences to members' agents"));
   assert.ok(facts.includes("5 items replayed from the recording"));
   assert.ok(!facts.some((fact) => fact.startsWith("Model:")), "The record names a model as in use.");
-  assert.match($("#replayed-note").textContent, /No AI model was called on this visit\./);
-  assert.ok($("#replayed-note").textContent.startsWith("Replayed here word for word from two real runs on anthropic/claude-haiku-5.5 (when: How it was recorded, at the top of the board): one split this request into packages in a browser, the other asked each member's agent about those packages."), $("#replayed-note").textContent);
-  assert.ok(!$("#replayed-note").textContent.includes("two real runs of this request"));
+  assert.equal($("#replayed-note").textContent, "No AI model was called on this visit; these came from the two runs under How it was recorded, at the top of the board. Everything in the table below was live: this page's reads of each member's site and its requests to Tally House.");
 }
 
 /**
@@ -516,7 +516,7 @@ async function testChangedSite() {
   assert.equal(round.memberOf("aiko").status, "stands");
   const state = round.state();
   const line = App.answersStatus(state);
-  assert.equal(line, `3 of 3 answered in the recording, each replayed word for word. 2 checked against their own sites now and matched: ${nameOf("tomas")} and ${nameOf("aiko")}. 1 could not be checked: ${nameOf("mina")}'s site has changed since the recording. Their dates count from the day of the recording.`);
+  assert.equal(line, `3 of 3 answered. 2 checked against their own sites now and matched: ${nameOf("tomas")} and ${nameOf("aiko")}. 1 could not be checked: ${nameOf("mina")}'s site has changed since the recording.`);
   const card = texts(App.answerCard(state.answers.find((answer) => answer.handle === "mina")));
   assert.ok(card.includes("Not checked: their site has changed since the recording"));
   assert.ok(card.includes("Mina's site now gives a rate of $80 per hour; the recording's was $70 per hour."));
@@ -636,8 +636,8 @@ async function testSiteDown() {
   assert.equal(tomas.problem, "Could not read their site's profile: Failed to fetch");
   const state = round.state();
   const line = App.answersStatus(state);
-  assert.equal(line, `3 of 3 answered in the recording, each replayed word for word. 2 checked against their own sites now and matched: ${nameOf("mina")} and ${nameOf("aiko")}. 1 could not be checked: ${nameOf("tomas")}'s site could not be read now. Their dates count from the day of the recording.`);
-  assert.ok(!line.includes("each replayed word for word and checked"));
+  assert.equal(line, `3 of 3 answered. 2 checked against their own sites now and matched: ${nameOf("mina")} and ${nameOf("aiko")}. 1 could not be checked: ${nameOf("tomas")}'s site could not be read now.`);
+  assert.ok(!line.includes("each checked against"));
   const card = texts(App.answerCard(state.answers.find((answer) => answer.handle === "tomas")));
   assert.ok(card.includes("Not checked: their site could not be read"));
   assert.ok(card.includes(App.NOT_CHECKED));
@@ -646,10 +646,10 @@ async function testSiteDown() {
   // Every site down: nothing is said to be checked.
   const none = await recordedRound(new LiveSites(Date.parse("2027-01-14T01:00:00Z"), {}, ["mina", "tomas", "aiko"]));
   const all = App.answersStatus(none.state());
-  assert.equal(all, `3 of 3 answered in the recording, each replayed word for word. 3 could not be checked: ${nameOf("mina")}'s site could not be read now; ${nameOf("tomas")}'s site could not be read now; ${nameOf("aiko")}'s site could not be read now. Their dates count from the day of the recording.`);
+  assert.equal(all, `3 of 3 answered. 3 could not be checked: ${nameOf("mina")}'s site could not be read now; ${nameOf("tomas")}'s site could not be read now; ${nameOf("aiko")}'s site could not be read now.`);
   // Every site matched: the one line that says so.
   const fine = await recordedRound(new LiveSites(Date.parse("2027-01-14T01:00:00Z")));
-  assert.equal(App.answersStatus(fine.state()), "3 of 3 answered in the recording, each replayed word for word and checked against its own site now. Their dates count from the day of the recording.");
+  assert.equal(App.answersStatus(fine.state()), "3 of 3 answered, each checked against its own site now.");
 }
 
 /**

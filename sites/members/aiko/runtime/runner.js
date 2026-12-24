@@ -1,3 +1,4 @@
+// Changed for Guild Street: a visitor's message whose agent uses up its steps ends in an error that says so, never in silence. See shared/runtime-fixes/README.md.
 // runner.js — the AgentRunner intrinsic.
 // Changed by agentic-web. See README.md in this folder for what changed.
 //
@@ -311,6 +312,8 @@ function changed(a, b) {
 export async function executeToolCalls(ctx, calls, parentSpan, chain, { maxConcurrency = 4 } = {}) {
   if (!calls.length) return [];
   if (!ctx.slyData) ctx.slyData = {};
+  // One round of tool calls is one step of the agent whose context this is (stepsUsedUp).
+  ctx.toolRounds = (ctx.toolRounds || 0) + 1;
   const initialSly = { ...(ctx.slyData || {}) };
   const concurrency = calls.every((call) => entryAllowsParallel(call.entry))
     ? Math.max(1, Math.min(maxConcurrency, calls.length))
@@ -513,6 +516,12 @@ function agentModel(ctx, spec) {
   return effectiveModel(ctx.modelOverride, spec?.llm_config?.model_name, ctx.network.config?.llm_config?.model_name);
 }
 
+// How many model calls one agent may make. A partner context carries this site's step limit
+// (engine.js _makeCtx), so a partner network cannot raise it.
+function stepLimit(ctx, spec) {
+  return Math.min(spec?.max_steps || ctx.network.config.max_steps || 12, ctx.maxSteps || Infinity);
+}
+
 // Dispatcher: the LangChain.js runner when enabled, else the dependency-free
 // reference loop. Either way neuro-san-web owns multi-agent orchestration.
 export async function runAgent(ctx, agentName, userText, parentSpan, chain) {
@@ -549,7 +558,7 @@ export async function runAgent(ctx, agentName, userText, parentSpan, chain) {
     return name === agentName && spec && context ? { ...spec, instructions: `${spec.instructions || ""}\n\n${context}` } : spec;
   };
   const local = { ...ctx, network, invocation: source.invocation,
-    presentationOutput: { presentation: null, children: [] }, allowedActionRefs: new Set(catalog.map(a => a.ref)) };
+    presentationOutput: { presentation: null, children: [] }, allowedActionRefs: new Set(catalog.map(a => a.ref)), toolRounds: 0 };
   const raw = ctx.externalRunner
     ? await ctx.externalRunner(local, agentName, userText, parentSpan, chain, {
       buildToolTable, dispatchToolCall, executeToolCalls, schemaFor, argsToText,
@@ -564,6 +573,17 @@ export async function runAgent(ctx, agentName, userText, parentSpan, chain) {
   ctx.actions?.validatePresentation(result, local.allowedActionRefs);
   for (const ref of proposalRefs(result)) ctx.allowedActionRefs?.add(ref);
   ctx.trace.note("presentation_proposal", { parent: parentSpan, ...source, presentation: result.presentation, issues: result.presentationIssues });
+  // Both loops stop after the last step's tool calls, with no answer. The trace says so for
+  // every agent. A visitor's message must not end in silence, so its front agent's turn
+  // fails, and the chat shows this sentence as an error, not as the agent's words. A form
+  // or widget the agent already made is shown instead.
+  const maxSteps = stepLimit(ctx, ctx.network.getAgentSpec(agentName));
+  if (!result.text.trim() && local.toolRounds >= maxSteps) {
+    ctx.trace.note("step_limit", { parent: parentSpan, ...source, maxSteps });
+    if (ctx.isTop && agentName === ctx.frontMan && !result.presentation) {
+      throw new Error(`The assistant used up its ${maxSteps} step${maxSteps === 1 ? "" : "s"} for this message and stopped before it could answer, so ask again or send a shorter request.`);
+    }
+  }
   ctx.trace.note("agent_result", { parent: parentSpan, ...source, text: result.text, presentation: result.presentation });
   return result;
 }
@@ -592,9 +612,7 @@ export async function runAgentManual(ctx, agentName, userText, parentSpan, chain
     messages.push({ role: "user", content: userText });
 
     const model = agentModel(ctx, spec);
-    // A partner context carries this site's step limit (engine.js _makeCtx), so a partner
-    // network cannot raise it.
-    const maxSteps = Math.min(spec.max_steps || network.config.max_steps || 12, ctx.maxSteps || Infinity);
+    const maxSteps = stepLimit(ctx, spec);
 
     let finalText = "";
     for (let step = 0; step < maxSteps; step++) {

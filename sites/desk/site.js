@@ -97,10 +97,39 @@ export class AssistantMount {
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.
-      status.textContent = "The assistant could not load. You can still use the page directly.";
+      AssistantMount.problem = AssistantMount.whyNot(error);
+      status.textContent = `The assistant could not load: ${AssistantMount.problem.detail}. You can still use the page directly.`;
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * Why the assistant could not load, once it could not: whyNot()'s answer. The street says it
+   * too, with fewer words (js/street-panel.js).
+   */
+  static problem = null;
+
+  /**
+   * Say why the assistant could not load, in words for the visitor. A mistake in this page's
+   * agent network is named as the runtime names it, such as a missing tool, as a member's card
+   * does; an address, a file name or code is not shown, and the whole error is in the console.
+   *
+   * :param error: What stopped it.
+   * :return: {kind, detail}: kind "network" (the published agent network is not valid), "files"
+   *   (a file of this site could not be read) or "error" (anything else), and the reason, to
+   *   follow "The assistant could not load: ".
+   */
+  static whyNot(error) {
+    const message = String((error && error.message) || error);
+    const invalid = /^Network '[^']*' \([^)]*\) failed validation: (.+)$/s.exec(message);
+    if (invalid) {
+      return {kind: "network", detail: `this page's agent network has a mistake (${invalid[1].split("; ")[0].replace(/\.$/, "").slice(0, 200)})`};
+    }
+    if (/^(?:manifest )?fetch \d{3} for |failed to fetch|fetch failed|networkerror|load failed|module script failed|loading dynamically imported module/i.test(message)) {
+      return {kind: "files", detail: "one of its files could not be read. Reload the page to try again"};
+    }
+    return {kind: "error", detail: "it stopped with an error"};
   }
 
   /**
@@ -117,6 +146,7 @@ export class AssistantMount {
     engine.onLinkRequired = calls.linkFor;
     if (App.page) {
       App.page.connectMembers(calls);
+      calls.onLog = () => App.holdPage(() => App.page.notify());
     }
     return calls;
   }
@@ -150,10 +180,11 @@ export class AssistantMount {
 
   /**
    * Pass one trace event on to the board when it starts or ends a scoper call on this
-   * site (a member's agent runs in this browser too, on its own site's host), or ends a
-   * visitor's turn, which ends any call left open, such as one that failed.
+   * site (a member's agent runs in this browser too, on its own site's host), or starts or
+   * ends a visitor's turn: its end ends any call left open, such as one that failed, and the
+   * guildmaster's reading of the request (App.setReading()).
    *
-   * :param event: A trace event: {phase, kind, id, tool, origin, pageCode}.
+   * :param event: A trace event: {phase, kind, id, tool, origin, pageCode, input}.
    * :param host: This page's host, such as "127.0.0.1:8080".
    */
   static onSplitTrace(event, host) {
@@ -162,7 +193,14 @@ export class AssistantMount {
     }
     if (event.kind === "tool" && event.tool === AssistantMount.SPLITTER && event.origin === host && (event.phase === "start" || event.phase === "end")) {
       App.page.setSplitting(event.id, event.phase === "start");
+    } else if (event.kind === "run" && event.origin === host && event.phase === "start" && !event.pageCode) {
+      // The request itself, sent from the chat (js/kept-request.js puts it there) as "Pin it" sends it.
+      if (App.page.request && App.page.packages.length === 0 && String(event.input || "").trim() === App.page.request && !App.page.reading) {
+        App.page.setReading(true);
+      }
+      App.page.readingStarted();
     } else if (event.kind === "run" && event.phase === "end" && !event.pageCode) {
+      App.page.setReading(false);
       App.page.setSplitting(null, false);
     }
   }

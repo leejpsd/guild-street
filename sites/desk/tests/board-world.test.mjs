@@ -93,7 +93,7 @@ test("the tally stick: the cut from Tally House's sentence, the string from the 
     "$3,726 agreed at 10% off, the notch nearest halfway",
     "the team's limit: hidden, somewhere in here",
   ]);
-  assert.equal(figure.className, "tally-figure");
+  assert.equal(figure.className, "tally-figure stick-l words-one", "the first way, until its room is measured");
   // nothing drawn for a price not settled halfway, or without Tally House's own figure
   assert.equal(SettleStep.tallyStick({...HALFWAY, basis: "public-quotes"}, BODY, SENTENCE), null);
   assert.equal(SettleStep.tallyStick({...HALFWAY, basis: "budget-shared"}, BODY, SENTENCE), null);
@@ -104,7 +104,7 @@ test("the tally stick: the cut from Tally House's sentence, the string from the 
 test("the stick says what it is, and only where there is a stick", () => {
   const said = (receipt, sentence) => SettleStep.chirographParts(receipt, BODY, true, sentence)[1].children.map((part) => part.className);
   const half = SettleStep.chirographParts(HALFWAY, BODY, true, SENTENCE)[1];
-  assert.deepEqual(half.children.map((part) => part.className || part.tag), ["h4", "tally-says", "tally-figure"]);
+  assert.deepEqual(half.children.map((part) => part.className || part.tag), ["h4", "tally-says", "tally-figure stick-l words-one"]);
   assert.equal(half.children[1].textContent, "The discount grows to the right, 2.5% a notch.");
   // the arbiter's two other prices, the public quotes and the budget shared, are no notch nearest
   // halfway: no stick, and none of its words
@@ -115,24 +115,9 @@ test("the stick says what it is, and only where there is a stick", () => {
 test("a cap that covers the public quotes needed no discount, and the stick says that", () => {
   const figure = SettleStep.tallyStick({...HALFWAY, total: {cents: 403650, currency: "USD"}}, {mandate: {budgetCap: {amount: 5000, currency: "USD"}}}, "Settled halfway between the discount the budget needed and the most the team's own terms allow, in steps of 2.5%: 2.5% off every public quote.");
   assert.equal(figure.getAttribute("style"), "--cols: 7; --cut-n: 1; --need-n: 0");
-  assert.equal(figure.className, "tally-figure is-tight is-tight-small", "a cut near the left end: the labels in rows");
   const need = figure.children[0].children[1];
   assert.equal(need.className, "tally-at is-need is-covered");
   assert.equal(need.children.map((part) => part.textContent).join(" "), "$5,000 your cap, needs nothing off");
-});
-
-test("a cut far along the stick, a large discount, keeps its words on the paper", () => {
-  const cut = (cents, cap, percent) => SettleStep.tallyStick({...HALFWAY, total: {cents, currency: "USD"}}, {mandate: {budgetCap: {amount: cap, currency: "USD"}}}, `Settled halfway between the discount the budget needed and the most the team's own terms allow, in steps of 2.5%: ${percent}% off every public quote.`);
-  // four notches, the recorded run: one row over the stick and one under it, at every window
-  assert.equal(cut(372600, 3800, 10).className, "tally-figure");
-  // from five the small stick has no room right of the cut; from seven no stick has
-  assert.equal(cut(351900, 3600, 15).className, "tally-figure is-late-small");
-  assert.equal(cut(331200, 3450, 20).className, "tally-figure is-late-small is-late");
-  // the notches moved closer on a phone are the same wood, cut to fourteen art pixels
-  const css = readFileSync(new URL("../board-world.css", import.meta.url), "utf8");
-  assert.match(css, /\.is-late \{ --cell: calc\(14 \* var\(--u\)\); \}/);
-  const png = readFileSync(new URL("../assets/qb/tally-notch-s.png", import.meta.url));
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [14, 15]);
 });
 
 test("the chirograph: the cut and Tally House's half; the seal only on a trusted sheet", () => {
@@ -143,4 +128,18 @@ test("the chirograph: the cut and Tally House's half; the seal only on a trusted
   const unverified = SettleStep.chirographParts(HALFWAY, BODY, false, SENTENCE);
   assert.deepEqual(unverified.map((part) => part.className), ["chiro-cut", "chiro-theirs"]);
   assert.equal(App.bust().getAttribute("aria-hidden"), "true");
+});
+
+test("on the oak the working line's seconds and a team group's name are cream, clear of the rope's knot, and what he asks back is on paper", () => {
+  const css = readFileSync(new URL("../board-world.css", import.meta.url), "utf8");
+  const colour = (name) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)[1];
+  const light = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [low, high] = [light(a), light(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); };
+  // the oak's lightest plank
+  assert.ok(contrast(colour("qb-cream-2"), "#82492c") > 4.5);
+  assert.match(css, /#desk \.step-status \.elapsed \{ color: var\(--qb-cream-2\);/);
+  // a knot stands 14 art pixels over its bundle; the id is what beats the rule for words on paper
+  const heading = /#desk #team-options \.team-group-heading \{ margin: 0 0 calc\((\d+) \* var\(--u\)\); color: var\(--qb-cream\);/.exec(css);
+  assert.ok(Number(heading[1]) > 14);
+  assert.match(css, /#desk #agent-app \.ns-w-choice \{[^}]*border-image: url\("assets\/qb\/tab-old\.png"\)[^}]*font: 600 1rem\/1\.3 var\(--qb-font\);/);
 });

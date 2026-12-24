@@ -19,6 +19,7 @@ const HTML = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const STREET = HTML.slice(HTML.indexOf('<section id="street"'), HTML.indexOf('<header class="site-header">'));
 const CSS = await readFile(new URL("../street/street.css", import.meta.url), "utf8");
 const JS = await readFile(new URL("../street/street.js", import.meta.url), "utf8");
+const PANEL_JS = await readFile(new URL("../js/street-panel.js", import.meta.url), "utf8");
 
 // The box around a sprite's drawn pixels, placed with its anchor at screen (sx, sy).
 function drawn(spr, sx, sy) {
@@ -45,9 +46,10 @@ test("the example note on the board is the recorded run's request, a button for 
   // gives focus back to the note
   assert.match(JS, /notes\.example\?\.addEventListener\('click', \(\) => \{[^}]*panel\.open\(notes\.example\);\s*panel\.useExample\(\);/);
   // no pretend words anywhere on the board: the two other notes say real things, in a few words,
-  // once a job has been pinned (they are blank paper before)
-  assert.ok(STREET.includes('<p class="note note-how" id="note-how" hidden>Each shop’s own site answers.</p>'));
-  assert.ok(STREET.includes('<p class="note note-tally" id="note-tally" hidden>Tally House splits the difference.</p>'));
+  // from the first visit (12/24): nothing in the page's code hides them or waits for a first job
+  assert.ok(STREET.includes('<p class="note note-how" id="note-how">Each shop’s own site answers.</p>'));
+  assert.ok(STREET.includes('<p class="note note-tally" id="note-tally">Tally House splits the difference.</p>'));
+  assert.doesNotMatch(PANEL_JS, /note-how|note-tally|localStorage/);
   assert.doesNotMatch(STREET, /wanted|bounty|reward|gold/i);
 });
 

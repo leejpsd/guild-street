@@ -1235,15 +1235,16 @@ export function wallBracket(boardW, side = 1, z = 24) {
 
 // The empty lot's board, nailed to a stake driven into the lot: new pine, like the board (HTML).
 // boardW, boardH: the board's size in art pixels; the stake stands up behind its middle, its top
-// two pixels above the board.
-export function lotStake(boardW, boardH = 12) {
+// two pixels above the board. left: how far the board is nailed left of the stake's middle, so a
+// long name stays inside the picture.
+export function lotStake(boardW, boardH = 12, left = 0) {
   const H = boardH + 12;
-  const s = sprite(boardW + 8, H + 6, Math.round(boardW / 2) + 4, H + 2);
+  const s = sprite(boardW + 8, H + 6, Math.round(boardW / 2) + 4 + left, H + 2);
   const x = s.ax, b = s.ay;
   s.rect(x - 1, b - H, 3, H, (xx, yy) => (yy === b - H ? at(PINE_W, 5) : at(PINE_W, xx === x - 1 ? 4 : xx === x ? 3 : 1)));
   s.rect(x - 2, b - 1, 5, 2, at(DIRT, 1));
   s.outline(OUT);
-  s.board = { x: x - Math.floor(boardW / 2), y: b - H + 2, w: boardW };
+  s.board = { x: x - Math.floor(boardW / 2) - left, y: b - H + 2, w: boardW };
   s.shadow = [4, 2];
   return s;
 }
@@ -1531,12 +1532,16 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
       if (size.h) shades.push([bx, by, size.w, size.h]);
       clearScreen.push([bx - 14, by - 6, bx + size.w + 14, by + (size.h || 20) + 46]);
     } else {
-      const spr = lotStake(size.w, size.h || 12);
+      const over = Math.round(P(sg.x, sg.y)[0]) + Math.ceil(size.w / 2) + 4 - W;   // past the picture's right edge
+      const spr = lotStake(size.w, size.h || 12, Math.max(0, Math.min(over, Math.floor(size.w / 2) - 4)));
       put(spr, sg.x, sg.y, { sign: sg });
-      keep(sg.x - 0.4, sg.y - 0.4, sg.x + 0.4, sg.y + 0.4);
       const [sx, sy] = P(sg.x, sg.y), bx = Math.round(sx - spr.ax) + spr.board.x, by = Math.round(sy - spr.ay) + spr.board.y;
       if (size.h) shades.push([bx, by, size.w, size.h]);
-      clearScreen.push([bx - 14, by - 6, bx + size.w + 14, by + (size.h || 12) + 40]);
+      // the trees are kept clear of the empty lot's spot for its sign, wherever the sign stands
+      // now, so moving it does not replant the street
+      const [ox, oy] = sg.from || [sg.x, sg.y], [px, py] = P(ox, oy), cx = Math.round(px) - Math.floor(size.w / 2), cy = Math.round(py) - (size.h || 12) - 10;
+      keep(ox - 0.4, oy - 0.4, ox + 0.4, oy + 0.4);
+      clearScreen.push([cx - 14, cy - 6, cx + size.w + 14, cy + (size.h || 12) + 40]);
     }
   }
 

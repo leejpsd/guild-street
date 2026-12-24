@@ -28,7 +28,6 @@ import { ShopPreview } from "../js/shop-preview.js";
 import { MEMBER_STYLES } from "../js/member-template.js";
 
 const { RecordedRun } = await import("../js/recorded-run.js");
-const { SettleStep } = await import("../js/settle-step.js");
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const $ = (selector) => document.querySelector(selector);
@@ -132,7 +131,7 @@ test("N9: boxes are read in rows from the top, each row left to right", () => {
   // the street moves the elements (street.js orderTabs()), the lot's tag and card after its sign
   const street = read("../street/street.js");
   assert.ok(street.includes("import { readingOrder } from './order.js';"));
-  assert.ok(street.includes("if (h === 'lot') signs.lot.after(...['#lot-tip', '#lot-go', '#lot-card'].map((q) => $(q, over)).filter(Boolean));"));
+  assert.ok(street.includes("if (h === 'lot') signs.lot.after(...['#lot-tip', '#lot-go', '#lot-card', '#lot-next'].map((q) => $(q, over)).filter(Boolean));"));
   assert.ok(street.includes("if (first === 'note' && !noteFirst) boardBtn.before(notes.example);"));
 });
 
@@ -273,25 +272,6 @@ test("D7: after Next step focus stays on Next step, and a live line says what th
   assert.ok(PAGE_HTML.includes('<p id="replay-said" class="visually-hidden" aria-live="polite"></p>'));
   // no step moves focus on its own any more (the scope heading, Ask, Settle terms)
   assert.doesNotMatch(read("../js/recorded-run.js"), /RecordedRun\.focus\(/);
-});
-
-// ------------------------------------------------------------------ N4: the settle team's dates
-test("N4: in a recorded run the settle step's team says once that its dates are the recording's", () => {
-  const option = {
-    id: "team-1", labels: [], price: "$4,140", finish: { day: "Tue, Jan 5, 2027" }, meetsDeadline: true, daysPastDeadline: 0, members: 1, notCovered: [],
-    work: [{ package: "Landing page design", member: "Mina Park", price: "$1,400", rush: null, start: { day: "Thu, Dec 10, 2026" }, finish: { day: "Wed, Dec 16, 2026" }, waitsFor: [] }],
-    conditions: [],
-  };
-  const step = Object.create(SettleStep.prototype);
-  step.page = { round: null, replay: { recordedOn: "2026-12-10" } };
-  step.renderTeam(option);
-  assert.equal($("#settle-team-price").textContent, "$4,140 quoted, done Tue, Jan 5, 2027");
-  assert.equal($("#settle-team-recorded").textContent, "Dates as recorded, counted from Thu, Dec 10, 2026.");
-  assert.equal($("#settle-team-recorded").hidden, false);
-  step.page.replay = null;
-  step.renderTeam(option);
-  assert.equal($("#settle-team-recorded").hidden, true);
-  assert.equal($("#settle-team-recorded").textContent, "");
 });
 
 // ------------------------------------------------------------------ D3: the live answers in view

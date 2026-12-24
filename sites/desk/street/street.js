@@ -430,8 +430,8 @@ function place() {
 // either street. The board first, the visitor's one thing to do: its example note, its sheet (the
 // field, "Use your own AI", "Pin it") and "Ask the guildmaster" as they hang (on a wide street the
 // note is left of the sheet, on a tall one under it). Then the signs as they hang over the street,
-// the lot's among them, with its tag, its touch button and its card right after it (lot.js), so Tab
-// goes from the sign into the card. Phase 2's order was the signs by the y they hang from, with the
+// the lot's among them, with its tag, its touch button, its card and the plank with what to do next
+// right after it (lot.js), so Tab goes from the sign into the card, then to the plank. Phase 2's order was the signs by the y they hang from, with the
 // lot's always last, and the note after "Pin it". Elements move only when the order changed; the
 // focus stays where it was.
 function orderTabs() {
@@ -452,7 +452,7 @@ function orderTabs() {
   if (want.join() !== now.join()) {
     for (const h of want) {
       over.append(signs[h]);
-      if (h === 'lot') signs.lot.after(...['#lot-tip', '#lot-go', '#lot-card'].map((q) => $(q, over)).filter(Boolean));
+      if (h === 'lot') signs.lot.after(...['#lot-tip', '#lot-go', '#lot-card', '#lot-next'].map((q) => $(q, over)).filter(Boolean));
     }
   }
   if (had && had !== document.activeElement && had.isConnected && had !== document.body) had.focus({ preventScroll: true });

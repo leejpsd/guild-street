@@ -19,14 +19,18 @@
     <link rel="preload" href="fonts/atkinson-hyperlegible-next-wght.woff2" as="font" type="font/woff2" crossorigin>
     <script type="module" src="js/board.js"></script>
     <script type="module" src="js/settle-step.js"></script>
+    <script type="module" src="js/not-sent.js"></script>
     <script type="module" src="site.js"></script>
     <script type="module" src="js/front-door.js"></script>
   </head>
   <body>
-    <!-- Which view shows before the modules run, so the board does not flash: the street, the
-         board for #board, or the shop view for #shop. Without scripts neither runs and the board
-         shows, as before. -->
-    <script>document.body.dataset.view = location.hash === "#board" ? "board" : location.hash === "#shop" ? "shop" : "street";</script>
+    <!-- Before the modules run: which view shows, so the board does not flash (the street, the board
+         for #board, or the shop view for #shop), and a form sent before its code has loaded is
+         held, never sent by the browser. Every form here is method="dialog", which does nothing
+         outside a dialog, so that holds without scripts too; then neither script runs, the board
+         shows, as before, and this line says what is missing. -->
+    <script src="js/early-press.js"></script>
+    <noscript><p class="needs-scripts">Guild Street needs JavaScript. With it off, nothing on this page can be sent, asked or settled. Turn it on and reload the page.</p></noscript>
     <section id="street" class="street" aria-label="Guild Street">
       <div class="stage" id="stage">
         <header class="sky" id="sky">
@@ -46,23 +50,23 @@
                  form written on where it hangs: the question, the field on its ruled lines, and
                  "Pin it", which nails the sheet to the board and starts the run (js/street-panel.js).
                  When no AI model is on, the field holds the recorded run's request, locked, and the
-                 line under it says why and what to do instead. One note has words: the recorded
+                 line under it says why and what to do instead. Three notes have words: the recorded
                  run's request, by a short name (a button: the panel opens with the whole request in
-                 its field). Two more notes get their words once the visitor has pinned a job: how it
-                 works, and Tally House. The rest of the board is paper with no words
+                 its field), how it works, and Tally House, both from the first visit (12/24: a
+                 stranger saw blank paper there). The rest of the board is paper with no words
                  (street/world.js questBoard()). The form takes focus only to hand it to its field. -->
-            <form class="pinboard" id="pinboard" tabindex="-1" novalidate>
+            <form method="dialog" class="pinboard" id="pinboard" tabindex="-1" novalidate>
               <span class="paper" id="paper" aria-hidden="true"></span>
               <label class="q" id="sheet-q" for="sheet-job">What needs doing?</label>
-              <textarea class="sheet-job" id="sheet-job" name="job" rows="2" maxlength="500" spellcheck="true" autocomplete="off" aria-describedby="sheet-note"></textarea>
+              <textarea class="sheet-job" id="sheet-job" rows="2" maxlength="500" spellcheck="true" autocomplete="off" aria-describedby="sheet-note"></textarea>
               <p class="sheet-note" id="sheet-note" hidden></p>
               <button class="pin-it" id="pin-it" type="submit">Pin it</button>
               <span class="pins" aria-hidden="true"><i></i><i></i><b class="nail"></b></span>
               <p class="visually-hidden" id="sheet-status" role="status"></p>
             </form>
             <button class="note note-example" id="note-example" type="button" aria-controls="pin" data-request="A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.">Example: a Japanese landing page</button>
-            <p class="note note-how" id="note-how" hidden>Each shop’s own site answers.</p>
-            <p class="note note-tally" id="note-tally" hidden>Tally House splits the difference.</p>
+            <p class="note note-how" id="note-how">Each shop’s own site answers.</p>
+            <p class="note note-tally" id="note-tally">Tally House splits the difference.</p>
             <!-- T28, part B: the empty lot (street/lot.js). The plot is a pointer target like Tally
                  House's (tabindex -1, hidden from assistive tech): its sign, "Open a shop", is the one
                  control for the keyboard and for screen readers. lot.js moves the tag, the touch
@@ -76,6 +80,7 @@
                 <button class="pin-close" id="lot-card-close" type="button" hidden>Close</button>
               </div>
               <p class="lot-card-line" id="lot-card-line"><span class="pine-key" aria-hidden="true"></span>Only in this browser. No address, not listed.</p>
+              <p class="lot-card-line" id="lot-card-how" hidden>On a job, its agent answers beside the other shops, by your rate and rules.</p>
               <p class="lot-card-line" id="lot-card-recorded" hidden>No AI model is available, so it can't be asked yet.</p>
               <div class="lot-card-foot">
                 <p class="lot-card-line lot-card-cant" id="lot-card-cant" hidden>This browser can't run your shop's agent, so it can't be asked here.</p>
@@ -84,6 +89,9 @@
                 <button class="example" id="lot-own-ai" type="button" hidden>Use your own AI</button>
               </div>
             </section>
+            <!-- What to do next with your shop, on a plank under its sign: after the card of the build
+                 closes, and on every later visit (street/lot.js placeNext()). -->
+            <button class="wood lot-next" id="lot-next" type="button" hidden>Put your shop on a job</button>
             <!-- Phase 3: the guildmaster's speech bubble went; its words are the board's notes.
                  js/street-panel.js still shows and hides #say, so it stays, empty, never shown. -->
             <p class="say" id="say" aria-hidden="true"></p>
@@ -96,12 +104,12 @@
               <!-- The ropes and the rod are elements, so the opening drops the ropes and unrolls the
                    sheet down to its rod (street/street.js). Both are decoration. -->
               <span class="ropes" aria-hidden="true"></span>
-              <form id="pin-form" novalidate>
+              <form method="dialog" id="pin-form" novalidate>
                 <div class="pin-head">
                   <label class="pin-q" id="pin-q" for="job">What needs doing?</label>
                   <button class="pin-close" id="pin-close" type="button">Close</button>
                 </div>
-                <textarea id="job" name="job" rows="3" maxlength="500" spellcheck="true" placeholder="One or two sentences" aria-describedby="job-msg"></textarea>
+                <textarea id="job" rows="3" maxlength="500" spellcheck="true" placeholder="One or two sentences" aria-describedby="job-msg"></textarea>
                 <!-- Right under the field: which run "Pin it" starts, and with no AI model on, why the
                      field is locked and what to do instead (the board's sheet says the same). -->
                 <p class="run" id="run" role="status"></p>
@@ -137,8 +145,9 @@
         </div>
         <!-- Step 4b, second pass: the band's one line is the title, this fold, the next step's words,
              Next step and Use your own AI. The honest sentence (the AI's words are a recording,
-             the members and Tally House answer live) stays on the band under it, always visible;
-             only the day, the model and the deadline open with the fold.
+             the day its dates count from, what answers live) stays on the band under it, always
+             visible, and is the one place that says it: the steps do not repeat it. The models,
+             the recording's own deadline and what is replayed open with the fold.
              D2 (pre-deploy QA 12/17): the honest sentence is in the actions, so on a phone, where
              the actions are the bar fixed at the foot, it stays in view at every step (the band
              scrolls away); on a wider window the actions are the band's own grid cells, as before.
@@ -207,7 +216,7 @@
             <p id="members-message" class="field-message" aria-live="polite"></p>
             <details id="package-more" class="package-more">
             <summary id="package-more-summary">Add or change a package</summary>
-            <form id="package-form" class="package-form">
+            <form method="dialog" id="package-form" class="package-form">
               <fieldset>
                 <legend id="package-legend" class="visually-hidden">Add or change a package</legend>
                 <label for="package-kind">Kind of work</label>
@@ -242,7 +251,7 @@
               <link rel="stylesheet" href="add-member.css">
               <h4 id="add-member-heading">Add a member by address</h4>
               <p id="add-member-note" class="column-note">Paste the address of a Guild Street member's own site. This page reads and checks it, and keeps it only in this browser.</p>
-              <form id="add-member-form" class="add-member-form" novalidate>
+              <form method="dialog" id="add-member-form" class="add-member-form" novalidate>
                 <label for="add-member-address">Their site's address</label>
                 <div class="add-member-row">
                   <input id="add-member-address" name="address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="https://" aria-describedby="add-member-note">
@@ -261,7 +270,6 @@
               <p id="ask-why" class="column-note ask-why" hidden>Ticked for you: one member per package, a different one where possible, at the lowest total public price. Change any tick above.</p>
               <p id="ask-empty" class="empty">No member ticked yet.</p>
               <ul id="ask-list" class="ask-list"></ul>
-              <p id="ask-recorded-note" class="column-note" hidden></p>
               <p id="ask-note" class="ask-note">The button is your approval for the members listed here, and only them. Each one's agent runs in this browser, on the same AI model as the assistant, with only the sentence shown; then their site gives their working rules and a quote for each package.</p>
               <button id="ask-button" type="button" disabled>Ask 0 agents</button>
               <p id="ask-message" class="field-message" aria-live="polite"></p>
@@ -320,14 +328,9 @@
                 <p id="settle-team-names" class="settle-team-names"></p>
                 <p id="settle-team-price" class="money"></p>
               </div>
-              <!-- N4 (pre-deploy QA 12/17): in a recorded run the team's dates are the recording's,
-                   said once here as on Teams; the line sits beside "Who does what, and when". -->
-              <div class="team-foot">
-                <details class="team-when"><summary>Who does what, and when</summary>
-                  <ul id="settle-team-work" class="settle-team-work"></ul>
-                </details>
-                <p id="settle-team-recorded" class="team-recorded" hidden></p>
-              </div>
+              <details class="team-when"><summary>Who does what, and when</summary>
+                <ul id="settle-team-work" class="settle-team-work"></ul>
+              </details>
               <div id="settle-uncovered" class="uncovered" hidden>
                 <label class="check"><input type="checkbox" id="settle-without" name="settle-without"> <span id="settle-without-text"></span></label>
               </div>
@@ -419,6 +422,7 @@
             <div class="not-sent">
               <b>Not sent</b>
               <span>Your budget cap and what you can give: in no sentence or read sent to a member and in no model call. They go only to the arbiter, in the settle request listed here.</span>
+              <ul id="unsent-list" class="unsent-list" hidden></ul>
             </div>
           </div>
         </details>
@@ -453,7 +457,7 @@
          scripts it stays hidden and the board shows, as before. -->
     <main id="shop-view" class="shop-view" hidden>
       <section class="shop-form-col" aria-labelledby="shop-title">
-        <form class="shop-form" id="shop-form" novalidate>
+        <form method="dialog" class="shop-form" id="shop-form" novalidate>
           <h2 id="shop-title" tabindex="-1">Open a shop</h2>
           <p class="shop-lede" id="shop-lede">Your own page, and an agent that answers by your rules.</p>
           <p class="shop-here" id="shop-here"><span class="pine-key" aria-hidden="true"></span>It lives only in this browser: not published, not listed.</p>

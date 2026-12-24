@@ -476,11 +476,18 @@ export class RecordedRun {
   }
 
   /**
-   * The band's one line: the AI's words are a recording, and what runs live. The day, the
-   * model and the recording's own deadline are under "How it was recorded" (howText()), the
-   * one place the recording's dates show (blind review 12/15: two deadlines on one screen).
+   * The recorded run's status, said once for every step, in the band: the AI's words are a
+   * recording, the day its dates count from, and what runs live. No step repeats it (12/24);
+   * the models, the recording's own deadline and what is replayed are under "How it was
+   * recorded" (howText()). The recorded deadline stays out of this line: two deadlines on one
+   * screen confused a blind reviewer (12/15).
+   *
+   * :param recording: The recording.
+   * :return: Two sentences, a line break between them: on a phone the page draws it as a space.
    */
-  static WHAT = "The AI's words are a recording. Member sites and Tally House answer live.";
+  static whatText(recording) {
+    return `The AI's words are a recording, with dates from ${Figures.dayText(recording.recordedOn)}.\nMember sites and Tally House answer live, today.`;
+  }
 
   /**
    * What "How it was recorded" says, from the recording file: its day, and the model of each
@@ -503,10 +510,12 @@ export class RecordedRun {
     const deadline = recording.deadline && Figures.isDate(recording.deadline.date)
       ? ` The recorded request was due ${recording.deadline.when ? `${recording.deadline.when}, ` : ""}on ${Figures.dayText(recording.deadline.date)}: that date is in the sentences its members were asked. This run's deadline is the same ${Figures.count(recording.deadline.days, "day", "days")} from today.`
       : "";
+    const dates = "The answers' and the teams' dates count from the recording's day; Tally House dates its sheet from today.";
+    const asked = "asked each member's agent about the same packages, in the sentences shown at Members; their answers are replayed here word for word.";
     if (browser === trial) {
-      return `Two real runs on ${day}, both on ${browser}. One, in a browser, split this request into the packages on the board. The other asked each member's agent about the same packages; their answers are replayed here word for word.${deadline} ${live}`;
+      return `Two real runs on ${day}, both on ${browser}. One, in a browser, split this request into the packages on the board. The other ${asked}${deadline} ${dates} ${live}`;
     }
-    return `Two real runs on ${day}. One, in a browser on ${browser}, split this request into the packages on the board. The other, on ${trial}, asked each member's agent about the same packages; their answers are replayed here word for word.${deadline} ${live}`;
+    return `Two real runs on ${day}. One, in a browser on ${browser}, split this request into the packages on the board. The other, on ${trial}, ${asked}${deadline} ${dates} ${live}`;
   }
 
   /**
@@ -1405,13 +1414,13 @@ export class RecordedRun {
     if (!this.started) {
       return;
     }
-    document.querySelector("#replay-what").textContent = RecordedRun.WHAT;
+    document.querySelector("#replay-what").textContent = RecordedRun.whatText(this.recording);
     // R5 (pre-deploy QA recheck 12/17): the same sentence once more at the agreement, for a phone,
     // where the run's end puts the bar back in the band at the top, out of the window (skin.css
     // shows this one only there)
     const atAgreement = RecordedRun.find("#result-recorded");
     if (atAgreement) {
-      atAgreement.textContent = RecordedRun.WHAT;
+      atAgreement.textContent = RecordedRun.whatText(this.recording);
     }
     const how = RecordedRun.find("#replay-how-text");
     if (how) {

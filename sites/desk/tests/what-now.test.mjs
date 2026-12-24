@@ -1,0 +1,117 @@
+// What the page tells a first-time visitor, once and where the eye already is (12/24):
+// - the recorded run's status is said in one place, the band and its fold, and no step says it
+//   again; every fact a step used to say is still in the band, in the fold, or in the step's
+//   own words;
+// - a shop just opened says what a job does with it and offers one, and on every later visit a
+//   plank under its sign offers it again, one press from the job.
+// Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { App, PAGE_HTML } from "./site_harness.mjs";
+import { LotControl } from "../js/lot-control.js";
+import { layoutFor } from "../street/layout.js";
+import { StreetPanel } from "../js/street-panel.js";
+import { MEMBERS } from "../js/directory-data.js";
+
+const { RecordedRun } = await import("../js/recorded-run.js");
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const RECORDING = JSON.parse(read("../recordings/scene-one.json"));
+
+test("the band says the recorded run's three facts once: a recording, its day, what is live", () => {
+  const band = RecordedRun.whatText(RECORDING);
+  for (const fact of [/words are a recording/, /Thu, Dec 10, 2026/, /Member sites and Tally House answer live, today/]) {
+    assert.equal((band.match(new RegExp(fact, "g")) || []).length, 1, `${fact} in "${band}"`);
+  }
+  // two sentences, short enough for two lines on a 390 px phone
+  assert.equal(band.split(".\n").length, 2);
+  assert.ok(band.length <= 118, `${band.length} characters`);
+});
+
+test("no step repeats the band, and no fact a step used to say is lost", () => {
+  const steps = [read("../js/board.js"), read("../js/settle-step.js"), PAGE_HTML].join("\n");
+  for (const gone of [
+    "These are the recording's sentences",
+    "Their agent was sent, in the recording",
+    "in the recording, each replayed word for word",
+    "Their dates count from the day of the recording",
+    "Dates as recorded, counted from",
+    "Tally House dated this sheet from today",
+    "Replayed here word for word",
+    "In this recorded run nothing goes to their agents",
+  ]) {
+    assert.ok(!steps.includes(gone), `A step still says "${gone}".`);
+  }
+  // where each fact is now
+  const fold = RecordedRun.howText(RECORDING);
+  for (const fact of [
+    "Two real runs on Thu, Dec 10, 2026",                                        // when the sentences were sent
+    "in the sentences shown at Members",                                         // whose sentences they are
+    "replayed here word for word",                                               // the answers are unchanged
+    "Thu, Jan 7, 2027: that date is in the sentences its members were asked",    // the recording's due date
+    "This run's deadline is the same 28 days from today",                        // and this run's
+    "The answers' and the teams' dates count from the recording's day",          // the dates on Answers, Teams, Settle
+    "Tally House dates its sheet from today",                                    // the dates on the agreement
+    "on anthropic/claude-haiku-5.5",                                             // the model
+  ]) {
+    assert.ok(fold.includes(fact), `The fold lost "${fact}": ${fold}`);
+  }
+  // what a step alone knows stays in the step: what the button does, before it is pressed
+  assert.match(App.REPLAY_ASK_NOTE, /^This sends nothing to their agents\./);
+  assert.match(App.REPLAY_ASK_NOTE, /to this exact sentence, then reads their site now to check it\.$/);
+});
+
+test("a shop just built: the card says what a job does with it, and offers one", () => {
+  const lot = new LotControl({askable: true, still: () => true});
+  assert.equal(lot.nextView(), null, "The empty lot has a next step for a shop that is not there.");
+  assert.deepEqual(lot.startReturn({name: "Noor Haddad"}), ["finish", "note"]);
+  const card = lot.cardView();
+  assert.deepEqual([card.how, card.job], [true, "Put your shop on a job"]);
+  assert.ok(PAGE_HTML.includes(`<p class="lot-card-line" id="lot-card-how" hidden>${LotControl.WORDS.how}</p>`));
+  // the card has the button, so the plank waits; closed, the plank takes over
+  assert.equal(lot.nextView(), null);
+  lot.closeCard();
+  assert.equal(lot.nextView(), "Put your shop on a job");
+});
+
+test("a later visit: the plank is under the sign from the start, and never twice", () => {
+  const lot = new LotControl({shop: {name: "Noor Haddad"}, askable: true});
+  assert.equal(lot.nextView(), "Put your shop on a job");
+  // pointing at the house: the card explains, the plank keeps the button
+  lot.enter("mouse", 0);
+  assert.deepEqual([lot.cardView().how, lot.cardView().job, lot.nextView()], [true, null, "Put your shop on a job"]);
+  // pressed: the card is pinned and has the button, the plank goes
+  lot.clickSign();
+  assert.deepEqual([lot.cardView().job, lot.nextView()], ["Put your shop on a job", null]);
+  // no AI model: the same place shows the shop on the board, and the card does not say it can be asked
+  lot.closeCard();
+  lot.recorded = true;
+  assert.equal(lot.nextView(), "See your shop on the board");
+  lot.clickSign();
+  assert.deepEqual([lot.cardView().how, lot.cardView().recorded], [false, true]);
+  // a browser that can't run the shop's agent offers nothing it can't do; nor does an empty lot
+  lot.closeCard();
+  lot.askable = false;
+  assert.equal(lot.nextView(), null);
+  lot.askable = true;
+  lot.setShop(null);
+  assert.equal(lot.nextView(), null);
+});
+
+test("the plank is one real button after the sign and its card, and does what the card's button does", () => {
+  assert.ok(PAGE_HTML.includes('<button class="wood lot-next" id="lot-next" type="button" hidden>Put your shop on a job</button>'));
+  const lot = read("../street/lot.js");
+  assert.match(lot, /this\.el\.next\?\.addEventListener\('click', \(\) => \{ c\.closeCard\(\); this\.changed\(\); this\.job\?\.\(\); \}\);/);
+  assert.ok(lot.includes("box.after(...[this.el.tip, this.el.go, this.el.card, this.el.next].filter(Boolean));"));
+  assert.match(read("../street/street.css"), /#street \.wood\.ask-gm, #street \.wood\.lot-next \{[^}]*min-height: 28px;[^}]*max\(13px,/);
+});
+
+test("on a wide street the built shop's sign stands clear below the next shop's address", () => {
+  const wide = layoutFor("wide", StreetPanel.shops(MEMBERS));
+  const sign = wide.signs.find((entry) => entry.handle === "lot");
+  const [x, y] = wide.lot.signBuilt;
+  // the world's y runs down the screen with x + y: ten art pixels or so further down, no sideways step
+  assert.ok(x + y > sign.x + sign.y);
+  assert.ok(Math.abs((x - y) - (sign.x - sign.y)) < 1e-6);
+  assert.equal(layoutFor("tall", StreetPanel.shops(MEMBERS)).lot.signBuilt, null);
+});

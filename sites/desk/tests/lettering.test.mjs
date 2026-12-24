@@ -144,7 +144,7 @@ test("the pages' own headings and main buttons use letters the fonts have", () =
     assert.deepEqual(missing(words, seven), [], words);
     assert.deepEqual(missing(words, eleven), [], words);
   }
-  for (const words of ["What needs doing?", "Pin it", "1. Scope", "2. Members", "3. Teams", "4. Settle the terms", "Answers", "Open a shop", "What the sellers publish"]) {
+  for (const words of ["What needs doing?", "Pin it", "1. Scope", "2. Members", "3. Teams", "4. Settle the terms", "Open a shop", "What the sellers publish"]) {
     assert.deepEqual(missing(words, eleven), [], words);
   }
   // Western Europe's letters, for a visitor's own words
@@ -160,6 +160,16 @@ test("the main buttons are text, not pictures of it, and one art pixel size turn
   assert.deepEqual(fine, ["1.8", "1.8", "1.8"]);
   // a plank cut to its words starts them at its left: centred, an odd art pixel left over is half a one
   assert.match(read("sites/desk/board-world.css"), /var\(--qb-lettering-7\);\n {2}letter-spacing: 0;\n {2}white-space: nowrap;\n {2}justify-content: flex-start;/);
+});
+
+test("one heading a step is lettering: \"Answers\", under \"2. Members\", is the text font's bold and lower", () => {
+  const css = plain(read("sites/desk/board-world.css"));
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) => /\.answers > h4|#answers-heading/.test(selector));
+  assert.ok(rules.length);
+  for (const [, selector, body] of rules) assert.ok(!/lettering/.test(body), selector);
+  const own = rules.find(([, selector]) => selector.trim() === "#desk .answers > h4")[2];
+  assert.match(own, /font: 700 1\.25rem\/1\.2 var\(--qb-font\)/);
+  assert.match(css, /max-width: 759px\) \{ #desk \.answers > h4 \{ font-size: 1\.0625rem; \}/);
 });
 
 test("no page asks for a font that is gone", () => {

@@ -26,6 +26,10 @@
 //   read terms from), so it is compared only with others like it: it never counts as beating
 //   a team that can be settled, and never hides one. Its labels are its own pool's
 //   (yoursLabels). unbeatenOverall compares every team, for the chart of every team.
+// - A package only the visitor's shop took (yoursOnly) puts the shop in every team, so nothing
+//   could be settled, though the street's members take the rest. The teams of members with
+//   their own sites are then worked out too, without that package: it is in their notCovered,
+//   as one nobody took is. A team is never said to beat one that covers more packages.
 // Pure: no DOM and no network; quotes come from the function the caller gives.
 import { Figures } from "./figures.js";
 import { Packages } from "./packages.js";
@@ -132,9 +136,9 @@ export class TeamOptions {
    *   kind to the kinds that member's package of that kind starts after, from their site,
    *   or absent for none; an async quote(handle, item, notBefore) that returns
    *   readQuote()'s form; and the board's deadline as YYYY-MM-DD, or "".
-   * :return: {uncovered, combinations, labels, yoursLabels, options, problems, noneOnTime}:
-   *   the packages nobody took, each {kind, label}; every combination of the packages that
-   *   were taken, sorted by price, with its id, unbeaten flags, withYours, labels and
+   * :return: {uncovered, yoursOnly, combinations, labels, yoursLabels, options, problems,
+   *   noneOnTime}: the packages nobody took, each {kind, label}; those only the visitor's shop
+   *   took; every combination of the packages that were taken, and of those without yoursOnly, sorted by price, with its id, unbeaten flags, withYours, labels and
    *   notCovered; the id for each label among teams that can be settled, and among teams
    *   with the visitor's shop; the labelled combinations, once each, in label order, those
    *   that can be settled first; what could not be dated or priced; and whether no
@@ -156,6 +160,7 @@ export class TeamOptions {
     }
     const result = {
       uncovered: [],
+      yoursOnly: [],
       combinations: [],
       labels: {},
       yoursLabels: {},
@@ -179,6 +184,21 @@ export class TeamOptions {
         problems.add(combination.problem);
       } else {
         result.combinations.push(combination);
+      }
+    }
+    // A package only the shop took: the members' teams that leave it out. One of theirs that
+    // waits for it cannot be dated, which is no news: the shop's team has it.
+    const own = (handle) => byHandle.get(handle).yours !== true;
+    const rest = covered.filter((item) => takers.get(item.kind).some(own));
+    result.yoursOnly = covered.filter((item) => !rest.includes(item)).map((item) => ({kind: item.kind, label: item.label}));
+    if (result.yoursOnly.length && rest.length) {
+      const left = input.packages.filter((item) => !rest.includes(item)).map((item) => ({kind: item.kind, label: item.label}));
+      const members = new Map([...takers].map(([kind, handles]) => [kind, handles.filter(own)]));
+      for (const assignment of TeamOptions.assignments(rest, members)) {
+        const combination = await TeamOptions.schedule(input, rest, assignment, byHandle, left);
+        if (!combination.problem) {
+          result.combinations.push(combination);
+        }
       }
     }
     TeamOptions.oneCurrency(result, problems);
@@ -427,7 +447,7 @@ export class TeamOptions {
   static rank(result, deadline) {
     const all = result.combinations;
     all.sort(TeamOptions.compare.bind(null, ["cents", "finish", "members", "conditions"]));
-    const beats = (other, combination) => other !== combination
+    const beats = (other, combination) => other !== combination && other.work.length >= combination.work.length
       && other.cents <= combination.cents && other.finish <= combination.finish
       && (other.cents < combination.cents || other.finish < combination.finish);
     all.forEach((combination, index) => {

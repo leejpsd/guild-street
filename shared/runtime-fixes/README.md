@@ -1,7 +1,7 @@
 # Runtime fixes
 
 Upstream fixes to the browser runtime that came after the vendored copy in
-`tools/agentify/` (`tools/agentify/VENDORED.md`), and one change of Guild Street's own.
+`tools/agentify/` (`tools/agentify/VENDORED.md`), and two changes of Guild Street's own.
 `tools/agentify/` is never edited, so a change that every Guild Street site needs goes here
 instead:
 
@@ -26,8 +26,8 @@ Then, for each fix:
 
 - If the new upstream copy has the fix, delete `runtime/<file>` and its entry in
   `fixes.json`, and copy the new file to `sites/desk/runtime/` (unless the desk changes it).
-  `llm.js` stays: lay Guild Street's own change (below) on the new copy and update
-  `base_sha256`.
+  `llm.js` and `runner.js` stay: lay Guild Street's own changes (below) on the new copies and
+  update `base_sha256`.
 - If not, lay the fix on the new copy here and update `base_sha256`.
 
 Run `npm run build`, `npm run check` and `npm test`.
@@ -100,3 +100,28 @@ a member's agent that was declined would seem to have answered.
 A reply with no such header, and every reply on the visitor's own key, is read as before.
 The desk's and each member site's `tests/relay-refusal.test.mjs` fail without it. (The
 arbiter's site runs on the visitor's own key, so it never calls the relay.)
+
+### Guild Street's own: a message that uses up the agent's steps
+
+An agent makes at most `max_steps` model calls for one message (12 unless its network says
+otherwise). When the model asks for a tool in every one of them, both tool loops (`runner.js`
+and the bundled LangChain one) stop with an empty text. The chat shows no bubble for an empty
+answer, so a visitor who asked saw nothing at all, with nothing in the console. The Agentic Web
+spec's section 6 asks for a visible error on an over-budget request.
+
+| File | Change |
+| --- | --- |
+| `runtime/runner.js` | `executeToolCalls` counts the rounds of tool calls of the agent whose context it runs in, which both loops call once a step. `runAgent` then knows an empty text that comes from the limit from one the model gave: it notes `step_limit` in the trace, with the agent and the limit, and for the front agent of the visitor's own message it throws "The assistant used up its 12 steps for this message and stopped before it could answer, so ask again or send a shorter request.", with the limit from the network. The chat shows that as an error, never as the agent's words, the run's trace span fails with it, and the conversation keeps no empty answer |
+
+Nothing else changes. If the agent had already made a form or widget, the turn ends with that,
+as before. An agent called by another agent, and a network called by another site, still return
+an empty text (`tools/agentify/references/linking.md` tells callers what it means;
+`sites/desk/js/member-calls.js` says it on the member's card). An empty answer from the model
+itself, with steps left, is still an empty answer.
+
+Upstream's `main` has a fix of its own since PR #200 (merged 2026-12-16; read at `4eff5fc`),
+later than the vendored copy: the default loop fails for every agent with "Agent desk used all 12
+of its steps on tool calls and gave no answer.", and its README says that the LangChain loop
+still answers nothing. So there is nothing to send. Guild Street keeps its own sentence, which
+names no agent and says what to do, and covers both loops; when the vendored copy is updated,
+lay it over theirs. Every site's `tests/steps-used-up.test.mjs` fails without it.

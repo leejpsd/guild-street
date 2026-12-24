@@ -54,6 +54,17 @@ export class StreetPanel {
   static LOCKED_KEPT = "No AI is on, so this can't run here.";
 
   /**
+   * The start of the same line when the assistant itself could not load, by cause
+   * (ModelAccess.decide()): a mistake of this page's, not an AI that is off. "Use your own AI"
+   * does not follow it: a key does not help an assistant that is not there.
+   */
+  static NOT_LOADED = {
+    network: "This page's agent network has a mistake",
+    files: "The assistant's files could not be read",
+    error: "The assistant stopped with an error",
+  };
+
+  /**
    * "Use an example" in a live run; in a recorded run with the visitor's own text kept in
    * the field, the same button puts the recorded request in its place.
    */
@@ -61,17 +72,16 @@ export class StreetPanel {
   static USE_RECORDED = "Use the recorded request";
 
   /**
-   * Where this browser remembers that the visitor has pinned a job: the board's two notes that
-   * explain how it works get their words after that, not before.
-   */
-  static PINNED_KEY = "guildstreet.pinned";
-
-  /**
    * What the panel says when the visitor typed their own request while the page checked
    * for a model, and none is available: their text stays, and the recorded run covers only
    * its own request.
    */
   static KEPT = "No AI model is available now, so this page cannot run your request. The recorded run replays one real run of its own request only. Choose “Use the recorded request” to see it, or “Use your own AI” to run yours live.";
+
+  /**
+   * The same when the assistant could not load.
+   */
+  static KEPT_NOT_LOADED = "The assistant could not load, so this page cannot run your request. The recorded run replays one real run of its own request only. Choose “Use the recorded request” to see it.";
 
   /**
    * The four sample shops drawn on the street, in a fixed order (rotating signs come after
@@ -220,7 +230,6 @@ export class StreetPanel {
     this.message = document.querySelector("#job-msg");
     this.guildmaster = document.querySelector("#gm-hit");
     this.say = document.querySelector("#say");
-    this.notes = [document.querySelector("#note-how"), document.querySelector("#note-tally")].filter(Boolean);
     this.exampleText = options.example || "";
     this.hooks = options.hooks || {};
     // Whether the panel is open, and whether it has ever been (the guildmaster stops
@@ -254,33 +263,7 @@ export class StreetPanel {
       });
     }
     document.addEventListener("keydown", this.onKey.bind(this));
-    this.showNotes(StreetPanel.pinnedBefore());
     this.setDecision(null);
-  }
-
-  /**
-   * Whether this browser has pinned a job before.
-   *
-   * :return: True or false; false where storage is closed.
-   */
-  static pinnedBefore() {
-    try {
-      return globalThis.localStorage?.getItem(StreetPanel.PINNED_KEY) === "1";
-    } catch (error) {
-      return false;
-    }
-  }
-
-  /**
-   * The board's two notes that explain how it works: words once a job has been pinned, blank
-   * paper before (try first, explain after).
-   *
-   * :param on: True to show their words.
-   */
-  showNotes(on) {
-    for (const note of this.notes) {
-      note.hidden = !on;
-    }
   }
 
   /**
@@ -435,6 +418,17 @@ export class StreetPanel {
    */
   onSheetSubmit(event) {
     event.preventDefault();
+    // Pressed again while the first press waits for the page (js/early-press.js): it still waits.
+    if (this.board.dataset.held && this.decision === null) {
+      return;
+    }
+    this.sendSheet();
+  }
+
+  /**
+   * What "Pin it" on the board's sheet does (onSheetSubmit()).
+   */
+  sendSheet() {
     const text = String(this.sheetField.value || "").trim();
     if (!text) {
       this.hint(this.sheetNote, this.sheetField);
@@ -494,19 +488,12 @@ export class StreetPanel {
   }
 
   /**
-   * Pin the job: this browser remembers it has pinned one (the board's notes get their words),
-   * the sheet is nailed (street.js), and the run starts.
+   * Pin the job: the sheet is nailed (street.js), and the run starts.
    *
    * :param text: The job.
    * :param after: True when the panel was open and is rolling up first.
    */
   pin(text, after) {
-    try {
-      globalThis.localStorage?.setItem(StreetPanel.PINNED_KEY, "1");
-    } catch (error) {
-      // a closed storage: the notes stay blank
-    }
-    this.showNotes(true);
     this.board.dataset.pinned = "true";
     const go = () => {
       if (typeof this.hooks.start === "function") {
@@ -527,7 +514,7 @@ export class StreetPanel {
   showKept() {
     this.panel.dataset.typed = "kept";
     this.example.textContent = StreetPanel.USE_RECORDED;
-    this.message.textContent = StreetPanel.KEPT;
+    this.message.textContent = this.decision && this.decision.reason === "no-runtime" ? StreetPanel.KEPT_NOT_LOADED : StreetPanel.KEPT;
     this.message.hidden = false;
   }
 
@@ -572,12 +559,16 @@ export class StreetPanel {
   }
 
   /**
-   * The line under a locked field: why, and "Use your own AI".
+   * The line under a locked field: why, and "Use your own AI"; or, when the assistant could not
+   * load, the cause alone.
    *
-   * :param words: The sentence before the link.
+   * :param words: The sentence before the link (LOCKED or LOCKED_KEPT).
    * :return: The nodes.
    */
   lockedLine(words) {
+    if (this.decision.reason === "no-runtime") {
+      return [words.replace(/^No AI is on/, StreetPanel.NOT_LOADED[this.decision.cause] || StreetPanel.NOT_LOADED.error)];
+    }
     const link = document.createElement("a");
     link.textContent = StreetPanel.OWN_AI;
     link.setAttribute("href", "#board");
@@ -634,6 +625,7 @@ export class StreetPanel {
       this.sheetNote.replaceChildren(...this.lockedLine(kept ? StreetPanel.LOCKED_KEPT : StreetPanel.LOCKED));
       this.sheetNote.hidden = false;
       this.filled();
+      this.actOnHeld();
       return;
     }
     const mode = decision === null ? "checking" : "live";
@@ -653,9 +645,31 @@ export class StreetPanel {
     this.run.replaceChildren(ModelAccess.statusText(decision));
     // the sheet says nothing while the page checks or when a model is on: the panel and the board
     // name the model
-    this.sheetNote.replaceChildren();
-    this.sheetNote.hidden = true;
+    if (decision !== null || !this.board.dataset.held) {
+      this.sheetNote.replaceChildren();
+      this.sheetNote.hidden = true;
+    }
     this.filled();
+    if (decision !== null) {
+      this.actOnHeld();
+    }
+  }
+
+  /**
+   * "Pin it" pressed before this code had loaded (js/early-press.js holds it): now that the run
+   * it starts is known, do what the press does. A visitor who has gone elsewhere in the
+   * meantime is left there.
+   */
+  actOnHeld() {
+    if (!this.board.dataset.held) {
+      return;
+    }
+    delete this.board.dataset.held;
+    this.sheetStatus.textContent = "";
+    if (this.isOpen || document.body.dataset.view !== "street") {
+      return;
+    }
+    this.sendSheet();
   }
 
   /** The page changed what the sheet holds: the street gives its words their lines. */

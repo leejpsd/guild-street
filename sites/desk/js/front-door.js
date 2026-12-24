@@ -236,7 +236,7 @@ export class FrontDoor {
       console.error("The assistant could not load; the street offers the recorded run.", error);
     }
     const model = engine && FrontDoor.mount ? FrontDoor.mount.declaredModel(engine) : "";
-    const decision = await ModelAccess.decide({engine: engine, search: location.search, model: model, fetch: globalThis.fetch.bind(globalThis)});
+    const decision = await ModelAccess.decide({engine: engine, search: location.search, model: model, fetch: globalThis.fetch.bind(globalThis), problem: FrontDoor.mount ? FrontDoor.mount.problem : null});
     FrontDoor.decision = decision;
     // "How your data moves" says whether Guild Street's relay is on, as the members' pages do.
     const relayNote = ModelAccess.relayNote(decision);
@@ -385,10 +385,12 @@ export class FrontDoor {
       if (!again) {
         App.page.requestField.value = text.trim();
         App.page.setRequest(text);
+        // from the board's first picture on, the request is pinned and he is at it
+        App.page.setReading(true);
       }
     });
-    if (!again) {
-      FrontDoor.sendToGuildmaster(text.trim());
+    if (!again && !FrontDoor.sendToGuildmaster(text.trim())) {
+      App.page.setReading(false);
     }
   }
 
@@ -397,18 +399,20 @@ export class FrontDoor {
    * Send does: the conversation shows it, and the desk records it on the board.
    *
    * :param text: The request.
+   * :return: True when it was sent.
    */
   static sendToGuildmaster(text) {
     const input = document.querySelector("#ns-input");
     const send = document.querySelector("#ns-send");
     if (!input || !send || input.disabled) {
-      return;
+      return false;
     }
     if (FrontDoor.mount) {
       FrontDoor.mount.setFolded(false);
     }
     input.value = text;
     send.click();
+    return true;
   }
 
   /**

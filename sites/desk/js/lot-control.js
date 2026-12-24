@@ -98,6 +98,7 @@ export class LotControl {
     card: "Your shop",
     line: "Only in this browser. No address, not listed.",
     recorded: "No AI model is available, so it can't be asked yet.",
+    how: "On a job, its agent answers beside the other shops, by your rate and rules.",
     cant: "This browser can't run your shop's agent, so it can't be asked here.",
     job: "Put your shop on a job",
     board: "See your shop on the board",
@@ -531,18 +532,19 @@ export class LotControl {
   /**
    * What the card shows.
    *
-   * :param options: {kind, pinned, recorded, askable, unhostable}.
-   * :return: {kind, title, line, recorded, cant, job, edit, ownAi, close}: the title; whether
-   *   "Only in this browser. No address, not listed." shows; whether the no-model line shows;
-   *   whether the line that this browser can't run the shop's agent shows; the job button's
-   *   words or null; whether "Edit your shop" and "Use your own AI" show; whether "Close"
+   * :param options: {kind, pinned, recorded, askable, unhostable, next}: next is true while the
+   *   plank under the sign (nextView()) holds the job, so the card does not say it twice.
+   * :return: {kind, title, line, how, recorded, cant, job, edit, ownAi, close}: the title; whether
+   *   "Only in this browser. No address, not listed." shows; whether the line on what a job does
+   *   shows; whether the no-model line shows; whether the line that this browser can't run the
+   *   shop's agent shows; the job button's words or null; whether "Edit your shop" and "Use your own AI" show; whether "Close"
    *   shows.
    */
   static cardFor(options) {
     const W = LotControl.WORDS;
     const note = options.kind === "note";
     // The job (part C) is offered only once the shop really is a candidate on the board.
-    const job = options.askable ? (options.recorded ? W.board : W.job) : null;
+    const job = options.askable && !options.next ? (options.recorded ? W.board : W.job) : null;
     // T28 fix D3: where this browser can't run the shop's site, the card says so in place of
     // the job; an AI model would not change that, so the no-model line and "Use your own AI"
     // do not show.
@@ -551,6 +553,8 @@ export class LotControl {
       kind: note ? "note" : "card",
       title: note ? W.note : W.card,
       line: !note,
+      // What the job does with the shop: only where it can be asked now.
+      how: Boolean(options.askable) && !options.recorded,
       // T28 fix N1: the no-model line and "Use your own AI" show on the card just built and on
       // the card later alike (README 4.1, 4.8).
       recorded: Boolean(options.recorded) && !cant,
@@ -571,7 +575,22 @@ export class LotControl {
     if (!this.card) {
       return null;
     }
-    return LotControl.cardFor({kind: this.card.kind, pinned: this.card.pinned, recorded: this.recorded, askable: this.askable, unhostable: this.unhostable});
+    return LotControl.cardFor({kind: this.card.kind, pinned: this.card.pinned, recorded: this.recorded, askable: this.askable, unhostable: this.unhostable, next: Boolean(this.nextView())});
+  }
+
+  /**
+   * What to do next with the shop, on a plank under its sign: there from the moment the card of
+   * the build closes, and on every later visit (12/24: a visitor opened a shop and wrote "not
+   * sure how it works, and what we are supposed to do"). It goes while the lot moves, while a
+   * pinned card shows the same button, and where the shop can't be asked at all.
+   *
+   * :return: The plank's words, or null.
+   */
+  nextView() {
+    if (!this.built || this.seq || !this.askable || (this.card && this.card.pinned)) {
+      return null;
+    }
+    return this.recorded ? LotControl.WORDS.board : LotControl.WORDS.job;
   }
 
   // ---------------------------------------------------------------- the sign and the street

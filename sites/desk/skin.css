@@ -797,13 +797,6 @@ main#desk { padding-bottom: 24px; }
 .team-when > summary { cursor: pointer; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; width: max-content; padding: 4px 0; }
 .team-when > summary:hover { text-decoration-thickness: 2px; }
 .team-when .settle-team-work { margin: 6px 0 2px; }
-/* N4 (pre-deploy QA 12/17): the recorded run's one line that the team's dates are the recording's,
-   on the row of "Who does what, and when", to its right (on a phone, under it) */
-.team-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; }
-.team-foot > .team-when { flex: 1 1 18rem; min-width: 0; }
-.team-recorded { flex: 0 1 auto; margin: 4px 0 0; font-size: .875rem; font-style: italic; text-align: right; }
-.team-recorded[hidden] { display: none; }
-@media (max-width: 759px) { .team-recorded { text-align: left; } }
 /* your private terms: who gets them beside the title, then the cap on the left and what you can give
    on the right. The cap's label lines up with the gives' labels (the legend's height above it).
    12/23: the note stood under the cap, five short lines that made the box taller than its fields. */
@@ -988,7 +981,7 @@ main#desk { padding-bottom: 24px; }
   font: 700 1.375rem/1.1 var(--gs-font);
   margin: 0 0 10px;
 }
-.assistant > h2::before {
+.assistant > h2::before, .step-status.is-working::before {   /* and by the board's line while he has the request (board-world.css) */
   content: "";
   flex: none;
   width: 56px; height: 60px;

@@ -119,7 +119,7 @@ first working day on or after it.
 | `agent-mcp.json`, `.well-known/` | Discovery files the build writes |
 | `bridge/` | The action bridge other agent sites load; `bridge-actions.js` lists the shared reads |
 | `vercel.json` | The headers below, for Vercel (`deploy/vercel.md`); other hosts ignore it |
-| `runtime/` | The agentify skill's browser runtime, with Guild Street's shared runtime fixes laid on (`shared/runtime-fixes/`): `llm.js` and `provider-http-error.js` carry upstream PR #213, so a provider that repeats the visitor's key in an error reply does not put it in the chat or the trace; `llm.js` also takes a chat reply with a `Guild-Relay-Limit` header from the relay as the refusal it is, never as the agent's answer; `engine.js` carries upstream PRs #293 and #175, so an unknown answer from the consent hook is a decline, and an address supplied for a link must pass the published peer policy before that site is contacted. Each fixed file is marked on its first line |
+| `runtime/` | The agentify skill's browser runtime, with Guild Street's shared runtime fixes laid on (`shared/runtime-fixes/`): `llm.js` and `provider-http-error.js` carry upstream PR #213, so a provider that repeats the visitor's key in an error reply does not put it in the chat or the trace; `llm.js` also takes a chat reply with a `Guild-Relay-Limit` header from the relay as the refusal it is, never as the agent's answer; `engine.js` carries upstream PRs #293 and #175, so an unknown answer from the consent hook is a decline, and an address supplied for a link must pass the published peer policy before that site is contacted; `runner.js` ends a visitor's message whose agent used up its steps in a sentence that says so, instead of nothing. Each fixed file is marked on its first line |
 | `tests/` | Node tests |
 
 ## Test
@@ -136,7 +136,8 @@ that repeats a fake key in its error, and fails if the key reaches the chat's me
 the trace. `tests/relay-refusal.test.mjs` fails if the relay's sentence, sent as a chat reply
 with `Guild-Relay-Limit`, is taken for the agent's answer. `tests/peer-policy.test.mjs` fails if
 this site's published peer policy lets an address through that it does not list, or if anything
-but a plain yes opens a call.
+but a plain yes opens a call. `tests/steps-used-up.test.mjs` fails if a message that uses up the
+agent's steps ends with nothing in the chat.
 
 `npm run check` checks every generated file, this site's included, and runs the agentify
 skill's build check on this network:

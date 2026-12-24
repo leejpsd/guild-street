@@ -96,11 +96,20 @@ function browserWindow(y, reduce = false) {
   const listeners = new Map();
   let time = 1000;
   let smooth = null;
+  let at = y;
   const page = {
     calls: 0,
     height: 5000,
     innerHeight: 800,
-    scrollY: y,
+    root: null,
+    // asking for the place lays the page out: never past its end, which a held root puts lower
+    get scrollY() {
+      at = Math.min(at, Math.max(page.height, parseFloat(page.root?.style.minHeight) || 0) - page.innerHeight);
+      return at;
+    },
+    set scrollY(to) {
+      at = to;
+    },
     scrollTo({top, behavior}) {
       page.calls += 1;
       const end = Math.max(0, Math.min(top, page.height - page.innerHeight));
@@ -121,7 +130,6 @@ function browserWindow(y, reduce = false) {
         page.scrollY = smooth.from + (smooth.to - smooth.from) * part;
         smooth = part < 1 ? smooth : null;
       }
-      page.scrollY = Math.min(page.scrollY, page.height - page.innerHeight);
       callbacks.splice(0).forEach((callback) => callback(time));
     },
     fire: (name) => [...(listeners.get(name) || [])].forEach((handler) => handler({type: name})),
@@ -139,7 +147,8 @@ function browserWindow(y, reduce = false) {
 function inWindow(page, check) {
   const before = globalThis.window;
   const root = Object.getOwnPropertyDescriptor(document, "documentElement");
-  const element = {style: {}, get scrollHeight() { return page.height; }};
+  const element = {style: {minHeight: ""}, get scrollHeight() { return Math.max(page.height, parseFloat(element.style.minHeight) || 0); }};
+  page.root = element;
   globalThis.window = page;
   Object.defineProperty(document, "documentElement", {value: element, configurable: true});
   try {
@@ -219,7 +228,7 @@ test("left alone, the page reaches its place, holds it while what is above grows
       place = 716;
       page.frame();
       assert.equal(page.scrollY, 716, "the heading keeps its place in the window");
-      // the page gets shorter and takes its last place up with it: no move of the visitor's
+      // the page gets shorter for good: its place is as far down as there is page
       page.height = 1400;
       page.frame();
       assert.equal(page.scrollY, 600);
@@ -245,6 +254,65 @@ test("left alone, the page reaches its place, holds it while what is above grows
       assert.deepEqual([page.waiting(), page.listening(), App.trip, root.style.overflowAnchor], [0, 0, null, ""]);
     });
   }
+});
+
+/**
+ * The layout of a page that stands at its end draws a part anew, which has less height for one
+ * pass: the place is pulled up there and then, and by the next frame the page is as tall as before
+ * (measured after Ask: 884 became 870 with the page 1748 tall before and 1752 after). A root held
+ * at a height, as the browsers do it, is never shorter than that.
+ *
+ * :param page: The window, from browserWindow().
+ * :param root: The page's root element.
+ * :param less: How much shorter the page is in that pass.
+ */
+function dip(page, root, less) {
+  const height = Math.max(page.height - less, parseFloat(root.style.minHeight) || 0);
+  page.scrollY = Math.min(page.scrollY, height - page.innerHeight);
+}
+
+test("a layout that is shorter for one pass is not the visitor's move: the page goes on to its place", () => {
+  for (const reduce of [false, true]) {
+    for (const less of [6, 14, 300]) {
+      const page = browserWindow(884, reduce);
+      page.height = 884 + page.innerHeight;
+      inWindow(page, (root) => {
+        App.travel(() => 716, () => true);
+        for (let i = 0; i < 60; i += 1) {
+          if (i % 3 === 0) {
+            dip(page, root, less);
+          }
+          page.frame();
+        }
+        assert.equal(page.scrollY, 716, `${less} px shorter for one pass ended the trip`);
+        assert.notEqual(App.trip, null);
+        // the visitor's own move in the very frame of such a pass is still theirs
+        page.move(300);
+        dip(page, root, less);
+        page.frame();
+        for (let i = 0; i < 60; i += 1) {
+          page.frame();
+        }
+        assert.equal(page.scrollY, 300, "the page was pulled back");
+        assert.deepEqual([page.waiting(), page.listening(), App.trip, root.style.minHeight], [0, 0, null, ""], "the page is still held");
+      });
+    }
+  }
+});
+
+test("the visitor's wheel lets go of the page's height too, and a page that did get shorter shows it", () => {
+  const page = browserWindow(884);
+  page.height = 884 + page.innerHeight;
+  inWindow(page, (root) => {
+    App.travel(() => 716, () => true);
+    page.frame();
+    assert.equal(root.style.minHeight, `${page.height}px`);
+    page.height -= 100;
+    page.frame();
+    assert.equal(root.style.minHeight, `${page.height}px`, "the page keeps a height it no longer has");
+    page.fire("wheel");
+    assert.equal(root.style.minHeight, "");
+  });
 });
 
 test("a page moved there at once, with less motion, holds its place too while the sheet grows above it", () => {

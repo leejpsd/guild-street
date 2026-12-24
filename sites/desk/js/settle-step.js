@@ -35,6 +35,7 @@
 import { ARBITER_SIGNING_KEYS } from "./arbiter-config.js";
 import { App } from "./board.js";
 import { DealMoment } from "./deal-moment.js";
+import { TallyFit } from "./tally-fit.js";
 import { Directory } from "./directory.js";
 import { Figures } from "./figures.js";
 import { PrivateBudget } from "./private-budget.js";
@@ -434,7 +435,9 @@ export class SettleStep {
     uncovered.hidden = context.option.notCovered.length === 0;
     const everyoneAnswered = context.option.notCovered.every((item) => context.round.everyoneAnswered(item.kind));
     const nobodyAsked = context.option.notCovered.every((item) => !context.round.wasAsked(item.kind));
-    document.querySelector("#settle-without-text").textContent = SettleTerms.withoutText(context.option.notCovered, everyoneAnswered, nobodyAsked);
+    const yours = (context.round.teams && context.round.teams.yoursOnly) || [];
+    const yoursTook = context.option.notCovered.some((item) => yours.some((taken) => taken.kind === item.kind));
+    document.querySelector("#settle-without-text").textContent = SettleTerms.withoutText(context.option.notCovered, everyoneAnswered, nobodyAsked, yoursTook);
     if (!context.option.notCovered.length) {
       this.withoutBox.checked = false;
     }
@@ -602,15 +605,6 @@ export class SettleStep {
     }
     document.querySelector("#settle-team-names").textContent = names.join(" + ");
     document.querySelector("#settle-team-price").textContent = `${option.price} quoted, done ${option.finish.day}`;
-    // N4 (pre-deploy QA 12/17): in a recorded run the team's dates count from the recording's
-    // day, while the request's deadline above counts from today: said once, as Teams says it.
-    const recorded = document.querySelector("#settle-team-recorded");
-    if (recorded) {
-      const replay = this.page.replay;
-      const day = replay && Figures.isDate(replay.recordedOn) ? Figures.dayText(replay.recordedOn) : "";
-      recorded.textContent = day ? `Dates as recorded, counted from ${day}.` : "";
-      recorded.hidden = !day;
-    }
     const lines = option.work.map((entry) => App.element("li", `${entry.package}: ${entry.member}, ${entry.start.day} to ${entry.finish.day}`));
     for (const item of option.notCovered) {
       lines.push(App.element("li", `Not covered: ${item.label}`, "option-not-covered"));
@@ -706,6 +700,9 @@ export class SettleStep {
     // A sheet opens the board's Agreement step, which shows it; its title takes focus, with
     // the step tabs kept in view.
     if (answer.ok && this.page.goToStep && this.page.goToStep("agreement").ok) {
+      // The stick's words are laid out in the room the shown sheet gives them, before anything is
+      // drawn over it.
+      TallyFit.now();
       if (typeof this.page.focusStep === "function") {
         this.page.focusStep("#settle-result-title");
       } else {
@@ -918,10 +915,9 @@ export class SettleStep {
       parts.push(chiro);
     }
     parts.push(...this.verifyParts(answer.signed, this.answer.check));
-    // A difference in dates is said right above the schedule it is about.
-    const line = this.page.replay && this.answer.differences.length
-      ? SettleStep.replayDatesLine(this.page.replay)
-      : SettleTerms.differenceLine(this.answer.differences);
+    // A difference in dates is said right above the schedule it is about. In a recorded run
+    // they always differ, and the band says why at every step.
+    const line = this.page.replay ? "" : SettleTerms.differenceLine(this.answer.differences);
     if (line) {
       schedule.unshift(App.element("p", line, "dates-differ"));
     }
@@ -930,6 +926,7 @@ export class SettleStep {
       parts.push(App.element("p", SettleTerms.NO_FEE, "fineprint"));
     }
     this.resultBody.replaceChildren(...parts);
+    TallyFit.watch(chiro);
   }
 
   /**
@@ -1009,11 +1006,9 @@ export class SettleStep {
     const notches = (percent) => Math.round((percent / SettleStep.NOTCH) * 100) / 100;
     const cols = Math.ceil(agreed / SettleStep.NOTCH) + 6;
     const currency = receipt.publicTotal.currency || (receipt.total && receipt.total.currency) || "USD";
-    // Where the cut is near the stick's left end, or far along it (a large discount), the labels have
-    // no room side by side, sooner on the smaller stick: they stand in rows (board-world.css).
-    const at = notches(agreed);
-    const near = [at < 3 ? "is-tight" : "", at < 4 ? "is-tight-small" : "", at > 4 ? "is-late-small" : "", at > 6 ? "is-late" : ""];
-    const figure = App.element("figure", undefined, ["tally-figure", ...near].filter(Boolean).join(" "));
+    // Which stick, and how the words stand round it, is a matter of the room they have on the page:
+    // js/tally-fit.js measures them there, and again whenever the room changes.
+    const figure = App.element("figure", undefined, `tally-figure ${TallyFit.WAYS[0]}`);
     figure.setAttribute("style", `--cols: ${cols}; --cut-n: ${notches(agreed)}; --need-n: ${notches(needed)}`);
     const stick = App.element("div", undefined, "tally-stick");
     stick.setAttribute("aria-hidden", "true");
@@ -1043,22 +1038,6 @@ export class SettleStep {
     );
     figure.append(marks, stick);
     return figure;
-  }
-
-  /**
-   * The line above a recorded run's schedule: the arbiter dated the sheet today, while the
-   * board's team dates are the recording's.
-   *
-   * :param replay: The board's replay facts, {recordedOn}.
-   * :return: The line.
-   */
-  static replayDatesLine(replay) {
-    // The recording's day, when the replay has it, so the two sets of dates each say where
-    // they come from (design/quest-board/p2b2).
-    const day = replay && Figures.isDate(replay.recordedOn) ? `, ${Figures.dayText(replay.recordedOn)}` : "";
-    return day
-      ? `Tally House dated this sheet from today, live. The team's dates on the board count from the recording's day${day}.`
-      : "Tally House dated this sheet from today, live. The team's dates on the board count from the day of the recording.";
   }
 
   /**
@@ -1520,7 +1499,7 @@ export class SettleStep {
       document.querySelector("#replayed-list").replaceChildren();
       return;
     }
-    document.querySelector("#replayed-note").textContent = `Replayed here word for word from two real runs on ${replay.model} (when: How it was recorded, at the top of the board): one split this request into packages in a browser, the other asked each member's agent about those packages. No AI model was called on this visit. Everything in the table below was live: this page's reads of each member's site and its requests to Tally House.`;
+    document.querySelector("#replayed-note").textContent = `No AI model was called on this visit; these came from the two runs under How it was recorded, at the top of the board. Everything in the table below was live: this page's reads of each member's site and its requests to Tally House.`;
     const items = replay.log.map((entry) => {
       const item = App.element("li", undefined, "replayed-item");
       item.append(App.element("p", `${SettleStep.clock(entry.at)} · ${entry.what}`, "replayed-what"), App.element("pre", entry.text, "sent-text"));

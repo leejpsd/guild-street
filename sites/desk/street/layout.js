@@ -94,7 +94,7 @@ const LAYOUTS = {
       aiko: { at: S(100, 88), door: 'L', corner: 'R', lamp: 1.1 },
     },
     tally: { at: S(206, -50), w: 4.5, d: 3, frieze: 12, portico: 3.375 },   // 12/16: the portico's width in tiles
-    lot: { at: S(242, 70), w: 1.9, d: 1.5, sign: S(250, 112) },   // phase 2: the stake in front of the lot
+    lot: { at: S(242, 70), w: 1.9, d: 1.5, sign: S(250, 112), signBuilt: S(250, 122) },   // phase 2: the stake in front of the lot; built, further down, so your longer board leaves the next shop's address in view
     gate: { at: S(-168, 140), span: 1.9, axis: 'x' },
     roads: [
       { hw: 2.4, pts: [S(-176, 156), S(-40, 86), S(60, 34), S(130, -2)] },             // the street
@@ -149,7 +149,7 @@ const LAYOUTS = {
       inner: [200, 206], legs: 30,
       front: [4, 4, 192, 122],
       room: 28,              // 12/23: the recorded request's four lines; the notes lie lower for it
-      notes: { example: [4, 166, 98, 40], how: [110, 155, 78, 26, 'left'], tally: [116, 178, 80, 28] },
+      notes: { example: [4, 166, 98, 40], how: [105, 155, 83, 26, 'left'], tally: [103, 178, 94, 28] },   // 12/24: wide enough for their words on the smallest art pixel
       hung: 'example',
       aged: ['tally'],
       posters: [],
@@ -237,7 +237,7 @@ export function layoutFor(mode, members) {
   // the empty lot, and the stake its sign is nailed to
   const l = base.lot;
   const [lx, ly] = l.corner ? l.corner : [l.at[0] - l.w / 2, l.at[1] - l.d / 2];
-  L.lot = { x: lx, y: ly, w: l.w, d: l.d };
+  L.lot = { x: lx, y: ly, w: l.w, d: l.d, signBuilt: l.signBuilt || null };
   L.signs.push({ handle: 'lot', x: l.sign[0], y: l.sign[1], corner: 'L' });
   // the board and where the guildmaster stands
   L.board = { x: base.board.at[0], y: base.board.at[1], spec: base.board.spec };

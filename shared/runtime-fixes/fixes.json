@@ -19,6 +19,12 @@
       "base_sha256": "579ac252636cf54783694211a7f291d20dcdc4755fe407d14a00271b506200c5",
       "upstream": "cognizant-ai-labs/agentic-web PR #213, merge be495ff20bb06af2034dd466513d21cba6d7f4e5 (2026-12-14)",
       "why": "fromReply takes the key as a fourth argument and replaces it with [key removed] before it builds the message and the body the trace keeps."
+    },
+    {
+      "file": "runner.js",
+      "base_sha256": "9b141f9abd46aef506c169d08296c4169cf892961fefef84b4b8fbecb2443217",
+      "upstream": "main fails such a turn since cognizant-ai-labs/agentic-web PR #200 (merged 2026-12-16), after the vendored copy, with a message that names the agent; nothing to send.",
+      "why": "An agent that calls a tool at every step stops at max_steps with no answer. For a visitor's own message the turn now fails with a sentence that says so, so the chat shows an error instead of nothing; the trace gets a step_limit note for any agent."
     }
   ]
 }

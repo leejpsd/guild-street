@@ -531,7 +531,7 @@ test("the shop view's markup and copy follow the design", async () => {
   // Nothing says the shop is public or listed; no draft (not built in part A); no dashes.
   assert.doesNotMatch(view, /is (now )?(public|listed|published)|Draft from my intro|[–—]|https?:\/\//);
   // The view switch: the inline line before the modules, and the styles.
-  assert.ok(PAGE_HTML.includes('location.hash === "#shop" ? "shop"'));
+  assert.ok(PAGE_HTML.includes('<script src="js/early-press.js"></script>'), "The view an address shows: tests/early-press.test.mjs.");
   const skin = await readFile(new URL("../skin.css", import.meta.url), "utf8");
   assert.ok(skin.includes('html body[data-view="shop"] > main#desk { display: none; }'));
   assert.ok(skin.includes('body:not([data-view="shop"]) > #shop-view { display: none; }'));

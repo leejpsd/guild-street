@@ -383,6 +383,65 @@ class BoardStepsTest {
   }
 
   /**
+   * From "Pin it" to the packages the board says, where the visitor is looking, that the
+   * request is being split: the request is the pinned paper, the working line stands under the
+   * steps with its seconds, and nothing tells them to ask for what is already happening
+   * (production walk 12/24: six seconds of an empty form on a phone).
+   */
+  static testRequestIsWithTheGuildmaster() {
+    DeskHarness.clearBoard();
+    const host = new URL(BASE).host;
+    const at = (id) => document.getElementById(id);
+    const run = (phase, more = {}) => AssistantMount.onSplitTrace({phase: phase, kind: "run", id: "r1", origin: host, ...more}, host);
+    const tool = (phase) => AssistantMount.onSplitTrace({phase: phase, kind: "tool", id: "s1", tool: "scoper", origin: host}, host);
+    assert.equal(at("packages-empty").hidden, false);
+    App.page.deadline = "";
+    App.page.setRequest("A landing page, live in four weeks.");
+    App.page.setReading(true);
+    assert.equal(at("desk").getAttribute("data-started"), "", "The request is still a form while the guildmaster has it.");
+    assert.equal(at("request-summary-due").textContent, "", "No deadline is claimed before he has read the request.");
+    assert.equal(at("packages-empty").hidden, true);
+    assert.equal(at("split-line").hidden, false);
+    assert.equal(at("split-status").textContent, App.SPLITTING);
+    assert.equal(at("board-status").textContent, App.SPLITTING);
+    assert.equal(at("step-scope-summary").textContent, "Splitting…");
+    assert.notEqual(App.page.readingTimer, null);
+    run("start");
+    assert.equal(App.page.readingTimer, null, "A turn that started is ended by its own end.");
+    App.page.splitSince -= 5000;
+    // the scoper starts: the same line, and its seconds go on
+    tool("start");
+    App.page.tick();
+    assert.equal(at("split-elapsed").textContent, "5 s");
+    assert.equal(App.page.setWorkPackages([{kind: "logo", size: "small", label: "Bakery logo"}]).ok, true);
+    tool("end");
+    assert.equal(at("split-line").hidden, true, "He is still writing his last words, but the packages are there.");
+    assert.equal(at("packages-empty").hidden, true);
+    assert.equal(at("board-status").textContent, "1 work package on the board.");
+    run("end");
+    assert.equal(at("split-line").hidden, true);
+    assert.equal(App.page.clock, null);
+    // A turn that records nothing ends with where his answer is; the request stays pinned.
+    assert.equal(App.page.removePackage("logo").ok, true);
+    App.page.setReading(true);
+    run("start");
+    run("end");
+    assert.equal(at("split-status").textContent, App.SPLIT_ENDED);
+    assert.equal(at("packages-empty").hidden, false);
+    assert.equal(at("request-summary-due").textContent, "No deadline");
+    assert.equal(at("desk").getAttribute("data-started"), "");
+    // The request sent from the chat is the same; any other message is not the request.
+    run("start", {input: "What is a work package?"});
+    assert.equal(App.page.working(), false);
+    run("start", {input: " A landing page, live in four weeks. "});
+    assert.equal(App.page.working(), true);
+    run("end");
+    assert.equal(App.page.working(), false);
+    App.page.requestGiven = false;
+    DeskHarness.clearBoard();
+  }
+
+  /**
    * A package no member takes gets a note on its group under Members: why, from the
    * directory, and what to do next, with buttons. It is never a dead end.
    */
@@ -736,6 +795,7 @@ test("the step list is real buttons and starts on Scope", BoardStepsTest.testThe
 test("going back keeps the members found, the ticks and the packages", BoardStepsTest.testBackKeepsTheWork);
 test("waiting: each card says which site it asks, and the step who is still asked", BoardStepsTest.testWaitingForAnswers);
 test("waiting: the Scope step says while the request is split", BoardStepsTest.testSplittingIsShown);
+test("waiting: from \"Pin it\" on, the board says the guildmaster is at the request", BoardStepsTest.testRequestIsWithTheGuildmaster);
 test("a package no member takes says why and what to do next", BoardStepsTest.testPackageNoMemberTakes);
 test("after a round, a package nobody took or was asked about has a next step", BoardStepsTest.testNobodyTookHasANextStep);
 test("the line next to Settle terms says why it is off", BoardStepsTest.testWhySettleIsOff);

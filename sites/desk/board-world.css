@@ -222,6 +222,9 @@ body[data-view] main#desk {
   body[data-view] main#desk {
     grid-template-columns: var(--qb-c1, minmax(0, 1fr)) var(--qb-c2, 360px);
     column-gap: var(--qb-gap, 40px);
+    /* what his counter is taller than the board goes under the board, not between its parts: the
+       pinned paper does not move when the packages come */
+    grid-template-rows: repeat(4, auto) 1fr;
   }
 }
 /* The board: oak planks under a tiled roof, iron straps at its corners, the lamp at its top left
@@ -468,10 +471,10 @@ body[data-view] #desk, body[data-view] #shop-view { color: var(--qb-cream); font
   font: 700 1.625rem/1.1 var(--qb-font);
   letter-spacing: -.005em;
 }
-/* A heading painted on the oak itself, and the two that title a sheet as the first screen does ("What
-   needs doing?", "Open a shop"), are lettering, on the art pixels of the wood; every other heading on
-   parchment is written, like the rest of its sheet. */
-#desk .board-column > h3, #desk #settle > .page-title, #desk .answers > h4, #desk .teams > h3,
+/* A step's heading, painted on the oak itself, and the two that title a sheet as the first screen does ("What
+   needs doing?", "Open a shop"), are lettering, on the art pixels of the wood; every other heading,
+   one inside a step ("Answers") or on parchment, is written, like the words under it. */
+#desk .board-column > h3, #desk #settle > .page-title, #desk .teams > h3,
 #desk #request-heading, #shop-view .shop-form #shop-title {
   font: 700 calc(16 * var(--px))/calc(16 * var(--px)) var(--qb-lettering);
   letter-spacing: 0;
@@ -551,7 +554,7 @@ body[data-view] #replay { position: relative; }
   #desk .replay.is-folded .replay-head { grid-column: 1; grid-row: 1; }
   /* the pin stays on the first row, beside the title */
   body[data-view] #replay.replay.is-folded::before { top: round(down, calc(26px - 4 * var(--u)), var(--u)); }
-  #desk .replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; margin: calc(-2 * var(--u)) 0 calc(3 * var(--u)); font-size: .8125rem; line-height: 1.25; font-style: italic; font-weight: 600; }
+  #desk .replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; white-space: pre-line; margin: calc(-2 * var(--u)) 0 calc(3 * var(--u)); font-size: .8125rem; line-height: 1.25; font-style: italic; font-weight: 600; }
   #desk .replay.is-folded .replay-how { grid-column: 2; grid-row: 1; align-self: center; }
   /* whole, on two lines where one is too short: the row is a button high, so the band stays as tall */
   #desk .replay.is-folded .replay-next-what { grid-column: 3; grid-row: 1; align-self: center; text-align: right; white-space: normal; overflow: visible; text-wrap: balance; }
@@ -767,10 +770,24 @@ body[data-view] #desk .board-column, body[data-view] #desk .settle-panel, body[d
 }
 body[data-view] #desk .board-columns { gap: 0; }
 #desk .step-actions { gap: calc(6 * var(--u)); margin-top: calc(8 * var(--u)); }
-#desk .step-status, #desk .split-line { color: var(--qb-cream); }
+#desk .step-status { color: var(--qb-cream); }
+#desk .step-status .elapsed { color: var(--qb-cream-2); font-weight: 600; white-space: nowrap; }
+/* while the guildmaster has the request: the line stands where the packages will hang, and where his
+   counter is not beside the board he stands by it himself */
+#desk .step-status.is-working { margin: calc(6 * var(--u)) 0 calc(10 * var(--u)); font-size: 1.125rem; line-height: 1.35; }
+@media (max-width: 1099px) {
+  #desk .step-status.is-working:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(5 * var(--u)); align-content: center; }
+  #desk .step-status.is-working::before { grid-row: 1 / span 2; align-self: center; width: calc(28 * var(--u)); height: calc(30 * var(--u)); background-size: 100% 100%; }
+  #desk .step-status.is-working > span { grid-column: 2; }
+  #desk .step-status.is-working > #split-status { align-self: end; }
+}
+@media (min-width: 1100px) { #desk .step-status.is-working::before { content: none; } }
 
 /* ---- 1 Scope: the slips, each a package */
 #desk .package-list { display: grid; grid-template-columns: repeat(auto-fill, calc(132 * var(--u))); gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: 0; border: 0; }
+/* no package, no range to explain, and no room held for one */
+#desk .package-list:empty { margin: 0; }
+#desk .package-list:empty ~ .column-note { display: none; }
 /* the slips' pins stand 4 art pixels over them: clear of the heading's letters */
 #desk .package-list:has(> .package-card) { margin-top: calc(10 * var(--u)); }
 #desk .package-card {
@@ -930,7 +947,10 @@ body[data-view] #desk .board-columns { gap: 0; }
    plate), the slip they tore from the quest pinned on it, their answer's slip under it. Bills hang
    in a row at slightly different heights, as they were pinned; a member this run did not ask
    hangs a blank bill. */
-#desk .answers > h4 { color: var(--qb-cream); margin: 0 0 calc(5 * var(--u)); }
+/* "Answers" is a part of "2. Members", which stands right over it: the same words at the same size
+   read as two titles (final review 12/24) */
+#desk .answers > h4 { font: 700 1.25rem/1.2 var(--qb-font); color: var(--qb-cream); margin: 0 0 calc(2 * var(--u)); }
+@media (max-width: 759px) { #desk .answers > h4 { font-size: 1.0625rem; } }   /* a phone's step heading is 15px high */
 #desk .answers > .section-sub { color: var(--qb-cream-2); margin-bottom: calc(12 * var(--u)); }
 #desk .answers-board {
   --bill: var(--qb-bill, calc(96 * var(--u)));
@@ -1081,7 +1101,9 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .option-conditions li { font-style: italic; }
 #desk .option-foot { margin-top: calc(4 * var(--u)); }
 #desk .team-notes { color: var(--qb-cream); }
-#desk .team-group-heading { color: var(--qb-cream); font: 700 1.25rem/1.2 var(--qb-font); }
+/* a group's name, on the oak (the rule for the words on papers, above, counts it as one of theirs), over the
+   knots of its bundles, which stand 14 art pixels over them */
+#desk #team-options .team-group-heading { margin: 0 0 calc(17 * var(--u)); color: var(--qb-cream); font: 700 1.25rem/1.2 var(--qb-font); }
 
 /* tables on paper: plain, ruled in the paper's own shade */
 #desk table { border-collapse: collapse; }
@@ -1209,42 +1231,60 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .chiro-theirs { padding: 0; }
 #desk .chiro-theirs > h4 { font: 700 1.125rem/1.2 var(--qb-font); color: var(--qb-ink); margin: 0 0 calc(2 * var(--u)); }
 /* the stick, with its amounts written on it: over it, the public quotes and the cut; under it,
-   the cap and the wax. A notch every 2.5%, 32 art pixels (20 on a phone, the smaller stick). */
+   the cap and the wax. Which stick, and how the words stand round it, js/tally-fit.js chooses by
+   measuring: the first way in which every word has its room. No window width is named here.
+   The figure is five rows, each as high as what is in it: a row for the public quotes, the row
+   over the stick, the stick, the row under it, a row for the cap. */
 #desk .tally-figure {
-  --cell: calc(32 * var(--u));
-  --cap: calc(8 * var(--u));
-  --stick-h: calc(21 * var(--u));
-  --over: 3.75rem;
+  --over: 3.5rem;
   --under: 2.75rem;
-  position: relative;
+  /* the stick's own length, whole notches of it, and where its cut is */
+  --long: calc(min(var(--cols) * var(--cell), round(down, 100% - 2 * var(--cap), var(--cell))) + 2 * var(--cap));
+  --at-cut: calc(var(--cap) + var(--cut-n) * var(--cell));
+  --at-string: calc(var(--cap) + round(var(--need-n) * var(--cell), var(--u)));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(var(--over), auto) auto minmax(var(--under), auto) auto;
   margin: 0;
-  padding: var(--over) 0 var(--under);
 }
+/* one notch is 2.5%: 20 art pixels, and with the notches standing closer in the same wood 14, and 8.
+   The large stick, 32, is for the wide board (900 px and up, the seal beside it); in one column it is
+   the small one too. */
+#desk .tally-figure { --cap: calc(6 * var(--u)); --cap-r: calc(8 * var(--u)); --stick-h: calc(15 * var(--u)); }
+#desk :is(.stick-l, .stick-m) { --cell: calc(20 * var(--u)); --tip: calc(10 * var(--u)); --notch: url("assets/qb/tally-notch.png"); }
+#desk .stick-s { --cell: calc(14 * var(--u)); --tip: calc(7 * var(--u)); --notch: url("assets/qb/tally-notch-s.png"); }
+#desk .stick-xs { --cell: calc(8 * var(--u)); --tip: calc(4 * var(--u)); --notch: url("assets/qb/tally-notch-xs.png"); }
 #desk .tally-stick {
+  grid-row: 3;
   position: relative;
   box-sizing: content-box;
-  width: calc(min(var(--cols) * var(--cell), round(down, 100% - 2 * var(--cap), var(--cell))) + 2 * var(--cap));
+  width: var(--long);
   height: var(--stick-h);
   background:
-    url("assets/qb/tally-cap-l-l.png") 0 0 / calc(8 * var(--u)) var(--stick-h) no-repeat,
-    url("assets/qb/tally-cap-r-l.png") 100% 0 / calc(10 * var(--u)) var(--stick-h) no-repeat,
-    url("assets/qb/tally-notch-l.png") calc(var(--cap) - 16 * var(--u)) 0 / var(--cell) var(--stick-h) repeat-x;
+    url("assets/qb/tally-cap-l.png") 0 0 / var(--cap) var(--stick-h) no-repeat,
+    url("assets/qb/tally-cap-r.png") 100% 0 / var(--cap-r) var(--stick-h) no-repeat,
+    var(--notch) calc(var(--cap) - var(--tip)) 0 / var(--cell) var(--stick-h) repeat-x;
   background-clip: border-box;
 }
 #desk .tally-wax {
   /* past the cut: the team's limit is theirs, sealed under wax */
   position: absolute;
   top: calc(-1 * var(--u));
-  left: calc(var(--cap) + var(--cut-n) * var(--cell) + 1 * var(--u));
+  left: calc(var(--at-cut) + 1 * var(--u));
   right: calc(6 * var(--u));
-  height: calc(20 * var(--u));
-  background: url("assets/qb/wax-strip-l.png") 0 0 / calc(24 * var(--u)) calc(20 * var(--u)) repeat-x;
+  height: calc(14 * var(--u));
+  background: url("assets/qb/wax-strip.png") 0 0 / calc(20 * var(--u)) calc(14 * var(--u)) repeat-x;
+}
+@media (min-width: 900px) {
+  #desk .stick-l { --cell: calc(32 * var(--u)); --tip: calc(16 * var(--u)); --cap: calc(8 * var(--u)); --cap-r: calc(10 * var(--u)); --stick-h: calc(21 * var(--u)); --notch: url("assets/qb/tally-notch-l.png"); }
+  #desk .stick-l .tally-stick { background-image: url("assets/qb/tally-cap-l-l.png"), url("assets/qb/tally-cap-r-l.png"), var(--notch); }
+  #desk .stick-l .tally-wax { height: calc(20 * var(--u)); background: url("assets/qb/wax-strip-l.png") 0 0 / calc(24 * var(--u)) calc(20 * var(--u)) repeat-x; }
 }
 #desk .tally-cut {
   /* the knife's cut where the price was agreed, its lit edge to the lamp */
   position: absolute;
   top: calc(-6 * var(--u));
-  left: calc(var(--cap) + var(--cut-n) * var(--cell) - 1 * var(--u));
+  left: calc(var(--at-cut) - 1 * var(--u));
   width: calc(2 * var(--u));
   height: calc(var(--stick-h) + 8 * var(--u));
   background: var(--qb-oak-dark);
@@ -1254,41 +1294,54 @@ body[data-view] #desk .board-columns { gap: 0; }
   /* the visitor's cap: a string tied round the stick */
   position: absolute;
   top: calc(-2 * var(--u));
-  left: calc(var(--cap) + round(var(--need-n) * var(--cell), var(--u)) - 1 * var(--u));
+  left: calc(var(--at-string) - 1 * var(--u));
   width: calc(4 * var(--u));
   height: calc(var(--stick-h) + 2 * var(--u));
   background: url("assets/qb/twine.png") 0 0 / calc(4 * var(--u)) calc(4 * var(--u)) repeat-y;
 }
-#desk .tally-marks { margin: 0; padding: 0; list-style: none; }
-#desk .tally-at {
-  position: absolute;
-  display: grid;
-  gap: 0;
-  white-space: nowrap;
-  color: var(--qb-ink);
-}
+#desk .tally-marks { display: contents; list-style: none; }
+#desk .tally-at { position: relative; display: grid; align-self: start; justify-self: start; white-space: nowrap; color: var(--qb-ink); }
 #desk .tally-amount { font: 700 1.25rem/1.15 var(--qb-font); font-variant-numeric: tabular-nums lining-nums; }
-#desk .tally-words { font: 600 .8125rem/1.3 var(--qb-font); color: var(--qb-ink-2); }
+#desk .tally-words { font: 600 .9375rem/1.3 var(--qb-font); color: var(--qb-ink-2); }
 /* over the stick: the public quotes at its left end, the cut at the cut (the deal, the largest) */
-#desk .tally-at.is-public { left: 0; bottom: calc(var(--under) + var(--stick-h) + 4 * var(--u)); }
-#desk .tally-at.is-cut {
-  left: calc(var(--cap) + var(--cut-n) * var(--cell) + 3 * var(--u));
-  bottom: calc(var(--under) + var(--stick-h) + 2 * var(--u));
-}
+#desk .tally-at.is-public { grid-area: 2 / 1; align-self: end; margin-bottom: max(2 * var(--u), .25rem); }
+#desk .tally-at.is-cut { grid-area: 2 / 1; align-self: end; margin: 0 0 max(2 * var(--u), .25rem) calc(var(--at-cut) + 3 * var(--u)); }
 #desk .tally-at.is-cut .tally-amount { font-size: 1.75rem; line-height: 1.05; }
 #desk .tally-at.is-cut .tally-words { color: var(--qb-ink); }
-/* under it: the cap, ending at its string; the wax's words beyond the cut */
-#desk .tally-at.is-need {
-  right: calc(100% - var(--cap) - round(var(--need-n) * var(--cell), var(--u)) + 3 * var(--u));
-  top: calc(var(--over) + var(--stick-h) + 3 * var(--u));
-  text-align: right;
-  justify-items: end;
-}
-#desk .tally-at.is-wax {
-  left: calc(var(--cap) + var(--cut-n) * var(--cell) + 3 * var(--u));
-  top: calc(var(--over) + var(--stick-h) + 3 * var(--u));
-}
-#desk .tally-at.is-wax .tally-words { color: var(--qb-wax); font-weight: 700; }
+/* a cut that starts under the line over the stick keeps clear of it */
+#desk .tally-at.is-cut { padding-top: clamp(0px, 20.2rem - var(--at-cut), .25rem); }
+/* under it: the cap, ending at its string, or starting at the stick's left end where the string is
+   tied too near it; the wax's words beyond the cut */
+#desk .tally-at.is-need { grid-area: 4 / 1; margin-top: max(3 * var(--u), .36rem); width: calc(var(--at-string) - 3 * var(--u)); min-width: max-content; text-align: right; justify-items: end; }
+#desk .tally-at.is-need.is-covered { text-align: left; justify-items: start; }
+#desk .is-low .tally-at.is-need { margin-top: calc(8 * var(--u)); }
+#desk .tally-at.is-wax { grid-area: 4 / 1; margin-top: calc(3 * var(--u)); }
+#desk .tally-at.is-wax .tally-words { color: var(--qb-wax); font-weight: 700; white-space: normal; text-wrap: balance; }
+/* one line's words reach a little under their row, where the sheet has its own space */
+@media (min-width: 900px) { #desk .words-one .tally-at:is(.is-need, .is-wax) { margin-bottom: -.5rem; } }   /* with the seal beside the stick, not under it */
+/* the words in two lines, each mark's inside its own part of the stick */
+#desk .words-two { --over: 3.75rem; }
+#desk :is(.words-two, .words-rows, .words-end) .tally-words { line-height: 1.15; }
+#desk .words-two .tally-at { white-space: normal; }
+#desk .words-two .tally-at:is(.is-public, .is-cut) { padding-top: .25rem; }
+#desk .words-two .tally-at:is(.is-public, .is-need) .tally-words { max-width: 7em; }
+#desk .words-two .tally-at.is-need { min-width: 5.2em; }
+#desk .words-two.is-low .tally-at.is-need { min-width: min(7em, var(--at-cut) - 4 * var(--u)); }
+#desk .words-two .is-cut .tally-words { text-wrap: balance; }
+#desk .words-two .is-wax .tally-words { margin-inline: calc(-1 * max(4 * var(--u), .5rem)); }
+/* in rows: the public quotes over the price, the cap under the wax's words */
+#desk :is(.words-rows, .words-end) { --over: 0; --under: 0; }
+#desk :is(.words-rows, .words-end) .tally-at.is-public { grid-row: 1; margin: .125rem 0 .5rem; }
+#desk :is(.words-rows, .words-end) .tally-at.is-need { grid-row: 5; margin-top: .5rem; min-width: fit-content; justify-content: end; text-align: left; }
+#desk :is(.words-rows, .words-end) .tally-at.is-need.is-covered { justify-content: start; }
+#desk :is(.words-rows, .words-end) .tally-at:is(.is-public, .is-need) { grid-template-columns: auto auto; column-gap: calc(3 * var(--u)); align-items: baseline; }
+#desk :is(.words-rows, .words-end) .tally-at { white-space: normal; }
+#desk :is(.words-rows, .words-end) .tally-words { text-wrap: balance; }
+#desk .words-rows .is-wax .tally-words { margin-inline: -1.5rem; }
+/* and with no room right of the cut: the price's words end at it, the wax's at the stick's end */
+#desk .words-end .tally-at.is-cut { margin: 0 0 calc(7 * var(--u)); width: calc(var(--at-cut) - 3 * var(--u)); justify-items: end; text-align: right; }
+#desk .words-end .tally-at.is-wax { justify-content: end; }
+#desk .words-end .is-wax .tally-words { width: 13.25em; text-align: right; }
 #desk .chiro-seal {
   /* Tally House's seal, its cord tied into the cut: only on a sheet whose signature checks (settle-step.js) */
   grid-area: seal;
@@ -1298,8 +1351,8 @@ body[data-view] #desk .board-columns { gap: 0; }
   height: calc(40 * var(--u));
   background: url("assets/qb/seal.png") 0 0 / 100% 100% no-repeat;
 }
-/* the one-column board (a phone, a tablet, a laptop zoomed to 200%): the smaller stick, long enough
-   for its cut, and the seal under it, clear of every amount and word */
+/* the one-column board (a phone, a tablet, a laptop zoomed to 200%): the seal under the stick, clear of
+   every amount and word */
 @media (max-width: 899px) {
   #desk .chiro { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cut" "theirs" "seal"; }
   #desk .chiro-seal {
@@ -1310,21 +1363,7 @@ body[data-view] #desk .board-columns { gap: 0; }
       url("assets/qb/seal-slit.png") calc(10 * var(--u)) 0 / calc(12 * var(--u)) calc(3 * var(--u)) no-repeat,
       url("assets/qb/seal.png") 0 0 / 100% 100% no-repeat;
   }
-  #desk .tally-figure { --cell: calc(20 * var(--u)); --cap: calc(6 * var(--u)); --stick-h: calc(15 * var(--u)); }
-  #desk .tally-stick {
-    background:
-      url("assets/qb/tally-cap-l.png") 0 0 / calc(6 * var(--u)) var(--stick-h) no-repeat,
-      url("assets/qb/tally-cap-r.png") 100% 0 / calc(8 * var(--u)) var(--stick-h) no-repeat,
-      url("assets/qb/tally-notch.png") calc(var(--cap) - 10 * var(--u)) 0 / var(--cell) var(--stick-h) repeat-x;
-  }
-  #desk .tally-wax { height: calc(14 * var(--u)); background: url("assets/qb/wax-strip.png") 0 0 / calc(20 * var(--u)) calc(14 * var(--u)) repeat-x; }
 }
-@media (max-width: 640px) {
-  #desk .tally-figure { --over: 3.5rem; }
-  #desk .tally-at.is-cut .tally-amount { font-size: 1.375rem; }
-}
-/* the narrowest windows: the wax's words take two lines, inside the sheet */
-@media (max-width: 340px) { #desk .tally-at.is-wax { right: 0; white-space: normal; } }
 #desk .result .fineprint { color: var(--qb-ink-2); }
 
 /* ------------------------------------------------------------------ what left this browser: the ledger slip under the board */
@@ -1407,6 +1446,56 @@ body[data-view] #desk .assistant > .model-line { color: var(--qb-cream); }
   padding: 0 calc(4 * var(--u));
 }
 #desk #agent-app #ns-newchat { color: var(--qb-ink) !important; }
+/* What he asks back (a choice, a form): his own lines in the ledger, and each answer a slip of paper
+   to take, as the steps' notes are; a form's fields and its button are the counter's. */
+#desk #agent-app .ns-widget { width: 100%; max-width: 100%; padding: 0; gap: calc(3 * var(--u)); background: none; border: 0; border-radius: 0; color: var(--qb-ink); font-family: var(--qb-font); }
+#desk #agent-app .ns-widget.done { opacity: 1; }
+#desk #agent-app .ns-w-head { font-size: 1rem; line-height: 1.35; }
+#desk #agent-app :is(.ns-w-desc, .ns-w-fdesc, .ns-w-csub) { color: var(--qb-ink-2); font-size: .875rem; font-weight: 400; line-height: 1.4; }
+#desk #agent-app .ns-w-choices { gap: calc(3 * var(--u)); }
+#desk #agent-app .ns-w-choice {
+  min-height: 44px;
+  padding: calc(1 * var(--u)) calc(3 * var(--u));
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  border-image: url("assets/qb/tab-old.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
+  border-radius: 0;
+  background: none;
+  color: var(--qb-ink);
+  font: 600 1rem/1.3 var(--qb-font);
+}
+#desk #agent-app .ns-w-ctitle { font: 700 1rem/1.3 var(--qb-font); }
+#desk #agent-app .ns-w-cmeta { color: var(--qb-ink); font-size: .875rem; }
+#desk #agent-app .ns-w-choice:not(:disabled):hover { border-image-source: url("assets/qb/tab.png"); }
+#desk #agent-app .ns-w-choice:not(:disabled):hover .ns-w-ctitle { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+#desk #agent-app .ns-w-choice:not(:disabled):active { transform: translateY(var(--u)); }
+#desk #agent-app .ns-w-choice:disabled { opacity: 1; background: none; }
+#desk #agent-app .ns-w-choice:disabled :is(.ns-w-ctitle, .ns-w-csub, .ns-w-cmeta) { color: var(--qb-ink-3); }
+#desk #agent-app .ns-w-label { font-size: .9375rem; }
+#desk #agent-app .ns-w-row :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+  min-height: 44px;
+  border: solid transparent;
+  border-width: calc(3 * var(--u));
+  border-image: url("assets/qb/field.png") 3 fill / calc(3 * var(--u)) repeat;
+  border-radius: 0;
+  background: none;
+  color: var(--qb-ink);
+  font: 400 1rem/1.35 var(--qb-font);
+}
+#desk #agent-app .ns-w-btn {
+  min-height: 44px;
+  padding: 0 calc(4 * var(--u));
+  border: solid transparent;
+  border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
+  border-image: url("assets/qb/plank.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  border-radius: 0;
+  background: none;
+  color: var(--qb-cream);
+  font: 600 1rem/1.15 var(--qb-font);
+}
+#desk #agent-app .ns-w-btn:not(:disabled):hover { border-image-source: url("assets/qb/plank-hover.png"); }
+#desk #agent-app .ns-w-btn:not(:disabled):active { border-image-source: url("assets/qb/plank-down.png"); transform: translateY(var(--u)); }
+#desk #agent-app .ns-w-btn:disabled { opacity: 1; border-image-source: url("assets/qb/plank-off.png"); color: var(--qb-ink-3); }
 #desk #agent-app .ns-settings > summary { color: var(--qb-cream); }
 /* "Use your own AI": the scribe's drawer under the counter, the model in use said plainly */
 #desk #agent-app .ns-settings[open] {
@@ -1662,8 +1751,6 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
 #desk .option-schedule td:nth-child(4)::after { content: " to" / ""; color: var(--qb-ink-2); }
 #desk .option-schedule td:nth-child(6) { grid-area: waits; color: var(--qb-ink-2); font-size: .875rem; }
 #desk .option-schedule td:nth-child(6)::before { content: "Waits for: " / ""; }
-#desk .option-recorded { margin: 0 0 calc(2 * var(--u)); color: var(--qb-ink-2); font-size: .875rem; font-style: italic; }
-#desk .team-recorded { color: var(--qb-ink-2); }   /* N4: as Teams' line, on the team's parchment */
 @media (max-width: 760px) {
   #desk .option-schedule tr:not(.head-row) {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1755,24 +1842,13 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
 
 /* what the stick is, over it */
 #desk .tally-says { margin: calc(3 * var(--u)) 0 0; font: 600 1rem/1.3 var(--qb-font); color: var(--qb-ink); }
-#desk .tally-figure {
-  --over: 3.5rem;
-  /* the stick's own width, as .tally-stick has it, and its mark for the cut */
-  --long: calc(min(var(--cols) * var(--cell), round(down, 100% - 2 * var(--cap), var(--cell))) + 2 * var(--cap));
-  --at-cut: calc(var(--cap) + var(--cut-n) * var(--cell));
-}
-#desk .tally-words { font-size: .9375rem; }
-#desk .tally-at.is-public { bottom: calc(var(--under) + var(--stick-h) + 2 * var(--u)); }
-/* the cap ends at its string; tied near the stick's left end it starts there instead */
-#desk .tally-at.is-need { left: 0; min-width: max-content; }
-#desk .tally-at.is-need.is-covered { right: auto; text-align: left; justify-items: start; }
 /* twine, not a band: tied off under the stick, its two ends hanging */
 #desk .tally-string::after { content: ""; position: absolute; left: calc(-2 * var(--u)); top: calc(100% - 3 * var(--u)); width: calc(9 * var(--u)); height: calc(9 * var(--u)); background: url("assets/qb/deal/twine-ends.png") 0 0 / 100% 100% no-repeat; }
 /* the team's limit is said of the wax's whole length and marked nowhere: a line starts at the cut,
    goes along under all of the wax and runs on, and the words stand in its middle */
 #desk .tally-at.is-wax {
-  --tail: calc(30 * var(--u));
-  left: calc(var(--at-cut) + 1 * var(--u));
+  --tail: min(30 * var(--u), 100% - 4 * var(--u));
+  margin-left: calc(var(--at-cut) + 1 * var(--u));
   width: calc(var(--long) - var(--at-cut) - 1 * var(--u));
   justify-items: center;
   text-align: center;
@@ -1780,7 +1856,7 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
 }
 #desk .tally-at.is-wax::before, #desk .tally-at.is-wax::after { content: ""; position: absolute; top: 0; box-sizing: border-box; height: calc(4 * var(--u)); }
 #desk .tally-at.is-wax::before { left: 0; right: var(--tail); border: solid var(--qb-wax); border-width: 0 0 var(--u) var(--u); }
-#desk .tally-at.is-wax::after { right: 0; width: var(--tail); background: url("assets/qb/deal/runs-on.png") 0 100% / var(--tail) var(--u) no-repeat; }
+#desk .tally-at.is-wax::after { right: 0; width: var(--tail); background: url("assets/qb/deal/runs-on.png") 100% 100% / calc(30 * var(--u)) var(--u) no-repeat; }
 /* the seal is Tally House's signature, not the wax over the team's limit, and one word says so (a
    sheet without a stick has no other wax, and no room under its seal) */
 #desk .chiro-seal { position: relative; }
@@ -1789,81 +1865,17 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
 @media (max-width: 899px) { #desk .chiro-theirs:has(.tally-figure) + .chiro-seal::after { content: "signed"; position: absolute; right: calc(100% + 3 * var(--u)); bottom: calc(6 * var(--u)); font: 600 .9375rem/1.2 var(--qb-font); color: var(--qb-ink-2); } }
 /* one column's words and the next: what the stick is, over the price it was cut at */
 @media (min-width: 900px) { #desk .tally-says { font-size: .9375rem; } }
-@media (min-width: 900px) and (min-height: 880px) { #desk .tally-figure:not(.is-tight) { --over: 4rem; } }
-/* a cut near the left end (a small discount): the labels over the stick and under it in rows */
-@media (min-width: 900px) {
-  #desk .tally-figure.is-tight { --over: 5rem; --under: 4rem; }
-  #desk .is-tight .tally-at.is-public { bottom: auto; top: 0; }
-  #desk .is-tight .tally-at.is-need { top: calc(var(--over) + var(--stick-h) + 6 * var(--u) + 1.25rem); }
-  #desk .is-tight .tally-at:is(.is-public, .is-need) { grid-template-columns: auto auto; column-gap: calc(3 * var(--u)); align-items: baseline; right: auto; }
-}
+@media (min-width: 900px) and (min-height: 880px) { #desk .words-one { --over: 4rem; } }
+/* one column: smaller words, the seal under them */
 @media (max-width: 899px) {
-  #desk .tally-figure { --over: 3.75rem; }
+  #desk .words-one { --over: 3.75rem; }
   #desk .tally-words { font-size: .875rem; }
   #desk .chiro-seal { margin-top: calc(2 * var(--u)); }
-  #desk .tally-figure.is-tight-small { --over: 5.5rem; --under: 5rem; }
-  #desk .is-tight-small .tally-at.is-public { bottom: auto; top: 0; }
-  #desk .is-tight-small .tally-at.is-need { top: calc(var(--over) + var(--stick-h) + 6 * var(--u) + 2.25rem); }
-  #desk .is-tight-small .tally-at:is(.is-public, .is-need) { grid-template-columns: auto auto; column-gap: calc(3 * var(--u)); align-items: baseline; right: auto; }
 }
-/* a cut far along the stick (a large discount) leaves its words no room on its right. A wide window
-   takes the smaller stick, whole; in one column the words stand in rows, as near the left end, and
-   those of the cut end at it */
-@media (min-width: 900px) {
-  #desk .tally-figure.is-late { --cell: calc(20 * var(--u)); --cap: calc(6 * var(--u)); --stick-h: calc(15 * var(--u)); }
-  #desk .is-late .tally-stick {
-    background:
-      url("assets/qb/tally-cap-l.png") 0 0 / calc(6 * var(--u)) var(--stick-h) no-repeat,
-      url("assets/qb/tally-cap-r.png") 100% 0 / calc(8 * var(--u)) var(--stick-h) no-repeat,
-      url("assets/qb/tally-notch.png") calc(var(--cap) - 10 * var(--u)) 0 / var(--cell) var(--stick-h) repeat-x;
-  }
-  #desk .is-late .tally-wax { height: calc(14 * var(--u)); background: url("assets/qb/wax-strip.png") 0 0 / calc(20 * var(--u)) calc(14 * var(--u)) repeat-x; }
-}
-@media (max-width: 899px) {
-  #desk .tally-figure.is-late-small { --over: 6.25rem; --under: 5rem; }
-  #desk .is-late-small .tally-at.is-public { bottom: auto; top: 0; }
-  #desk .is-late-small .tally-at.is-need { top: calc(var(--over) + var(--stick-h) + 6 * var(--u) + 2.25rem); justify-content: end; }
-  #desk .is-late-small .tally-at:is(.is-public, .is-need) { grid-template-columns: auto auto; column-gap: calc(3 * var(--u)); align-items: baseline; }
-  #desk .is-late-small .tally-at.is-cut { left: 0; right: calc(100% - var(--at-cut) + 3 * var(--u)); justify-items: end; text-align: right; }
-  #desk .is-late-small .tally-at.is-wax { justify-content: end; }
-  #desk .is-late-small .is-wax .tally-words { width: 13.25em; text-align: right; }
-  #desk .is-late-small .tally-at:is(.is-cut, .is-wax) .tally-words { white-space: normal; text-wrap: balance; line-height: 1.15; }
-}
-/* a tablet: the small stick's parts are narrower than their words, so the outer two take two lines */
-@media (min-width: 641px) and (max-width: 899px) {
-  #desk .tally-figure:not(.is-tight-small, .is-late-small) { --under: 4rem; }
-  #desk .tally-figure:not(.is-tight-small, .is-late-small) .tally-at:is(.is-public, .is-need) { min-width: 0; }
-  #desk .tally-figure:not(.is-tight-small, .is-late-small) .tally-at:is(.is-public, .is-need) .tally-words { white-space: normal; max-width: 7em; line-height: 1.15; }
-}
-/* a phone: the words in two lines, each inside its own part of the stick */
 @media (max-width: 640px) {
   #desk .tally-says { font-size: .875rem; text-wrap: balance; }
-  #desk .tally-figure { --over: 3.75rem; --under: 3.75rem; }
-  /* past six notches the notches stand closer, or no wax is left on a phone's stick */
-  #desk .tally-figure.is-late { --cell: calc(14 * var(--u)); }
-  #desk .is-late .tally-stick {
-    background:
-      url("assets/qb/tally-cap-l.png") 0 0 / calc(6 * var(--u)) var(--stick-h) no-repeat,
-      url("assets/qb/tally-cap-r.png") 100% 0 / calc(8 * var(--u)) var(--stick-h) no-repeat,
-      url("assets/qb/tally-notch-s.png") calc(var(--cap) - 7 * var(--u)) 0 / var(--cell) var(--stick-h) repeat-x;
-  }
-  /* the seal's ribbon starts under the words of the wax, two lines of them or three */
-  #desk .chiro-theirs:has(.tally-figure) + .chiro-seal { margin-top: 0; }
+  #desk .tally-at.is-cut .tally-amount { font-size: 1.375rem; }
   #desk .tally-words { font-size: .8125rem; }
-  #desk .tally-figure:not(.is-tight-small, .is-late-small) .tally-at:is(.is-public, .is-need) { min-width: 0; }
-  #desk .tally-figure:not(.is-tight-small, .is-late-small) .tally-at:is(.is-public, .is-need) .tally-words { white-space: normal; max-width: 6.9em; line-height: 1.15; }
-  #desk .tally-at.is-cut { right: 0; }
-  #desk .tally-at:is(.is-cut, .is-wax) .tally-words { white-space: normal; text-wrap: balance; line-height: 1.15; }
-  #desk .tally-figure:not(.is-tight-small, .is-late-small) .is-wax .tally-words { margin-inline: calc(-4 * var(--u)); }
-}
-/* a small discount's cap stands in one long row under the stick: the words under the wax keep to two
-   lines above that row, on the short stick too */
-@media (max-width: 640px) {
-  #desk .is-tight-small .is-wax .tally-words { margin-inline: -1.5rem; }
-}
-/* the narrowest phones: the words under the wax a little wider than the wax, so in fewer lines */
-@media (max-width: 374px) {
-  #desk .tally-figure:not(.is-tight-small, .is-late-small) .is-wax .tally-words { margin-inline: calc(-8 * var(--u)); }
 }
 /* the amounts on a phone (at 360 px $3,726 ran off the sheet): a member's address takes its own line
    under the row, not the first column's width, so the prices stay on the parchment from 320 px up */

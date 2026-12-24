@@ -900,7 +900,7 @@ class DeskSiteTest {
     const tooLong = "Keep the Logo package's label to 40 characters and 6 words: members see it.";
     const cases = [
       // Through the tool, as the model would send them.
-      [{packages: [one, {...one}]}, "List the Logo package only once.", "kind"],
+      [{packages: [one, {...one}]}, `A board holds one Logo package, and this list has 2: “Logo” and “Logo”. Make them one package, named in one label. ${App.ONE_PACKAGE}`, "kind"],
       [{packages: [{...one, label: "   "}]}, "Give the Logo package a short label.", "label"],
       [{packages: [{...one, label: "Logo for jo@example.com"}]}, email, "label"],
       [{packages: [{...one, label: "Call 010 1234 5678"}]}, digits, "label"],
@@ -939,7 +939,7 @@ class DeskSiteTest {
     // Rules the schema already enforces, checked on the operation itself too.
     const direct = [
       // It says what to do, so the splitter records once more instead of asking (blind review 12/15).
-      [[one, one, one, one, one], "A board holds at most 4 packages; this list has 5. Record 4 now, keeping design, frontend and copy for a page to build, and tell the visitor which part you left out: they can swap it in on the page.", "packages"],
+      [["design", "logo", "frontend", "copy", "translation"].map((kind) => ({...one, kind: kind})), "A board holds at most 4 packages; this list has 5. Record 4 now, keeping design, frontend and copy for a page to build, and tell the visitor which part you left out: they can swap it in on the page.", "packages"],
       [[{...one, kind: "photography"}], "There is no package kind \"photography\". Use one of: design, logo, frontend, backend, copy, translation, illustration.", "kind"],
       [[{...one, size: "huge"}], "Give the Logo package a size: small, standard, large.", "size"],
       [[{kind: "logo", label: "Logo"}], "Give the Logo package a size: small, standard, large.", "size"],
@@ -1506,7 +1506,7 @@ class DeskSiteTest {
     document.getElementById("package-list").children[2].children.at(-1).children[0].dispatch("click");
     kind.value = "frontend";
     form.dispatch("submit");
-    assert.equal(document.getElementById("package-message").textContent, "List the Front-end development package only once.");
+    assert.equal(document.getElementById("package-message").textContent, "A board holds one Front-end development package, and this list has 2: “Shop pages” and “Shop words”. Make them one package, named in one label.");
     assert.deepEqual(await DeskHarness.readState(), kept);
     // Removing the package being edited ends the edit: the next save adds.
     document.getElementById("remove-package").dispatch("click");

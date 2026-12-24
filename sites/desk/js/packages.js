@@ -415,6 +415,43 @@ export class Packages {
   }
 
   /**
+   * Find the first kind a list has more than once. A board has one package of each kind: a
+   * package is known by its kind on the board, in the members' replies, the schedule and the
+   * arbiter's request (planning/t41-repeated-kinds.md). Two pieces of one kind are therefore
+   * one package, whose label names both.
+   *
+   * :param list: The packages, unchecked.
+   * :return: {kind, labels}: the kind, from KINDS, and the pieces' labels as given, or null.
+   */
+  static repeatedKind(list) {
+    for (const kind of Packages.KINDS) {
+      const same = list.filter((item) => item !== null && typeof item === "object" && item.kind === kind.id);
+      if (same.length > 1) {
+        return {kind: kind, labels: same.map((item) => (typeof item.label === "string" && item.label.trim()) || kind.label)};
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Say whether a package's label names a piece of work: whether it has a word of the piece's
+   * own label that the other pieces' labels do not have. A piece with no word of its own
+   * cannot be told apart, and counts as named.
+   *
+   * :param label: The package's label.
+   * :param piece: The piece's label.
+   * :param others: The other pieces' labels.
+   * :return: True when it is named.
+   */
+  static namesPiece(label, piece, others) {
+    const words = (text) => text.toLowerCase().match(/\p{L}{3,}/gu) || [];
+    const known = new Set(["and", "the", "for", "our", "your", ...others.flatMap(words)]);
+    const own = words(piece).filter((word) => !known.has(word));
+    const held = words(label);
+    return !own.length || own.some((word) => held.includes(word));
+  }
+
+  /**
    * Check a whole package list and return it cleaned, without changing anything.
    *
    * Each package has a kind from KINDS, used once, a size from SIZES, a label, and
@@ -428,12 +465,17 @@ export class Packages {
     if (!Array.isArray(list)) {
       return Packages.refusal("Give the packages as a list.", "packages");
     }
+    // Before the cap: with the pieces of one kind together, the list may fit.
+    const repeated = Packages.repeatedKind(list);
+    if (repeated !== null) {
+      const labels = repeated.labels.map((label) => `“${label}”`);
+      return Packages.refusal(`A board holds one ${repeated.kind.label} package, and this list has ${labels.length}: ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}. Make them one package, named in one label.`, "kind");
+    }
     if (list.length > Packages.MAX_PACKAGES) {
       // Say what to do, so the splitter records once more instead of asking the visitor
       // (blind review 12/15: the cap and the page's kinds made a loop of questions).
       return Packages.refusal(`A board holds at most ${Packages.MAX_PACKAGES} packages; this list has ${list.length}. Record ${Packages.MAX_PACKAGES} now, keeping design, frontend and copy for a page to build, and tell the visitor which part you left out: they can swap it in on the page.`, "packages");
     }
-    const seen = new Set();
     const packages = [];
     for (const item of list) {
       if (item === null || typeof item !== "object") {
@@ -443,10 +485,6 @@ export class Packages {
       if (kind === null) {
         return Packages.refusal(`There is no package kind "${item.kind}". Use one of: ${Packages.ids().join(", ")}.`, "kind");
       }
-      if (seen.has(item.kind)) {
-        return Packages.refusal(`List the ${kind.label} package only once.`, "kind");
-      }
-      seen.add(item.kind);
       if (Packages.size(item.size) === null) {
         return Packages.refusal(`Give the ${kind.label} package a size: ${Packages.sizeIds().join(", ")}.`, "size");
       }

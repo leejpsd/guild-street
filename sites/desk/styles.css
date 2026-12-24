@@ -60,6 +60,8 @@ a { color: var(--guild-accent); }
 .site-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-top: 20px; padding-bottom: 12px; }
 .brand { font-size: 1.5rem; font-weight: 800; color: var(--guild-ink); text-decoration: none; }
 .tagline { margin: 0; color: var(--guild-muted); }
+/* Only with scripts off (index.html, <noscript>). */
+.needs-scripts { margin: 0; padding: 12px 20px; background: #fff; color: #1c1c1c; font-weight: 600; text-align: center; }
 .site-footer { padding-top: 32px; padding-bottom: 40px; color: var(--guild-muted); font-size: 0.875rem; }
 .site-footer p { margin: 0 0 8px; max-width: 72ch; }
 /* The one notice that the members are sample profiles: here, not on each card. */
@@ -362,6 +364,7 @@ a { color: var(--guild-accent); }
 .log-table th:first-child, .log-table td:first-child { white-space: nowrap; }
 .log-table td:last-child { min-width: 16rem; }
 .not-sent { display: grid; gap: 4px; margin-top: 12px; font-size: 0.875rem; }
+.unsent-list { margin: 4px 0 0; padding-left: 1.2em; overflow-wrap: anywhere; }
 
 @media (max-width: 860px) {
   .board-columns, .request-row, .settle { grid-template-columns: 1fr; }

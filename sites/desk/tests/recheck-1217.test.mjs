@@ -100,13 +100,14 @@ test("R5: the recorded run's honest sentence is under the agreement's title too,
   const howText = RecordedRun.howText;
   RecordedRun.howText = () => "";
   const run = Object.create(RecordedRun.prototype);
+  run.recording = { recordedOn: "2026-12-10" };
   run.started = true;
   run.message = "";
   run.nextStep = () => ({ id: "done", label: "The run is over." });
   run.renderTermsNote = () => {};
   try {
     run.render();
-    assert.equal($("#result-recorded").textContent, RecordedRun.WHAT);
+    assert.equal($("#result-recorded").textContent, RecordedRun.whatText(run.recording));
   } finally {
     RecordedRun.howText = howText;
     $("#replay").hidden = true;

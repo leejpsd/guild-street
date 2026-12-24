@@ -107,7 +107,8 @@ test("nothing lies on the price: under 900 px the seal hangs below the stick, an
   const narrow = css.slice(css.indexOf("@media (max-width: 899px) {\n  #desk .chiro {"));
   const block = narrow.slice(0, narrow.indexOf("\n}\n"));
   assert.ok(block.includes('grid-template-areas: "cut" "theirs" "seal";'));
-  assert.ok(block.includes("--cell: calc(20 * var(--u));"));
+  // the large stick is drawn only on the wide board; which stick and which way of words, js/tally-fit.js
+  assert.match(css, /@media \(min-width: 900px\) \{\n  #desk \.stick-l \{ --cell: calc\(32 \* var\(--u\)\);/);
   assert.ok(block.includes("seal-slit.png"), "its cord goes through a slit, it does not start in the air");
 });
 

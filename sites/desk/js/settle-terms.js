@@ -111,9 +111,11 @@ export class SettleTerms {
    *   left out, or nobody was asked about one of them.
    * :param nobodyAsked: True when no member was asked about any of them, such as packages
    *   no member takes.
+   * :param yoursTook: True when the visitor's own shop took one of them (the round's
+   *   yoursOnly): Tally House cannot settle that shop's part, but somebody did take it.
    * :return: The sentence, or "" when the option covers every package.
    */
-  static withoutText(notCovered, everyoneAnswered = true, nobodyAsked = false) {
+  static withoutText(notCovered, everyoneAnswered = true, nobodyAsked = false, yoursTook = false) {
     if (!notCovered.length) {
       return "";
     }
@@ -124,6 +126,9 @@ export class SettleTerms {
       : `No answer that stands takes ${one ? "it" : "them"}`;
     if (nobodyAsked) {
       why = `Nobody was asked about ${one ? "it" : "them"}`;
+    }
+    if (yoursTook) {
+      why = `No member with their own site took ${one ? "it" : "them"}`;
     }
     return `Settle without ${labels}. ${why}; ${one ? "it stays" : "they stay"} yours to arrange.`;
   }

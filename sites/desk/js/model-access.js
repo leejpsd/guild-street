@@ -45,9 +45,11 @@ export class ModelAccess {
    *
    * :param input: {engine, search, model, fetch}: the runtime's engine after boot, or null
    *   when it did not load; the address's query; the model the page would run
-   *   (AssistantMount.declaredModel); and the fetch to read the relay with.
+   *   (AssistantMount.declaredModel); the fetch to read the relay with; and problem, why the
+   *   engine did not load (AssistantMount.whyNot).
    * :return: A promise of {mode, model, reason}: mode "live" or "recorded"; reason
-   *   "own-key", "relay", "forced", "no-runtime", "mock", "relay-off" or "no-key".
+   *   "own-key", "relay", "forced", "no-runtime", "mock", "relay-off" or "no-key". With
+   *   "no-runtime", cause says why: "network", "files" or "error".
    */
   static async decide(input) {
     const engine = input.engine;
@@ -56,7 +58,7 @@ export class ModelAccess {
       return {mode: "recorded", model: model, reason: "forced"};
     }
     if (!engine || !engine.top) {
-      return {mode: "recorded", model: model, reason: "no-runtime"};
+      return {mode: "recorded", model: model, reason: "no-runtime", cause: input.problem ? input.problem.kind : "files"};
     }
     if (engine.mockLLM) {
       return {mode: "recorded", model: model, reason: "mock"};
@@ -256,6 +258,9 @@ export class ModelAccess {
     }
     if (decision.reason === "own-key") {
       return "Your own AI account is connected: your messages and the board's data go straight to your provider, on your key.";
+    }
+    if (decision.reason === "no-runtime") {
+      return "The assistant could not load, so no AI model runs and nothing goes to an AI provider. The board shows a recorded run instead.";
     }
     return `${ModelAccess.RELAY_OFF} The board shows a recorded run instead; to run it live, connect your own AI account in AI model settings.`;
   }

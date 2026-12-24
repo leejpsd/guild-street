@@ -49,16 +49,16 @@ function testMarkup() {
   // p2street2: the sheet is the form: its question labels its field, "Pin it" sends it, the line under
   // the field says why it is locked when no AI model is on; the guildmaster's bubble went, and #say
   // stays empty for the panel's code.
-  assert.ok(street.includes('<form class="pinboard" id="pinboard" tabindex="-1" novalidate>'));
+  assert.ok(street.includes('<form method="dialog" class="pinboard" id="pinboard" tabindex="-1" novalidate>'));
   assert.ok(street.includes('<label class="q" id="sheet-q" for="sheet-job">What needs doing?</label>'));
-  assert.ok(street.includes('<textarea class="sheet-job" id="sheet-job" name="job" rows="2" maxlength="500" spellcheck="true" autocomplete="off" aria-describedby="sheet-note"></textarea>'));
+  assert.ok(street.includes('<textarea class="sheet-job" id="sheet-job" rows="2" maxlength="500" spellcheck="true" autocomplete="off" aria-describedby="sheet-note"></textarea>'));
   assert.ok(street.includes('<p class="sheet-note" id="sheet-note" hidden></p>'));
   assert.ok(street.includes('<button class="pin-it" id="pin-it" type="submit">Pin it</button>'));
   assert.ok(street.includes('<p class="visually-hidden" id="sheet-status" role="status"></p>'));
   assert.ok(street.includes('<p class="say" id="say" aria-hidden="true"></p>'));
-  // the two notes that explain get their words once a job is pinned (try first, explain after)
-  assert.ok(street.includes('<p class="note note-how" id="note-how" hidden>Each shop’s own site answers.</p>'));
-  assert.ok(street.includes('<p class="note note-tally" id="note-tally" hidden>Tally House splits the difference.</p>'));
+  // the two slips that say how it works are there from the first visit (12/24, a design review of 12/23, item 2)
+  assert.ok(street.includes('<p class="note note-how" id="note-how">Each shop’s own site answers.</p>'));
+  assert.ok(street.includes('<p class="note note-tally" id="note-tally">Tally House splits the difference.</p>'));
   assert.ok(street.includes('<section class="pin" id="pin" aria-labelledby="pin-q" hidden>'));
   assert.ok(street.includes('<label class="pin-q" id="pin-q" for="job">What needs doing?</label>'));
   assert.ok(street.includes('<button class="pin-close" id="pin-close" type="button">Close</button>'));
@@ -74,7 +74,7 @@ function testMarkup() {
   assert.ok(street.includes('<a class="tally-hit" id="tally-hit" tabindex="-1" aria-hidden="true"></a>'));
   // The view shows before the modules run, and the board still shows without scripts. T28:
   // #shop is the third view, "Open a shop" (tests/shop.test.mjs).
-  assert.ok(PAGE_HTML.includes('<script>document.body.dataset.view = location.hash === "#board" ? "board" : location.hash === "#shop" ? "shop" : "street";</script>'));
+  assert.ok(PAGE_HTML.includes('<script src="js/early-press.js"></script>'));
   assert.ok(PAGE_HTML.includes('<script type="module" src="js/front-door.js"></script>'));
   assert.ok(PAGE_HTML.includes('<link rel="stylesheet" href="street/street.css">'));
   // The board's "Guild Street" goes back to the street (js/front-door.js keeps the board).
@@ -184,8 +184,7 @@ function testOpenCloseFocusEsc() {
 
 /**
  * "Pin it" on the sheet: an empty field gets the hint under it, in the sheet's ink, and typing
- * takes it away; with words it pins them (this browser remembers, the board's two notes get their
- * words) and starts the run with the run's mode. "Pin it" on the panel rolls the panel up, puts its
+ * takes it away; with words it pins them and starts the run with the run's mode. "Pin it" on the panel rolls the panel up, puts its
  * words on the sheet and starts the same way. "Use an example" puts the recorded request in.
  */
 function testExampleHintAndStart() {
@@ -201,13 +200,10 @@ function testExampleHintAndStart() {
   $("#sheet-job").dispatch("input", {});
   assert.equal($("#sheet-note").hidden, true);
   assert.equal($("#sheet-job").getAttribute("aria-invalid"), null);
-  assert.equal($("#note-how").hidden, true, "The notes explain before anything was pinned.");
   $("#sheet-job").value = "A logo for my bakery, in three weeks.";
   $("#pinboard").dispatch("submit", {});
   assert.deepEqual(started.at(-1), ["A logo for my bakery, in three weeks.", "live"]);
   assert.equal($("#pinboard").dataset.pinned, "true");
-  assert.equal($("#note-how").hidden, false, "The notes did not get their words once a job was pinned.");
-  assert.equal($("#note-tally").hidden, false);
   // the panel: empty, the hint; the example, then "Pin it"
   panel.open($("#note-example"));
   $("#job").value = "   ";
@@ -396,7 +392,7 @@ async function testAskTheGuildmaster() {
   assert.ok(PAGE_HTML.includes('<section id="assistant" class="assistant" aria-labelledby="assistant-heading">'));
   assert.ok(!street.includes('id="assistant"'));
   const css = await readFile(new URL("../street/street.css", import.meta.url), "utf8");
-  assert.ok(css.includes("#street .stage[data-open] .ask-gm { visibility: hidden; }"));
+  assert.ok(css.includes("#street .stage[data-open] :is(.ask-gm, .lot-next) { visibility: hidden; }"));
   assert.deepEqual(AssistantMount.CHECK_MARKS, [["#ns-key", "key"], ["#ns-apply", "key-save"], ["#ns-input", "input"], ["#ns-send", "send"]]);
 }
 

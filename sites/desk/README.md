@@ -108,11 +108,19 @@ step set are left as they were.
   earlier step keeps what still holds, as before: ticks a member's site still takes, and a
   round whose teams then say "The board changed after these answers". Coming back to
   Members finds members for any package added since, from the directory (no contact).
-- **Waiting for the split.** While the assistant's scoper runs, the Scope step says
-  "Splitting your request into work packages…" with the seconds so far, and the Scope
-  button in the step list says "Splitting…". `site.js` follows the runtime's trace: a
-  `tool` span named `scoper` on this site's host starts and ends it, and the end of a
-  visitor's turn ends any left open.
+- **Waiting for the split.** From "Pin it" on, while the guildmaster has the request and no
+  package is recorded, the Scope step says "Splitting your request into work packages…" with
+  the seconds so far (`App.setReading()`), and the Scope button in the step list says
+  "Splitting…". The request is the pinned paper from the first moment, not the form; it says
+  no deadline until he has read one out of it; "No work packages yet…" and "Typical ranges…"
+  are not shown. Under 1100px, where his counter is not beside the board, he stands by the
+  line. The scoper's own runs show the same line. `site.js` follows the runtime's trace: a
+  visitor's `run` span starts and ends his turn (a turn that has not started after 8 seconds
+  ends it too), a `tool` span named `scoper` on this site's host starts and ends a split, and
+  the end of a turn ends any left open. A turn that recorded nothing leaves "Nothing changed
+  on the board: the guildmaster's answer is in the chat."
+- **What he asks back.** A choice in the chat is slips of paper in his ledger, a form has the
+  counter's fields and planks (`board-world.css`, `.ns-widget`); the markup is the runtime's.
 - **Waiting for members.** Each answer card says "Asking localhost:8081…" (its site's
   address) with the seconds since the visitor approved the round, until the agent answers;
   then "Checking their own site" while the site is read, then the answer. The line above
@@ -151,7 +159,7 @@ No number a visitor sees is made by a model:
 | Number | Source |
 | --- | --- |
 | Today and the ready-made dates, days left to the deadline | The clock, in `js/board.js` (`App.now()`, `App.dates()`) |
-| The seconds on a waiting line ("Asking localhost:8081… 12 s", "Splitting your request into work packages… 7 s") | The clock: real time since the visitor approved the round, or since the scoper's call started (`Date.now()` in `js/board.js`) |
+| The seconds on a waiting line ("Asking localhost:8081… 12 s", "Splitting your request into work packages… 7 s") | The clock: real time since the visitor approved the round, or since the guildmaster got the request or the scoper's call started (`Date.now()` in `js/board.js`) |
 | "Guild Street waits up to 90 seconds for each" | The connector's time limit, `timeLimitMs` in `js/member-calls.js` (`MemberCalls.TIME_LIMIT_MS`) |
 | The counts in the step list ("4 packages", "3 of 3 answered", "1 option") | Code: the board's packages, the round's answers and its team options |
 | A package's typical range, such as "16–32 hours" | Guild Street's reference table, `shared/package-kinds.json`, copied to `js/package-kinds.js`. An editorial table, shown as a typical range and never as a quote |
@@ -303,12 +311,12 @@ Network `guild_desk`, two agents:
 | Agent | Job |
 | --- | --- |
 | `desk` (front) | Talks to the visitor, records the request and deadline, hands scoping to `scoper`, searches the directory, explains members' answers, checks and team options from the board, and records the team the visitor chooses |
-| `scoper` | Splits a request into one to four packages, choosing each one's kind and size only, and records them on the board. A page to build needs design, frontend and copy unless the visitor says one is done. Order: frontend follows design, a translation of copy written in this project follows that copy, a translation of a document the visitor already has follows nothing, and nothing else unless the visitor says so. Legal text, such as a privacy notice, is always a package of its own (translation, or copy when it stays in its language), with a label that starts with the document's name, so a member can take the rest and decline it. When that would list one kind twice, it records nothing, says why and asks which part the visitor already has |
+| `scoper` | Splits a request into one to four packages, choosing each one's kind and size only, and records them on the board. A page to build needs design, frontend and copy unless the visitor says one is done. Order: frontend follows design, a translation of copy written in this project follows that copy, a translation of a document the visitor already has follows nothing, and nothing else unless the visitor says so. Legal text, such as a privacy notice, is a package of its own (translation, or copy when it stays in its language), with a label that starts with the document's name, so a member can take the rest and decline it. Two pieces of one kind, such as two documents to translate, are one package whose label names both, and it says so (QA 12/24) |
 
 No agent has a call to a member's network: the page's code asks members, after the board's
 approval (see "Members chosen at run time").
 
-The desk's instructions are 3,749 characters and the scoper's 2,894, under the build's
+The desk's instructions are 4,623 characters and the scoper's 4,535, under the build's
 5,000. One desk model call sends about 5,800 characters of system prompt and 7,750 of
 tool definitions, under the tests' 16,000.
 
@@ -375,7 +383,10 @@ Two of the assistant's writes are checked by code, because instructions alone di
   plain notes. An empty list, a request that
   builds no page ("Translate our privacy notice", "A new logo for our website") and a
   board with no request (the visitor's latest message is read instead) are not refused.
-  The limit of four packages and "each kind once" are unchanged; the schema lets up to eight
+  A board holds one package of each kind. A list with two of a kind is refused with what to do,
+  one package that names both, and the board's note then says that they are one, or which piece
+  the label leaves out (`Packages.repeatedKind()`, `App.repeatedNote()`). The limit of four
+  packages is unchanged; the schema lets up to eight
   through so a list of five gets the site's refusal, which says to record four now and name
   the part left out, not a schema error. Code cannot read every
   request: the word lists only decide when the check runs.
@@ -669,11 +680,14 @@ the same time, so a round takes about as long as its slowest member.
      rule and who decided under each package declined (below), its condition, each owner's rule it quoted ("Rule it quoted, as their site states
      it: “…”"), what else the agent wrote, and beside each package taken, the hours,
      finish date and price from the site's quote for that package alone ("20 hours ·
-     quoted alone: done Mon, Dec 7, 2026 · $1,400"). A condition that holds one of the
-     site's rules, in the site's words, is that rule: "Condition, as their site states it:
-     “…”", with no "Condition:" line. Otherwise the agent's condition and what else it
-     wrote are cut at 96 characters, at a space and only with "…" (`App.trimWords`, the
-     page's only text-shortening helper); whatever was cut or stood in for a rule is under
+     quoted alone: done Mon, Dec 7, 2026 · $1,400"). A condition that is one of the
+     site's rules, or several, and nothing more is quoted from the site: "Condition, as their
+     site states it: “…”" (`App.rulesAsCondition`; words that only introduce it, such as
+     "Mina's rule:", go under the fold). Any other condition shows whole, in the agent's
+     words, after "Condition:"; a rule it holds is not repeated and never stands for the rest
+     (QA 12/24). What else the agent wrote is cut within 96 characters, where a sentence or
+     clause of its own ends, before a date the rest would explain, and only with "…"
+     (`App.trimWords`, the page's only text-shortening helper); whatever was cut is under
      **All their agent wrote**, every word, as written (v3, B6).
    - A member's site that cannot be read leaves the answer **Not checked**, and a call
      that failed leaves **No answer**, with the reason. A Not checked answer that could
@@ -762,11 +776,10 @@ it the outcome, and code checks what it says:
   <deadline>; this team is done <finish>, N days later", so the requested date and the
   team's own finish are both named, and the state has `daysPastDeadline` for the team and
   for each package.
-- A team's conditions are, for each member, the site's rule when their agent's condition
-  holds one, or else the agent's own sentence cut only with "…" (the answer card keeps
-  every word), in quotation marks, under "Each condition as the member's site states it, or
-  in their agent's words where it quoted no rule. Where a date differs, this team's dates
-  above are the ones that count." A date in a condition (such as "the deadline moves to
+- A team's conditions are, for each member, the site's rules when their agent's condition is
+  those and nothing more, or else the agent's own words, whole, in quotation marks, under
+  "Each condition as the member's site states it, or in their agent's words. Where a date
+  differs, this team's dates above are the ones that count." A date in a condition (such as "the deadline moves to
   2026-12-21") comes from that member's own quotes, each package alone or chained one
   after another, and can differ from the team's dates.
 - A team is unbeaten when no other team is both no dearer and no later, and better on one
@@ -897,7 +910,8 @@ names follow `design/mock-settle.html`.
 2. When the option leaves packages out, a box to tick: "Settle without Privacy notice in
    Japanese. Nobody asked took it; it stays yours to arrange." ("No answer that stands
    takes it" when someone asked gave no answer; "Nobody was asked about it" when no member
-   was asked about it, such as a package no member takes.) Settle stays off until it is ticked
+   was asked about it, such as a package no member takes; "No member with their own site took
+   it" when the visitor's own shop did.) Settle stays off until it is ticked
    (`planning/protocol-v2-proposal.md`, section 2.1). The box is cleared whenever the
    round or the chosen team changes, so the client confirms for each one.
 3. **What goes to Tally House**, a stone strip right under the private terms (v3, B1): one
@@ -1027,11 +1041,14 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   beside it says "signed", so its wax is not taken for the stick's. On a phone and a tablet
   the stick stands right under the amounts, before the terms; the order in the page is the
   same as on a wide window.
-  A cut near either end leaves its words no room beside it, so they stand in rows: near the
-  left end under three or four notches (`is-tight`, `is-tight-small`), far along it from five
-  notches on the small stick (`is-late-small`, the words end at the cut) and from seven at every
-  window (`is-late`: a wide window takes the small stick, a phone closer notches,
-  `tally-notch-s.png`). A visitor who gives every concession reaches 20% off, eight notches.
+  Which stick is drawn, and how the words stand round it, is measured (`js/tally-fit.js`): the
+  ways are tried best first and the first in which every word has its room is kept (in one line
+  on the large stick, then on the small one; in two lines; in rows for a cut near the left end;
+  on closer notches, `tally-notch-s.png` and `tally-notch-xs.png`; in rows that end at the cut).
+  It is measured when the sheet is shown, before the performance, and again whenever the sheet's
+  width, an art pixel or the fonts change, so no discount and no window width is named in the
+  style sheet. `design/quest-board/p8-agreement-fit/sweep.mjs` measures it in a real browser from
+  320 to 2560 px. A visitor who gives every concession reaches 20% off, eight notches.
 - On a screen narrower than 640 pixels each table row becomes a short list, each value
   beside its column's name (`data-label`), so no word or address is split. On wider
   screens a cell breaks a word only when it cannot fit at all. When the last package finishes after the requested deadline,
@@ -1203,6 +1220,11 @@ styles are untouched. The fonts and the wood are the ones `fonts/` and `assets/`
   under 1.3px tall) the lines keep about 19px; in a wide window with an art pixel of 1.6px
   (1536x730 or 1366x768 at 125%) the sheet has no room for four lines, and the field shows
   two and scrolls, as before.
+- **The board's two slips** (12/24): "Each shop's own site answers." and "Tally House splits the
+  difference." are there from the first visit. They used to stay blank until the visitor had
+  pinned a job, so a stranger saw empty paper and could not tell what the page is. They are
+  words on paper, not controls, in the example note's own weight; on a phone their two papers are
+  wide enough for the words on the smallest art pixel (`layout.js`, `street.css`).
 - **The panel** (`js/street-panel.js`): the board is a real `<button>`; pressing it, or the
   guildmaster, lifts the board's paper off its pins; it rises, growing to the panel's width,
   to where two ropes drop to catch it, becomes the panel's top edge, and the sheet unrolls
@@ -1229,8 +1251,19 @@ styles are untouched. The fonts and the wood are the ones `fonts/` and `assets/`
   and "Pin it" with the request already on the board goes back to it without sending
   anything. A different request in a live run is sent to the guildmaster like any new chat
   message, and the board follows it as it does now. Without scripts the board shows, as
-  before; an inline line at the top of `<body>` picks the view before the modules run, so the
-  board does not flash first.
+  before, under a line that says the page needs JavaScript; `js/early-press.js`, a plain
+  script first in `<body>`, picks the view before the modules run, so the board does not
+  flash first.
+- **"Pin it" before the code has loaded** (QA 12/24, defect 2). On a slow connection the sheet
+  can be pressed about a second before the page's modules are there. The browser then sent the
+  form itself: the page reloaded as `/?job=…`, with whatever was typed in the address. Now every
+  form in `index.html` is `method="dialog"`, which does nothing outside a dialog, scripts or
+  not, and the request's fields have no `name`. `js/early-press.js` stops any form no code has
+  taken yet and holds a press of "Pin it": the line under the field says "The page is still
+  loading. No need to press again.", and the panel acts on the press once the run is known
+  (`StreetPanel.actOnHeld()`), through the same checks as a later press. Typing after the
+  press, or going to another view, lets go of it. `index.html` has no inline script or handler,
+  so a content security policy needs no exception for one. `tests/early-press.test.mjs`.
 - **"Pin it" carries the sheet over** (12/23, `js/pin-moment.js`). Where the browser has View
   Transitions, the board's wall comes up in front of the street after the nail, the visitor's
   sheet goes to its place and opens there: 0.57 seconds after the nail's 0.32. A key, press,
@@ -1363,23 +1396,27 @@ label rule's refusal (`RecordedCalls.changes`). A site that changed since leaves
 "Not checked", saying what changed. Tally House settles today: the request carries the
 recording's four weeks from today (`SettleStep.deadlineToSend`), "What goes to Tally House"
 says so ("Thu, Feb 11, 2027: 28 days from today, as in the recording, whose deadline was Thu,
-Jan 7, 2027"), and the sheet's dates are today's, with "Tally House dated this sheet from
-today, live. The team's dates on the board are the recording's, from Thu, Dec 10, 2026." The
-price does not depend on the day: $4,140 public, $3,726 settled at 10% for the recorded terms
+Jan 7, 2027"), and the sheet's dates are today's; the band and its fold say which dates
+are whose, so the sheet does not repeat it. The price does not depend on the day: $4,140 public, $3,726 settled at 10% for the recorded terms
 (`tests/recorded-run.test.mjs` settles it with the real arbiter code on a January day).
 
 **Labels.**
 - The band at the top of the board (blind review 12/15): "Recorded run", one line, **Next step**
   with what it does, the page's one **Use your own AI**, and **How it was recorded** (folded:
-  both runs, their day and model from the recording's `sources`, the recording's own deadline,
-  and what is live). Under the line, always visible and not folded (12/17, the honest sentence
-  came back after the board's second round moved it into the fold): "The AI's words are a
-  recording. Member sites and Tally House answer live." (`#replay-what`, a direct child of
-  `#replay`; the band is about 19 px taller at 1440 and 1536).
+  both runs, their day and model from the recording's `sources`, the recording's own deadline
+  and this run's, which dates count from which day, and what is live). Under the line, always
+  visible and not folded: "The AI's words are a recording, with dates from Thu, Dec 10, 2026.
+  Member sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`;
+  two lines on a desktop, two at 390 px, three at 360 px).
+- **The run's status is said there and nowhere else** (12/24). The band is in view at every
+  step, so the steps say only what they alone know: "Was sent:" over a sentence, what the
+  button does, how many answers were checked now. The one repeat is `#result-recorded`, on a
+  phone's agreement only, where the band has scrolled away. `tests/what-now.test.mjs` holds
+  the list of sentences that left the steps and the place of each one's fact.
   It has this one shape from the first step, so Next step never moves; on desktop widths it
   sticks to the window's top, on a phone its buttons are a bar at the foot. The page shows one
   deadline: the same 28 days from today that Tally House is sent (`App.shownDeadline()`), and
-  the request is folded from the first step. The recording's own dates are said only under
+  the request is folded from the first step. The recording's own deadline is said only under
   How it was recorded; the sentences to members keep the recording's `due 2027-01-07`, as the
   protocol writes it.
 - **Next step** does the recorded visitor's next action with the board's own operations, one
@@ -1391,15 +1428,13 @@ price does not depend on the day: $4,140 public, $3,726 settled at 10% for the r
   on Next step, so the next press is one key away; on a phone it is a bar at the foot of the
   screen. The page shows what the step did, and `#replay-said` says it to a screen reader
   (pre-deploy QA 12/17, D7).
-- The approval says nothing goes to their agents and the button reads "Replay 3 recorded
-  answers". A check is claimed only when it happened and matched (D2b, QA defect 1). That the
-  answers are replayed is said once, in the answers' line, not on each card (v3, B5): "3 of 3
-  answered in the recording, each replayed word for word and checked against its own site now.
-  Their dates count from the day of the recording." only when all three matched; otherwise,
-  for example, "3 of 3 answered in the recording, each replayed word for word. 2 checked
-  against their own sites now and matched: Mina Park and Aiko Tanaka. 1 could not be checked:
-  Tomás Rivera's site could not be read now. Their dates count from the day of the
-  recording." A card that could not be checked says so under its verdict: "Not checked: their site
+- The approval says "This sends nothing to their agents. It shows the answer each one gave to
+  this exact sentence, then reads their site now to check it." and the button reads "Replay 3
+  recorded answers". A check is claimed only when it happened and matched (D2b, QA defect 1):
+  the answers' line is "3 of 3 answered, each checked against its own site now." only when all
+  three matched; otherwise, for example, "3 of 3 answered. 2 checked against their own sites
+  now and matched: Mina Park and Aiko Tanaka. 1 could not be checked: Tomás Rivera's site could
+  not be read now." A card that could not be checked says so under its verdict: "Not checked: their site
   could not be read" with the read's own error, or, for a site read now that differs from the
   recording, "Not checked: their site has changed since the recording" and what differs, with
   the figures ("Mina's site now gives a rate of $80 per hour; the recording's was $70 per
@@ -1437,9 +1472,8 @@ price does not depend on the day: $4,140 public, $3,726 settled at 10% for the r
   the bar goes back into the band and covers nothing (`#replay.is-done`).
 - **What left this browser** lists the live reads and the arbiter's requests in its table, and
   above it "Replayed from the recording, not sent": each replayed item, word for word, with
-  "Replayed here word for word from two real runs on anthropic/claude-haiku-5.5 (when: How it
-  was recorded, at the top of the board): one split this request into packages in a browser,
-  the other asked each member's agent about those packages." and "No AI model was called on this visit."
+  "No AI model was called on this visit; these came from the two runs under How it was
+  recorded, at the top of the board. Everything in the table below was live: …"
 
 `tests/recorded-run.test.mjs` checks the recording's words against the kept runs byte for byte
 (skipped, with a note, where `qa/` is not in the copy), its site reads against the member
@@ -1606,9 +1640,8 @@ third-party file is loaded.
   is asked**, folded, holding the members found and the approval. The fold moves in the
   page itself (`renderAskedLayout()`), so the keyboard meets things in the order the eye
   does. "What 'quoted alone' means" is said once under the cards (`#answers-alone`). A
-  condition the agent stated in its site's own words is one line, "Condition, as their
-  site states it: “…”"; one in other words keeps "Condition: …" and the site's rule beside
-  it. Mina's upfront condition stays on her card: it is her site's real answer. A card
+  condition that is a rule of its site's and nothing more is one line, "Condition, as their
+  site states it: “…”"; any other is "Condition: …", whole. Mina's upfront condition stays on her card: it is her site's real answer. A card
   whose answer did not stand ("No answer", "Unclear", "Rejected", "Not checked") is the quiet
   paper with a dashed edge, the lantern out and a red verdict, never the green of "Answer
   stands"; a site that answered and declined every package keeps its lantern, in plain ink.
@@ -1668,7 +1701,7 @@ Nunito is the lighter of the two.
 
 | Font | Where | Its one size |
 | --- | --- | --- |
-| Pinboard Eleven (capitals 11 art pixels high, strokes 2 wide) | "What needs doing?" and "Pin it", on the board and on the panel, the headings painted on the oak ("1. Scope", "Answers"), "Open a shop"; the red planks on a phone | `calc(16 * var(--px))` |
+| Pinboard Eleven (capitals 11 art pixels high, strokes 2 wide) | "What needs doing?" and "Pin it", on the board and on the panel, the steps' headings painted on the oak ("1. Scope"), "Open a shop"; the red planks on a phone | `calc(16 * var(--px))` |
 | Pinboard Seven (capitals 7 high, strokes 2 wide) | the red planks ("Next step", "Settle terms") where an art pixel is 1.8 CSS pixels or more | `calc(10 * var(--px))` |
 | Jersey 15, unmodified | "Guild Street" and "Deal" | `calc(27 * var(--px))` |
 
@@ -1676,8 +1709,10 @@ Nunito is the lighter of the two.
   (letterforms from Pixelify Sans, renamed as its licence asks: each `-OFL.txt` lists the
   changes). `tools/type-face.mjs` builds the files and `npm run check` compares them. To
   change a letter, change its row and run `npm run build`.
-- **Which words.** A heading painted on wood, and the title of the first sheet ("What needs
-  doing?", "Open a shop"), is lettering; a heading on parchment is written, in Atkinson bold.
+- **Which words.** A step's heading painted on wood, and the title of the first sheet ("What needs
+  doing?", "Open a shop"), is lettering; a heading inside a step or on parchment is written, in Atkinson bold. "Answers"
+  was lettering too and stood right under "2. Members" at the same size, like a second title of
+  the page; it is Atkinson bold since 12/24, 1.25rem (1.0625rem on a phone).
   Fredoka, the rounded hand all of these had, is gone: with it, small labels would have kept
   a third family beside the other two.
 - **Sizes.** Only whole multiples of the art pixel: any other font size, letter spacing or half
@@ -1920,6 +1955,19 @@ visitors see the empty lot.
   browser), the card offers **Put your shop on a job**, or with no AI model **See your shop on the
   board** and, on the card just after the build, **Use your own AI** (`lot.setAskable()`, which
   `js/front-door.js` calls; until then the card offers "Edit your shop" only).
+- **What to do next** (12/24): a visitor opened a shop on the live site and wrote "not sure how it
+  works, and what we are supposed to do". Where the shop can be asked, its card says what a job
+  does: "On a job, its agent answers beside the other shops, by your rate and rules."
+  (`LotControl.WORDS.how`). A small plank on the sign's own stake, **Put your shop on a job** (**See
+  your shop on the board** with no AI model), is there from the moment the build's card closes and
+  on every later visit: one press, the card's own action (`LotControl.nextView()`,
+  `#lot-next`, `Lot.placeNext()`). It goes while a pinned card shows the same button, while the
+  lot moves, and where this browser can't run the shop. On a wide street the built sign stands ten
+  art pixels further down (`layout.js` `signBuilt`) and its board is nailed left of the stake when
+  a name would run past the window (`lotStake()`), so it no longer covers the end of Aiko's
+  address. On a phone the card's button and link share a row, so the sheet leaves the new sign in
+  view. `tests/what-now.test.mjs` checks all of it but the pictures
+  (`design/quest-board/p7-what-now/`).
 - **Reduced motion**: the preview appears at once; the press goes straight to the shop view; "Open
   my shop" returns to the finished house, its sign and the card at once; no camera, frames, dust,
   swing or fades.
@@ -2014,9 +2062,13 @@ in this browser, and the board says "only in this browser" wherever it shows.
   "Your shop · only in this browser", and in place of Choose: "Can't be settled: Tally House
   reads every member's terms from their own site, and your shop has no site." (`.settle-blocked`;
   `chooseTeamOption()` refuses it with the same words). The summary adds "Teams with your shop show
-  how it compares. Only teams of members with their own sites can be settled." When every team has
-  the shop, the next step says "To settle, ask a member with their own site for Landing page
-  design." with "Change who is asked". The arbiter is unchanged: there is no publishing, so such
+  how it compares. Only teams of members with their own sites can be settled." A package
+  only the shop took (`yoursOnly`) is left out of a second set of teams, the members' own, which
+  can be settled and say "Not covered: …" like any team without a package nobody took. When
+  those cannot be dated either, and a member who takes the package was not asked, the next step
+  says "To settle, ask a member with their own site for Landing page design." with "Change who
+  is asked". A member who declined it is never offered: "Nobody on the street takes Privacy
+  notice in Japanese: Aiko Tanaka declined it." The arbiter is unchanged: there is no publishing, so such
   a team stays unsettleable. The chart shows every team; its filled points are those no team at
   all beats, and only settleable teams carry the labels' markers.
 - **The recorded run** (4.8): the shop is shown, its box off (`disabled`, `aria-describedby` its
@@ -2125,7 +2177,7 @@ changed.
 **Pre-deploy fixes from blind QA A** (`qa/blind-a-report.md`, defects 1 and 2; `tests/blind-a.test.mjs` 11 and 12, `tests/recorded-run.test.mjs`). No runtime file changed.
 
 - **With the relay off, AI model settings no longer say the site pays** (defect 2). The runtime's "In use" line names the site's model as "paid for by this site, no key needed" whatever the relay says. When `ModelAccess.decide()` gives `relay-off`, `ModelAccess.settingsOffNote()` hides that line (not changed: the runtime only sets its text) and puts one in its place: "In use: no AI model. No AI model is available from Guild Street right now: its free AI is off. To use the guildmaster, paste your own API key below, then choose Save and start." A recorded run's own note (`RecordedRun.settingsNote()`) takes over when one starts. With the relay on, the runtime's line stays.
-- **One line under the recorded run's "Who will be asked" rows** (defect 1). "These are the recording's sentences, sent on Thu, Dec 10, 2026. Their due date, 2027-01-07, is the recording's own; the deadline at the top is this run's." (`App.replaySentencesNote()`, `#ask-recorded-note` in `index.html`). The sentences are the recording's, unchanged; a live run never shows the line.
+- **One line under the recorded run's "Who will be asked" rows** (defect 1; since 12/24 the fold says it, see "Labels"). "These are the recording's sentences, sent on Thu, Dec 10, 2026. Their due date, 2027-01-07, is the recording's own; the deadline at the top is this run's." The sentences are the recording's, unchanged; a live run never shows the line.
 
 ## Pre-deploy QA fixes (12/17)
 
@@ -2146,7 +2198,7 @@ calculation changed; the video's nine clicks and figures are the same.
 | D7: after Next step focus went to the step's heading, 8 presses of Shift+Tab from Next step (17 after the private terms) | Focus stays on Next step (always in view: the band sticks, or the bar at the foot); `#replay-said`, a polite live region, says what the step showed ("Shown: 1. Scope, 4 packages.") | `js/recorded-run.js` (`keepFocus`, `said`), `index.html` |
 | N1: the shop view 1 px too wide at 1099 px; found with it, the board and the shop view 48 to 640 px too wide from 641 to 900 px (the header's houses at the street's art pixel beside the name) | The header's sky bleeds to the window's own right margin (`--qb-r`), not the left one again (rounded to a device pixel); below 960 px the header stacks as a phone's (the name, then the strip, each house an equal share). No overflow from 320 to 1366 px on the street, the board or the shop view (`qa/predeploy-1217/fixes/overflow-n1.txt`) | `js/board-grid.js`, `board-world.css` |
 | N2: "Found …" in the error colour | The line is red only for a failure (`data-kind`); every failure marks the field `aria-invalid`, "Reading…", "Found…" and "Removed…" never do | `js/add-member.js` (`show`), `board-world.css` |
-| N4: the settle step's "done Tue, Jan 5, 2027" in a recorded run did not say it was the recording's date | "Dates as recorded, counted from Thu, Dec 10, 2026." beside "Who does what, and when", as Teams says it | `js/settle-step.js` (`renderTeam`), `index.html`, `skin.css` |
+| N4: the settle step's "done Tue, Jan 5, 2027" in a recorded run did not say it was the recording's date | "Dates as recorded, counted from Thu, Dec 10, 2026." beside "Who does what, and when", as Teams said it. Since 12/24 the band says it for every step | `js/recorded-run.js` (`whatText`) |
 | N5: the agreement's "Tally House" touched the jagged cut | The word stands under the zigzag: `assets/qb/chiro-word-low.png`, made by `qa/predeploy-1217/fixes/chiro_word_low.py` from `chiro-word.png` and `chiro-edge.png` (the same letter pixels 5 rows lower, nothing drawn anew); the cut is 3 art pixels taller. `chiro-word.png` and `chiro-word-top.png` stay, unused by the desk. Replaced on 12/23: the word is written across both halves in thin faded capitals and the zigzag goes through every letter (`chiro-word-yours.png`, `chiro-word-theirs.png`, made by `design/quest-board/p3-video-path/chiro_cut.py`); under 900 px the seal hangs below the stick from a slit (`seal-slit.png`), clear of the price; `chiro-word-low.png` is gone | `board-world.css` |
 | N8: Enter in the request field made a new line | Enter pins the job (the field's own form is sent, with its checks), Shift+Enter is a new line, an input method's Enter (composing) is its own; in a locked field Enter pins the recorded request and Shift+Enter is stopped like any typing | `js/street-panel.js` (`guard`) |
 | N9: Tab went Pin it before the example note, and the signs by their bracket's height with the lot always last | Tab follows the screen: rows top to bottom, each left to right (`street/order.js`); the board first (on a wide street the note, then the sheet; on a tall one the sheet, then the note), then the signs with the lot's among them, its tag and card right after it. At 1440: Example, the field, Use your own AI, Pin it, Ask the guildmaster, Tomás, Tally House, Mina, Aiko, Open a shop, Eddy | `street/street.js` (`orderTabs`), `street/order.js` |
@@ -2184,6 +2236,19 @@ windows that behave as Chromium 159 and WebKit 26.5 were measured to. No runtime
 | M12: a member's card said "Error from localhost:8081: …" when the relay had refused their agent's model call | A member's agent runs in this browser on this page's model, and the runtime reports whatever stops it as the member's site's error. The connector looks the failed call up in the runtime's trace; when it was Guild Street's free AI that refused or failed, the card says so in the notice's own first sentence: "Their agent runs on Guild Street's free AI here, and could not answer. Today's free AI on Guild Street is used up. See the notice at the top of your board." A failure of the member's own site reads as before | `js/member-calls.js` (`withoutBlame`, `refusedCall`), `js/model-access.js` (`relayLimit`, `RELAY_LEADS`), `tests/relay-refusal.test.mjs` |
 | M10: in the recorded run's Edit form the deadline field said 2027-01-07 while the sheet said Wed, Jan 20, 2027 | The sheet's date is the run's: the recorded request asked for 28 days, counted from today, and that is the date Tally House is sent. The field and the words under it now show it too. The board still keeps the recording's own date behind them, for the sentences its members answered: this run's date in the field stands for it, so changing the field and putting the date back is no change. Any other date is the visitor's | `js/board.js` (`typedDeadline`, `shownDeadline`), `tests/recorded-run.test.mjs` |
 | M7: saving the visitor's own key reloads the page, and the request, packages and answers were lost | The runtime's "Save and start" ends in `location.reload()` (`runtime/ui.js`), and the board is only in memory. The page's own code now keeps the request and its deadline in this tab's `sessionStorage` (`guildstreet.request`) as the page leaves, only after "Save and start" or a sign-in button, and removes them as it comes back. They return to the board through its own checks, and the request waits in the chat's message box: one press of Send, and nothing is sent by itself, as the visitor's account pays from here. The packages, answers and conversation start again. The key is never read or copied here, and no runtime file changed | `js/kept-request.js`, `js/front-door.js`, `tests/kept-request.test.mjs` |
+
+## Fixes of 12/24, from the QA of the live site
+
+From `qa/p5-prod-report.md` and the list before it. Each has a test that fails on the code before it.
+
+| Finding | Fix | Where |
+| --- | --- | --- |
+| After Ask, on the live path, the page did not go to the answers: the heading stood 98 to 122 px above a 1536x864 window and 817 to 881 px above a 390x844 one | After Ask the board is short and the page stands at its end. A slip measured anew (`FrameSnap`) makes the page a few pixels shorter for one pass of the layout, which pulls it up; the next frame found it elsewhere and took that for the visitor's move. While the page moves itself it now keeps, from frame to frame, the height it had, so no layout can move it, and a page found elsewhere was moved by the visitor: that still ends the following at once, with or without an input event | `js/board.js` (`travel`), `tests/page-place.test.mjs` |
+| Of Mina's "Mina starts after 50% is paid upfront, and 'Two rounds of revisions are included.'" her card and the teams showed only the second half | One rule found in a condition stood for the whole sentence, and a condition over 96 characters lost its end. A condition now shows whole, on the card and in the teams; it is shown as the site's rule only when it says nothing else | `js/board.js` (`rulesAsCondition`), `tests/whole-conditions.test.mjs` |
+| With the shop the only taker of the privacy notice, Teams said "To settle, ask a member with their own site for Privacy notice in Japanese", though the only one had just declined | The advice looked at who took it, not at who was left to ask. It now says that nobody on the street takes it and who declined, and the members' teams without that package are worked out too, so there is a team to settle | `js/team-options.js` (`compute`), `js/board.js` (`renderTeamsNext`, `onlyYoursText`), `tests/t28c.test.mjs` |
+| "Translate our app store page and our privacy notice…" gave no packages, ten model calls and a question about which document to keep | The splitter was told to record nothing when a kind came twice. It now records one package that names both; a list with two of a kind is refused with those words, and the board's note says the two are one package that a member takes or declines whole, or names a piece the label leaves out. The page's own form refuses to put a second package of a kind in the first one's place. Two packages of one kind would change what a package is known by on the board, in the members' replies, the schedule and the arbiter's request (`planning/t41-repeated-kinds.md`) | `guild_desk.hocon`, `js/packages.js`, `js/board.js` (`recordWorkPackages`, `repeatedNote`, `savePackage`), `tests/two-of-a-kind.test.mjs` |
+| When the desk's own network did not load, the page said "No AI is on" and nothing said why | The line under the conversation gives the reason in one sentence: a mistake in the network, with the missing tool's name, a file that could not be read, or an error. The street and the pinned request say it in place of the link to one's own AI, which would not help | `site.js` (`AssistantMount.whyNot`), `js/model-access.js`, `js/street-panel.js`, `tests/not-loaded.test.mjs` |
+| "What left this browser" listed a sentence as sent although the visitor had declined it, or the peer policy had refused the site | The connector noted it before the runtime had decided. It is noted as sent only once the runtime lets it go; otherwise it is under "Not sent", with the reason | `js/member-calls.js` (`noteUnsent`), `js/not-sent.js`, `tests/not-sent.test.mjs` |
 
 ## Add a member by address
 
@@ -2298,6 +2363,8 @@ registers nothing anywhere.
   step's field (see there). `tests/member_host.mjs`: a host for a member's site with its own
   `vercel.json` headers, for the tests and for trying it locally.
 - `js/model-access.js`: which run "Pin it" starts (see "Which run").
+- `js/early-press.js`: before the modules load: the view the address names, and forms held
+  instead of sent (see "Two views, one page"). A plain script, not a module.
 - `js/front-door.js`: the three views (the street, the board, the shop view), "Pin it"
   for each run, and "Use your own AI".
 - `js/pin-moment.js`: "Pin it" from the street to the board, as a View Transition.
@@ -2354,6 +2421,8 @@ registers nothing anywhere.
 - `js/deal-moment.js`: the settlement performed by the hall's tools, once for each sheet (see
   step 9 of the settle step). Its pictures: `assets/qb/deal/`, drawn by `sprites.py` and
   `small.py` in `design/quest-board/p5-deal-moment/tools/`.
+- `js/tally-fit.js`: which tally stick the agreement draws and how its words stand, by the room
+  they have on the page.
 - `js/verify-receipt.js`: generated from `services/arbiter/src/verify.js` (see above).
 - `js/arbiter-config.js`: generated; the arbiter's address and pinned signing key (see
   above).
@@ -2404,6 +2473,7 @@ registers nothing anywhere.
   (see "The lot"). `tests/predeploy-1217.test.mjs` checks the pre-deploy QA fixes (see there).
   `tests/deal-moment.test.mjs` checks that a sheet is performed once, that every way out leaves
   it as it was, that it stays still with less motion, and the stick's words;
+  `tests/tally-fit.test.mjs` that every discount has a way for its words, on a model of the sheet;
   `tests/pin-moment.test.mjs` checks "Pin it" with and without View Transitions and the board's
   pictures; `tests/frame-painted.test.mjs` a second sheet's painted frame.
 
@@ -2524,6 +2594,16 @@ member:
 | `runtime/runner.js` | Imports `isKept`; `requiresThirdPartyApproval()` returns true for an address in the kept folder, so the call goes to the consent card, where the page lets it through only as approved on the board (`MemberCalls.verdict()`), as for a member. Four added lines |
 
 With no shop (no folder given) nothing changes. `tests/t28c.test.mjs` checks both behaviours.
+
+**A message that uses up the agent's steps (Guild Street's own, 2026-12-24).** An agent that
+calls a tool at every step stops at `max_steps` (12 here) with no answer, and the chat showed
+nothing (QA 12/24, defect 3). `runtime/runner.js`, from `shared/runtime-fixes/`, now fails such a
+turn of the visitor's own, so the chat shows "⚠️ The assistant used up its 12 steps for this
+message and stopped before it could answer, so ask again or send a shorter request." as an error,
+never as the agent's words, and the trace keeps it with a `step_limit` note. A form the agent
+already made is shown instead. A network another site calls still answers with an empty text,
+which a member's card explains (`js/member-calls.js`). `tests/steps-used-up.test.mjs` fails
+without it.
 
 **The consent answer and the peer policy (upstream PRs #293 and #175, 2026-12-22).** Both are in
 `shared/runtime-fixes/`, so every generated site gets the same `engine.js`, and the desk's is that

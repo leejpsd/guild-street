@@ -165,6 +165,13 @@ export class App {
    * found anywhere else was moved by somebody: by a wheel, touch, key or scrollbar, or with no
    * event at all, by a script, a search in the page or an assistive tool (F3).
    *
+   * The page's own layout must then never move it. After Ask the board is short and the page
+   * stands at its end; a part drawn anew with less height for one pass of the layout pulls it up
+   * by as much (6 px), and no frame sees the short page: only a page that is not where it was
+   * put, as after a visitor's move (QA 12/24: the page never went to the answers). So from one
+   * frame to the next the trip keeps the page at the height it had (hold()), and lets it be
+   * shorter only while the frame looks at it, after it has read where the page is.
+   *
    * :param goal: Function that returns where the scroll should end now, in document pixels, or
    *     null when there is no such place.
    * :param changing: Optional function that says whether what is above can still change.
@@ -178,6 +185,13 @@ export class App {
     // where this trip last put the page, and where the page was right after
     let put = window.scrollY;
     let left = put;
+    const root = typeof document === "undefined" ? null : document.documentElement;
+    // the height the page keeps until the next frame, or its own height again
+    const hold = (on) => {
+      if (root && root.style) {
+        root.style.minHeight = on && root.scrollHeight > 0 ? `${root.scrollHeight}px` : "";
+      }
+    };
     const place = (top) => {
       put = top;
       window.scrollTo({top: top, left: 0, behavior: "instant"});
@@ -193,11 +207,13 @@ export class App {
       App.trip = App.trip === trip ? null : App.trip;
       theirs.forEach((name) => window.removeEventListener(name, stop));
       if (App.trip === null) {
+        hold(false);
         App.anchoring(true);
       }
     };
     theirs.forEach((name) => window.addEventListener(name, stop, {passive: true}));
     App.anchoring(false);
+    hold(true);
     // moved there at once (reduced motion), the place is held as long as after a smooth trip
     let until = there ? Date.now() + App.TRIP_MS : 0;
     let began = null;
@@ -211,12 +227,24 @@ export class App {
       }
       until = !there || changing() ? Date.now() + App.TRIP_MS : until;
       const here = window.scrollY;
-      // a page that got shorter takes its last place up with it: that is no move of the visitor's
+      // A window that got taller, such as a phone's when its address bar goes, takes the page's
+      // last place up with it: that is no move of the visitor's.
       const theirMove = Math.abs(here - left) >= 2 && !(here < left && here >= App.scrollEnd() - 2);
-      const now = !theirMove && Date.now() <= until ? goal() : null;
+      if (theirMove) {
+        stop();
+        return;
+      }
+      // its own height again, for this frame: a page that did get shorter shows it here
+      hold(false);
+      const now = Date.now() <= until ? goal() : null;
       if (now === null) {
         stop();
         return;
+      }
+      // where a page that did get shorter left it; its place is asked for again from there
+      if (window.scrollY !== left) {
+        left = window.scrollY;
+        tried = null;
       }
       if (!there) {
         began = began === null ? time : began;
@@ -238,6 +266,7 @@ export class App {
           place(now);
         }
       }
+      hold(true);
       window.requestAnimationFrame(follow);
     };
     window.requestAnimationFrame(follow);
@@ -470,17 +499,25 @@ export class App {
 
   /**
    * Above a team option's conditions. A condition is the member's site's rule when their
-   * agent's condition quotes one, and otherwise the agent's own sentence about its quotes
-   * (cut only with "…", every word kept on their answer card), which may be for each
-   * package alone or chained one after another, so this note says only which dates count.
+   * agent wrote nothing else there, and otherwise the agent's own words, whole, about its
+   * quotes, which may be for each package alone or chained one after another, so this note
+   * says only which dates count.
    */
-  static CONDITIONS_NOTE = "Each condition as the member's site states it, or in their agent's words where it quoted no rule. Where a date differs, this team's dates above are the ones that count.";
+  static CONDITIONS_NOTE = "Each condition as the member's site states it, or in their agent's words. Where a date differs, this team's dates above are the ones that count.";
 
   /**
-   * The longest an agent's words are shown on a card or in a team before they are cut with
-   * "…" (trimWords()). Every word stays on the answer card, under "All their agent wrote".
+   * The longest an agent's note is shown on a card before it is cut with "…" (trimWords()).
+   * Every word stays on the answer card, under "All their agent wrote". A condition is never
+   * cut: its end can be a condition of its own.
    */
   static TRIM_AT = 96;
+
+  /**
+   * The least such a cut keeps, and a date as an agent writes it: "Thu, Jan 21, 2027",
+   * "January 21" or "2027-01-21".
+   */
+  static TRIM_LEAST = 24;
+  static DATE_IN_WORDS = /(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? )?\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b(?:, \d{4})?|\b\d{4}-\d{2}-\d{2}\b/g;
 
   /**
    * Under an answer whose member's site could not be read: what it shows is their agent's
@@ -504,6 +541,11 @@ export class App {
    * design, frontend or copy, for one request, before the board takes it with its note (splitNoteText()).
    */
   static MAX_SPLIT_REFUSALS = 2;
+
+  /**
+   * What the assistant is told, after the reason, when its list has two pieces of one kind.
+   */
+  static ONE_PACKAGE = "Record the whole list again now, with one package of that kind for all of that work: its label names every piece, a legal document first, and its size is for all of them. Then tell the visitor that they are one package, which a member takes or declines whole. Do not ask which piece to keep.";
 
   /**
    * What the board shows when it took a page's package list without design, frontend or
@@ -585,26 +627,22 @@ export class App {
   static SPLITTING = "Splitting your request into work packages…";
 
   /**
+   * How long a request sent to the guildmaster may wait for his turn to start, in
+   * milliseconds, before the board stops saying he has it (setReading()).
+   */
+  static READING_MS = 8000;
+
+  /**
    * Under an answer card whose member's agent gave no answer: how to try again. The Ask
    * button asks every ticked member, so it says so.
    */
   static TRY_AGAIN = "To try again, use the Ask button above. It asks every ticked member again.";
 
   /**
-   * The line under the asked members' sentences in a recorded run: they are the recording's,
-   * with its own due date, not this run's deadline shown at the top.
-   *
-   * :param replay: The board's replay facts, {recordedOn, deadline}.
-   * :return: The line.
+   * The approval's note in a recorded run, in place of the live one in index.html: what the
+   * button does. That the answers are a recording is the band's to say.
    */
-  static replaySentencesNote(replay) {
-    return `These are the recording's sentences, sent on ${Figures.dayText(replay.recordedOn)}. Their due date, ${replay.deadline}, is the recording's own; the deadline at the top is this run's.`;
-  }
-
-  /**
-   * The approval's note in a recorded run, in place of the live one in index.html.
-   */
-  static REPLAY_ASK_NOTE = "In this recorded run nothing goes to their agents. The button replays the answer each one gave to this exact sentence in the recording, then this page reads their site now to check it.";
+  static REPLAY_ASK_NOTE = "This sends nothing to their agents. It shows the answer each one gave to this exact sentence, then reads their site now to check it.";
 
   /**
    * The approval's note in a live run, as index.html has it.
@@ -696,6 +734,9 @@ export class App {
     this.splitCheck = {request: "", refused: 0};
     // The note the board shows when it took such a list after refusing it twice, or null.
     this.splitNote = null;
+    // The pieces of one kind in a list the board refused, until a list is taken: {request,
+    // kind, labels}, or null. See recordWorkPackages().
+    this.repeated = null;
     // Goes up on every change to the board, so a reader can tell the board changed.
     this.version = 0;
     // Page-only modules that show more of the board (js/settle-step.js), called after the
@@ -715,6 +756,12 @@ export class App {
     // (site.js follows the trace), and when the first of them started, in milliseconds.
     this.splitting = new Set();
     this.splitSince = null;
+    // Whether the guildmaster has the request and no answer yet (setReading()), and what ends
+    // that when his turn never starts; and whether a request was ever given to him, after which
+    // it is the pinned paper, not the form (renderRequest()).
+    this.reading = false;
+    this.readingTimer = null;
+    this.requestGiven = false;
     // The packages when the latest split started, to tell whether it recorded anything, and
     // the board's version when one ended without recording anything (renderSplit()), or null.
     this.splitFrom = null;
@@ -1424,6 +1471,11 @@ export class App {
    * again, so a model that keeps leaving a kind out is never stuck, and the visitor is never
    * asked the same thing twice.
    *
+   * A list with two pieces of one kind is refused, with what to do instead: one package for
+   * both. The board remembers the pieces, and once a list for the same request is taken, its
+   * note says that they are one package, or which piece the label does not name, so none is
+   * dropped without a word (QA 12/24).
+   *
    * :param list: Up to four packages, each {kind, size, label, follows}.
    * A list that passes the check is put in Guild Street's fixed order (canonicalOrder()),
    * not the model's, so the team names and the agreement's rows read the same on every run.
@@ -1432,17 +1484,22 @@ export class App {
    *   note; or a refusal that changes nothing.
    */
   recordWorkPackages(list) {
+    const request = this.request || VisitorWords.messages.at(-1) || "";
     const checked = Packages.check(list);
     if (!checked.ok) {
-      return checked;
+      const repeated = Array.isArray(list) ? Packages.repeatedKind(list) : null;
+      if (repeated === null) {
+        return checked;
+      }
+      this.repeated = {request: request, ...repeated};
+      return {...checked, reason: `${checked.reason} ${App.ONE_PACKAGE}`};
     }
     list = App.canonicalOrder(list);
-    const request = this.request || VisitorWords.messages.at(-1) || "";
     // The visitor's chat messages count too: "the copy is done" answers the question for good.
     const found = Packages.missingPageKinds(request, checked.packages, VisitorWords.messages);
     if (found === null) {
       this.splitCheck = {request: request, refused: 0};
-      return this.setWorkPackages(list);
+      return this.noted(this.setWorkPackages(list), [this.repeatedNote(request)]);
     }
     if (this.splitCheck.request !== request) {
       this.splitCheck = {request: request, refused: 0};
@@ -1454,13 +1511,50 @@ export class App {
       this.splitCheck.refused += 1;
       return Packages.missingPageRefusal(found);
     }
-    const result = this.setWorkPackages(list);
-    if (result.ok) {
-      this.splitNote = App.splitNoteText(found.missing, full);
+    return this.noted(this.setWorkPackages(list), [App.splitNoteText(found.missing, full), this.repeatedNote(request)]);
+  }
+
+  /**
+   * Put notes on the board beside packages just recorded, and in the result the assistant gets.
+   *
+   * :param result: The result of setWorkPackages().
+   * :param notes: The sentences; "" for none.
+   * :return: The result, with note when there is one.
+   */
+  noted(result, notes) {
+    const note = notes.filter(Boolean).join(" ");
+    if (result.ok && note) {
+      this.splitNote = note;
       this.renderPackages();
-      result.note = this.splitNote;
+      result.note = note;
     }
     return result;
+  }
+
+  /**
+   * The note for a request whose first list had several pieces of one kind, once the board has
+   * a list for it: they are one package, or the package's label leaves a piece out.
+   *
+   * :param request: The request the list is for.
+   * :return: The note, or "" when no list for this request had two of a kind.
+   */
+  repeatedNote(request) {
+    const repeated = this.repeated;
+    this.repeated = null;
+    if (!repeated || repeated.request !== request) {
+      return "";
+    }
+    const kind = repeated.kind;
+    const labels = [...new Set(repeated.labels)];
+    if (labels.length < 2) {
+      return "";
+    }
+    const item = this.packageOf(kind.id);
+    const left = labels.filter((label, index) => !item || !Packages.namesPiece(item.label, label, labels.filter((other, at) => at !== index)));
+    const quoted = (list) => TeamOptions.listText(list.map((label) => `“${label}”`));
+    return left.length
+      ? `Not on the board: ${quoted(left)}. A board holds one ${kind.label} package. ${item ? `To ask for it too, press Edit on that package and name it in the label.` : `Add it under Add or change a package if you need it.`}`
+      : `${quoted(labels)} are one ${kind.label} package here: a board holds one of each kind. A member takes it or declines it whole.`;
   }
 
   /**
@@ -1550,7 +1644,8 @@ export class App {
    *
    * With editing, the package of that kind is the one changed, even when the form now
    * gives another kind; packages that followed it then follow the changed package.
-   * Without it, a package of the same kind is changed, or a new one is added. The whole
+   * Without it, a new one is added, or the package of that kind and label is changed; one of
+   * that kind with another label is never replaced by what the visitor meant to add. The whole
    * list is checked as usual, so a change to a kind already on the board is refused.
    *
    * :param item: {kind, size, label, follows}.
@@ -1567,6 +1662,10 @@ export class App {
       follows: item.follows || null,
     };
     const target = editing !== null && this.packageOf(editing) ? editing : item.kind;
+    const there = this.packageOf(target);
+    if (target !== editing && there && there.label !== label.trim()) {
+      return Packages.refusal(`The board has a ${kind.label} package, “${there.label}”, and holds one of each kind. Press Edit on it and name both pieces in its label.`, "kind");
+    }
     const list = [];
     let replaced = false;
     for (const existing of this.packages) {
@@ -2062,7 +2161,9 @@ export class App {
       this.renderAsk();
       const teams = round.teamsState();
       const missing = round.teams.uncovered;
-      if (missing.length && teams.options.length) {
+      if (this.onlyYoursTook().length) {
+        this.announce(this.onlyYoursText().join(" "));
+      } else if (missing.length && teams.options.length) {
         this.announce(`${this.nobodyTookText(missing, (item) => item.label)}. ${Figures.count(teams.combinations, "team covers", "teams cover")} the other packages.`);
       } else if (missing.length) {
         this.announce(`No team covers every package. ${this.nobodyTookText(missing, (item) => item.label)}.`);
@@ -2172,7 +2273,8 @@ export class App {
   }
 
   /**
-   * Fold the request once the board has started (it has work packages): one line on the
+   * Fold the request once the board has started (it has work packages, or the request was
+   * given to the guildmaster, who is splitting it): one line on the
    * pinned paper with the request, "Due <date>" or "No deadline", and Edit, which opens
    * the form again (skin.css reads data-started on #desk and is-editing on #request).
    * The date is written by Figures.dayText(), the same en-US words wherever the page is
@@ -2182,7 +2284,7 @@ export class App {
   renderRequest() {
     // A recorded run's request is the recording's and is on the board from the start: it
     // shows folded, with its one deadline (shownDeadline()), from the first step.
-    const started = this.packages.length > 0 || Boolean(this.replay);
+    const started = this.packages.length > 0 || Boolean(this.replay) || (this.requestGiven && this.request !== "");
     if (started) {
       this.desk.setAttribute("data-started", "");
     } else {
@@ -2193,7 +2295,8 @@ export class App {
     this.requestEdit.setAttribute("aria-expanded", editing ? "true" : "false");
     this.requestEdit.textContent = this.editingRequest ? "Done" : "Edit";
     document.querySelector("#request-summary-text").textContent = this.request || "No request written yet.";
-    document.querySelector("#request-summary-due").textContent = App.dueText(this.shownDeadline());
+    // He reads the deadline out of the request: until he has, the paper does not say there is none.
+    document.querySelector("#request-summary-due").textContent = this.working() && !this.shownDeadline() ? "" : App.dueText(this.shownDeadline());
     // The form's field and the date in words under it say the paper's own date (typedDeadline()).
     const shown = this.shownDeadline();
     document.querySelector("#deadline-text").textContent = shown ? Figures.dayText(shown) : "";
@@ -2285,10 +2388,18 @@ export class App {
     }
     this.packageList.replaceChildren(...cards);
     this.renderEditing();
-    document.querySelector("#packages-empty").hidden = this.packages.length > 0;
+    this.renderEmpty();
     // The note sits in a box marked "Check:", apart from the column's own notes.
     document.querySelector("#packages-note-text").textContent = this.splitNote || "";
     document.querySelector("#packages-note").hidden = this.splitNote === null;
+  }
+
+  /**
+   * Say that there are no packages and how to get some, unless there are, or the guildmaster
+   * is making them now.
+   */
+  renderEmpty() {
+    document.querySelector("#packages-empty").hidden = this.packages.length > 0 || this.working();
   }
 
   /**
@@ -2609,15 +2720,10 @@ export class App {
       } else {
         head.append(App.element("span", entry.siteAddress, "addr"));
       }
-      item.append(head, App.element("p", this.replay ? "Their agent was sent, in the recording:" : "Will be sent:", "ask-label"), App.element("p", entry.requestText, "rules-text"));
+      item.append(head, App.element("p", this.replay ? "Was sent:" : "Will be sent:", "ask-label"), App.element("p", entry.requestText, "rules-text"));
       items.push(item);
     }
     this.askList.replaceChildren(...items);
-    const recordedNote = document.querySelector("#ask-recorded-note");
-    if (recordedNote) {
-      recordedNote.hidden = !(this.replay && items.length > 0);
-      recordedNote.textContent = this.replay ? App.replaySentencesNote(this.replay) : "";
-    }
     const empty = document.querySelector("#ask-empty");
     empty.hidden = items.length > 0;
     // With no member to tick under any package, say so, not "No member ticked yet".
@@ -2898,9 +3004,9 @@ export class App {
   }
 
   /**
-   * The answers' line once a recorded run's round is done: how many were replayed, how many
-   * were checked against their own site now and matched, and each one that could not be
-   * checked, with why.
+   * The answers' line once a recorded run's round is done: how many answered, how many were
+   * checked against their own site now and matched, and each one that could not be checked,
+   * with why. That they are replayed, and the day their dates count from, are in the band.
    *
    * :param state: The round's state from roundState().
    * :param count: "N of M answered".
@@ -2910,15 +3016,10 @@ export class App {
     const replayed = state.answers.filter((answer) => answer.replayed && !answer.replayed.missing);
     const checked = replayed.filter((answer) => ["stands", "rejected"].includes(answer.status));
     const matched = checked.filter((answer) => answer.status === "stands");
-    // The one note that the answers' dates count from the recording's day, for every card.
-    // The day itself is under "How it was recorded", the one place the recording's dates show.
-    const dates = replayed.length && Figures.isDate(replayed[0].replayed.recordedOn)
-      ? " Their dates count from the day of the recording."
-      : "";
     if (state.answered === state.asked && matched.length === replayed.length) {
-      return `${count} in the recording, each replayed word for word and checked against its own site now.${dates}`;
+      return `${count}, each checked against its own site now.`;
     }
-    const parts = [`${count} in the recording, each replayed word for word.`];
+    const parts = [`${count}.`];
     if (state.noAnswer.length) {
       parts.push(`No answer from ${TeamOptions.listText(state.noAnswer)}.`);
     }
@@ -2938,7 +3039,7 @@ export class App {
     if (unclear.length) {
       parts.push(`${unclear.length} could not be read as an answer: ${names(unclear)}.`);
     }
-    return `${parts.join(" ")}${dates}`;
+    return parts.join(" ");
   }
 
   /**
@@ -3007,28 +3108,63 @@ export class App {
   }
 
   /**
-   * Find the rule of their site's that an agent's condition holds, in the site's words: the
-   * condition is that rule, or contains it ("My owner's rule: …").
+   * Words that only introduce a rule ("My owner's rule: …", "Mina's site says …"): a
+   * condition with nothing but these beside its rules says no more than the rules do. As
+   * plainWords() writes them, without the apostrophe.
+   */
+  static RULE_INTRO = new Set(["also", "and", "as", "by", "from", "is", "my", "of", "our", "owner", "owners", "per", "quote", "quoted", "rule", "rules", "say", "says", "site", "sites", "state", "stated", "states", "the", "their", "these", "this", "under", "work", "working"]);
+
+  /**
+   * Find the rules of their site's that an agent's condition is made of, in the site's
+   * words. Only a condition that says nothing else is shown as its rules: a rule in place of
+   * a longer sentence dropped the rest of it ("Mina starts after 50% is paid upfront, and
+   * 'Two rounds of revisions are included.'" showed the revisions alone, QA 12/24).
    *
    * :param condition: The agent's condition.
    * :param rules: The site's rules the answer quoted.
-   * :return: The rule, or undefined when the condition holds none.
+   * :param name: The member's name, which may introduce a rule ("Mina's rule: …").
+   * :return: The rules, when the condition is one or more of them and nothing more; else an
+   *     empty list, and the condition is to be shown whole.
    */
-  static ruleInCondition(condition, rules) {
-    const said = App.plainWords(condition);
-    return rules.find((rule) => {
-      const words = App.plainWords(rule);
-      return words.length > 0 && said.includes(words);
-    });
+  static rulesAsCondition(condition, rules, name = "") {
+    let left = App.plainWords(condition);
+    const held = [];
+    const longest = rules.map((rule) => ({rule: rule, words: App.plainWords(rule)})).sort((one, other) => other.words.length - one.words.length);
+    for (const {rule, words} of longest) {
+      if (words && left.includes(words)) {
+        held.push(rule);
+        left = left.split(words).join(" ");
+      }
+    }
+    const names = App.plainWords(name).split(" ").flatMap((word) => [word, `${word}s`]);
+    const more = (left.match(/[\p{L}\p{N}$€£¥%]+/gu) || []).some((word) => !App.RULE_INTRO.has(word) && !names.includes(word));
+    return more ? [] : rules.filter((rule) => held.includes(rule));
   }
 
   /**
-   * Shorten an agent's words for a card or a team, and only by cutting: the text as written
-   * when it fits in max characters; otherwise cut at the last space before max (or at max
-   * when there is none after the first 40), with a trailing comma, semicolon, colon, opening
-   * bracket or space dropped, and "…" added. No word is changed. The only text-shortening
-   * helper on the page, used for the agent's words and nothing else; every word stays on
-   * the answer card under "All their agent wrote".
+   * Whether an agent's condition holds a rule, word for word: the rule is then on the card
+   * already, with the rest of the sentence.
+   *
+   * :param condition: The agent's condition, or nothing.
+   * :param rule: The rule.
+   * :return: True when it does.
+   */
+  static holdsRule(condition, rule) {
+    return Boolean(condition) && App.plainWords(condition).includes(App.plainWords(rule));
+  }
+
+  /**
+   * Shorten an agent's note for a card, and only by cutting: the text as written when it fits
+   * in max characters; otherwise it ends where the agent's own sentence or clause ends, and "…"
+   * is added. No word is changed. The only text-shortening helper on the page, used for the
+   * agent's note and never for a condition; every word stays on the answer card under "All
+   * their agent wrote".
+   *
+   * A cut does not keep a date whose explanation it cuts away: beside the date the page shows
+   * from the member's site, "finishing by Thu, Jan 21…" reads as another promise (production
+   * walk 12/24). So it ends before the clause with the first date, or, where that leaves next to
+   * nothing, before the words that lead up to it. Where the sentence needs its date ("cannot
+   * finish by …"), it is kept.
    *
    * :param text: The words.
    * :param max: The most characters kept, TRIM_AT by default.
@@ -3039,9 +3175,27 @@ export class App {
     if (words.length <= max) {
       return words;
     }
-    const cut = words.slice(0, max);
-    const at = cut.lastIndexOf(" ");
-    return `${cut.slice(0, at > 40 ? at : max).replace(/[\s,;:(]+$/, "")}…`;
+    const dates = [...words.matchAll(App.DATE_IN_WORDS)].map((match) => [match.index, match.index + match[0].length]);
+    const space = words.slice(0, max + 1).lastIndexOf(" ");
+    let end = space > 40 ? space : max;
+    // the ends of sentences and clauses before that: not inside a date, a bracket or a quotation
+    const ends = [...words.slice(0, end + 1).matchAll(/[.!?;,](?= )/g)].map((match) => match.index).filter((at) => {
+      const before = words.slice(0, at);
+      const opened = (before.match(/[([]/g) || []).length - (before.match(/[)\]]/g) || []).length;
+      return at >= App.TRIM_LEAST && opened === 0 && (before.match(/["“”]/g) || []).length % 2 === 0 && !dates.some(([from, to]) => at >= from && at < to);
+    });
+    const first = dates.length ? dates[0][0] : Infinity;
+    const clear = ends.filter((at) => at < first);
+    const sentences = clear.filter((at) => at >= 40 && /[.!?]/.test(words[at]));
+    if (clear.length) {
+      end = sentences.length ? sentences.at(-1) : clear.at(-1);
+    } else if (first < end) {
+      const lead = words.slice(0, first).replace(/(?:[\s,;:("“]+(?:and|but|so|for|because|which|is|be|to|by|on|before|until|it|can|will|the|earliest|assum\w+|start\w*|finish\w*|deliver\w*|done|due|ready))+[\s,;:(]*$/i, "");
+      // "cannot finish by" and a date is one thing: without its end it would say another
+      const whole = lead.length >= App.TRIM_LEAST && !/(?:not|n['’]t)$/i.test(lead);
+      end = whole ? lead.length : (ends.length ? ends.at(-1) : end);
+    }
+    return `${words.slice(0, end).replace(/[\s,;:(]+$/, "")}…`;
   }
 
   /**
@@ -3049,7 +3203,7 @@ export class App {
    * request, or a member's agent in the round), and stop it when nothing does.
    */
   runClock() {
-    const waiting = this.splitting.size > 0 || this.elapsedNodes.length > 0;
+    const waiting = this.working() || this.elapsedNodes.length > 0;
     if (waiting && this.clock === null) {
       this.clock = setInterval(this.tick.bind(this), 1000);
       // A waiting clock must not keep Node's test process alive.
@@ -3070,7 +3224,7 @@ export class App {
     for (const entry of this.elapsedNodes) {
       entry.node.textContent = App.secondsText(now - entry.since);
     }
-    if (this.splitSince !== null) {
+    if (this.splitSince !== null && this.working()) {
       document.querySelector("#split-elapsed").textContent = App.secondsText(now - this.splitSince);
     }
   }
@@ -3183,28 +3337,27 @@ export class App {
         // Kinds their agent took without being asked: set aside, never in a team.
         body.append(App.element("p", `Also offered: ${answer.offered.map((entry) => entry.kind).join(", ")} (not asked)`, "claim-offered"));
       }
-      // A condition that holds a rule of their site's, in the site's words, is that rule,
-      // quoted from the site. One in other words is the agent's sentence, cut only with "…"
-      // (trimWords()), with any rule it quoted beside it. Whatever was cut or stood in for
-      // the site's rule is kept whole under "All their agent wrote".
+      // A condition that is one of their site's rules, or several and nothing more, is quoted
+      // from the site. Any other is the agent's own, whole: a rule it holds is part of it and
+      // never stands for the rest. Words that only introduced a rule are kept under "All
+      // their agent wrote".
       const rules = answer.rulesQuoted.filter((rule) => !shown.has(rule));
-      const sameRule = answer.condition ? App.ruleInCondition(answer.condition, rules) : undefined;
+      const asRules = answer.condition ? App.rulesAsCondition(answer.condition, rules, answer.name) : [];
       const words = [];
       let cut = false;
-      if (answer.condition && sameRule === undefined) {
-        const short = App.trimWords(answer.condition);
-        body.append(App.element("p", `Condition: ${short}`, "claim-cond"));
-        cut = short !== answer.condition;
+      if (answer.condition && !asRules.length) {
+        body.append(App.element("p", `Condition: ${answer.condition}`, "claim-cond"));
         words.push(["Condition, as their agent wrote it", answer.condition]);
-      } else if (answer.condition && !App.sameWords(sameRule, answer.condition)) {
-        // The site's rule stands for a condition written in more words.
+      } else if (answer.condition && !App.sameWords(asRules.join(" "), answer.condition)) {
         cut = true;
         words.push(["Condition, as their agent wrote it", answer.condition]);
       }
       for (const rule of rules) {
-        body.append(App.element("p", rule === sameRule
-          ? `Condition, as ${their} states it: “${rule}”`
-          : `Rule it quoted, as ${their} states it: “${rule}”`, "rule-quoted"));
+        if (asRules.includes(rule)) {
+          body.append(App.element("p", `Condition, as ${their} states it: “${rule}”`, "rule-quoted"));
+        } else if (!App.holdsRule(answer.condition, rule)) {
+          body.append(App.element("p", `Rule it quoted, as ${their} states it: “${rule}”`, "rule-quoted"));
+        }
       }
       if (answer.agentNote) {
         const short = App.trimWords(answer.agentNote);
@@ -3381,7 +3534,9 @@ export class App {
     } else {
       const parts = [];
       const missing = this.round.teams.uncovered;
-      if (missing.length) {
+      if (this.onlyYoursTook().length) {
+        parts.push(...this.onlyYoursText());
+      } else if (missing.length) {
         const text = this.nobodyTookText(missing, (item) => `${TeamOptions.kindName(item.kind)} (${item.label})`, "or");
         parts.push(`${text}, so settling any team leaves ${missing.length === 1 ? "it" : "them"} out.`);
         parts.push(`${Figures.count(teams.combinations, "team covers", "teams cover")} the other packages.`);
@@ -3399,7 +3554,7 @@ export class App {
             : `The ${teams.options.length} below lead on price, speed or conditions; the chart shows all ${teams.combinations}.`);
         }
         parts.push(App.YOURS_WORDS.teams);
-        if (!settleable) {
+        if (!settleable && !this.onlyYoursTook().length) {
           parts.push("Every team here has your shop, so none can be settled.");
         }
       } else if (teams.combinations > 1 && teams.options.length < teams.combinations) {
@@ -3468,13 +3623,18 @@ export class App {
    */
   renderTeamsNext(state) {
     const box = this.teamsNext;
-    const missing = state !== null && state.upToDate && state.teams !== null ? this.round.teams.uncovered : [];
-    // Every team has the visitor's shop (README 4.7): ask a member with their own site for
-    // the packages only the shop took. No team can be settled then, with or without the
-    // packages nobody took, so this comes first.
-    const onlyYours = state !== null && state.upToDate && state.teams !== null ? this.onlyYoursTook() : [];
-    if (onlyYours.length) {
-      const text = `To settle, ask a member with their own site for ${TeamOptions.listText(onlyYours.map((item) => item.label))}.`;
+    const ready = state !== null && state.upToDate && state.teams !== null;
+    // What only the visitor's shop took is left out of every team that can be settled, like
+    // what nobody took (README 4.7).
+    const onlyYours = ready ? this.onlyYoursTook() : [];
+    const missing = ready ? [...this.round.teams.uncovered, ...onlyYours] : [];
+    const hasTeams = ready && state.teams.options.some((option) => onlyYours.length === 0 || !option.withYours);
+    // One that a member with their own site can still be asked about: with no team to settle
+    // otherwise, that comes first. A member who declined it, or a street where nobody takes
+    // it, is no way out, and is never offered as one (QA 12/24).
+    const askable = onlyYours.filter((item) => this.otherTakers(item).length > 0);
+    if (askable.length && !hasTeams) {
+      const text = `To settle, ask a member with their own site for ${TeamOptions.listText(askable.map((item) => item.label))}.`;
       const actions = App.element("div", undefined, "next-steps-actions");
       actions.append(App.button("Change who is asked", "Change who is asked", this.onChangeWhoClick.bind(this)));
       box.replaceChildren(App.element("p", text, "next-steps-text"), actions);
@@ -3491,7 +3651,6 @@ export class App {
     // A member asked about a missing package whose site or agent gave no answer may answer
     // when asked again.
     const retry = missing.some((item) => this.round.members.some((member) => member.packages.includes(item.kind) && ["no_answer", "unchecked"].includes(member.status)));
-    const hasTeams = state.teams.options.length > 0;
     const ways = [];
     if (hasTeams) {
       ways.push(`choose a team below and settle without ${labels}`);
@@ -3506,7 +3665,8 @@ export class App {
     if (!hasTeams) {
       ways.push("change your request");
     }
-    const text = `Next: ${ways.slice(0, -1).join(", ")} or ${ways[ways.length - 1]}.`;
+    const none = onlyYours.map((item) => this.nobodyOnTheStreet(item)).filter(Boolean);
+    const text = `${none.map((line) => `${line} `).join("")}Next: ${ways.slice(0, -1).join(", ")} or ${ways[ways.length - 1]}.`;
     const actions = App.element("div", undefined, "next-steps-actions");
     if (others) {
       actions.append(App.button("Ask other members", "Ask other members", this.onAskOthersClick.bind(this)));
@@ -3523,20 +3683,51 @@ export class App {
   }
 
   /**
-   * The packages of the latest round that only the visitor's shop took, when no team can be
-   * settled: every team then has the shop. Empty when some team can be settled.
+   * The packages of the latest round that only the visitor's shop took. Tally House cannot read
+   * the shop, so no team that can be settled has them.
    *
    * :return: The packages, each {kind, label}, in board order.
    */
   onlyYoursTook() {
     const teams = this.round && this.round.teams;
-    if (!teams || !teams.combinations.length || teams.combinations.some((combination) => !combination.withYours)) {
-      return [];
+    return teams && teams.combinations.length && teams.yoursOnly ? teams.yoursOnly : [];
+  }
+
+  /**
+   * The team summary's first sentences when only the visitor's shop took some packages: who
+   * took them, and how many teams there are with and without them.
+   *
+   * :return: The sentences.
+   */
+  onlyYoursText() {
+    const only = this.onlyYoursTook();
+    const missing = this.round.teams.uncovered;
+    const name = (item) => `${TeamOptions.kindName(item.kind)} (${item.label})`;
+    const teams = this.round.teams.combinations;
+    const shops = teams.filter((combination) => combination.withYours).length;
+    const others = teams.length - shops;
+    const it = only.length + missing.length === 1 ? "it" : "them";
+    return [
+      ...(missing.length ? [`${this.nobodyTookText(missing, name, "or")}.`] : []),
+      `Only your shop took ${TeamOptions.listText(only.map(name))}, so ${others ? `the teams you can settle leave ${it} out` : "no team here can be settled"}.`,
+      `${Figures.count(shops, "team", "teams")} with your shop${others ? `, ${others} without` : ""}.`,
+    ];
+  }
+
+  /**
+   * Say that no member with their own site is left to ask about a package only the visitor's
+   * shop took: nobody on the street takes it, or everybody asked declined it.
+   *
+   * :param item: The package, {kind, label}.
+   * :return: The sentence, or "" while somebody can still be asked, or asked again.
+   */
+  nobodyOnTheStreet(item) {
+    const asked = this.round.members.filter((member) => !member.yours && member.packages.includes(item.kind));
+    if (this.otherTakers(item).length || asked.some((member) => member.status !== "stands")) {
+      return "";
     }
-    const standing = this.round.members.filter((member) => member.status === "stands");
-    return this.round.packages
-      .filter((item) => standing.some((member) => member.takes.includes(item.kind)) && standing.every((member) => member.yours || !member.takes.includes(item.kind)))
-      .map((item) => ({kind: item.kind, label: item.label}));
+    const who = asked.map((member) => member.name);
+    return `Nobody on the street takes ${item.label}${who.length ? `: ${TeamOptions.listText(who)} declined it` : ""}.`;
   }
 
   /**
@@ -3766,6 +3957,14 @@ export class App {
   }
 
   /**
+   * Whether the board is waiting for its packages: a run of the scoper is on, or the
+   * guildmaster has the request and has recorded none yet.
+   */
+  working() {
+    return this.splitting.size > 0 || (this.reading && this.packages.length === 0);
+  }
+
+  /**
    * Note that the assistant's scoper started or ended splitting the request, from the
    * runtime's trace (site.js). The Scope step says so while any run is on.
    *
@@ -3773,33 +3972,81 @@ export class App {
    * :param running: True when it started, false when it ended.
    */
   setSplitting(id, running) {
-    const before = this.splitting.size;
-    if (running) {
-      this.splitting.add(id);
-    } else if (id === null) {
-      this.splitting.clear();
-    } else {
-      this.splitting.delete(id);
+    this.changeWork(() => {
+      if (running) {
+        this.splitting.add(id);
+      } else if (id === null) {
+        this.splitting.clear();
+      } else {
+        this.splitting.delete(id);
+      }
+    });
+  }
+
+  /**
+   * Note that the guildmaster was given the request (js/front-door.js "Pin it", or the chat's
+   * Send), or that his turn ended (site.js). From the first moment the board shows the request
+   * as pinned and that it is being split: he reads it, records it with its deadline and only
+   * then starts the scoper, about six seconds in which the board said to ask him.
+   *
+   * :param on: True when he has it, false when his turn ended or never started.
+   */
+  setReading(on) {
+    clearTimeout(this.readingTimer);
+    this.readingTimer = null;
+    if (on) {
+      this.requestGiven = true;
+      this.readingTimer = setTimeout(() => this.setReading(false), App.READING_MS);
+      // A waiting timer must not keep Node's test process alive.
+      if (this.readingTimer && typeof this.readingTimer.unref === "function") {
+        this.readingTimer.unref();
+      }
     }
-    if (before === 0 && this.splitting.size > 0) {
+    this.changeWork(() => {
+      this.reading = on;
+    });
+  }
+
+  /**
+   * His turn started, so its end will say when the board has stopped waiting.
+   */
+  readingStarted() {
+    clearTimeout(this.readingTimer);
+    this.readingTimer = null;
+  }
+
+  /**
+   * Change what the board waits for, and say and show that it started or ended.
+   *
+   * :param change: What changes it.
+   */
+  changeWork(change) {
+    const before = this.working();
+    change();
+    const now = this.working();
+    if (!before && now) {
       this.splitSince = Date.now();
       this.splitFrom = JSON.stringify(this.packages);
       this.splitEndedAt = null;
       this.announce(App.SPLITTING);
-    } else if (this.splitting.size === 0) {
+    } else if (!now) {
       this.splitSince = null;
       // The split ended. When it recorded nothing (the assistant asks the visitor something,
       // or the board refused its list), the Scope step says so and where the answer is, so
       // "Splitting…" is never left as the board's last word (blind review 12/15). A list it
       // recorded has announced itself (setWorkPackages()).
-      if (before > 0 && this.splitFrom === JSON.stringify(this.packages)) {
+      if (before && this.splitFrom === JSON.stringify(this.packages)) {
         this.splitEndedAt = this.version;
         this.announce(App.SPLIT_ENDED);
       }
     }
-    this.renderSplit();
-    this.runClock();
-    this.renderSteps();
+    App.holdPage(() => {
+      this.renderRequest();
+      this.renderEmpty();
+      this.renderSplit();
+      this.runClock();
+      this.renderSteps();
+    });
   }
 
   /**
@@ -3807,10 +4054,11 @@ export class App {
    * it started.
    */
   renderSplit() {
-    const splitting = this.splitSince !== null;
+    const splitting = this.working() && this.splitSince !== null;
     // After a split that recorded nothing, until the board changes or another split starts.
     const ended = !splitting && this.splitEndedAt === this.version;
     document.querySelector("#split-line").hidden = !splitting && !ended;
+    App.setClass(document.querySelector("#split-line"), "is-working", splitting);
     document.querySelector("#split-status").textContent = splitting ? App.SPLITTING : (ended ? App.SPLIT_ENDED : "");
     document.querySelector("#split-elapsed").textContent = splitting ? App.secondsText(Date.now() - this.splitSince) : "";
   }
@@ -3823,7 +4071,7 @@ export class App {
    */
   stepSummary(id) {
     if (id === "scope") {
-      if (this.splitting.size) {
+      if (this.working()) {
         return "Splitting…";
       }
       return this.packages.length ? Figures.count(this.packages.length, "package", "packages") : "";
@@ -4150,12 +4398,6 @@ export class App {
     const total = App.element("p", undefined, "option-total");
     total.append(App.element("span", option.price, "money"), App.element("span", `Done ${option.finish.day}`, "days"));
     row.append(name, ...(mark ? [mark] : []), App.element("p", names.join(" + "), "option-team"), total);
-    // In the recorded run the team's dates are the recording's: said once, with its day, so
-    // they are not taken for the agreement's, which Tally House dates from today
-    // (design/quest-board/p2b2; blind review 12/16).
-    if (this.replay && Figures.isDate(this.replay.recordedOn)) {
-      row.append(App.element("p", `Dates as recorded, counted from ${Figures.dayText(this.replay.recordedOn)}.`, "option-recorded"));
-    }
     // The requested deadline and this team's own finish, both named, so neither is taken
     // for the other.
     if (!option.meetsDeadline) {
@@ -4167,16 +4409,15 @@ export class App {
       row.append(App.element("p", `Not covered: ${option.notCovered.map((item) => item.label).join(", ")}`, "option-not-covered"));
     }
     row.append(App.element("p", `${Figures.count(option.members, "member", "members")} · ${Figures.count(option.conditions.length, "condition", "conditions")}`, "option-meta"));
-    // A condition is the member's site's rule when their agent's condition holds one (in
-    // the site's words), and otherwise the agent's own sentence, written for its own quotes
-    // and cut only with "…" (their answer card keeps every word). A date in it can differ
-    // from this team's dates, which are the ones above.
+    // A condition is the member's site's rule when their agent wrote nothing else there, and
+    // otherwise the agent's own words, whole, written for its own quotes. A date in it can
+    // differ from this team's dates, which are the ones above.
     if (option.conditions.length) {
       row.append(App.element("p", App.CONDITIONS_NOTE, "option-conditions-note"));
       const conditions = App.element("ul", undefined, "option-conditions");
       for (const entry of option.conditions) {
-        const rule = this.siteRuleIn(entry);
-        conditions.append(App.element("li", `${entry.member}: “${rule === undefined ? App.trimWords(entry.condition) : rule}”`));
+        const rules = this.siteRulesIn(entry);
+        conditions.append(App.element("li", `${entry.member}: ${(rules.length ? rules : [entry.condition]).map((text) => `“${text}”`).join(" ")}`));
       }
       row.append(conditions);
     }
@@ -4209,15 +4450,15 @@ export class App {
   }
 
   /**
-   * The rule of a member's site that their agent's condition holds (ruleInCondition()), from
-   * the rules their answer quoted in the latest round.
+   * The rules of a member's site that their agent's condition is made of
+   * (rulesAsCondition()), from the rules their answer quoted in the latest round.
    *
    * :param entry: One of an option's conditions, {member, condition}.
-   * :return: The rule, or undefined.
+   * :return: The rules, or an empty list when the condition says more, or something else.
    */
-  siteRuleIn(entry) {
+  siteRulesIn(entry) {
     const member = this.round ? this.round.members.find((each) => each.name === entry.member) : undefined;
-    return member ? App.ruleInCondition(entry.condition, member.rulesQuoted || []) : undefined;
+    return member ? App.rulesAsCondition(entry.condition, member.rulesQuoted || [], member.name) : [];
   }
 
   /**
