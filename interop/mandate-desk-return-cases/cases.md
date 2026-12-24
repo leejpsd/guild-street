@@ -53,7 +53,7 @@ Input:
 
 Steps: Type these three values, Request sealed bids, Allow. Log the args handed to callPeer.
 
-**Expected:** Harbor, Linen and North are each called with search_products {"query":"linen towel under $80"}. The consent box shows "search_products {query: item} — no max_price" and says the ceiling is not included.
+**Expected:** Your three shop peers are each called with search_products {"query":"linen towel under $80"}. The consent box shows "search_products {query: item} — no max_price" and says the ceiling is not included.
 
 Decided by:
 - index.html:141 passes $('item').value unfiltered as query
