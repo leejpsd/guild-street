@@ -35,6 +35,7 @@
 //   own (runtime/remote.js, isKept), so its call comes to verdict() like a member's. Its notes
 //   are marked yours, so the panel lists them apart from members' sites. forget() drops the
 //   runtime's copy of its network after the shop is saved, so the next round reads it again.
+import { Figures } from "./figures.js";
 import { ModelAccess } from "./model-access.js";
 import { validateData } from "../runtime/actions.js";
 import { dispatchToolCall } from "../runtime/runner.js";
@@ -484,7 +485,7 @@ export class MemberCalls {
       timer = setTimeout(resolve, Math.max(0, ends - Date.now()), {ok: false, problem: `No answer from ${host} within ${Math.round(this.timeLimitMs / 1000)} seconds.`});
     });
     const work = dispatchToolCall(ctx, {kind: "remote", url: call.networkUrl, label: place}, {request: call.requestText}, span, chain)
-      .then(MemberCalls.outcome, MemberCalls.failure.bind(null, host))
+      .then((result) => MemberCalls.outcome(result, () => this.silence(host, span), call.yours === true), MemberCalls.failure.bind(null, host))
       .then((outcome) => {
         if (!call.went) {
           this.noteUnsent(call, outcome, round);
@@ -539,34 +540,71 @@ export class MemberCalls {
     if (!route || !route.paidBySite || !spans) {
       return null;
     }
-    const isTheirs = (each) => {
-      let theirs = false;
-      let at = each;
-      for (let steps = 0; at && steps < 50; steps += 1) {
-        theirs = theirs || (at.kind === "remote_call" && at.peerOrigin === host);
-        if (at.id === span) {
-          return theirs;
-        }
-        at = spans.get(at.parent);
-      }
-      return false;
-    };
-    return [...spans.values()].filter((each) => each.kind === "model_call" && each.status === "error" && isTheirs(each)).at(-1) || null;
+    return [...spans.values()].filter((each) => each.kind === "model_call" && each.status === "error" && this.isTheirs(each, host, span)).at(-1) || null;
   }
 
   /**
-   * Turn what the runtime returned for one call into an outcome.
+   * Say whether a span of the runtime's trace belongs to one member's call in a round.
+   *
+   * :param each: The span.
+   * :param host: The member's site.
+   * :param span: The round's trace span.
+   * :return: True when the call to that site is among its parents, and the round over that.
+   */
+  isTheirs(each, host, span) {
+    const spans = this.engine.trace.spans;
+    let theirs = false;
+    let at = each;
+    for (let steps = 0; at && steps < 50; steps += 1) {
+      theirs = theirs || (at.kind === "remote_call" && at.peerOrigin === host);
+      if (at.id === span) {
+        return theirs;
+      }
+      at = spans.get(at.parent);
+    }
+    return false;
+  }
+
+  /**
+   * Why a member's agent ended with no words, as the runtime noted it in its trace
+   * (runtime/runner.js, runAgent()): it used up its steps, or the model's answer was empty.
+   * Only the agent that answers the call counts, not one it asked itself.
+   *
+   * :param host: The member's site.
+   * :param span: The round's trace span.
+   * :return: The note, {kind: "step_limit", maxSteps} or {kind: "empty_answer"}, or null.
+   */
+  silence(host, span) {
+    const {events, spans} = this.engine.trace;
+    return events.findLast((event) => {
+      const over = ["step_limit", "empty_answer"].includes(event.kind) ? spans.get(event.parent) : null;
+      return Boolean(over) && over.kind === "remote_call" && this.isTheirs(over, host, span);
+    }) || null;
+  }
+
+  /**
+   * Turn what the runtime returned for one call into an outcome. An answer with no words says
+   * why there are none, never a reason that is only likely (QA 12/24, S1: an empty answer was
+   * said to have used up its steps).
    *
    * :param result: The member network's result ({text}), or the runtime's message.
+   * :param silence: A function that gives the runtime's note on an answer with no words
+   *   (silence()), or null when it made none, as for a form without words.
+   * :param yours: True for the visitor's shop.
    * :return: {ok: true, text} or {ok: false, problem}.
    */
-  static outcome(result) {
+  static outcome(result, silence = () => null, yours = false) {
     if (typeof result === "string") {
       return {ok: false, problem: result.slice(0, 300)};
     }
     const text = result && typeof result.text === "string" ? result.text.trim() : "";
     if (!text) {
-      return {ok: false, problem: "Their agent gave no answer: it used up its steps first."};
+      const why = silence();
+      const agent = yours ? "Your agent" : "Their agent";
+      if (why !== null && why.kind === "step_limit") {
+        return {ok: false, problem: `${agent} used up its ${Figures.count(why.maxSteps, "step", "steps")} before it could answer.`};
+      }
+      return {ok: false, problem: why !== null ? `${agent}'s answer came back empty.` : `${agent}'s answer had no words this page can read.`};
     }
     if (/^(?:Skipped|Error from)\b/.test(text)) {
       return {ok: false, problem: text.slice(0, 300)};

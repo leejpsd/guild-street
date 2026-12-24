@@ -71,23 +71,6 @@
       <p id="key-result" role="status"></p>
     </section>
   </main>
-  <script type="module">
-    // When a step opens (2 after "Read my offer", 3 after "Seal"), take the visitor to it:
-    // its heading gets the keyboard's focus and the page scrolls it into view, at once when
-    // reduced motion is asked for. Display only: it reads nothing typed.
-    const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    for (const id of ["terms", "sealed"]) {
-      const panel = document.getElementById(id);
-      new MutationObserver(() => {
-        if (panel.hidden) {
-          return;
-        }
-        const heading = panel.querySelector("h2");
-        heading.tabIndex = -1;
-        heading.focus({preventScroll: true});
-        panel.scrollIntoView({block: "start", behavior: reduce() ? "auto" : "smooth"});
-      }).observe(panel, {attributes: true, attributeFilter: ["hidden"]});
-    }
-  </script>
+  <script type="module" src="js/seal-steps.js"></script>
 </body>
 </html>

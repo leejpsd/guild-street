@@ -15,7 +15,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { AnswerNumbers } from "../js/answer-numbers.js";
+import { MemberAnswer } from "../js/member-answer.js";
 import { MemberRound } from "../js/member-round.js";
+import { RequestText } from "../js/request-text.js";
 import { App, DeskHarness } from "./site_harness.mjs";
 import { MemberRules } from "../../../members/template/member-rules.js";
 // The arbiter itself, on fake member sites with the sample members' data, as tests/demo.test.mjs uses it.
@@ -169,13 +171,13 @@ test("a date with slashes, dots, ordinals or in words, a weekday and \"tomorrow\
     ["It will be done on 14.12.2026.", "date", "14.12.2026"],
     ["It will be done on 12/14/2026.", "date", "12/14/2026"],
     ["It will be done by 12/14.", "date", "12/14"],
-    ["It will be done by the fourteenth of December.", "date", "Dec 14"],
+    ["It will be done by the fourteenth of December.", "date", "fourteenth of December"],
     ["Finished between Dec 9 and 12.", "date", "Dec 12"],
     ["Finished by the 14th.", "date", "the 14th"],
     ["It will be done this Friday.", "date", "this Friday"],
     ["It will be done by tomorrow evening.", "date", "tomorrow"],
     ["It will be done by mid-November.", "date", "mid-November"],
-    ["The earliest finish is 2027-01-18.", "date", "Mon, Jan 18, 2027 as the finish"],
+    ["The earliest finish is 2027-01-18.", "date", "2027-01-18 as the finish"],
     ["It is finished on Wed, Dec 9, 2026.", "date", "Wed, Dec 9, 2026 as the finish"],
   ]);
   await stand("mina", [
@@ -186,13 +188,16 @@ test("a date with slashes, dots, ordinals or in words, a weekday and \"tomorrow\
   await stand("tomas", ["I don't work on Saturday or Sunday."]);
 });
 
+// An answer on 2026-12-24 about a deadline of Thu, Jan 21, 2027; its card; and the card's notes on a day's name.
+const when = {now: Date.parse("2026-12-24T05:00:00Z"), today: "2026-12-24", deadline: "2027-01-21"};
+const on = (handle, sentence, condition = false) => answer(handle, sentence, condition, members[handle], when);
+const cardOf = (member) => App.answerCard(new MemberRound({id: 1, scope: "", packages: [DESIGN, BUILD, COPY, NOTICE], deadline: when.deadline, today: when.today, members: []}).answerState(member));
+const lines = (node) => (node.children || []).flatMap((child) => (child.className === "weekday-slip" ? [child] : lines(child)));
+const notes = (card) => lines(card).map((line) => DeskHarness.allTexts(line).join(""));
+
 test("a right date with another day's name stands, and the card says so: the real answers of 12/24, and other ways to write it", async () => {
   // Word for word from the desk on production (qa/p7-prod/logs: A-m390, D-w, X-m390fail). The
   // deadline is a Thursday, and each site had given it as "Thu, Jan 21, 2027".
-  const when = {now: Date.parse("2026-12-24T05:00:00Z"), today: "2026-12-24", deadline: "2027-01-21"};
-  const on = (handle, sentence, condition = false) => answer(handle, sentence, condition, members[handle], when);
-  const cardOf = (member) => App.answerCard(new MemberRound({id: 1, scope: "", packages: [DESIGN, BUILD, COPY, NOTICE], deadline: when.deadline, today: when.today, members: []}).answerState(member));
-  const notes = (card) => DeskHarness.allTexts(card).filter((text) => text.startsWith("Same date"));
   const slips = [
     ["mina", "A standard brand and web design package is $1,400 (20 hours at $70/hour), priced for finishing by Wed, Jan 21, 2027. It can start Thu, Dec 24, with the earliest finish on Wed, Dec 30, and no rush surcharge applies. Two rounds of revisions are included. This site can't hold the date or take payment, so Mina's page at https://mina.guildstreet.site/ is the next step.", "Wed, Jan 21, 2027"],
     ["tomas", "Standard front-end development (40 hours at $55/hour) is $2,200. It can finish by Tue, Jan 21, 2027, well before the deadline, with the earliest finish on Tue, Jan 12, 2027. Rush pricing does not apply. The profile does not list Japanese among Tomás's languages, so confirm that with Tomás through the page: https://tomas.guildstreet.site/", "Tue, Jan 21, 2027"],
@@ -210,6 +215,8 @@ test("a right date with another day's name stands, and the card says so: the rea
       assert.deepEqual(member.weekdaySlips, [{said: said, day: "Thu, Jan 21, 2027", bySite: true}]);
       const card = cardOf(member);
       assert.deepEqual(notes(card), [`Same date, wrong weekday: their agent wrote ${said}; their site states Thu, Jan 21, 2027.`]);
+      // Each date is one piece (board-world.css .whole-date): "wrote Wed," never ends a line.
+      assert.deepEqual(lines(card)[0].children.filter((child) => child.className === "whole-date").map((child) => child.textContent), [said, "Thu, Jan 21, 2027"]);
       // Right under the verdict, in the open: not in a list, not in "All their agent wrote".
       const body = card.children[0].children.find((child) => child.className === "shop-body");
       assert.deepEqual(body.children.slice(0, 3).map((child) => child.className), ["verdict", "weekday-slip", "claims"]);
@@ -250,7 +257,7 @@ test("a right date with another day's name stands, and the card says so: the rea
   assert.deepEqual([condition.status, condition.weekdaySlips.map((entry) => entry.said)], ["stands", ["Wed, Jan 21, 2027"]]);
   // A date the site did not give is one mismatch, as before, whatever its day, and no slip.
   const wrong = await on("mina", "Finished by Wed, Jan 22, 2027.");
-  assert.deepEqual([wrong.status, wrong.mismatches.map((entry) => entry.said), wrong.weekdaySlips], ["rejected", ["Fri, Jan 22, 2027"], []]);
+  assert.deepEqual([wrong.status, wrong.mismatches.map((entry) => entry.said), wrong.weekdaySlips], ["rejected", ["Wed, Jan 22, 2027"], []]);
   // Beside a real mismatch the slip changes nothing: rejected, and the card gives the reason first.
   const both = await on("mina", "Finished by Wed, Jan 21, 2027, at $1,330.");
   assert.deepEqual([both.status, both.mismatches.map((entry) => entry.said), both.weekdaySlips.length], ["rejected", ["$1,330"], 1]);
@@ -269,6 +276,96 @@ test("a right date with another day's name stands, and the card says so: the rea
     const member = await on("mina", sentence);
     assert.deepEqual([member.status, member.mismatches, member.weekdaySlips], ["stands", [], []], sentence);
   }
+});
+
+test("the date the desk asks about, the one the member's agent is told to copy and the one the site states are one date, and either copy stands", async () => {
+  for (const handle of ["mina", "tomas", "aiko", "jp"]) {
+    const network = JSON.parse(await readFile(new URL(`../../members/${handle}/${handle}_agent.network.json`, import.meta.url), "utf8"));
+    const {instructions} = network.tools.find((tool) => tool.instructions);
+    assert.ok(instructions.includes("take it from the request or website_quote_work") && instructions.includes("copy each date's display"), handle);
+    assert.doesNotMatch(instructions, /no weekday/i);
+    assert.match(instructions, /ends with "due" and a year-month-day date/);
+  }
+  const sentence = RequestText.build({...DESIGN, label: "Landing page design"}, when.deadline);
+  const due = /due (\d{4}-\d{2}-\d{2})\?$/.exec(sentence)[1];
+  const quote = MemberRules.quote(members.mina, {packageId: "design", size: "standard", deadline: due}, when.now);
+  assert.deepEqual([quote.deadline.display, quote.priceIsFor], ["Thu, Jan 21, 2027", "finishing by the deadline, Thu, Jan 21, 2027"]);
+  // 12/24 on production, word for word but for the date, now copied: "priced for finishing by ..."
+  for (const date of [quote.deadline.display, due]) {
+    const member = await on("mina", `A standard brand and web design package is $1,400 (20 hours at $70/hour), priced for finishing by ${date}.`);
+    assert.deepEqual([member.status, member.mismatches, member.weekdaySlips], ["stands", [], []], date);
+  }
+});
+
+test("a date the site did not give is quoted as the agent wrote it, its day's name too, never the calendar's", async () => {
+  for (const [sentence, said] of [
+    ["Finished by Wed, Jan 22, 2027.", "Wed, Jan 22, 2027"],
+    ["Finished by **Wednesday, January 22nd, 2027**, for $1,400.", "Wednesday, January 22nd, 2027"],
+    ["Finished by Wed, **Jan 22, 2027**.", "Wed, Jan 22, 2027"],
+    ["Finished by 2027-01-22 (Wed).", "2027-01-22 (Wed)"],
+    ["Finished by Wednesday (Jan 22, 2027).", "Wednesday (Jan 22, 2027)"],
+    ["Finished by 22 January 2027.", "22 January 2027"],
+    ["Finished by Jan 22, 2027.", "Jan 22, 2027"],
+    ["Finished by Fri, Jan 22.", "Fri, Jan 22"],
+    ["Finished by 2027-01-22.", "2027-01-22"],
+    ["Finished by the twenty-second of January 2027.", "twenty-second of January 2027"],
+    ["I work Monday to Friday, Jan 22, 2027 is fine.", "Jan 22, 2027"],
+    ["| Package | Finish |\n|---|---|\n| Design | Wed, Jan 22, 2027 |", "Wed, Jan 22, 2027"],
+  ]) {
+    for (const inCondition of [false, true]) {
+      if (inCondition && sentence.startsWith("|")) {
+        continue;
+      }
+      const member = await on("mina", sentence, inCondition);
+      assert.equal(member.status, "rejected", sentence);
+      const dates = member.mismatches.filter((entry) => entry.type === "date");
+      assert.deepEqual(dates.map((entry) => entry.said), [said], sentence);
+      assert.ok(member.mismatches.every((entry) => !("date" in entry)), "The date as read is for the check only.");
+      assert.ok(DeskHarness.allTexts(cardOf(member)).some((text) => text.startsWith(`Their agent wrote ${said}. Their site `)), sentence);
+    }
+  }
+  // Two dates that are wrong, one of them written twice in two ways, are each quoted as written.
+  const two = await on("mina", "Finished by Wed, Jan 22, 2027 or Sun, Jan 23, 2027, so not Friday, January 22, 2027.");
+  assert.deepEqual(two.mismatches.map((entry) => entry.said), ["Wed, Jan 22, 2027", "Sun, Jan 23, 2027", "Friday, January 22, 2027"]);
+  // Words that cannot be found again get no day's name: none is made up.
+  assert.equal(MemberAnswer.dateWritten("Done soon.", {month: 1, day: 22, year: 2027}), "Jan 22, 2027");
+});
+
+test("a wrong weekday in a condition is said in the teams too, beside the agent's own words", async () => {
+  const said = "Mina starts after 50% is paid upfront, and the work is finished by Wed, Jan 21, 2027.";
+  const member = await on("mina", said, true);
+  assert.equal(member.condition, said);
+  const note = "Same date, wrong weekday: their agent wrote Wed, Jan 21, 2027; their site states Thu, Jan 21, 2027.";
+  assert.deepEqual(notes(cardOf(member)), [note]);
+  const page = Object.create(App.prototype);
+  const teams = (each) => {
+    page.round = {members: [each]};
+    const option = {
+      id: "team-1", labels: ["Cheapest"], price: "$1,400", finish: {day: "Wed, Dec 30, 2026"}, meetsDeadline: true, daysPastDeadline: 0, members: 1, notCovered: [],
+      work: [{package: "Landing page design", member: each.name, price: "$1,400", rush: null, start: {day: "Thu, Dec 24, 2026"}, finish: {day: "Wed, Dec 30, 2026"}, waitsFor: []}],
+      conditions: [{member: each.name, condition: each.condition}],
+    };
+    const list = [];
+    const walk = (node) => {
+      if (node.className === "option-conditions") {
+        list.push(...node.children);
+      }
+      (node.children || []).forEach(walk);
+    };
+    walk(page.optionRow(option, null, 2));
+    return list;
+  };
+  const [item] = teams(member);
+  // The quote is untouched, and the line stands in the same item.
+  assert.ok(DeskHarness.allTexts(item)[0].startsWith(`${member.name}: “${said}”`));
+  assert.deepEqual([item.children.length, notes(item)], [1, [note]]);
+  assert.deepEqual(lines(item)[0].children.filter((child) => child.className === "whole-date").map((child) => child.textContent), ["Wed, Jan 21, 2027", "Thu, Jan 21, 2027"]);
+  assert.deepEqual(notes(teams({...member, yours: true})[0]), [App.weekdayNote(member.weekdaySlips[0], true)]);
+  // A slip outside the condition stays on the card, and a condition with the right day has none.
+  const outside = await on("mina", "Finished by Wed, Jan 21, 2027.");
+  assert.deepEqual([outside.weekdaySlips.length, outside.conditionSlips], [1, []]);
+  const right = await on("mina", said.replace("Wed", "Thu"), true);
+  assert.deepEqual([right.weekdaySlips, right.conditionSlips, teams(right)[0].children.length], [[], [], 0]);
 });
 
 test("two members with the right date and another day's name: the team of three stays, and Tally House signs $3,726", async () => {

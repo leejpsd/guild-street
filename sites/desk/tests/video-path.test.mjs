@@ -71,45 +71,38 @@ function picture(name) {
   return { w, h, solid: (x, y) => out[4 * (y * w + x) + 3] === 255 };
 }
 
-test("the agreement's cut goes through every letter of Tally House: heads on your half, feet on theirs", () => {
-  const [yours, theirs] = [picture("chiro-word-yours.png"), picture("chiro-word-theirs.png")];
-  const [foot, head] = [picture("chiro-edge-top.png"), picture("chiro-edge.png")];
-  assert.deepEqual([yours, theirs, foot, head].map((p) => [p.w, p.h]), [[204, 18], [204, 12], [12, 12], [12, 12]]);
-  // every column of the word that has ink above the cut's deepest row or below it: the ink of the
-  // two halves lies over the same columns, and no letter is on one half only
-  const inked = (p) => Array.from({ length: p.w }, (_, x) => Array.from({ length: p.h }, (_, y) => y).some((y) => p.solid(x, y)));
-  const [above, below] = [inked(yours), inked(theirs)];
-  const runs = (cols) => { const out = []; cols.forEach((on, x) => { if (on && !cols[x - 1]) out.push([x, x]); if (on) out.at(-1)[1] = x; }); return out; };
-  for (const [one, other] of [[runs(above), below], [runs(below), above]]) {
-    assert.ok(one.length >= 5);
-    for (const [from, to] of one) assert.ok(other.slice(from, to + 1).some(Boolean), `ink from ${from} to ${to} on both halves`);
-  }
-  // no ink where the board shows through: your half's teeth start in row 12, theirs in row 15
-  for (let x = 0; x < 204; x++) {
-    for (let y = 12; y < 18; y++) assert.ok(!yours.solid(x, y) || foot.solid(x % 12, y - 12), `your half ${x},${y}`);
-    for (let y = 0; y < 12; y++) assert.ok(!theirs.solid(x, y) || head.solid(x % 12, y), `their half ${x},${y}`);
-  }
-  // the layers: the word over each half's own edge, every row a multiple of 3 art pixels, so each
-  // lands on a whole CSS pixel at a phone's art pixel of 4/3
+test("the agreement's cut: your half over the board over theirs, every row a multiple of 3 art pixels", () => {
+  // the user's reader could not place the stick or the lettering that was cut through (12/24,
+  // design/quest-board/p9-price-meaning): the cut stays, and nothing is written on it
+  assert.deepEqual([picture("chiro-edge-top.png"), picture("chiro-edge.png")].map((p) => [p.w, p.h]), [[12, 12], [12, 12]]);
   const css = read("board-world.css");
   const cut = css.slice(css.indexOf("#desk .chiro-cut {"), css.indexOf("}", css.indexOf("#desk .chiro-cut {")));
-  assert.match(cut, /chiro-word-yours\.png"\), url\("assets\/qb\/chiro-edge-top\.png"\),\s+url\("assets\/qb\/chiro-word-theirs\.png"\), url\("assets\/qb\/chiro-edge\.png"\),/);
-  const rows = [...cut.matchAll(/(?:height: |% )calc\((\d+) \* var\(--u\)\)|\) calc\((\d+) \* var\(--u\)\)/g)].map((m) => Number(m[1] ?? m[2]));
+  assert.match(cut, /background-image: url\("assets\/qb\/chiro-edge-top\.png"\), url\("assets\/qb\/chiro-edge\.png"\), url\("assets\/qb\/oak\.png"\);/);
+  // so each layer lands on a whole CSS pixel at a phone's art pixel of 4/3
+  const rows = [...cut.matchAll(/(?:height: |% |0 )calc\((\d+) \* var\(--u\)\)/g)].map((m) => Number(m[1]));
+  assert.ok(rows.length >= 4);
   assert.deepEqual(rows.filter((n) => n % 3 !== 0), []);
-  assert.ok(cut.includes("height: calc(27 * var(--u));"));
-  // the name is still said to a screen reader: the picture is hidden, the half has its heading
+  assert.ok(cut.includes("height: calc(18 * var(--u));"));
+  // the picture is hidden from a screen reader, which hears what the half is
   const step = read("js/settle-step.js");
-  assert.ok(step.includes('cut.setAttribute("aria-hidden", "true");') && step.includes('App.element("h4", "Tally House\'s half")'));
+  assert.ok(step.includes('cut.setAttribute("aria-hidden", "true");') && step.includes('half.setAttribute("aria-label", "How the price was set");'));
 });
 
-test("nothing lies on the price: under 900 px the seal hangs below the stick, and the stick is the short one that holds its own cut", () => {
-  const css = read("board-world.css");
-  const narrow = css.slice(css.indexOf("@media (max-width: 899px) {\n  #desk .chiro {"));
-  const block = narrow.slice(0, narrow.indexOf("\n}\n"));
-  assert.ok(block.includes('grid-template-areas: "cut" "theirs" "seal";'));
-  // the large stick is drawn only on the wide board; which stick and which way of words, js/tally-fit.js
-  assert.match(css, /@media \(min-width: 900px\) \{\n  #desk \.stick-l \{ --cell: calc\(32 \* var\(--u\)\);/);
-  assert.ok(block.includes("seal-slit.png"), "its cord goes through a slit, it does not start in the air");
+test("nothing of the tally stick is left on the agreement; it stays Tally House's own, on its shelf and by the signature", () => {
+  const [css, step] = [read("board-world.css"), read("js/settle-step.js")];
+  for (const gone of ["tally-stick", "tally-notch", "tally-cap", "wax-strip", "chiro-word", "stick-l"]) {
+    assert.ok(!css.includes(gone) && !step.includes(gone), gone);
+  }
+  assert.ok(css.includes("#desk .tally-mark"));
+});
+
+test("the hidden number's wax is not the seal's red", () => {
+  const letters = read("js/letters.js");
+  const wax = /wax: \[([^\]]+)\]/.exec(letters)[1].match(/#[0-9a-f]{6}/g);
+  for (const colour of wax) {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
+    assert.ok(r - Math.max(g, b) < 40, `${colour} is red`);
+  }
 });
 
 test("the answers' bills are pinned, not hung: none of the old sign's arm and chains is drawn on them", () => {

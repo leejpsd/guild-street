@@ -261,8 +261,10 @@ form, the site's own actions and the reads shared through the bridge, so all thr
   the deadline cannot be met, the price is for finishing on the earliest finish date, so
   that date decides the rush instead. With no deadline there is no rush.
 - **Price:** `hours × rate`, plus `rushSurchargePct` when it is a rush, worked in cents.
-  `priceIsFor` says which: "finishing by the deadline", "finishing on the earliest finish
-  date" or "work with no deadline".
+  `priceIsFor` says which, with its date as people read it: "finishing by the deadline, Thu,
+  Jan 21, 2027", "finishing on the earliest finish date, Tue, Jan 12, 2027" or "work with no
+  deadline". Agents repeat these words, and without the date gave the deadline another date's
+  weekday; the instructions have them copy each date's `display`.
 - **Refused:** a package the member does not take; both `size` and `hours`, or neither; a
   size that is not in the shared table; hours that are not a whole number from 1 to 1000;
   hours below `minHours`, including a size whose own hours are below it (refused on the

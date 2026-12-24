@@ -56,7 +56,7 @@ export class SettleTerms {
   /**
    * The line that says who signed the sheet.
    */
-  static SIGNED = "Signed by the arbiter. Anyone can check the signature.";
+  static SIGNED = "Signed by Tally House. Anyone can check the signature.";
 
   /**
    * What stands in its place when the signature does not check in this browser.

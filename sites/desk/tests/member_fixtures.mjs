@@ -166,7 +166,7 @@ export class MemberFixtures {
       price: price,
       priceDisplay: `$${price.toLocaleString("en-US")}`,
       priceBasis: `${hours} hours at $${rate} an hour`,
-      priceIsFor: feasible ? "finishing by the deadline" : "finishing on the earliest finish date",
+      priceIsFor: feasible ? "finishing by the deadline, 2026-12-15" : `finishing on the earliest finish date, ${finish}`,
       today: day("2026-12-01"),
     };
     if (!feasible) {

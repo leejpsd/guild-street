@@ -912,11 +912,11 @@ export class MemberRules {
     if (rush) {
       basis += `, plus ${member.rushSurchargePct}% rush`;
     }
-    let priceIsFor = "finishing by the deadline";
-    if (deadline === null) {
-      priceIsFor = "work with no deadline";
-    } else if (!feasible) {
-      priceIsFor = "finishing on the earliest finish date";
+    // With its date, day's name and all: agents repeat these words, and gave the deadline the
+    // weekday of another date in the quote when they had none (QA 12/24).
+    let priceIsFor = "work with no deadline";
+    if (deadline !== null) {
+      priceIsFor = `finishing ${feasible ? "by the deadline" : "on the earliest finish date"}, ${MemberRules.formatDate(decisive)}`;
     }
     const result = {
       ok: true,

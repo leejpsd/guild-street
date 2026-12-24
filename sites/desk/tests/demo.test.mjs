@@ -499,34 +499,36 @@ class DemoTest {
       const tiles = DemoTest.find(body, (node) => node.tag === "div" && /^trade/.test(node.className)).map((tile) => [tile.className, DemoTest.plain(tile)]);
       assert.deepEqual(tiles, [
         ["trade moved", "Deadlinewas Thu, Jan 14, 2027, now Thu, Jan 21, 2027"],
-        ["trade", "Price$4,388"],
         ["trade", "UpfrontAs each member's own terms say."],
         ["trade", "RevisionsAs each member's own terms say."],
         ["trade", "PortfolioNot agreed: members ask before showing this work."],
       ]);
       const texts = DeskHarness.allTexts(body);
       for (const text of [
-        // The arbiter's own sentence on the price (rules version 3): JP has no sealed terms,
-        // so the team allows no discount.
-        "At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount.",
+        // JP has no sealed terms, so the team allows no discount: what you pay, then why, and the
+        // arbiter's own sentence under how the sheet was checked.
+        "You pay $4,388, the public quotes with nothing off. The team never saw your cap.",
+        "Eddy accepts nothing below the public quote, so nothing came off.",
+        "How Tally House put it: “At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount.”",
         "The last package finishes Fri, Jan 15, 2027, after your deadline, Thu, Jan 14, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed.",
         "Not covered: Privacy notice in Japanese.",
         " Nobody on this team takes the Translation package. It is not part of these terms.",
-        "Signed by the arbiter. Anyone can check the signature.",
+        "Signed by Tally House.",
+        "Anyone can check the signature.",
         "Guild Street takes no fee. Payment and contract stay between you and each person. This sheet is a record of agreed terms, not a contract.",
       ]) {
         assert.ok(texts.includes(text), `The sheet does not show "${text}".`);
       }
       assert.ok(texts.some((text) => /^Checked in this browser with the arbiter's signing key \S+, the one this site was built with: the signature matches this sheet\.$/.test(text)), texts.join("\n"));
-      // The price did not come down to the cap, so the sheet does not say the total is it.
-      assert.ok(!texts.includes(SettleStep.TOTAL_IS_CAP));
-      // The sheet's order, as a screen reader meets it: the price sentence, the amounts, the
-      // terms, not covered, Tally House's half (the tally stick, design/quest-board/p2b2), the
-      // signature, the schedule, the fee line.
-      const priceLine = DemoTest.find(body, (node) => node.className === "deadline-why price-why");
+      // Nothing was hidden from the client here, and no letter is drawn that says so.
+      assert.ok(!texts.some((text) => /you never saw it|halfway/i.test(text)), texts.join("\n"));
+      // The sheet's order, as a screen reader meets it: what you pay, the amounts, the terms, not
+      // covered, how the price was set with who signed it (design/quest-board/p11-letters), the
+      // schedule, the fee line.
+      const priceLine = DemoTest.find(body, (node) => node.className === "price-why");
       assert.equal(priceLine.length, 1);
       const order = body.children.map((node) => node.tag === "#settle-chiro" ? "#settle-chiro" : node.className);
-      assert.deepEqual(order, ["deadline-why price-why", "term-table term-amounts", "traded", "deadline-why", "not-covered", "#settle-chiro", "verify", "term-table term-work", "fineprint"]);
+      assert.deepEqual(order, ["price-why", "term-table term-amounts", "traded", "deadline-why", "not-covered", "#settle-chiro", "term-table term-work", "fineprint"]);
       // "Not covered" once, and no sample line on the sheet: the page's foot says it once.
       const notCovered = DemoTest.find(body, (node) => node.className === "not-covered").map((node) => DemoTest.plain(node));
       assert.deepEqual(notCovered, ["Not covered: Privacy notice in Japanese. Nobody on this team takes the Translation package. It is not part of these terms."]);
@@ -546,8 +548,11 @@ class DemoTest {
       assert.equal(DemoTest.find(body, (node) => node.className === "verify-keys").length, 0, "The published keys match the pinned ones, yet the sheet says they differ.");
       assert.ok(!texts.some((text) => text.startsWith("Dates on the signed sheet differ")), "The sheet says its dates differ, and they do not.");
       assert.ok(!texts.some((text) => /does not answer the request|does not check/.test(text)));
-      // The signed sheet can be downloaded, as JSON, to check anywhere.
-      const download = DemoTest.find(body, (node) => node.tag === "a")[0];
+      // Under "How it was checked": what the price gives away has its own table, at Tally House; and the
+      // signed sheet can be downloaded, as JSON, to check anywhere.
+      const [learn, download] = DemoTest.find(body, (node) => node.tag === "a");
+      assert.deepEqual([learn.textContent, learn.getAttribute("href"), learn.getAttribute("target"), learn.getAttribute("rel")], ["What each side can learn", `${SettleTerms.ARBITER}#learn`, "_blank", "noopener noreferrer"]);
+      assert.ok((await readFile(new URL("sites/arbiter/index.html", ROOT), "utf8")).includes('id="learn"'));
       assert.match(download.getAttribute("download"), /^guild-street-sheet-[0-9a-f]{32}\.json$/);
       const signed = JSON.parse(decodeURIComponent(download.getAttribute("href").replace(/^data:application\/json;charset=utf-8,/, "")));
       assert.equal(signed.receipt.total.display, "$4,388");
@@ -652,7 +657,7 @@ class DemoTest {
   /**
    * A sheet whose signature does not check looks unsettled from the top down: the
    * letterhead, the title, the first line and the signature line all say so, and nothing
-   * says "Deal", "From Tally House", "Signed by the arbiter" or the line about fees, except
+   * says "Deal", "From Tally House", "Signed by Tally House" or the line about fees, except
    * where the first line names what the unverified sheet claims.
    *
    * :param said: The outcome the sheet claims, such as "Deal".
@@ -744,7 +749,10 @@ class DemoTest {
         "Leaving out the Design package might make a deal possible.",
         "Leaving out the Front-end development package might make a deal possible.",
       ]);
-      assert.ok(texts.includes("Not on these terms. The arbiter's answer names no one's limits, yours or the members': only the kinds of change that might help."));
+      // The dates are in the way here, not the price, so nothing is said of a price and no letter is drawn.
+      assert.ok(texts.includes("Not on these terms."));
+      assert.ok(texts.includes("Tally House names no one's limit, only changes that might help:"));
+      assert.equal(DemoTest.find(body, (node) => /two-letters/.test(node.className)).length, 0);
       assert.ok(texts.includes("Not covered: Privacy notice in Japanese."));
       assert.ok(texts.some((text) => text.endsWith("the signature matches this sheet.")));
       // No amount, date or cap in the words of a no-deal answer. (The download link holds
@@ -921,21 +929,6 @@ test("the arbiter's published keys only inform: a different or unreadable set le
 test("what is left of Tally House's limits shows only when its answer says so", DemoTest.testAttemptsLeftFromTheArbiter);
 test("the arbiter's refusal and an unreachable arbiter are shown, with no sheet; a refused team waits for retryAt", DemoTest.testRefusalsAreShown);
 test("a new round asks again before settling without a package", DemoTest.testNewRoundAsksAgain);
-test("a total brought down to the cap says so, only when the arbiter shared the budget", () => {
-  const usd = (cents) => ({cents: cents, currency: "USD", display: `$${cents / 100}`});
-  const body = (amount) => ({mandate: {budgetCap: {amount: amount, currency: "USD"}}});
-  const shared = (publicTotal, total) => ({basis: "budget-shared", publicTotal: usd(publicTotal), total: usd(total)});
-  assert.equal(SettleStep.TOTAL_IS_CAP, "When the budget is the limit, the total is the budget.");
-  assert.equal(SettleStep.totalIsCap(shared(438800, 425000), body(4250)), true);
-  assert.equal(SettleStep.totalIsCap(shared(438800, 438800), body(4388)), false, "The price did not come down.");
-  assert.equal(SettleStep.totalIsCap(shared(438800, 438800), body(5000)), false);
-  assert.equal(SettleStep.totalIsCap(shared(438800, 425000), null), false);
-  // Rules version 3: a price settled halfway at a step is not the budget shared, even when a
-  // step lands on the budget to the cent (5% off $4,000 is $3,800).
-  assert.equal(SettleStep.totalIsCap({basis: "halfway", publicTotal: usd(400000), total: usd(380000)}, body(3800)), false);
-  assert.equal(SettleStep.totalIsCap({basis: "public-quotes", publicTotal: usd(438800), total: usd(438800)}, body(4388)), false);
-});
-
 test("the sheet carries the arbiter's sentence on the price, and none for a receipt without one", async () => {
   const keys = await makeKeys();
   const web = await sceneWeb(keys);
@@ -945,12 +938,9 @@ test("the sheet carries the arbiter's sentence on the price, and none for a rece
   assert.equal(sheet.basis, "halfway");
   assert.equal(sheet.price, "Settled halfway between the discount the budget needed and the most the team's own terms allow, in steps of 2.5%: 10% off every public quote.");
   assert.deepEqual(sheet.total, {publicTotal: "$4,140", total: "$3,726", changed: true});
-  assert.equal(SettleStep.totalIsCap(tight, {mandate: {budgetCap: {amount: 3800, currency: "USD"}}}), false);
-  // When no step fits the budget is shared, and the sheet says both how and that the
-  // total is the budget.
+  // When no step fits the budget is shared, and the arbiter's sentence says how.
   const shared = (await settle(sceneRequest("2027-01-25", 3700, {upfrontUpToPct: 50}, null, "tomas"), makeDeps(keys, web, {now: SCENE_NOW}), {caller: "desk"})).body.receipt;
   assert.equal(SettleTerms.sheet(shared).price, "No 2.5% step lies between the discount the budget needed and the most the team's own terms allow, so the budget is shared in proportion to the public quotes: every member takes the same share off.");
-  assert.equal(SettleStep.totalIsCap(shared, {mandate: {budgetCap: {amount: 3700, currency: "USD"}}}), true);
   // A version 2 receipt has no discount: no price line.
   const old = structuredClone(shared);
   delete old.discount;

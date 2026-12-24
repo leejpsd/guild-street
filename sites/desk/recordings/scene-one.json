@@ -133,7 +133,7 @@
       ]
     },
     "siteReads": {
-      "what": "Each member site's own quote and profile code (sites/members/<handle>/member-rules.js with its member-data.js) as it is now, run with its clock at the trial's moment, with the arguments the board's round asks for. The trial kept no reads. That code changed after the trial in the portfolio only (1d6391d: the sample portfolio items no longer link to example.com), so each get_profile read here carries today's portfolio; no rate, hour, rule or other figure changed. The board's round over these reads and the replayed answers reaches the trial's own verdicts and team, which this script checks before it writes.",
+      "what": "Each member site's own quote and profile code (sites/members/<handle>/member-rules.js with its member-data.js) as it is now, run with its clock at the trial's moment, with the arguments the board's round asks for. The trial kept no reads. That code changed after the trial in the portfolio (1d6391d: the sample portfolio items no longer link to example.com) and in the words of a quote's priceIsFor, which since Dec 24, 2026 give the date they are about, so the reads here carry today's portfolio and words; no rate, hour, rule or other figure changed. The board's round over these reads and the replayed answers reaches the trial's own verdicts and team, which this script checks before it writes.",
       "clock": "2026-12-10T07:16:30.990Z"
     }
   },
@@ -433,7 +433,7 @@
         "price": 1400,
         "priceDisplay": "$1,400",
         "priceBasis": "20 hours at $70/hour",
-        "priceIsFor": "finishing by the deadline",
+        "priceIsFor": "finishing by the deadline, Thu, Jan 7, 2027",
         "today": {
           "date": "2026-12-10",
           "display": "Thu, Dec 10, 2026"
@@ -483,7 +483,7 @@
         "price": 2200,
         "priceDisplay": "$2,200",
         "priceBasis": "40 hours at $55/hour",
-        "priceIsFor": "finishing by the deadline",
+        "priceIsFor": "finishing by the deadline, Thu, Jan 7, 2027",
         "today": {
           "date": "2026-12-10",
           "display": "Thu, Dec 10, 2026"
@@ -533,7 +533,7 @@
         "price": 540,
         "priceDisplay": "$540",
         "priceBasis": "12 hours at $45/hour",
-        "priceIsFor": "finishing by the deadline",
+        "priceIsFor": "finishing by the deadline, Thu, Jan 7, 2027",
         "today": {
           "date": "2026-12-10",
           "display": "Thu, Dec 10, 2026"
@@ -598,7 +598,7 @@
         "price": 360,
         "priceDisplay": "$360",
         "priceBasis": "8 hours at $45/hour",
-        "priceIsFor": "finishing by the deadline",
+        "priceIsFor": "finishing by the deadline, Thu, Jan 7, 2027",
         "today": {
           "date": "2026-12-10",
           "display": "Thu, Dec 10, 2026"
@@ -652,7 +652,7 @@
         "price": 2200,
         "priceDisplay": "$2,200",
         "priceBasis": "40 hours at $55/hour",
-        "priceIsFor": "finishing by the deadline",
+        "priceIsFor": "finishing by the deadline, Thu, Jan 7, 2027",
         "today": {
           "date": "2026-12-10",
           "display": "Thu, Dec 10, 2026"

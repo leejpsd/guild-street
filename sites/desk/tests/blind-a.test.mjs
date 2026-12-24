@@ -195,6 +195,19 @@ test("3. a CONDITIONS sentence that only restates the quote is not a condition",
   for (const line of ["None.", "none!", "None needed.", "None required.", "None apply."]) {
     assert.deepEqual([read(line).condition, read(line).aside], [null, undefined], line);
   }
+  // Other ways to say there is none (QA 12/24, S5), alone or with the quote after or before them.
+  for (const none of ["N/A", "n/a.", "NA", "N.A.", "Not applicable.", "No conditions", "No conditions.", "No special conditions.", "No additional conditions apply.", "No extra conditions needed.", "No other conditions!", "No further requirements.", "**No conditions.**"]) {
+    assert.deepEqual([read(none).condition, read(none).aside], [null, undefined], none);
+    const bare = none.replace(/[*.!]+$/, "").replace(/^\*+/, "");
+    for (const line of [`${bare}. The copy is $540.`, `${bare} - it fits your deadline.`, `The copy is $540. ${bare}.`]) {
+      assert.equal(read(line).condition, null, line);
+      assert.ok(read(line).aside, line);
+    }
+    if (/^[A-Z]/.test(bare)) {
+      assert.equal(read(`50% is paid upfront. ${bare}.`).condition, "50% is paid upfront.", none);
+    }
+    assert.equal(read(`${bare}. 50% is paid upfront.`).condition, "50% is paid upfront.", none);
+  }
   // What follows is a condition after all: never lost, whatever words it is in.
   for (const line of [
     "None beyond the 50% paid upfront.",
@@ -205,6 +218,18 @@ test("3. a CONDITIONS sentence that only restates the quote is not a condition",
     "None, but Mina starts after 50% is paid upfront.",
     "None, as long as the brief is final.",
     "Nonetheless, 50% is paid upfront.",
+    "None, except a signed brief.",
+    "N/A except for the 50% paid upfront.",
+    "No conditions beyond 50% upfront.",
+    "No conditions other than a signed brief.",
+    "No conditions, except that Mina works on Tuesdays.",
+    "No conditions, but 50% is paid upfront.",
+    "No special conditions, provided the brief is final.",
+    "No condition of mine is waived.",
+    "No conditions can be added later.",
+    "No work on weekends.",
+    "Not applicable to a rush: that needs a call.",
+    "National holidays are off.",
   ]) {
     assert.deepEqual([read(line).condition, read(line).aside], [line, undefined], line);
   }

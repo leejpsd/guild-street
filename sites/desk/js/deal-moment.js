@@ -1,16 +1,16 @@
-// The settlement, performed (design/quest-board/p5-deal-moment, direction B; the user's choice,
-// 2026-12-23). When Tally House's signed answer comes, the sheet lies still and the hall does the
-// work: the three tools that hang on the wall beside the board leave their hooks one after another,
-// do one job each and go home. The twine ties your cap round the stick, the shears shut on it at the
-// agreed price and then cut the sheet along its teeth, the ladle leaves the seal. No hand holds
-// them: code sets the price. Where no rack shows (a phone, a tablet, a low window) they come in from
-// the window's right edge. About two seconds.
+// The settlement, performed (design/quest-board/p5-deal-moment, direction B, the user's choice,
+// 2026-12-23; p11-letters). When Tally House's signed answer comes, the sheet lies still and the hall
+// does the work: the three tools that hang on the wall beside the board leave their hooks one after
+// another, do one job each and go home. The twine runs from your letter to the team's, the price is
+// hung on it and it settles to its place, the shears cut the sheet along its teeth, the ladle leaves
+// the seal. No hand holds them: code sets the price. Where no rack shows (a phone, a tablet, a low
+// window) they come in from the window's right edge. About two seconds.
 //
 // What it keeps to:
 // - It is drawn over the finished sheet, which js/settle-step.js has already built from the signed
 //   answer. Parts of the sheet are held back, whole, until their beat (.hold-*, board-world.css),
 //   and nothing is ever counted up. The words stay in the page for a screen reader all the while.
-// - The wax over the team's limit never moves, and no tool goes near it.
+// - The wax over the team's lowest price never moves, and no tool goes on their letter.
 // - Every key, press, touch and scroll ends it at once, and still does what it does. Nothing takes
 //   focus and nothing scrolls the page: the page's own trip to the sheet (App.travel) comes first.
 // - At the end everything added is taken away: what is left is the finished sheet itself.
@@ -19,6 +19,7 @@
 // - One art pixel is one canvas pixel, moved in whole steps, at most 30 drawings a second. What is
 //   shown is worked out from the time alone, so a slow frame only leaves drawings out.
 import { App } from "./board.js";
+import { Letters } from "./letters.js";
 
 /**
  * The hall's tools at work on one sheet: what is shown at each drawing, on canvases over the sheet.
@@ -27,20 +28,34 @@ export class DealStage {
   /**
    * The parts of the sheet that can be held back, each a class on it (board-world.css).
    */
-  static PARTS = ["price", "why", "terms", "cap", "cut", "wax", "seal", "signed", "from"];
+  static PARTS = ["price", "why", "terms", "seal", "signed", "from"];
 
   /**
-   * When each thing happens, in drawings of 1/30 s: a deal's, and a "No deal"'s. From the price to
-   * the shears' leaving it is a third of a second: the eye reads the figure before it is led away.
+   * When each thing happens, in drawings of 1/30 s: a deal's, and a "No deal"'s. The twine is at your
+   * letter at mine and at the team's at theirs; from the price to the shears' leaving it is a third of a
+   * second, so the eye reads the figure before it is led away.
    */
-  static DEAL = {coil: 1, tied: 10, untie: 13, home1: 20, shears: 9, over: 18, price: 23, back: 33, run: 44, off: 56, home2: 63, ladle: 50, dip: 58, seal: 59, lift: 61, end: 62, home3: 69, done: 70};
+  static DEAL = {coil: 1, mine: 9, theirs: 19, home1: 27, price: 22, back: 33, run: 44, off: 56, home2: 63, ladle: 50, dip: 58, seal: 59, lift: 61, end: 62, home3: 69, done: 70};
   static NONE = {shears: 2, there: 9, back: 15, done: 23};
+
+  /**
+   * The price on its string, drawing by drawing from the one it comes in: how many art pixels it is
+   * over the string, and how far the string is down to its place. It goes a little past it and back.
+   */
+  static HANGS = [[3, 0], [0, 0.2], [0, 0.6], [0, 1], [0, 1.3], [0, 1.35], [0, 1.15], [0, 0.9], [0, 0.85], [0, 1]];
 
   /**
    * The pictures: the board's own, and the tools off their hooks.
    */
-  static BOARD_ART = ["chiro-edge", "chiro-edge-top", "chiro-word-yours", "chiro-word-theirs", "oak", "wax-strip-l", "wax-strip"];
-  static TOOL_ART = ["word-whole", "shears", "shears-up", "shears-up-shut", "shears-lying", "shears-lying-shut", "coil", "ladle", "rack-c", "rack-cs", "rack-s", "rack-sl", "rack-l"];
+  static BOARD_ART = ["chiro-edge", "chiro-edge-top", "oak"];
+  static TOOL_ART = ["shears", "shears-lying", "shears-lying-shut", "coil", "ladle", "rack-c", "rack-cs", "rack-s", "rack-sl", "rack-l"];
+
+  /**
+   * The strip of the cut, in art pixels: how high it is, and where your half's teeth start in it
+   * (board-world.css .chiro-cut).
+   */
+  static STRIP = 18;
+  static TEETH = 3;
 
   /**
    * :param sheet: The finished sheet, #settle-result.
@@ -106,24 +121,25 @@ export class DealStage {
     // each tool's places: its hook, its work, and the way between
     const off = (y) => ({x: edge, y: y});
     this.at = {
-      left: {x: P.band.x - 40, y: P.band.y + 7},
-      right: {x: P.band.x + P.band.w + 4, y: P.band.y + 7},
-      shears: this.rack.full ? this.rack.shears : off(P.band.y + 20),
+      left: {x: P.band.x - 40, y: P.band.y + 1},
+      right: {x: P.band.x + P.band.w + 4, y: P.band.y + 1},
+      shears: this.rack.full ? this.rack.shears : off(P.band.y - 6),
       ladle: this.rack.full ? this.rack.ladle : off((P.seal || P.band).y - 20),
     };
     if (P.seal) {
       this.at.seal = {x: P.seal.x + 10, y: P.seal.y + P.seal.h - 40};
     }
-    // a price that has no stick (the public quotes, or the budget shared) has nothing to tie or cut
-    // there: it is on the sheet from the start, and the shears go straight to the teeth
-    this.first = P.stick ? 0 : DealStage.DEAL.back;
-    if (P.stick) {
-      this.setWax();
-      this.at.coil = this.rack.full ? this.rack.coil : off(P.stick.y - 12);
-      this.at.tie = {x: Math.max(P.string.x - 12, P.quotes.x + P.quotes.w + 2), y: P.stick.y - 24};
-      this.at.shears = this.rack.full ? this.rack.shears : off(P.stick.y + 8);
-      this.at.under = {x: P.cut.x - 7, y: P.stick.y - 2};
-      this.at.low = P.cap.y + P.cap.h + 6;
+    // a price that hangs from no letters (the public quotes, or the budget shared) has nothing to
+    // string: it is on the sheet from the start, and the shears go straight to the teeth
+    this.string = P.scene && Letters.plotted && ["between", "above"].includes(Letters.plotted.kind) ? Letters.plotted.string : null;
+    this.first = this.string ? 0 : DealStage.DEAL.back;
+    if (this.string) {
+      // the twine stands beside each letter, or under it where the string joins their feet, never on one
+      const {from, to} = this.string;
+      const lift = Letters.plotted.stacked ? 2 : 13;
+      this.at.coil = this.rack.full ? this.rack.coil : off(P.scene.y + from.y - lift - 1);
+      this.at.mine = {x: P.scene.x + from.x - 23, y: P.scene.y + from.y - lift};
+      this.at.theirs = {x: P.scene.x + to.x + 3, y: P.scene.y + to.y - lift};
     }
     this.draw(0);
   }
@@ -143,8 +159,7 @@ export class DealStage {
     };
     return {
       sheet: {w: Math.round(sheet.width / this.unit), h: Math.round(sheet.height / this.unit)},
-      band: box(".chiro-cut"), seal: box(".chiro-seal"), stick: box(".tally-stick"), string: box(".tally-string"),
-      cut: box(".tally-cut"), wax: box(".tally-wax"), quotes: box(".tally-at.is-public .tally-words"), cap: box(".tally-at.is-need"),
+      band: box(".chiro-cut"), seal: box(".chiro-seal"), scene: box(".two-letters"),
     };
   }
 
@@ -171,13 +186,13 @@ export class DealStage {
   }
 
   /**
-   * The strip of the cut across the sheet, drawn column by column: whole, cut, or parted.
+   * The strip of the cut across the sheet, drawn column by column: whole paper, cut, or parted.
    */
   setBand() {
     const box = this.$(".chiro-cut");
     const width = this.places.band.w;
-    const [canvas, pen] = DealStage.canvas(width, 27, "act-band");
-    canvas.style.cssText = `width:${width * this.unit}px;height:${27 * this.unit}px`;
+    const [canvas, pen] = DealStage.canvas(width, DealStage.STRIP, "act-band");
+    canvas.style.cssText = `width:${width * this.unit}px;height:${DealStage.STRIP * this.unit}px`;
     box.append(canvas);
     box.classList.add("is-acted");
     this.on.push(canvas);
@@ -192,90 +207,27 @@ export class DealStage {
       }
       return y;
     });
-    this.band = {pen: pen, width: width, tooth: ((width - 12) / 2) % 12, word: Math.round((width - 204) / 2), lip: lip};
+    this.band = {pen: pen, width: width, tooth: ((width - 12) / 2) % 12, lip: lip};
   }
 
   /**
    * :param point: How far along the cut has come, in art pixels; the halves part behind it.
    */
   drawBand(point) {
-    const {pen, width, tooth, word, lip} = this.band;
-    const slice = (name, sx, x, y) => {
-      const picture = this.art[name];
-      if (sx >= 0 && sx < picture.width) {
-        pen.drawImage(picture, sx, 0, 1, picture.height, x, y, 1, picture.height);
-      }
-    };
-    pen.clearRect(0, 0, width, 27);
-    for (let x = 0; x < width; x += 1) {
-      const gap = point - x < 0 ? -1 : Math.min(3, Math.floor((point - x) / 30));
-      if (gap < 0) {
-        slice("word-whole", x - word, x, 0);
-        continue;
-      }
+    const {pen, width, tooth, lip} = this.band;
+    const top = DealStage.TEETH;
+    pen.clearRect(0, 0, width, DealStage.STRIP);
+    for (let x = 0; x < width && x <= point; x += 1) {
+      const gap = Math.min(3, Math.floor((point - x) / 30));
       const t = ((x - tooth) % 12 + 12) % 12;
-      pen.drawImage(this.art.oak, x % 60, 0, 1, 7 + gap, x, 12, 1, 7 + gap);
-      slice("chiro-edge", t, x, 12 + gap);
-      slice("chiro-word-theirs", x - word, x, 12 + gap);
-      slice("chiro-edge-top", t, x, 12);
-      slice("chiro-word-yours", x - word, x, 0);
+      pen.drawImage(this.art.oak, x % 60, 0, 1, 7 + gap, x, top, 1, 7 + gap);
+      pen.drawImage(this.art["chiro-edge"], t, 0, 1, 12, x, top + gap, 1, 12);
+      pen.drawImage(this.art["chiro-edge-top"], t, 0, 1, 12, x, top, 1, 12);
       if (gap === 0) {
         pen.fillStyle = "#4a2a20";
-        pen.fillRect(x, 12 + lip[t], 1, 1);
+        pen.fillRect(x, top + lip[t], 1, 1);
       }
     }
-  }
-
-  /**
-   * The wax from the cap to the cut: the stick is under wax from the visitor's cap on until the
-   * shears shut, and only this much of it comes off.
-   */
-  setWax() {
-    const P = this.places;
-    const picture = this.art[P.stick.h > 18 ? "wax-strip-l" : "wax-strip"];
-    const from = P.string.x + 3;
-    const width = Math.max(0, P.wax.x - from);
-    const [canvas, pen] = DealStage.canvas(width, picture.height, "act-wax");
-    canvas.style.cssText = `left:${(from - P.stick.x) * this.unit}px;top:${-this.unit}px;width:${width * this.unit}px;height:${picture.height * this.unit}px`;
-    for (let x = 0; x < width; x += 1) {
-      pen.drawImage(picture, ((x - width) % picture.width + picture.width) % picture.width, 0, 1, picture.height, x, 0, 1, picture.height);
-    }
-    this.$(".tally-stick").append(canvas);
-    this.on.push(canvas);
-    this.wax = {canvas: canvas, from: from, width: width, height: picture.height};
-  }
-
-  /**
-   * The wax in three pieces, each fallen by its own number of art pixels: it goes to crumbs on the
-   * way, and is gone before the words below.
-   */
-  dropWax(drops) {
-    const {canvas, from, width, height} = this.wax;
-    const {pen, left, top} = this.floor;
-    const y0 = top + this.places.stick.y - 1;
-    // where it breaks: two ragged lines, the same every time
-    const rag = [0, 1, 1, 2, 1, 0, 0, -1, -1, 0, 1, 2, 2, 1, 0, -1, 0, 1, 0, 0, 1];
-    const edge = (n, y) => n === 0 ? 0 : (n === 3 ? width : Math.round((width * n) / 3) + rag[(y + n * 5) % rag.length]);
-    drops.forEach((down, n) => {
-      if (down > 60) {
-        return;
-      }
-      const crumbs = down < 26 ? 0 : (down < 50 ? 3 : 5);
-      for (let y = 0; y < height; y += 1) {
-        const [a, b] = [edge(n, y), edge(n + 1, y)];
-        if (!crumbs) {
-          if (b > a) {
-            pen.drawImage(canvas, a, y, b - a, 1, left + from + a, y0 + y + down, b - a, 1);
-          }
-          continue;
-        }
-        for (let x = a; x < b; x += 1) {
-          if (((x >> 1) * 7 + (y >> 1) * 5) % 8 >= crumbs) {
-            pen.drawImage(canvas, x, y, 1, 1, left + from + x, y0 + y + down, 1, 1);
-          }
-        }
-      }
-    });
   }
 
   /**
@@ -379,14 +331,14 @@ export class DealStage {
    * What is held back at a deal's drawing: the parts of PARTS not yet in.
    *
    * :param n: The drawing.
-   * :param stick: Whether the sheet has a stick.
+   * :param strung: Whether the price hangs between two letters.
    * :param wide: Whether the letterhead stands beside "Deal", clear of the first beat.
    */
-  static held(n, stick = true, wide = true) {
+  static held(n, strung = true, wide = true) {
     const at = DealStage.DEAL;
     const held = [];
-    if (stick) {
-      held.push(...(n < at.tied ? ["cap"] : []), ...(n < at.price ? ["price", "cut"] : []), ...(n < at.run ? ["why", "terms", "wax", ...(wide ? ["from"] : [])] : []));
+    if (strung) {
+      held.push(...(n < at.price ? ["price"] : []), ...(n < at.run ? ["why", "terms", ...(wide ? ["from"] : [])] : []));
     }
     held.push(...(n < at.seal ? ["seal"] : []), ...(n < at.end ? ["signed"] : []));
     return held;
@@ -418,23 +370,22 @@ export class DealStage {
     const at = DealStage.DEAL;
     const H = this.at;
     const P = this.places;
-    const held = DealStage.held(n, Boolean(P.stick), this.wide);
+    const held = DealStage.held(n, Boolean(this.string), this.wide);
     for (const part of DealStage.PARTS) {
       this.sheet.classList.toggle(`hold-${part}`, held.includes(part));
     }
-    if (P.stick) {
-      this.drawStick(n);
+    let gone = "";
+    if (this.string) {
+      this.drawString(n);
+      if (n >= at.coil && n < at.home1) {
+        gone += "c";
+        this.put("coil", this.coilAt(n));
+      }
     }
     // the shears along the teeth: the sheet is cut up to their points
     const x = n < at.run ? H.left.x : DealStage.mix(H.left.x, H.right.x, (n - at.run) / (at.off - at.run));
     this.drawBand(n < at.run ? -1 : x - P.band.x + 22);
-
-    let gone = "";
-    if (P.stick && n >= at.coil && n < at.home1) {
-      gone += "c";
-      this.drawTwine(n);
-    }
-    if (n >= (P.stick ? at.shears : at.back + 1) && n < at.home2) {
+    if (n > at.back && n < at.home2) {
       gone += "s";
       this.drawShears(n, x);
     }
@@ -448,40 +399,39 @@ export class DealStage {
   }
 
   /**
-   * On the stick: the string goes on from the top down, in three turns, and at the cut the wax
-   * between it and the cut comes off.
+   * Where the twine's coil is: off its hook to your letter, along to the team's, and home.
    */
-  drawStick(n) {
-    const at = DealStage.DEAL;
-    const turns = Math.max(0, Math.min(3, n - at.tied + 3));
-    this.$(".tally-string").style.clipPath = turns < 3 ? `inset(0 0 ${100 - (turns * 100) / 3}% 0)` : "";
-    this.wax.canvas.style.display = n < at.price ? "" : "none";
-    if (n >= at.price) {
-      const fallen = n - at.price;
-      this.dropWax([1, 0, 2].map((late) => fallen < late ? 0 : (fallen - late + 1) * (fallen - late + 2)));
-    }
-  }
-
-  drawTwine(n) {
+  coilAt(n) {
     const at = DealStage.DEAL;
     const H = this.at;
-    const P = this.places;
-    const there = at.tied - 2;
-    const place = n < there ? DealStage.way(H.coil, H.tie, n - at.coil + 1, there - at.coil)
-      : (n < at.untie ? H.tie : DealStage.way(H.tie, H.coil, n - at.untie + 1, at.home1 - at.untie, true));
-    if (n >= at.tied && n < at.untie + 2) {
-      // the twine still runs from the stick to its coil, a little slack
-      const a = {x: P.string.x + 2, y: P.stick.y - 2};
-      const b = {x: place.x + 16, y: place.y + 20};
-      const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y), 1);
-      const slack = Math.min(4, Math.round(steps / 12));
-      for (let i = 0; i <= steps; i += 1) {
-        const part = i / steps;
-        this.floor.pen.fillStyle = i % 3 ? "#a08a2c" : "#6f5a1c";
-        this.floor.pen.fillRect(this.floor.left + DealStage.mix(a.x, b.x, part), this.floor.top + DealStage.mix(a.y, b.y, part) + Math.round(slack * 4 * part * (1 - part)), 1, 1);
-      }
+    if (n < at.mine) {
+      return DealStage.way(H.coil, H.mine, n - at.coil + 1, at.mine - at.coil);
     }
-    this.put("coil", place);
+    if (n < at.theirs) {
+      const part = DealStage.both((n - at.mine) / (at.theirs - at.mine));
+      return {x: DealStage.mix(H.mine.x, H.theirs.x, part), y: DealStage.mix(H.mine.y, H.theirs.y, part)};
+    }
+    return n === at.theirs ? H.theirs : DealStage.way(H.theirs, H.coil, n - at.theirs, at.home1 - at.theirs, true);
+  }
+
+  /**
+   * The string as far as the coil has come with it, straight; then the price on it, and both come down
+   * to their place. The slip's words go with their slip, whole.
+   */
+  drawString(n) {
+    const at = DealStage.DEAL;
+    const {from, to, knot} = this.string;
+    const slip = this.$(".price-slip");
+    if (n < at.price) {
+      // tied at the team's letter it stays, while the coil it came off goes home
+      const end = n < at.mine ? from.x : (n >= at.theirs ? to.x : this.coilAt(n).x - this.places.scene.x + 20);
+      Letters.show({strung: Math.max(0, (from.x - end) / Math.max(1, from.x - to.x)), sag: 0, slip: null});
+      return;
+    }
+    const [over, sag] = DealStage.HANGS[Math.min(n - at.price, DealStage.HANGS.length - 1)];
+    const above = over + knot.y - Letters.low(this.string, sag);
+    Letters.show({strung: 1, sag: sag, slip: above});
+    slip.style.transform = above ? `translateY(${-above * this.unit}px)` : "";
   }
 
   drawShears(n, x) {
@@ -491,17 +441,9 @@ export class DealStage {
       this.put("shears", DealStage.way({x: H.right.x + 10, y: H.right.y - 6}, H.shears, n - at.off + 1, at.home2 - at.off, true));
     } else if (n >= at.run) {
       this.put((n - at.run) % 4 < 2 ? "shears-lying" : "shears-lying-shut", {x: x, y: H.left.y});
-    } else if (!H.under) {
-      // no stick: from the wall along the strip to the sheet's left edge
-      this.put("shears-lying", DealStage.along([H.shears, H.right, H.left], (n - at.back) / (at.run - at.back)));
-    } else if (n < at.over) {
-      this.put(n < at.shears + 4 ? "shears" : "shears-up", DealStage.way(H.shears, H.under, n - at.shears + 1, at.over - at.shears));
-    } else if (n < at.back) {
-      this.put(n < at.price ? "shears-up" : "shears-up-shut", H.under);
     } else {
-      // round to the sheet's left edge, by the part of the sheet that has no words yet
-      const round = [H.under, {x: H.under.x, y: H.low}, {x: H.left.x, y: H.low}, H.left];
-      this.put(n < at.back + 2 ? "shears-up" : "shears-lying", DealStage.along(round, (n - at.back + 1) / (at.run - at.back)));
+      // from the wall along the strip to the sheet's left edge
+      this.put("shears-lying", DealStage.along([H.shears, H.right, H.left], (n - at.back) / (at.run - at.back)));
     }
   }
 
@@ -534,12 +476,15 @@ export class DealStage {
     if (cut) {
       cut.classList.remove("is-acted");
     }
-    const string = this.$(".tally-string");
-    if (string) {
-      string.style.clipPath = "";
-      if (!string.getAttribute("style")) {
-        string.removeAttribute("style");
-      }
+    const slip = this.$(".price-slip");
+    if (slip && slip.style.transform) {
+      slip.style.transform = "";
+    }
+    if (slip && !slip.getAttribute("style")) {
+      slip.removeAttribute("style");
+    }
+    if (Letters.part) {
+      Letters.show(null);
     }
   }
 }

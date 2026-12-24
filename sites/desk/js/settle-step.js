@@ -19,10 +19,11 @@
 //    signing key pinned at build time (js/arbiter-config.js), or the arbiter's refusal.
 //    The keys the arbiter serves at GET /keys are read too, only to say when they differ.
 //    The sheet is headed "From Tally House, the arbiter" and built in reading order: the
-//    price sentence, the amounts, the terms, what is not covered, the signature, the
+//    line on what you pay, the amounts, the terms, what is not covered, how the price was
+//    set (two letters and the price between them, js/letters.js) with who signed it, the
 //    schedule and the fee line, so a screen reader meets it as the eye does. A sheet whose
 //    signature does not check, or that answers another request, says so from the
-//    letterhead and the title down: nothing on it looks settled. No seal or stamp.
+//    letterhead and the title down: nothing on it looks settled, with no letters and no seal.
 // 5. The same request is not sent twice: once the arbiter answered it, Settle stays off
 //    until the terms or the team change. When the arbiter refuses more attempts (HTTP
 //    429), the page says when the team can be settled again, from its retryAt. When the
@@ -35,9 +36,10 @@
 import { ARBITER_SIGNING_KEYS } from "./arbiter-config.js";
 import { App } from "./board.js";
 import { DealMoment } from "./deal-moment.js";
-import { TallyFit } from "./tally-fit.js";
 import { Directory } from "./directory.js";
 import { Figures } from "./figures.js";
+import { Letters } from "./letters.js";
+import { PriceWords } from "./price-words.js";
 import { PrivateBudget } from "./private-budget.js";
 import { SettleTerms } from "./settle-terms.js";
 import { verifyReceipt } from "./verify-receipt.js";
@@ -700,9 +702,8 @@ export class SettleStep {
     // A sheet opens the board's Agreement step, which shows it; its title takes focus, with
     // the step tabs kept in view.
     if (answer.ok && this.page.goToStep && this.page.goToStep("agreement").ok) {
-      // The stick's words are laid out in the room the shown sheet gives them, before anything is
-      // drawn over it.
-      TallyFit.now();
+      // The letters are drawn where the shown sheet's words stand, before anything is drawn over them.
+      Letters.now();
       if (typeof this.page.focusStep === "function") {
         this.page.focusStep("#settle-result-title");
       } else {
@@ -884,18 +885,22 @@ export class SettleStep {
     document.querySelector("#settle-result-id").textContent = trusted
       ? `Issued by ${issued}`
       : `Unverified sheet, said to be issued by ${issued}`;
-    // In reading order, the order the sheet shows: the terms (for a deal, the price
-    // sentence, the amounts, the terms and what is not covered), the signature, then the
-    // schedule and the fee line. When the arbiter shared the visitor's cap, the total is
-    // the cap: the sheet says so under the amounts rather than leave it to be noticed.
+    // In reading order, the order the sheet shows: the terms (for a deal, what you pay, the
+    // amounts, the terms and what is not covered), how the price was set and who signed it, then
+    // the schedule and the fee line. What the sheet says of its price in this page's own words
+    // (js/price-words.js) is said only of a sheet that checks and answers the request sent.
+    const words = trusted ? PriceWords.of(receipt, this.answer.body) : null;
+    const settled = sheet.outcome === "deal" && trusted;
+    const letters = words ? Letters.build(words, settled ? SettleStep.seal() : null) : null;
+    const signed = this.verifyParts(answer.signed, this.answer.check, words, sheet.price || "");
     let parts;
     const schedule = [];
     if (sheet.outcome === "deal") {
-      const deal = this.dealParts(sheet, SettleStep.totalIsCap(receipt, this.answer.body));
+      const deal = this.dealParts(sheet, words);
       parts = deal.terms;
       schedule.push(deal.work);
     } else {
-      parts = this.noDealParts(sheet);
+      parts = this.noDealParts(sheet, words, letters);
     }
     if (!matches) {
       parts.unshift(App.element("p", "This sheet does not answer the request sent: its deadline, packages or team differ. Do not rely on it.", "answer-problem"));
@@ -903,18 +908,20 @@ export class SettleStep {
     if (!signatureOk) {
       parts.unshift(App.element("p", `This sheet says “${said}”, but its signature did not check in this browser, so nothing on it is confirmed. Do not rely on it.`, "answer-problem"));
     }
-    // Step 4b, second pass (design/quest-board/p2b2): Tally House's half comes right under the
-    // amounts and the terms, before the signature, so the deal, its figures and the tally stick
-    // are seen together (blind review 12/16: the stick was a page below "Deal"). The chirograph's
-    // place moves into the sheet's body, in reading order; for a sheet that is not a deal it
-    // stays there, empty and hidden.
+    // Step 4b (design/quest-board/p2b2, p11-letters): Tally House's half comes under the cut: the two
+    // letters, the price that hangs between them, and Tally House's seal with who signed and how it
+    // was checked beside it. The chirograph's place moves into the sheet's body, in reading order.
+    // A sheet that settled nothing, or that does not check, is not cut: its signature line stands by
+    // itself.
     const chiro = document.querySelector("#settle-chiro");
     if (chiro) {
-      chiro.replaceChildren(...(sheet.outcome === "deal" ? SettleStep.chirographParts(receipt, this.answer.body, trusted, sheet.price) : []));
-      chiro.hidden = sheet.outcome !== "deal";
+      chiro.replaceChildren(...(settled ? SettleStep.chirographParts(words, letters, signed) : []));
+      chiro.hidden = !settled;
       parts.push(chiro);
     }
-    parts.push(...this.verifyParts(answer.signed, this.answer.check));
+    if (!settled || !chiro) {
+      parts.push(...signed);
+    }
     // A difference in dates is said right above the schedule it is about. In a recorded run
     // they always differ, and the band says why at every step.
     const line = this.page.replay ? "" : SettleTerms.differenceLine(this.answer.differences);
@@ -926,142 +933,37 @@ export class SettleStep {
       parts.push(App.element("p", SettleTerms.NO_FEE, "fineprint"));
     }
     this.resultBody.replaceChildren(...parts);
-    TallyFit.watch(chiro);
+    Letters.watch(letters);
   }
 
   /**
-   * Step 4b (design/quest-board/p2b): the sheet as a chirograph. The terms above are your
-   * half; under the zigzag cut through "Tally House" (written across both halves) is Tally
-   * House's half: the tally stick, notched every 2.5%, cut where the price was settled, a
-   * string where your budget needed it, and past the cut the team's own limit under wax (the
-   * page does not know it and draws no place for it). Tally House's seal hangs from its half
-   * only when the signature checks and the sheet answers the request sent. Every position is
-   * worked out here from the signed receipt and the request sent; no new figure is shown.
+   * The sheet as a chirograph. The terms above are your half; under the zigzag cut is Tally House's:
+   * how it set the price, as two opened letters and the price that hangs between them (js/letters.js),
+   * and its seal, which hangs from the price's slip, with the signature's lines beside it. Only for a
+   * deal whose signature checks and that answers the request sent.
    *
-   * :param receipt: The signed receipt.
-   * :param body: The request sent.
-   * :param trusted: True when the signature checks and the sheet answers the request.
-   * :param price: The arbiter's own sentence on the price ("… in steps of 2.5%: 10% off every
-   *   public quote."), or "".
+   * :param words: From PriceWords.of().
+   * :param letters: From Letters.build(), or null.
+   * :param signed: The signature's parts, from verifyParts().
    * :return: The parts, for #settle-chiro under the sheet's own parts.
    */
-  static chirographParts(receipt, body, trusted, price = "") {
+  static chirographParts(words, letters, signed = []) {
     const cut = App.element("div", undefined, "chiro-cut");
     cut.setAttribute("aria-hidden", "true");
     const half = App.element("section", undefined, "chiro-theirs");
-    half.setAttribute("aria-label", "Tally House's half");
-    half.append(App.element("h4", "Tally House's half"));
-    const stick = SettleStep.tallyStick(receipt, body, price);
-    if (stick) {
-      half.append(App.element("p", SettleStep.STICK_SAYS, "tally-says"), stick);
-    }
-    const parts = [cut, half];
-    if (trusted) {
-      // hung from the sheet itself, below Tally House's half
-      const seal = App.element("div", undefined, "chiro-seal");
-      seal.setAttribute("aria-hidden", "true");
-      parts.push(seal);
-    }
-    return parts;
+    half.setAttribute("aria-label", "How the price was set");
+    half.append(App.element("h4", words.says || "How the price was set", words.says ? "letters-say" : "visually-hidden"));
+    half.append(...(letters ? [letters] : []), ...signed);
+    return [cut, half];
   }
 
   /**
-   * One notch on the stick, in percent off the public quotes: Tally House's own step.
+   * Tally House's seal: only for a sheet whose signature checks and that answers the request sent.
    */
-  static NOTCH = 2.5;
-
-  /**
-   * What the stick is, over it (12/23: the owner and three first readers could not tell): what it
-   * measures, which way it grows, and one notch. True of every stick; with no stick, as on a sheet
-   * with no deal, it is not shown.
-   */
-  static STICK_SAYS = `The discount grows to the right, ${SettleStep.NOTCH}% a notch.`;
-
-  /**
-   * The tally stick for a price settled halfway: where the settled discount and the discount
-   * your budget needed fall, in art pixels along a stick of 2.5% notches (20 art pixels each),
-   * or null when the price was not settled halfway (public quotes, or the budget shared).
-   *
-   * :param receipt: The signed receipt.
-   * :param body: The request sent.
-   * :param price: The arbiter's sentence on the price: the settled discount is read from it
-   *   ("10% off"), so the stick says what the sheet says.
-   * :return: The figure, or null.
-   */
-  static tallyStick(receipt, body, price = "") {
-    const publicCents = receipt && receipt.publicTotal ? receipt.publicTotal.cents : null;
-    const totalCents = receipt && receipt.total ? receipt.total.cents : null;
-    const cap = body && body.mandate && body.mandate.budgetCap ? body.mandate.budgetCap.amount : null;
-    if (receipt.basis !== "halfway" || !(publicCents > 0) || !(totalCents > 0) || !Number.isInteger(cap)) {
-      return null;
-    }
-    const said = /(\d+(?:\.\d+)?)% off/.exec(String(price || ""));
-    const agreed = said ? Number(said[1]) : NaN;
-    const needed = Math.max(0, (1 - (cap * 100) / publicCents) * 100);
-    if (!(agreed > 0) || needed > agreed) {
-      return null;
-    }
-    // Positions in notches (2.5% each) from the stick's left end, where the public quotes stand:
-    // the style sheet multiplies them by the notch's width in art pixels (board-world.css).
-    const notches = (percent) => Math.round((percent / SettleStep.NOTCH) * 100) / 100;
-    const cols = Math.ceil(agreed / SettleStep.NOTCH) + 6;
-    const currency = receipt.publicTotal.currency || (receipt.total && receipt.total.currency) || "USD";
-    // Which stick, and how the words stand round it, is a matter of the room they have on the page:
-    // js/tally-fit.js measures them there, and again whenever the room changes.
-    const figure = App.element("figure", undefined, `tally-figure ${TallyFit.WAYS[0]}`);
-    figure.setAttribute("style", `--cols: ${cols}; --cut-n: ${notches(agreed)}; --need-n: ${notches(needed)}`);
-    const stick = App.element("div", undefined, "tally-stick");
-    stick.setAttribute("aria-hidden", "true");
-    stick.append(App.element("span", undefined, "tally-wax"), App.element("span", undefined, "tally-string"), App.element("span", undefined, "tally-cut"));
-    // Step 4b, second pass: each mark says its amount on the stick itself. Every amount is a
-    // signed fact or the cap sent: the public total and the agreed total from the receipt, the
-    // cap from the request; nothing is worked out here but where each one falls.
-    const marks = App.element("ul", undefined, "tally-marks");
-    const mark = (className, amount, words) => {
-      const item = App.element("li", undefined, `tally-at ${className}`);
-      if (amount) {
-        item.append(App.element("b", amount, "tally-amount"));
-      }
-      item.append(App.element("span", words, "tally-words"));
-      return item;
-    };
-    // Each says whose it is. The price falls on a notch, the one nearest halfway (the arbiter's
-    // README and settle.js); halfway between what, the sheet's own first line says. A cap that covers
-    // the public quotes needed no discount. The team's limit may be anywhere from the cut on, the
-    // cut included, so it is said of the wax's whole length and marked nowhere.
-    const covered = !(needed > 0);
-    marks.append(
-      mark("is-public", Figures.money(publicCents, currency), "public quotes, nothing off"),
-      mark(covered ? "is-need is-covered" : "is-need", Figures.money(cap * 100, currency), covered ? "your cap, needs nothing off" : "your cap, the most you'd pay"),
-      mark("is-cut", Figures.money(totalCents, currency), `agreed at ${said[1]}% off, the notch nearest halfway`),
-      mark("is-wax", "", "the team's limit: hidden, somewhere in here"),
-    );
-    figure.append(marks, stick);
-    return figure;
-  }
-
-  /**
-   * The line under a deal's amounts when the arbiter shared the budget, so the total is
-   * the cap. Under the arbiter's rules version 3 that happens only when no discount step
-   * lies between what the budget needed and what the team allowed (basis
-   * "budget-shared"); a deal settled halfway at a step leaves the total under the cap.
-   */
-  static TOTAL_IS_CAP = "When the budget is the limit, the total is the budget.";
-
-  /**
-   * Say whether the arbiter shared the budget cap of the request sent: the receipt says
-   * the budget was shared, the price came down, and the total is the cap.
-   *
-   * :param receipt: The signed receipt.
-   * :param body: The request sent.
-   * :return: True when it did.
-   */
-  static totalIsCap(receipt, body) {
-    const cap = body && body.mandate ? body.mandate.budgetCap : null;
-    const total = receipt.total;
-    const before = receipt.publicTotal || total;
-    return Boolean(receipt.basis === "budget-shared" && cap && total && Number.isInteger(cap.amount)
-      && cap.currency === total.currency && total.cents === cap.amount * 100 && before.cents > total.cents);
+  static seal() {
+    const seal = App.element("div", undefined, "chiro-seal");
+    seal.setAttribute("aria-hidden", "true");
+    return seal;
   }
 
   /**
@@ -1150,22 +1052,19 @@ export class SettleStep {
   }
 
   /**
-   * Build a deal's sheet: how the price was set, the amounts, the terms and what is not
-   * covered, in that order, and apart from them who does what and when, which the sheet
-   * shows after the signature. Every value is the receipt's.
+   * Build a deal's sheet: what you pay, the amounts, the terms and what is not covered, in that
+   * order, and apart from them who does what and when, which the sheet shows after the
+   * signature. Every value is the receipt's. The price is in the amounts and on its slip, and is not
+   * said again among the terms.
    *
    * :param sheet: From SettleTerms.sheet().
-   * :param capLine: True to say under the amounts that the total is the budget
-   *   (totalIsCap()).
+   * :param words: From PriceWords.of(), or null for a sheet not to rely on.
    * :return: {terms, work}: the parts in order, and the schedule's table.
    */
-  dealParts(sheet, capLine = false) {
+  dealParts(sheet, words = null) {
     const parts = [];
-    // The arbiter's own sentence on how it set the price, such as "Settled halfway between
-    // the discount the budget needed and the most the team's own terms allow, in steps of
-    // 2.5%: 15% off every public quote." It takes the deadline line's style.
-    if (sheet.price) {
-      parts.push(App.element("p", sheet.price, "deadline-why price-why"));
+    if (words) {
+      parts.push(App.element("p", words.lede, "price-why"));
     }
     const work = App.element("table", undefined, "term-table term-work");
     work.append(App.element("caption", "Who does what, and when"));
@@ -1178,7 +1077,7 @@ export class SettleStep {
     }
     const amounts = App.element("table", undefined, "term-table term-amounts");
     amounts.append(App.element("caption", "Amounts"));
-    const amountHeads = ["Member", "Public quote", "Agreed"];
+    const amountHeads = ["Member", "Public quote", words ? words.agreed : "Agreed"];
     amounts.append(SettleStep.row("th", amountHeads));
     for (const entry of sheet.amounts) {
       const row = SettleStep.row("td", [undefined, entry.publicQuote, undefined], amountHeads);
@@ -1192,18 +1091,15 @@ export class SettleStep {
     const agreed = App.element("td");
     agreed.setAttribute("data-label", amountHeads[2]);
     agreed.append(...SettleStep.moved(sheet.total.changed ? sheet.total.publicTotal : null, sheet.total.total));
+    Letters.long(agreed, sheet.total.total);
     const publicTotal = App.element("td", sheet.total.publicTotal);
     publicTotal.setAttribute("data-label", amountHeads[1]);
     total.append(name, publicTotal, agreed);
     amounts.append(total);
     parts.push(amounts);
-    if (capLine) {
-      parts.push(App.element("p", SettleStep.TOTAL_IS_CAP, "fineprint cap-line"));
-    }
     const traded = App.element("dl", undefined, "traded");
     traded.setAttribute("aria-label", "Terms");
     traded.append(SettleStep.trade("Deadline", sheet.deadline.changed, SettleStep.moved(sheet.deadline.changed ? sheet.deadline.requested : null, sheet.deadline.agreed)));
-    traded.append(SettleStep.trade("Price", sheet.total.changed, SettleStep.moved(sheet.total.changed ? sheet.total.publicTotal : null, sheet.total.total)));
     for (const term of sheet.terms) {
       traded.append(SettleStep.trade(term.title, term.changed, [term.changed ? `Changed: ${term.text}` : term.text]));
     }
@@ -1219,14 +1115,26 @@ export class SettleStep {
   }
 
   /**
-   * Build a no-deal answer: no one's limits, only the kinds of change that might help.
+   * What stands over the changes that might help when there is no deal.
+   */
+  static NO_LIMITS = "Tally House names no one's limit, only changes that might help:";
+
+  /**
+   * Build a no-deal answer: no one's limits, only the kinds of change that might help. When the
+   * price was in the way, the two letters stand apart with nothing between them.
    *
    * :param sheet: From SettleTerms.sheet().
+   * :param words: From PriceWords.of(), or null for a sheet not to rely on.
+   * :param letters: From Letters.build(), or null.
    * :return: The parts, in order.
    */
-  noDealParts(sheet) {
-    const parts = [App.element("p", "Not on these terms. The arbiter's answer names no one's limits, yours or the members': only the kinds of change that might help.", "nodeal-line")];
+  noDealParts(sheet, words = null, letters = null) {
+    const parts = [App.element("p", words ? words.lede : "Not on these terms.", "nodeal-line")];
+    if (letters) {
+      parts.push(letters);
+    }
     const advice = App.element("div", undefined, "nodeal-advice");
+    advice.append(App.element("p", SettleStep.NO_LIMITS));
     const list = App.element("ul");
     for (const hint of sheet.hints) {
       list.append(App.element("li", hint));
@@ -1249,11 +1157,21 @@ export class SettleStep {
    *
    * :param signed: {receipt, signature}.
    * :param check: From check().
+   * :param words: From PriceWords.of(), or null for a sheet not to rely on.
+   * :param price: The arbiter's own sentence on how it set the price, or "".
    * :return: The parts.
    */
-  verifyParts(signed, check) {
+  verifyParts(signed, check, words = null, price = "") {
     const block = App.element("div", undefined, check.ok ? "verify" : "verify is-unverified");
-    block.append(App.element("p", check.ok ? SettleTerms.SIGNED : SettleTerms.NOT_SIGNED, check.ok ? "verified" : "unverified"));
+    const says = App.element("p", check.ok ? undefined : SettleTerms.NOT_SIGNED, check.ok ? "verified" : "unverified");
+    if (check.ok) {
+      // each sentence on a line of its own where the two do not fit on one
+      const [who, anyone] = SettleTerms.SIGNED.split(/(?<=\.) /);
+      const line = App.element("span", undefined, "signed-by");
+      line.append(App.element("span", who), " ", App.element("span", anyone));
+      says.append(line);
+    }
+    block.append(says);
     // A check that failed, and published keys that differ, are said in the open. A check
     // that passed, the download and how anyone can check it fold under one line: the
     // signature line above already says it is signed and can be checked.
@@ -1266,6 +1184,20 @@ export class SettleStep {
     }
     if (check.keysNote) {
       block.append(App.element("p", check.keysNote, "verify-keys"));
+    }
+    // How the price was set, in the arbiter's own signed words, and what the price gives away of the
+    // other side's limit, with Tally House's own table of it (sites/arbiter/index.html #learn).
+    if (words && price) {
+      how.append(App.element("p", `How Tally House put it: “${price}”`, "verify-price"));
+    }
+    if (words) {
+      const learn = App.element("p", words.range ? `${words.range} ` : "", "verify-learn");
+      const table = App.element("a", "What each side can learn");
+      table.setAttribute("href", `${SettleTerms.ARBITER}#learn`);
+      table.setAttribute("target", "_blank");
+      table.setAttribute("rel", "noopener noreferrer");
+      learn.append(table);
+      how.append(learn);
     }
     // The sheet's id and the exact time it was issued, as the receipt has them.
     how.append(App.element("p", `Term sheet ${signed.receipt.id}, issued at ${signed.receipt.issuedAt}.`, "result-proof"));

@@ -423,12 +423,16 @@ export class MemberAnswer {
   static QUOTE_WORDS = /[$€£¥]\s?\d|\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|h)\b|\b\d{4}-\d{2}-\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\d+(?:\.\d+)?\s?%|\b(?:fits?|meets?|within|well before|before your|no rush|on time|quoted?|price|priced|total)\b/i;
 
   /**
-   * A CONDITIONS line that says there is none, before anything that follows it: "None.",
-   * "none - the date works", "None needed." BUT_NONE names a condition after all: "None beyond
-   * the 50% upfront", whatever words come next.
+   * A sentence on the CONDITIONS line that says there is none, before anything that follows it:
+   * "None.", "none - the date works", "None needed.", "N/A", "Not applicable.", "No conditions.",
+   * "No special conditions apply." (QA 12/24, S5). The list is short and exact: the words must
+   * end there, so "No conditions beyond 50% upfront" and "No condition is waived" are read as any
+   * other sentence. BUT_NONE names a condition after all: "None beyond the 50% upfront", whatever
+   * words come next, and "No conditions, except ..." unless it only restates the quote.
    */
-  static NONE_FIRST = /^none(?:\s+(?:needed|required|apply|applies))?\s*(?:$|[.!,;:(–—]|-\s)\s*/i;
+  static NONE_FIRST = /^(?:none|n\/?a|n\.a\.?|not applicable|no\s+(?:(?:special|extra|additional|other|further|specific|particular)\s+)?(?:conditions?|requirements?))(?:\s+(?:needed|required|apply|applies))?\s*(?:$|[.!,;:(–—]|-\s)\s*/i;
   static BUT_NONE = /^none\s+(?:beyond|besides|except|other|apart|aside|outside|but|save)\b/i;
+  static EXCEPT = /^(?:beyond|besides|except(?:ing)?|other|apart|aside|outside|but|save|only|just)\b/i;
 
   /**
    * Split a CONDITIONS line into what is a condition and what only restates the member's
@@ -437,9 +441,9 @@ export class MemberAnswer {
    * card keeps it under "All their agent wrote"). Every other sentence stays, in its own
    * words; a line where every sentence stays is returned whole. "None." is no condition either
    * (QA 12/24 on production, item 13: "none. Standard copy is $540…" was shown and counted as
-   * the condition "None."): it goes aside with the sentences after it that restate the quote,
-   * and a condition written after it stays one. Figures are checked in the whole answer either
-   * way (mismatches()).
+   * the condition "None."): it goes aside with the sentences beside it that restate the quote,
+   * and a condition written before or after it stays one. Figures are checked in the whole answer
+   * either way (mismatches()).
    *
    * :param line: The text after "CONDITIONS:".
    * :return: {condition, aside}: the condition, or null when the line says "none" or only
@@ -454,10 +458,11 @@ export class MemberAnswer {
     if (none !== null && none[0].length === text.length) {
       return {condition: null, aside: ""};
     }
-    for (const [at, piece] of pieces.entries()) {
-      const restates = !MemberAnswer.BUT_NONE.test(piece) && (at === 0 && none !== null
-        ? !MemberAnswer.CONDITION_WORDS.test(piece.replace(MemberAnswer.NONE_FIRST, ""))
-        : !MemberAnswer.CONDITION_WORDS.test(piece) && MemberAnswer.QUOTE_WORDS.test(piece));
+    for (const piece of pieces) {
+      const left = MemberAnswer.NONE_FIRST.test(piece) ? piece.replace(MemberAnswer.NONE_FIRST, "") : null;
+      const quotes = MemberAnswer.QUOTE_WORDS.test(left ?? piece);
+      const restates = !MemberAnswer.BUT_NONE.test(piece) && !MemberAnswer.CONDITION_WORDS.test(left ?? piece)
+        && (left === null ? quotes : quotes || !MemberAnswer.EXCEPT.test(left));
       (restates ? aside : kept).push(piece);
     }
     if (!aside.length) {
@@ -1523,7 +1528,15 @@ export class MemberAnswer {
     found.push(...more.filter((entry) => !said.has(`${entry.type}: ${entry.said}`)));
     MemberAnswer.offerMismatches(scan, site, fromRules, found);
     MemberAnswer.otherMismatches(read, site, fromRules, found);
-    return found;
+    // The checks compare dates written one way; the card quotes the agent's own words, each time
+    // as it is written there.
+    return found.map(({date, ...entry}, index) => {
+      if (!date) {
+        return entry;
+      }
+      const before = found.slice(0, index).filter((other) => other.type === entry.type && other.said === entry.said).length;
+      return {...entry, said: entry.said.replace(MemberAnswer.dateSaid(date), () => MemberAnswer.dateWritten(text, date, before))};
+    });
   }
 
   /**
@@ -1610,6 +1623,7 @@ export class MemberAnswer {
       more.push({
         type: "date",
         said: `${MemberAnswer.dateSaid(figure.dates[0])} as the finish`,
+        date: figure.dates[0],
         ...MemberAnswer.listing(known.finishes.map(Figures.dayText), []),
       });
     }
@@ -1676,6 +1690,7 @@ export class MemberAnswer {
         found.push({
           type: "date",
           said: MemberAnswer.dateSaid(figure.dates[0]),
+          date: figure.dates[0],
           ...MemberAnswer.listing(site.quoted.dates.map(Figures.dayText), []),
         });
       } else {
@@ -1702,15 +1717,11 @@ export class MemberAnswer {
    */
   static weekdaySlip(scan, figure) {
     const day = figure.dates[0];
-    if (day.year === null) {
+    const named = day.year === null ? null : MemberAnswer.weekdayBeside(scan, figure);
+    if (named === null) {
       return null;
     }
-    const before = AnswerNumbers.once`\\b(${AnswerNumbers.WEEKDAY}),?\\s*\\(?(?:the )?$`.exec(scan.slice(0, figure.index));
-    const after = AnswerNumbers.once`^\\s*\\((${AnswerNumbers.WEEKDAY})\\)`.exec(scan.slice(figure.end));
-    if (before === null ? after === null : AnswerNumbers.once`\\b${AnswerNumbers.WEEKDAY}\\s*(?:-|–|—|/|&|,|\\b(?:to|through|thru|till|until|and|or)\\b)\\s*$`.test(scan.slice(0, before.index))) {
-      return null;
-    }
-    const wrote = AnswerNumbers.WEEKDAYS.findIndex((name) => name.startsWith((before || after)[1].slice(0, 3)));
+    const wrote = AnswerNumbers.WEEKDAYS.findIndex((name) => name.startsWith(named.name.slice(0, 3)));
     const date = `${day.year}-${String(day.month).padStart(2, "0")}-${String(day.day).padStart(2, "0")}`;
     if (wrote === Figures.toDate(date).getUTCDay()) {
       return null;
@@ -1720,7 +1731,78 @@ export class MemberAnswer {
   }
 
   /**
-   * Write a date an answer gave, for the card.
+   * The day's name written with a date: right before it, or in brackets right after it; not
+   * the end of a week's range.
+   *
+   * :param scan: The normalized text.
+   * :param figure: The date: {index, end}.
+   * :return: {name, from, to}: the name, and where it and the date stand together; or null.
+   */
+  static weekdayBeside(scan, figure) {
+    const before = AnswerNumbers.once`\\b(${AnswerNumbers.WEEKDAY}),?\\s*\\(?(?:the )?$`.exec(scan.slice(0, figure.index));
+    const after = AnswerNumbers.once`^\\s*\\((${AnswerNumbers.WEEKDAY})\\)`.exec(scan.slice(figure.end));
+    if (before === null ? after === null : AnswerNumbers.once`\\b${AnswerNumbers.WEEKDAY}\\s*(?:-|–|—|/|&|,|\\b(?:to|through|thru|till|until|and|or)\\b)\\s*$`.test(scan.slice(0, before.index))) {
+      return null;
+    }
+    if (before === null) {
+      return {name: after[1], from: figure.index, to: figure.end + after[0].length};
+    }
+    // "Wednesday (Jan 22, 2027)" ends with its bracket.
+    return {name: before[1], from: before.index, to: figure.end + (before[0].includes("(") && scan[figure.end] === ")" ? 1 : 0)};
+  }
+
+  /**
+   * A date an answer gave, in the agent's own letters, for the card's "Their agent wrote ...":
+   * "Wed, Jan 22, 2027" stays so, though that day is a Friday (QA 12/24, S5: the card said the
+   * agent wrote "Fri, Jan 22, 2027"). A date written in words is looked for in the shortest run
+   * of words that says it.
+   *
+   * :param text: The agent's answer.
+   * :param date: The date as it was read: {month, day, year}.
+   * :param before: How often the same date stands before this one, when it is there again.
+   * :return: The words; when they cannot be found, the date with no day's name.
+   */
+  static dateWritten(text, date, before = 0) {
+    const same = (figure) => figure.type === "date" && ["month", "day", "year"].every((part) => figure.dates[0][part] === date[part]);
+    for (const source of [MemberAnswer.plainText(String(text)), String(text)]) {
+      // The same characters as the normalized text, in the agent's own case.
+      const shown = source.replace(/\s+/g, " ").trim();
+      const scan = MemberAnswer.normalize(shown);
+      const all = scan.length === shown.length ? MemberAnswer.figuresIn(scan).filter(same).sort((a, b) => a.index - b.index) : [];
+      const at = all[before] || all[0] || (scan.length === shown.length ? MemberAnswer.dateInWords(scan, same) : null);
+      if (at) {
+        const {from, to} = MemberAnswer.weekdayBeside(scan, at) || {from: at.index, to: at.end};
+        return shown.slice(from, to).replace(/[*_`]+/g, "");
+      }
+    }
+    return MemberAnswer.dateSaid(date).replace(/^\w+, /, "");
+  }
+
+  /**
+   * Find a date written in words ("the twenty-second of January 2027"): the shortest run of
+   * words that the second reading (AnswerNumbers.spelledOut()) reads as that one date.
+   *
+   * :param scan: The normalized text.
+   * :param same: Tells whether a figure is the date.
+   * :return: {index, end}, or null.
+   */
+  static dateInWords(scan, same) {
+    const words = [...scan.matchAll(/[^\s"'(),;:!?]+/g)];
+    for (let size = 2; size <= 7; size += 1) {
+      for (let first = 0; first + size <= words.length; first += 1) {
+        const last = words[first + size - 1];
+        const [index, end] = [words[first].index, last.index + last[0].replace(/\.+$/, "").length];
+        const figures = MemberAnswer.figuresIn(AnswerNumbers.spelledOut(scan.slice(index, end)));
+        if (figures.length === 1 && same(figures[0])) {
+          return {index: index, end: end};
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Write a date an answer gave one way, so two readings of it are the same.
    *
    * :param date: One reading: {month, day, year}, year null when the answer gave none.
    * :return: The text.

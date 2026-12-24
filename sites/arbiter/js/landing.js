@@ -351,8 +351,9 @@ export class TryIt {
   }
 
   /**
-   * Hold or free the two buttons that settle. They stay focusable while a settlement runs
-   * (aria-disabled, not disabled), so the keyboard's focus stays where the visitor left it.
+   * Hold or free the two buttons that settle. They stay focusable while a settlement runs and
+   * the board moves (aria-disabled, not disabled), so the keyboard's focus stays where the
+   * visitor left it.
    *
    * :param busy: True while settling.
    */
@@ -405,17 +406,31 @@ export class TryIt {
       this.board.reset();
       return;
     }
+    // One press is one settlement, until its sheet is shown: a press while the board still moves
+    // would ask Tally House again and start the board over under the first (QA 12/24, S3).
     this.busy = true;
     this.hold(true);
+    try {
+      await this.settleWith(read.mandate);
+    } finally {
+      this.busy = false;
+      this.hold(false);
+    }
+  }
+
+  /**
+   * Ask Tally House for one settlement, and show it, from the asking to the sheet.
+   *
+   * :param mandate: The visitor's limits, as the form read them.
+   */
+  async settleWith(mandate) {
     this.status.textContent = "Settling with Tally House…";
     const sent = {
       sellers: this.quote.sellers.map((seller) => ({site: seller.site, items: seller.items.map((item) => ({id: item.id, quantity: item.quantity}))})),
       deadline: EXAMPLE_REQUEST.deadline,
       nonce: base64UrlEncode(crypto.getRandomValues(new Uint8Array(16))),
     };
-    const answer = await ArbiterApi.deal(Object.assign({format: ArbiterActions.DEAL_FORMAT}, sent, {mandate: read.mandate}));
-    this.busy = false;
-    this.hold(false);
+    const answer = await ArbiterApi.deal(Object.assign({format: ArbiterActions.DEAL_FORMAT}, sent, {mandate: mandate}));
     this.status.textContent = "";
     if (answer.status !== 200 || !answer.body) {
       this.form.showProblem(ArbiterApi.problem(answer));
@@ -430,7 +445,7 @@ export class TryIt {
     const check = await TermSheet.check(answer.body, sent);
     const receipt = answer.body.receipt;
     const publicCents = (receipt.publicTotal || this.quote.publicTotal).cents;
-    const needPct = TryIt.needPct(publicCents, read.mandate.budgetCap.amount);
+    const needPct = TryIt.needPct(publicCents, mandate.budgetCap.amount);
     let pricePct = null;
     if (receipt.outcome === "deal" && check.ok) {
       pricePct = receipt.discount.pct !== null ? receipt.discount.pct : ((publicCents - receipt.total.cents) / publicCents) * 100;
@@ -439,7 +454,7 @@ export class TryIt {
     this.result.replaceChildren();
     const shared = receipt.outcome === "deal" && receipt.discount.pct === null;
     await this.board.show({needPct: needPct, pricePct: pricePct, stepPct: receipt.discount ? receipt.discount.stepPct : RULES.stepPct, shared: shared});
-    this.readout.replaceChildren(...this.readoutLines(receipt, read.mandate, needPct));
+    this.readout.replaceChildren(...this.readoutLines(receipt, mandate, needPct));
     this.result.replaceChildren(TryIt.chirograph(TermSheet.element(receipt, check), check));
     this.formElement.hidden = false;
     this.button.textContent = "Settle again";

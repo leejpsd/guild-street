@@ -120,9 +120,9 @@ step set are left as they were.
   the end of a turn ends any left open. A turn that recorded nothing leaves "Nothing changed
   on the board: the guildmaster's answer is in the chat."
 - **A turn without an answer.** When the model's last message is empty, he uses up his steps, or
-  a model call fails, the chat shows a notice in a dashed frame (`runtime/ui.js`, `.ns-stop`) and
+  a model call fails, the chat shows a notice ruled off in the ledger's red (`runtime/ui.js`, `.ns-stop`) and
   the board says the reason itself, since on a phone the chat is below the window: "The
-  guildmaster's answer came back empty, so no packages were added. Ask him again in the chat."
+  guildmaster's answer came back empty, so no packages were added. Ask again in the chat."
   (`App.endTurn()`, `App.noAnswerText()`; `site.js` `turnEnd()` reads the reason from the end
   of the turn's span). Packages recorded before that stay, with no such line. Nothing is asked
   again by itself: a model call costs whoever pays for it.
@@ -135,11 +135,16 @@ step set are left as they were.
   connector's limit: "1 of 3 answered. Still asking Sam Slow; Guild Street waits up to 90
   seconds for each." Once all answered: "3 of 3 answered, each from its own site."
   The seconds are real time from the clock, moved on once a second while anything waits
-  and stopped when nothing does. There is no progress bar and no estimate.
+  and stopped when nothing does. There is no progress bar and no estimate. Beside "Asking …"
+  they have the room of two digits from the first second, so a card's lines stay as many from
+  0 to 99 s.
 - **No answer.** A card whose agent gave no answer, or whose site could not be reached,
-  says so in plain words ("Could not reach pia.example: …", "No answer from slow.example
-  within 90 seconds.") and "To try again, use the Ask button above. It asks every ticked
-  member again." A retry of one card alone is not offered: a round is one approval and one
+  says why in plain words, from what the runtime noted: "Their agent's answer came back empty.",
+  "Their agent used up its 12 steps before it could answer.", "Could not reach pia.example: …",
+  "No answer from slow.example within 90 seconds." (`js/member-calls.js`, `silence()` and
+  `outcome()`). Then the way on that is on the page: "To try again, open “Change who is asked”
+  below the answers. Its Ask button asks every ticked member again."
+  A retry of one card alone is not offered: a round is one approval and one
   set of calls in `js/member-calls.js`, so asking one member again while keeping the
   others' answers would need a change to the connector.
 - **A package no member takes.** Under Members, a package whose kind no member takes says
@@ -656,8 +661,11 @@ the same time, so a round takes about as long as its slowest member.
      word before)*: "Same date, wrong weekday: their agent wrote Wed, Jan 21, 2027; their site
      states Thu, Jan 21, 2027." Only a date with its year is read so, since the year decides the
      weekday. A date that is itself wrong is rejected as before, whatever its day; on a card
-     rejected for something else the line comes after the reasons. It stays on the card: the dates
-     in Teams and the agreement are from code. How well the check does, on answers and sentences it
+     rejected for something else the line comes after the reasons. The dates in Teams and the
+     agreement are from code, so it is on the card only, and beside a condition that Teams quotes
+     with such a date in it (`MemberRound`, `conditionSlips`). A date that is not the site's is
+     quoted on the card in the agent's own letters, "Wed, Jan 22, 2027" for a Friday too
+     (`MemberAnswer.dateWritten()`). How well the check does, on answers and sentences it
      was not written with, is in `qa/headline/README.md`.
    - **No agent negotiates.** An agent only reads its owner's rules; every figure comes
      from code. So, in what is left once the quoted rules, the sentence the agent was
@@ -1001,13 +1009,16 @@ names follow `design/mock-settle.html`.
 9. **The hall's tools settle it, once** (12/23, `js/deal-moment.js`;
    `design/quest-board/p5-deal-moment`, direction B). When the signed answer comes, the
    twine, the shears and the ladle leave their hooks on the wall beside the board: the
-   twine ties your cap round the stick, the shears shut at the agreed notch and then cut
-   the sheet through "Tally House", the ladle leaves the seal. For "No deal" the shears
-   come as far as the sheet and go home. It is drawn on canvases over the sheet that is
+   twine runs from your letter to the team's, the price hangs on it and settles to its
+   place, the shears cut the sheet along its teeth, the ladle leaves the seal. No tool goes
+   on the team's letter. A price that hangs from no two letters (the public quotes, the
+   budget shared) is there from the start, and only the shears and the ladle come. For "No
+   deal" the shears come as far as the sheet and go home. It is drawn on canvases over the
+   sheet that is
    already there, and nothing is counted up: each part of the sheet is held back whole
    (`.hold-*` in `board-world.css`) and shown at its beat. The words are in the page for a
    screen reader from the start, focus goes where it went before, and the wax over the
-   team's limit never moves. A deal takes 2.3 seconds (the price stands alone for a third of
+   team's lowest price never moves. A deal takes 2.3 seconds (the price stands alone for a third of
    one before the shears go on), "No deal" 0.8, each after the page's trip to the sheet. Any key, press, touch or scroll ends it at once and still
    does what it does; then every canvas and class is gone. It plays once for each sheet
    (the receipt's id), and not at all with `prefers-reduced-motion`, forced colours, or
@@ -1021,10 +1032,10 @@ option or ranking reads it. `tests/demo.test.mjs` (scene A) and
 change to those tests first.
 
 The sheet is headed "From Tally House, the arbiter" (with Tally House's mark; no seal or
-stamp) and is built in reading order, the order it shows: the price sentence, the amounts
+stamp) and is built in reading order, the order it shows: what you pay, the amounts
 and the terms (side by side on a wide screen), the late-deadline line, what is not
-covered, the signature, the schedule and the fee line (`SettleStep.renderAnswer`). It
-shows only the receipt's values (`receipt.request.scope` labels, each member's
+covered, how the price was set with who signed it, the schedule and the fee line
+(`SettleStep.renderAnswer`). It shows only the receipt's values (`receipt.request.scope` labels, each member's
 packages, `terms`, `publicTotal`, `total`, `notCovered`):
 
 - **Who does what, and when**: each package's member and site address, start, finish and
@@ -1033,39 +1044,41 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   your board agrees" for both, "same member" for the same member's previous package).
 - **Amounts**: each member's public quote and agreed amount, the earlier one struck through
   when they differ; the total likewise.
-- **How the price was set** (rules version 3), the arbiter's own signed sentence
-  (`receipt.discount.text`), under the amounts: "At the public quotes: Eddy accepts
-  nothing below the public quote, so the team's own terms allow no discount.", "Settled
-  halfway between the discount the budget needed and the most the team's own terms
-  allow, in steps of 2.5%: 10% off every public quote.", or, when no step lies between,
-  "No 2.5% step lies between … so the budget is shared in proportion to the public
-  quotes: every member takes the same share off." Only in that last case (basis
-  `budget-shared`) is the total the cap, and step 6's line shows. A version 2 receipt
-  has no sentence and shows none. The line borrows the deadline line's style
-  (`deadline-why price-why`); **when the design is applied, give it a style of its
-  own.**
-- The terms: the deadline (the requested one struck through when it moved), the price,
-  and the upfront, revisions and portfolio texts as the arbiter wrote them, marked
-  "Changed:" when changed. A moved value reads "was ~~Thu, Jan 14, 2027~~, now Thu, Jan
+- **How the price was set** (12/24, `design/quest-board/p11-letters`). In plain words
+  (`js/price-words.js`), one set for each way the price can be set, and nothing where it would
+  not be true. The first line, under "Deal", says what you pay and what each side got: "You pay
+  $3,726, which is $74 under your cap. The team gets no less than its lowest price." Under the cut
+  stand two opened letters (`js/letters.js`), "The team's lowest price", covered, "you never saw
+  it", and "Your cap $3,800", "the team never saw it"; a string joins them, and the price hangs from
+  it on a slip: "$3,726. Halfway, to the nearest 2.5% step, is 10% off the public quotes."
+  - "Halfway" is never said without its rounding: the price is the 2.5% step nearest halfway, not
+    the exact middle.
+  - A cap above the public quotes: the price is between the quotes and the team's lowest price, so
+    the right side is an open sheet with the quotes, not a letter.
+  - The budget shared (basis `budget-shared`): the total is the cap, so the sheet says that it shows
+    it; the letter is empty and no string joins the two.
+  - Halfway rounds to nothing off, or someone accepts nothing below the public quote (a member
+    without sealed terms, `sealedTerms` in the receipt): the price alone, with the reason. Only a
+    lowest price that was sealed is called hidden.
+  - "No deal": the two letters with loose string ends, only when "A larger budget" is one of the
+    arbiter's hints; for any other reason nothing is said of the price.
+  - One member: her first name in the team's place ("Mina's lowest price").
+  - A sheet whose signature does not check, or that answers another request, has none of it.
+  The arbiter's own signed sentence (`receipt.discount.text`) stands whole under **How it was
+  checked** ("How Tally House put it: …"), with one line on what the price gives away ("The price
+  tells you a range for the team's lowest price, never the number itself.") and a link to Tally
+  House's table, "What each side can learn". A version 2 receipt has no sentence and no picture.
+  The words are ordinary text; only the things under them are drawn, on one canvas, one art pixel to
+  one canvas pixel, placed by where the words are and drawn again whenever their room, an art pixel or
+  the fonts change. Where the slip does not fit between the letters it hangs under them (a phone).
+  `design/quest-board/p11-letters/tools/sweep.mjs` measures every case in a real browser from 320 to
+  2560 px.
+- The terms: the deadline (the requested one struck through when it moved), and the upfront,
+  revisions and portfolio texts as the arbiter wrote them, marked "Changed:" when changed. The
+  receipt does not say what a changed term was before. The price is in the amounts and on its slip,
+  and is not said a third time here. A moved value reads "was ~~Thu, Jan 14, 2027~~, now Thu, Jan
   21, 2027": the words "was" and "now" are on the page, so a screen reader and a copy of
   the text read the earlier and the agreed value, not a range of dates.
-- **The tally stick** (`SettleStep.tallyStick`, only for a price settled halfway). Over it:
-  "The discount grows to the right, 2.5% a notch." (`STICK_SAYS`). On it: "$4,140 public
-  quotes, nothing off" at its left end, "$3,800 your cap, the most you'd pay" at the twine
-  ("your cap, needs nothing off" when the cap covers the public quotes), "$3,726 agreed at
-  10% off, the notch nearest halfway" at the cut, and under the whole of the wax "the
-  team's limit: hidden, somewhere in here", because the page does not know where. The seal
-  beside it says "signed", so its wax is not taken for the stick's. On a phone and a tablet
-  the stick stands right under the amounts, before the terms; the order in the page is the
-  same as on a wide window.
-  Which stick is drawn, and how the words stand round it, is measured (`js/tally-fit.js`): the
-  ways are tried best first and the first in which every word has its room is kept (in one line
-  on the large stick, then on the small one; in two lines; in rows for a cut near the left end;
-  on closer notches, `tally-notch-s.png` and `tally-notch-xs.png`; in rows that end at the cut).
-  It is measured when the sheet is shown, before the performance, and again whenever the sheet's
-  width, an art pixel or the fonts change, so no discount and no window width is named in the
-  style sheet. `design/quest-board/p8-agreement-fit/sweep.mjs` measures it in a real browser from
-  320 to 2560 px. A visitor who gives every concession reaches 20% off, eight notches.
 - On a screen narrower than 640 pixels each table row becomes a short list, each value
   beside its column's name (`data-label`), so no word or address is split. On wider
   screens a cell breaks a word only when it cannot fit at all. When the last package finishes after the requested deadline,
@@ -1074,7 +1087,8 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
 - "Not covered: Privacy notice in Japanese.", then the arbiter's sentence without its own
   "Not covered:" start: "Nobody on this team takes the Translation package. It is not part
   of these terms." The sheet does not name the sample profiles; the page's foot does.
-- "Signed by the arbiter. Anyone can check the signature.", and folded under **How it was
+- "Signed by Tally House. Anyone can check the signature.", beside the seal, which hangs from the
+  price's slip, and at its other side, folded under **How it was
   checked**: the result of the check in this browser (with the key's id), a download of
   the signed sheet as JSON, and how anyone can check it (the arbiter's `/keys` and
   `verify.js`, or `POST /verify`). A check that failed and published keys that differ are
@@ -1392,7 +1406,7 @@ a trial run with the same packages"):
 | --- | --- | --- |
 | request, deadline, the splitter's packages; the client's private terms ($3,800 cap, up to 50% upfront: what QA typed, not model output); the team chosen | QA's real browser run of the scene, T16-g run 2, 2026-12-10 17:00 KST, from a fresh profile with no key (`qa/T16-g/run2/signed-sheet.json`, `network.json`, `qa/T16-g-report.md`). It kept the board's packages and deadline (in the signed sheet's request) but no model text | browser → Guild Street's relay → hosted Otari → `anthropic/claude-haiku-5.5` |
 | each member agent's sentence and answer | the real-model trial T6, item 6 "Scene one", run 3 of 3, 2026-12-10 16:16:30 KST, 44 minutes before the browser run (`qa/t6/results/20261210-161615-anthropic_claude-haiku-5.5.json`): the desk's runtime and round code with the members' real networks and sites. It did not run from the browser run: it started from fixed packages and a deadline four weeks from that day (`qa/t6/lib/items.mjs`, `item6()`), with no splitter. Their content equals the browser run's packages and deadline, so the board writes the same sentences from either, byte for byte | `qa/t6/run.mjs` → hosted Otari → `anthropic/claude-haiku-5.5`, on the owner's key |
-| each member site's reads for that day | each member site's own code (`sites/members/<handle>/member-rules.js` with its `member-data.js`) as it is now, run with its clock at the trial's moment, with the arguments the board's round asks for. The trial kept no reads. That code changed after the trial in the portfolio only (`1d6391d`, Dec 13: the sample portfolio items lost their example.com links), so the `get_profile` reads carry today's portfolio; no figure changed | none: no model |
+| each member site's reads for that day | each member site's own code (`sites/members/<handle>/member-rules.js` with its `member-data.js`) as it is now, run with its clock at the trial's moment, with the arguments the board's round asks for. The trial kept no reads. That code changed after the trial in the portfolio (`1d6391d`, Dec 13: the sample portfolio items lost their example.com links) and in the words of a quote's `priceIsFor` (Dec 24: they give their date), so the reads carry today's portfolio and words; no figure changed | none: no model |
 
 Run 3 was taken because its answers have no `example.com` link (runs 1 and 2 quote portfolio
 links the sample profiles no longer have). `recordings/make-recording.mjs` writes the file: it
@@ -1432,8 +1446,11 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   visible and not folded: "The AI's words are a recording, with dates from Thu, Dec 10, 2026.
   Member sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`;
   one line from 1340 px, two under it and at 390 px, three at 360 px). At the video's size
-  (1536x864) that one line keeps "Signed by the arbiter" whole at the window's foot when the
-  agreement opens.
+  (1536x864) that one line keeps "Signed by Tally House" whole in the window when the
+  agreement opens. When the sheet stands, the next step's place says what it is
+  (`RecordedRun.DONE`): "This price is not from the recording: Tally House set it live, just
+  now."; "This answer is not from the recording: Tally House gave it live, just now." for "No
+  deal"; and "The recording ends here. This sheet is not verified as from Tally House."
 - **The run's status is said there and nowhere else** (12/24). The band is in view at every
   step, so the steps say only what they alone know: the day over a sentence ("Was sent on Thu,
   Dec 10, 2026:", which its `due 2027-01-07` counts from, while the request above counts from
@@ -1678,8 +1695,8 @@ third-party file is loaded.
 - **Teams**: see "Team options": the signed sheet's table, and "The only team" for one.
 - **Settle and the Agreement**: see "Private budget cap" and "Settling terms": the "$"
   field, Tally House's mark, "Show what it carries", the letterhead, the reading order,
-  "How it was checked", and the signature line "Signed by the arbiter. Anyone can check
-  the signature." (user decision, 12/13). Above the folded request, `#settle-sends` says
+  "How it was checked", and the signature line "Signed by Tally House. Anyone can check
+  the signature." (user decision, 12/13; who signed is named since 12/24). Above the folded request, `#settle-sends` says
   in plain words what it carries, written by `SettleStep.sendsLines()` from the same body
   and team option the button sends (where it goes, the team and each member's packages, the
   deadline, the cap, the upfront payment, the later deadline, revisions, portfolio, and
@@ -2292,8 +2309,19 @@ From `qa/p5-prod-report.md` and the list before it. Each has a test that fails o
 | One failed model call left "Can't reach the AI now" up to the end of a run in which every later call was answered (on production) | Once the relay answers a call again the notice says so, how many calls failed and when; while they go on failing it stays as it was. A member's card says "The AI could not be reached", which stays true | `js/relay-calls.js`, `js/front-door.js` (`onRelayCall()`), `js/recorded-run.js` (`sayAnswering()`), `js/model-access.js`, `site.js` (`turnEnd()`), `tests/relay-refusal.test.mjs` |
 | The seconds beside "Asking mina.guildstreet.site…" were brown ink on the brown board, 1.5 to 1 | The split line's cream, about 9 to 1. The line is 15 px in a bill's column, where the split line's 18 would break anew at ten seconds, and 18 px on a phone | `board-world.css`, `tests/board-world.test.mjs` |
 | "CONDITIONS: none. Standard copy is $540…" was shown and counted as the condition "None." | A line that starts with "none" and then only restates the quote is no condition, and the card keeps it whole as such; "None beyond the 50% upfront" and a condition written after "None." stay conditions | `js/member-answer.js` (`conditionParts()`), `tests/blind-a.test.mjs` |
-| A date of the site's with another day's name ("Wed, Jan 21, 2027" for a Thursday) stood without a word, in 3 of 6 real answers on production | The answer still stands, since the date is the site's (`docs/08`, section 3), and one line under "Answer stands" gives both days: "Same date, wrong weekday: …". A wrong date is rejected as before. Only a date with its year is checked; "Wed, Jan 21" and a day alone are read as before. The members' agents are also told to write no weekday, which was not tried on a real model yet | `js/member-answer.js` (`weekdaySlips()`), `js/member-round.js`, `js/board.js` (`weekdayNote()`), `board-world.css`, `members/template/network.hocon`, `tests/answer-numbers.test.mjs` |
+| A date of the site's with another day's name ("Wed, Jan 21, 2027" for a Thursday) stood without a word, in 3 of 6 real answers on production | The answer still stands, since the date is the site's (`docs/08`, section 3), and one line under "Answer stands" gives both days: "Same date, wrong weekday: …". A wrong date is rejected as before. Only a date with its year is checked; "Wed, Jan 21" and a day alone are read as before. The members' agents were also told to write no weekday, until the third gate below | `js/member-answer.js` (`weekdaySlips()`), `js/member-round.js`, `js/board.js` (`weekdayNote()`), `board-world.css`, `members/template/network.hocon`, `tests/answer-numbers.test.mjs` |
 | At 320 px wide "tomas.guildstreet.site" in "Who does what, and when" ended on the paper's torn edge | The column names there are narrower up to 374 px, so the addresses, and the dates, fit | `board-world.css` |
+
+## Third QA gate of 12/24, and production after it
+
+| What was wrong | Now | Where |
+| --- | --- | --- |
+| A member's agent whose answer was empty was said to have "used up its steps first", and "the Ask button above" was in a closed fold below | The card says which it was, from the runtime's own note, and names the fold | `js/member-calls.js` (`silence()`, `outcome()`), `js/board.js` (`TRY_AGAIN`), `tests/no-answer-reason.test.mjs` |
+| "Asking aiko.guildstreet.site… 9 s" went from one line to two at ten seconds, at 1536 px and five other widths | The seconds have the room of two digits from the start | `board-world.css`, `tests/board-world.test.mjs` |
+| A wrong weekday inside a condition was quoted again in Teams, where nothing said so | The card's line stands beside that condition too; the quote is untouched | `js/member-round.js` (`conditionSlips`), `js/board.js` (`optionRow()`), `board-world.css`, `tests/answer-numbers.test.mjs` |
+| "N/A", "No conditions." and "No special conditions." were shown and counted as conditions | They are read as "none" is, by a short exact list; "No conditions beyond 50% upfront" and "No conditions, except …" stay conditions | `js/member-answer.js` (`NONE_FIRST`, `conditionParts()`), `tests/blind-a.test.mjs` |
+| A rejected "Wed, Jan 22, 2027" showed as "Their agent wrote Fri, Jan 22, 2027": the calendar's day in the agent's mouth | The agent's own letters | `js/member-answer.js` (`dateWritten()`), `tests/answer-numbers.test.mjs`, `tests/team.test.mjs` |
+| Told to write no weekday, the members' agents still wrote one, or fell back to "2027-01-21" (on production) | They are told to copy each date's `display` from the quote. The four wrong weekdays in the logs of 12/24 were each the weekday of the same quote's earliest finish, given to the deadline, three of them in "finishing by …", the words of the quote's `priceIsFor`, which named no date. It now gives it: "finishing by the deadline, Thu, Jan 21, 2027". Not tried on a real model yet | `members/template/network.hocon`, `members/template/member-rules.js`, `recordings/make-recording.mjs`, the members' tests |
 
 ## Add a member by address
 
@@ -2468,8 +2496,10 @@ registers nothing anywhere.
 - `js/deal-moment.js`: the settlement performed by the hall's tools, once for each sheet (see
   step 9 of the settle step). Its pictures: `assets/qb/deal/`, drawn by `sprites.py` and
   `small.py` in `design/quest-board/p5-deal-moment/tools/`.
-- `js/tally-fit.js`: which tally stick the agreement draws and how its words stand, by the room
-  they have on the page.
+- `js/price-words.js`: what a sheet says about its price, for each way it can be set. Only the
+  settle step uses it, as it is given the cap.
+- `js/letters.js`: the two letters, the string and the price's slip under the agreement's cut: their
+  markup, where they stand, and the drawing.
 - `js/verify-receipt.js`: generated from `services/arbiter/src/verify.js` (see above).
 - `js/arbiter-config.js`: generated; the arbiter's address and pinned signing key (see
   above).
@@ -2519,8 +2549,8 @@ registers nothing anywhere.
   `tests/shop.test.mjs` checks "Open a shop" (see there). `tests/lot.test.mjs` checks the lot
   (see "The lot"). `tests/predeploy-1217.test.mjs` checks the pre-deploy QA fixes (see there).
   `tests/deal-moment.test.mjs` checks that a sheet is performed once, that every way out leaves
-  it as it was, that it stays still with less motion, and the stick's words;
-  `tests/tally-fit.test.mjs` that every discount has a way for its words, on a model of the sheet;
+  it as it was, that it stays still with less motion, and that the twine goes on no letter;
+  `tests/price-words.test.mjs` every outcome's sentences, on sheets the arbiter's own code settled;
   `tests/pin-moment.test.mjs` checks "Pin it" with and without View Transitions and the board's
   pictures; `tests/frame-painted.test.mjs` a second sheet's painted frame.
 

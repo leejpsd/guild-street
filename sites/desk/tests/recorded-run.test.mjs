@@ -468,7 +468,13 @@ async function testWholeRun() {
   // data-step); the stand-in page has no observer, so the test does it.
   run.render();
   assert.equal($("#replay-next").hidden, true);
-  assert.equal($("#replay-next-what").textContent, "Tally House answered live. The recorded run ends here.");
+  assert.equal($("#replay-next-what").textContent, "This price is not from the recording: Tally House set it live, just now.");
+  // The line says what this sheet is: a price, an answer without one, or a sheet no one vouches for.
+  App.page.setAgreementShown(true, "no-deal");
+  assert.equal(run.nextStep().label, "This answer is not from the recording: Tally House gave it live, just now.");
+  App.page.setAgreementShown(true, "unverified");
+  assert.equal(run.nextStep().label, "The recording ends here. This sheet is not verified as from Tally House.");
+  App.page.setAgreementShown(true, "deal");
   // The run is over: on a phone the bar leaves the window's foot (skin.css, #replay.is-done).
   assert.match($("#replay").className, /\bis-done\b/);
 
@@ -761,7 +767,8 @@ async function testProvenanceIsTheGenerators(context) {
   assert.ok(trial.includes("It did not run from the browser run"));
   assert.ok(trial.includes("fixed packages"));
   assert.ok(!trial.includes("from the browser run's packages and deadline"));
-  assert.ok(RECORDING.sources.siteReads.what.includes("changed after the trial in the portfolio only (1d6391d"));
+  assert.ok(RECORDING.sources.siteReads.what.includes("changed after the trial in the portfolio (1d6391d"));
+  assert.ok(RECORDING.sources.siteReads.what.includes("and in the words of a quote's priceIsFor, which since Dec 24, 2026 give the date they are about"));
   assert.ok(!RECORDING.sources.siteReads.what.includes("The trial read the same code then"));
   assert.ok(!RECORDING.about.includes("the request as the desk recorded it"));
 }

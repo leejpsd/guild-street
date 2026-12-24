@@ -898,7 +898,7 @@ main#desk { padding-bottom: 24px; }
 @container (min-width: 720px) {
   .result-body { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-auto-flow: row dense; column-gap: 36px; }
   .result-body > * { grid-column: 1 / -1; }
-  .result-body > .term-amounts, .result-body > .cap-line { grid-column: 1; }
+  .result-body > .term-amounts { grid-column: 1; }
   .result-body > .traded { grid-column: 2; align-self: start; }
 }
 .price-why { margin: 0; font: 600 1.1875rem/1.4 var(--gs-font); max-width: 64ch; text-wrap: pretty; }

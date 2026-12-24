@@ -584,7 +584,7 @@ export class App {
   static noAnswerText(ended) {
     switch (ended.reason) {
       case "empty":
-        return "The guildmaster's answer came back empty, so no packages were added. Ask him again in the chat.";
+        return "The guildmaster's answer came back empty, so no packages were added. Ask again in the chat.";
       case "steps":
         return `The guildmaster used up his ${Figures.count(ended.steps, "step", "steps")} before he could answer, so no packages were added. Ask him again in the chat, or send a shorter request.`;
       case "unsent":
@@ -659,9 +659,10 @@ export class App {
 
   /**
    * Under an answer card whose member's agent gave no answer: how to try again. The Ask
-   * button asks every ticked member, so it says so.
+   * button is in the fold under the answers by then (renderAskedLayout()), and asks every
+   * ticked member, so it says both.
    */
-  static TRY_AGAIN = "To try again, use the Ask button above. It asks every ticked member again.";
+  static TRY_AGAIN = "To try again, open “Change who is asked” below the answers. Its Ask button asks every ticked member again.";
 
   /**
    * The approval's note in a recorded run, in place of the live one in index.html: what the
@@ -3289,6 +3290,28 @@ export class App {
   }
 
   /**
+   * The same sentence as the card's line. Each of its two dates stays on one line: the line is
+   * about the weekday, and "wrote Wed," at a line's end parted it from its date.
+   *
+   * :param slip: One of the answer's weekdaySlips.
+   * :param yours: True for the visitor's own shop.
+   * :return: The paragraph.
+   */
+  static weekdayLine(slip, yours) {
+    const line = App.element("p", undefined, "weekday-slip");
+    let rest = App.weekdayNote(slip, yours);
+    for (const date of [slip.said, slip.day]) {
+      const at = rest.indexOf(date);
+      if (at >= 0) {
+        line.append(rest.slice(0, at), App.element("span", date, "whole-date"));
+        rest = rest.slice(at + date.length);
+      }
+    }
+    line.append(rest);
+    return line;
+  }
+
+  /**
    * Build one member's answer card: what their agent decided, the owner's rule it quoted,
    * and beside it the numbers from the member's own site; or why the answer was left out.
    *
@@ -3356,7 +3379,7 @@ export class App {
     }
     // Right under "Answer stands"; on a card turned away for something else, after the reasons,
     // so it neither softens nor hides them.
-    const slips = (answer.weekdaySlips || []).map((slip) => App.element("p", App.weekdayNote(slip, yours), "weekday-slip"));
+    const slips = (answer.weekdaySlips || []).map((slip) => App.weekdayLine(slip, yours));
     if (answer.status === "stands") {
       body.append(...slips);
     }
@@ -4537,7 +4560,11 @@ export class App {
       const conditions = App.element("ul", undefined, "option-conditions");
       for (const entry of option.conditions) {
         const rules = this.siteRulesIn(entry);
-        conditions.append(App.element("li", `${entry.member}: ${(rules.length ? rules : [entry.condition]).map((text) => `“${text}”`).join(" ")}`));
+        const item = App.element("li", `${entry.member}: ${(rules.length ? rules : [entry.condition]).map((text) => `“${text}”`).join(" ")}`);
+        if (!rules.length) {
+          item.append(...this.conditionSlips(entry));
+        }
+        conditions.append(item);
       }
       row.append(conditions);
     }
@@ -4579,6 +4606,18 @@ export class App {
   siteRulesIn(entry) {
     const member = this.round ? this.round.members.find((each) => each.name === entry.member) : undefined;
     return member ? App.rulesAsCondition(entry.condition, member.rulesQuoted || [], member.name) : [];
+  }
+
+  /**
+   * The card's own line on a right date with another day's name, for one written in the
+   * condition: the teams quote it word for word, so they say the same beside it (QA 12/24, S4).
+   *
+   * :param entry: One of an option's conditions, {member, condition}.
+   * :return: The lines, one for each such date in it.
+   */
+  conditionSlips(entry) {
+    const member = this.round ? this.round.members.find((each) => each.name === entry.member) : undefined;
+    return ((member && member.conditionSlips) || []).map((slip) => App.weekdayLine(slip, member.yours === true));
   }
 
   /**

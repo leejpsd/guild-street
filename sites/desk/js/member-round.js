@@ -149,6 +149,8 @@ export class MemberRound {
       // Right dates with another day's name (MemberAnswer.weekdaySlips()): shown, never a
       // reason to leave the answer out.
       weekdaySlips: [],
+      // Those of them in the condition, for the teams, which quote it again.
+      conditionSlips: [],
       // The replay facts when the connector replayed this answer from a recording
       // (js/recorded-run.js): {recordedOn}. null for an answer asked live.
       replayed: null,
@@ -445,6 +447,7 @@ export class MemberRound {
     mismatches.push(...MemberAnswer.mismatches(text, site, member.rulesQuoted, echoes));
     member.mismatches = mismatches;
     member.weekdaySlips = MemberAnswer.weekdaySlips(text, site, member.rulesQuoted, echoes);
+    member.conditionSlips = MemberAnswer.weekdaySlips(member.condition || "", site, member.rulesQuoted, echoes);
     member.status = mismatches.length ? "rejected" : "stands";
   }
 

@@ -260,7 +260,7 @@ class TeamTest {
     assert.deepEqual(check("€360 in total."), [{type: "money", said: "€360", site: ["$360", "$60"]}]);
     assert.deepEqual(check("It takes 8 hours."), [{type: "hours", said: "8 hours", site: ["6 hours"]}]);
     assert.deepEqual(check("Done by Dec 5."), [{type: "date", said: "Dec 5", site: ["Wed, Dec 2, 2026", "Thu, Dec 3, 2026", "Fri, Dec 4, 2026"]}]);
-    assert.deepEqual(check("Done on 2026-12-05.").map((entry) => entry.said), ["Sat, Dec 5, 2026"]);
+    assert.deepEqual(check("Done on 2026-12-05.").map((entry) => entry.said), ["2026-12-05"]);
     // A figure inside the owner's rule, quoted from their site, is not checked.
     const rules = MemberAnswer.rulesQuoted("My rule: “I take projects of 20 hours or more.”", ["I take projects of 20 hours or more.", "I don't work weekends."]);
     assert.deepEqual(rules, ["I take projects of 20 hours or more."]);

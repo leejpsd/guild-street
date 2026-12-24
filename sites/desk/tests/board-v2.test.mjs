@@ -35,7 +35,7 @@ class BoardV2Test {
    * The signature line on a checked sheet (user decision, 12/13): two sentences, no dash.
    */
   static testSignatureLine() {
-    assert.equal(SettleTerms.SIGNED, "Signed by the arbiter. Anyone can check the signature.");
+    assert.equal(SettleTerms.SIGNED, "Signed by Tally House. Anyone can check the signature.");
     assert.doesNotMatch(SettleTerms.SIGNED, /—/);
   }
 

@@ -9,6 +9,7 @@ import { App } from "./site_harness.mjs";
 
 // after the harness: it brings in the board, which needs the stand-in page first
 const { DealMoment, DealStage } = await import("../js/deal-moment.js");
+const { Letters } = await import("../js/letters.js");
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -68,10 +69,10 @@ function inWindow(asks, check) {
   }
 }
 
-test("a deal is there part by part: the cap, the price where the shears shut, then the words, the seal and the signature", () => {
+test("a deal is there part by part: the price on its string, then the words as the shears run, the seal and the signature", () => {
   const at = DealStage.DEAL;
   const firsts = Object.fromEntries(DealStage.PARTS.map((part) => [part, Array.from({length: at.done + 1}, (_, n) => n).find((n) => !DealStage.held(n).includes(part))]));
-  assert.deepEqual(firsts, {price: 23, why: 44, terms: 44, cap: 10, cut: 23, wax: 44, seal: 59, signed: 62, from: 44});
+  assert.deepEqual(firsts, {price: 22, why: 44, terms: 44, seal: 59, signed: 62, from: 44});
   // once there, a part stays
   for (const part of DealStage.PARTS) {
     for (let n = firsts[part]; n <= at.done; n += 1) {
@@ -79,15 +80,19 @@ test("a deal is there part by part: the cap, the price where the shears shut, th
     }
   }
   assert.deepEqual(DealStage.held(at.done), []);
-  // every part held back has its rule, and no word of the arbiter's agreed price shows before the cut
+  // every part held back has its rule, and the agreed price is said nowhere before it is on its string
   const css = read("../board-world.css");
   for (const part of DealStage.PARTS) {
     assert.ok(css.includes(`.hold-${part} `), part);
   }
-  for (const part of ["price", "why", "terms", "cut"]) {
-    assert.ok(DealStage.held(at.price - 1).includes(part), `${part} shows the price before the shears shut`);
+  for (const part of ["price", "why", "terms"]) {
+    assert.ok(DealStage.held(at.price - 1).includes(part), `${part} shows the price before it hangs`);
   }
-  // a price with no stick (the public quotes, the budget shared) has nothing to tie or cut there: it
+  // the string runs from your letter to the team's before the price comes, and the price has come to
+  // rest before the shears start
+  assert.ok(at.coil < at.mine && at.mine < at.theirs && at.theirs < at.price && at.price + DealStage.HANGS.length <= at.back);
+  assert.deepEqual(DealStage.HANGS.at(-1), [0, 1]);
+  // a price that hangs from no letters (the public quotes, the budget shared) has nothing to string: it
   // is on the sheet from the start
   assert.deepEqual(DealStage.held(at.back, false), ["seal", "signed"]);
   // the price is alone on the sheet for a third of a second before the shears lead the eye away
@@ -228,21 +233,53 @@ test("taken away, nothing of it is left on the sheet: no part, class, style or r
   };
   const removed = [];
   const attributes = new Map([["style", ""]]);
-  const string = {style: {clipPath: "inset(0 0 33% 0)"}, getAttribute: (name) => attributes.get(name), removeAttribute: (name) => attributes.delete(name)};
+  const slip = {style: {transform: "translateY(-7px)"}, getAttribute: (name) => attributes.get(name), removeAttribute: (name) => attributes.delete(name)};
   const cut = {classList: classes("chiro-cut", "is-acted")};
   const desk = {dataset: {tools: "full", off: "sl"}};
   const sheet = {
     classList: classes("sheet", "result", "is-deal", "is-painted", "is-acting", ...DealStage.PARTS.map((part) => `hold-${part}`)),
     closest: () => desk,
-    querySelector: (selector) => ({".chiro-cut": cut, ".tally-string": string})[selector] || null,
+    querySelector: (selector) => ({".chiro-cut": cut, ".price-slip": slip})[selector] || null,
   };
   const drawn = new DealStage(sheet, "deal", {});
   drawn.rack = {full: true, gone: "sl"};
   drawn.on = [{remove: () => removed.push("floor")}, {remove: () => removed.push("band")}];
+  Letters.part = {strung: 1, sag: 0, slip: null};
   drawn.clear();
+  assert.equal(Letters.part, null, "the letters are drawn whole again");
   assert.deepEqual([...sheet.classList.all], ["sheet", "result", "is-deal", "is-painted"]);
   assert.deepEqual([...cut.classList.all], ["chiro-cut"]);
-  assert.deepEqual([string.style.clipPath, attributes.size, removed, desk.dataset], ["", 0, ["floor", "band"], {tools: "full"}]);
+  assert.deepEqual([slip.style.transform, attributes.size, removed, desk.dataset], ["", 0, ["floor", "band"], {tools: "full"}]);
   drawn.clear();
   assert.deepEqual(removed, ["floor", "band"]);
+});
+
+test("the twine goes from your letter to the team's and stands beside each, never on one", () => {
+  const scene = {x: 14, y: 200};
+  const string = {from: {x: 240, y: 25}, to: {x: 107, y: 25}, knot: {x: 174, y: 33}};
+  for (const stacked of [false, true]) {
+    Letters.plotted = {kind: "between", string: string, stacked: stacked};
+    const drawn = new DealStage({closest: () => null, classList: {toggle() {}}, querySelector: () => null}, "deal", {});
+    Object.assign(drawn, {places: {scene: scene}, string: string});
+    const lift = stacked ? 2 : 13;
+    drawn.at = {coil: {x: 500, y: 100}, mine: {x: scene.x + string.from.x - 23, y: scene.y + string.from.y - lift}, theirs: {x: scene.x + string.to.x + 3, y: scene.y + string.to.y - lift}};
+    const at = DealStage.DEAL;
+    const [mine, theirs] = [drawn.coilAt(at.mine), drawn.coilAt(at.theirs)];
+    // the coil is 23 art pixels wide: right of the team's letter, left of yours
+    assert.ok(theirs.x > scene.x + string.to.x && mine.x + 23 <= scene.x + string.from.x);
+    for (let n = at.mine; n < at.theirs; n += 1) {
+      assert.ok(drawn.coilAt(n + 1).x <= drawn.coilAt(n).x, `it turns back at ${n}`);
+    }
+    // the string it has laid only grows, and once tied it stays, while the coil goes home
+    const kept = [Letters.show, Letters.shown];
+    const strung = [];
+    Letters.show = (part) => strung.push(part.strung);
+    for (let n = 0; n < at.price; n += 1) {
+      drawn.drawString(n);
+    }
+    [Letters.show, Letters.shown] = kept;
+    assert.deepEqual(strung, [...strung].sort((a, b) => a - b));
+    assert.deepEqual([strung[0], strung[at.theirs], strung.at(-1)], [0, 1, 1]);
+  }
+  Letters.plotted = null;
 });

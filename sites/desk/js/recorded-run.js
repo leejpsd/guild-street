@@ -547,6 +547,15 @@ export class RecordedRun {
    * and must be readable in full.
    */
   static LONG_WORDS = 80;
+
+  // The run's last line, by what the sheet says (App.AGREEMENT_NAMES). "Tally House answered
+  // live. The recorded run ends here." left 4 readers of 12 unsure what was recorded and what
+  // was not (12/24), so the line names the one thing they are looking at.
+  static DONE = {
+    "deal": "This price is not from the recording: Tally House set it live, just now.",
+    "no-deal": "This answer is not from the recording: Tally House gave it live, just now.",
+    "unverified": "The recording ends here. This sheet is not verified as from Tally House.",
+  };
   static PUT_BACK = "Put back the recorded request";
 
   /**
@@ -968,7 +977,7 @@ export class RecordedRun {
       return {id: "settle-step", label: "Settle with this team"};
     }
     if (page.agreementShown) {
-      return {id: "done", label: "Tally House answered live. The recorded run ends here."};
+      return {id: "done", label: RecordedRun.DONE[page.agreementOutcome] || RecordedRun.DONE.deal};
     }
     const button = document.querySelector("#settle-button");
     // The recorded terms are filled in once, and only into an empty form: never over what

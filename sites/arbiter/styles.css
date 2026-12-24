@@ -671,9 +671,9 @@ pre {
 #agent-app .ns-agents, #agent-app .ns-anode { background: #ecdcb4; border-color: #c2a986; }
 #agent-app .ns-agents h3 { text-transform: none; letter-spacing: 0; font-size: 14px; color: #3e2a2f; }
 #agent-app .ns-msg.bot { border: var(--u) solid #dcc59c; }
-/* A turn that ended without an answer (runtime/ui.js): a notice in a dashed frame, with no
-   paper of its own, so it does not read as the assistant's words. */
-#agent-app .ns-msg.ns-stop { align-self: stretch; max-width: 100%; border: var(--u) dashed #943537; background: #f7ecd0; }
+/* A turn that ended without an answer (runtime/ui.js): an entry ruled off in red, over and
+   under, where the assistant's words have a slip of paper, so it does not read as them. */
+#agent-app .ns-msg.ns-stop { align-self: stretch; max-width: 100%; border: solid #943537; border-width: var(--u) 0; background: #f7ecd0; }
 #agent-app .ns-msg.ns-stop:empty { border-color: transparent; background: none; }
 #agent-app .ns-stop-title { color: #943537; }
 #agent-app .ns-title { font-size: 17px; }

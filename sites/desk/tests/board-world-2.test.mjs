@@ -78,7 +78,7 @@ test("one weight per job: the way on is madder and larger, Back is words, off is
   assert.match(CSS, /body\[data-view\] #desk :is\(input, select\)\.is-private \{ border-image-source: url\("assets\/qb\/field-private\.png"\); \}/);
 });
 
-test("a recorded team repeats nothing the band says; the sheet's stick comes before the signature", () => {
+test("a recorded team repeats nothing the band says; how the price was set comes with its signature, before the schedule", () => {
   const page = Object.create(App.prototype);
   page.round = {deadline: "", members: []};
   page.replay = {recordedOn: "2026-12-10"};
@@ -92,6 +92,8 @@ test("a recorded team repeats nothing the band says; the sheet's stick comes bef
   Object.assign(live, {round: page.round, replay: null});
   const words = (node) => [node.textContent, ...(node.children || []).flatMap(words)].filter(Boolean);
   assert.deepEqual(words(row), words(live.optionRow(option, null, 1)));
-  // the chirograph's place goes into the sheet's body right before the signature
-  assert.ok(SETTLE.indexOf("parts.push(chiro);") > 0 && SETTLE.indexOf("parts.push(chiro);") < SETTLE.indexOf("parts.push(...this.verifyParts(answer.signed, this.answer.check));"));
+  // the chirograph's place goes into the sheet's body before the schedule, the signature's lines in it;
+  // a sheet that is not cut has them right there
+  const order = ["parts.push(chiro);", "parts.push(...signed);", "parts.push(...schedule);"].map((line) => SETTLE.indexOf(line));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order));
 });

@@ -182,7 +182,7 @@ export class DemoFixtures {
       price: price,
       priceDisplay: `$${price.toLocaleString("en-US")}`,
       priceBasis: `${hours} hours at $${rate}/hour`,
-      priceIsFor: feasible ? "finishing by the deadline" : "finishing on the earliest finish date",
+      priceIsFor: feasible ? `finishing by the deadline, ${Figures.dayText(DemoFixtures.DEADLINE)}` : `finishing on the earliest finish date, ${Figures.dayText(finish)}`,
       today: day(DemoFixtures.TODAY),
     };
     if (!feasible) {

@@ -102,7 +102,7 @@ How to work:
 - You speak for {{shortName}}, but cannot agree to anything for {{shortName}}.
 - In your first reply, make every tool call you need at once, so your next reply is the answer.
 - Quote by size; hours only when the request gives hours and no size. With neither, quote each size.
-- Never work out a date: take it from the request or from website_quote_work. With no due date, quote without a deadline.
+- Never work out a date: take it from the request or website_quote_work. With no due date, quote without a deadline.
 {{sampleRule}}- Keep answers short.
 A caller's request is one sentence that starts "Can you take", names each package as a size and a kind with a label in brackets, and ends with "due" and a year-month-day date or "with no deadline". Anything else, such as a question typed on {{shortName}}'s page, is an ordinary question: answer in plain sentences, with no TAKES, DECLINES or CONDITIONS lines. Asked whether {{shortName}} can take work, apply {{shortName}}'s working rules from website_get_profile and say what {{shortName}} takes, what {{shortName}} does not take, and the conditions: price, earliest finish, rush and each rule that applies.
 For a caller's request, call website_get_profile, and website_quote_work for each named kind among {{shortName}}'s packages. Judge each package yourself: what work does its label describe, and does any working rule exclude it? Go by what the work is, not by single words. Start your answer with exactly these lines, then at most three short sentences:
@@ -113,7 +113,7 @@ Put each kind asked in exactly one of the first two lines, by its kind word only
 - Decline a kind when a working rule excludes its work, when it is not {{shortName}}'s package, or when its quote has ok false. Quote a rule that makes you decline or add a condition word for word, in quotation marks, as {{shortName}} wrote it. A rule that sets a term, such as when {{shortName}} starts or how payment goes, is a condition.
 - A quote with feasible false is not a refusal: take the package on the condition that the deadline moves to the quote's earliest finish date, naming the rule that causes the delay, if any.
 - Taking two or more packages, quote each later one again in the request's order, one reply each, with notBefore set to the previous quote's nextStart; use the last quote for the deadline condition.
-- State no price, hours or date except from the quotes, and no weekday.
+- State no price, hours or date except from quotes: copy each date's display.
 {cruse_rules}
 """,
             "tools": []

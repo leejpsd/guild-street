@@ -22,9 +22,10 @@
 // The members' site reads for that day: each member's own site code
 // (sites/members/<handle>/member-rules.js, with that site's member-data.js) run with its
 // clock at the trial's moment, with exactly the arguments the board's code asks for. The
-// trial kept no reads. That code changed once since, in the portfolio only (1d6391d, Dec 13:
-// the sample portfolio items lost their example.com links), which changes no figure; the
-// get_profile reads below carry today's portfolio. The dates in a member's answer are that
+// trial kept no reads. That code changed twice since, in no figure: in the portfolio (1d6391d,
+// Dec 13: the sample portfolio items lost their example.com links), and in the words of a
+// quote's priceIsFor, which since Dec 24 give the date they are about. The reads below carry
+// today's portfolio and words. The dates in a member's answer are that
 // day's, so the board checks a replayed answer against that day's reads, and the page
 // confirms every figure that does not depend on the day against the member's live site.
 // The script runs the board's real round code (js/member-round.js) over the replayed
@@ -309,7 +310,7 @@ export async function makeRecording() {
         files: [SOURCES.answers.file, SOURCES.answers.report],
       },
       siteReads: {
-        what: `Each member site's own quote and profile code (sites/members/<handle>/member-rules.js with its member-data.js) as it is now, run with its clock at the trial's moment, with the arguments the board's round asks for. The trial kept no reads. That code changed after the trial in the portfolio only (${MEMBER_CODE_CHANGE}: the sample portfolio items no longer link to example.com), so each get_profile read here carries today's portfolio; no rate, hour, rule or other figure changed. The board's round over these reads and the replayed answers reaches the trial's own verdicts and team, which this script checks before it writes.`,
+        what: `Each member site's own quote and profile code (sites/members/<handle>/member-rules.js with its member-data.js) as it is now, run with its clock at the trial's moment, with the arguments the board's round asks for. The trial kept no reads. That code changed after the trial in the portfolio (${MEMBER_CODE_CHANGE}: the sample portfolio items no longer link to example.com) and in the words of a quote's priceIsFor, which since Dec 24, 2026 give the date they are about, so the reads here carry today's portfolio and words; no rate, hour, rule or other figure changed. The board's round over these reads and the replayed answers reaches the trial's own verdicts and team, which this script checks before it writes.`,
         clock: record.startedAt,
       },
     },

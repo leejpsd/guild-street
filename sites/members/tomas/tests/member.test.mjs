@@ -118,7 +118,7 @@ class MemberSiteTest {
     assert.equal(a.hours, 16);
     assert.equal(a.hoursFrom, "the hours asked for");
     assert.deepEqual(a.deadline, {date: "2026-12-20", display: "Sun, Dec 20, 2026"});
-    assert.equal(a.priceIsFor, "finishing by the deadline");
+    assert.equal(a.priceIsFor, "finishing by the deadline, Sun, Dec 20, 2026");
     assert.deepEqual(a.today, {date: "2026-12-01", display: "Tue, Dec 1, 2026"});
     // A deadline on the finish day is met; the day before is not.
     const onTime = MemberRules.quote(SAM, {packageId: "design", hours: 16, deadline: "2026-12-11"});
@@ -128,7 +128,7 @@ class MemberSiteTest {
     assert.equal(late.whyNot, "The earliest finish is Fri, Dec 11, 2026, after the deadline, Thu, Dec 10, 2026.");
     // The price is then for finishing on Dec 11, 10 days away: no rush.
     assert.equal(late.price, 1120);
-    assert.equal(late.priceIsFor, "finishing on the earliest finish date");
+    assert.equal(late.priceIsFor, "finishing on the earliest finish date, Fri, Dec 11, 2026");
     // A deadline before the start date.
     const early = MemberRules.quote(SAM, {packageId: "logo", hours: 6, deadline: "2026-12-04"});
     assert.equal(early.whyNot, "Sam can start on Tue, Dec 8, 2026, after the deadline, Fri, Dec 4, 2026.");
@@ -274,7 +274,7 @@ class MemberSiteTest {
     assert.equal(quote.ok, true);
     assert.equal(quote.feasible, false);
     assert.equal(quote.whyNot, "Sam can start on Wed, Dec 2, 2026, after the deadline, Tue, Dec 1, 2026.");
-    assert.equal(quote.priceIsFor, "finishing on the earliest finish date");
+    assert.equal(quote.priceIsFor, `finishing on the earliest finish date, ${quote.earliestFinish.display}`);
     assert.deepEqual(quote.today, {date: "2026-12-02", display: "Wed, Dec 2, 2026"});
     // A date that has passed everywhere is still refused.
     assert.deepEqual(MemberRules.quote(seoul, {packageId: "logo", size: "small", deadline: "2026-11-30"}, evening), {
@@ -1087,6 +1087,53 @@ class MemberSiteTest {
   }
 
   /**
+   * How a date is written is one thing from the request to the answer. The request gives the
+   * due date as the instructions describe it and as quote_work takes it; the quote gives it
+   * back with its own weekday, written by code, before the agent answers; and the instructions
+   * have it copied from there. Told to write no weekday, agents still wrote one, taken from
+   * another date of the quote, or fell back to numbers (QA 12/24 on production).
+   */
+  static async testADateIsCopiedAsTheQuoteWritesIt() {
+    const loaded = await Harness.load();
+    const instructions = loaded.network.getAgentSpec(loaded.network.findFrontMan()).instructions;
+    assert.equal(/no weekday/i.test(instructions), false, "The instructions still forbid the weekday.");
+    assert.ok(instructions.includes("- Never work out a date: take it from the request or website_quote_work."));
+    assert.ok(instructions.includes("- State no price, hours or date except from quotes: copy each date's display.\n"));
+    const item = MemberSiteTest.quotable();
+    const written = /\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat), ([A-Z][a-z]{2} \d{1,2}, \d{4})\b/g;
+    for (const days of [3, 60, 61, 62, 63, 64, 65, 66]) {
+      const due = Harness.plusDays(TODAY, days);
+      const request = MemberSiteTest.deskRequest(item.id, item.size, "Landing page", due);
+      assert.ok(request.endsWith(` due ${due}?`));
+      const args = {packageId: item.id, size: item.size, deadline: /due (\d{4}-\d{2}-\d{2})\?$/.exec(request)[1]};
+      const {model} = await MemberSiteTest.runRequest([
+        {calls: [{tool: "website_get_profile", arguments: {}}, {tool: "website_quote_work", arguments: args}]},
+        {text: "TAKES: none"},
+      ], request);
+      const quote = await Harness.result("quote_work", args);
+      // Every date the quote gives has the field the instructions name, and the deadline's is
+      // the request's own date.
+      assert.deepEqual(quote.deadline, {date: due, display: MemberRules.formatDate(due)});
+      for (const name of ["start", "earliestFinish", "nextStart", "today"]) {
+        assert.equal(quote[name].display, MemberRules.formatDate(quote[name].date), name);
+      }
+      assert.equal(quote.priceIsFor, `finishing ${quote.feasible ? `by the deadline, ${quote.deadline.display}` : `on the earliest finish date, ${quote.earliestFinish.display}`}`);
+      // The agent has it before it writes, with no other day's name beside that date.
+      const seen = JSON.stringify(model.calls[1].messages.filter((message) => message.role === "tool"));
+      assert.ok(seen.includes(quote.deadline.display), seen);
+      const dates = [...seen.matchAll(written)];
+      assert.ok(dates.length >= 4, seen);
+      for (const [whole, day, rest] of dates) {
+        assert.equal(day, MemberRules.DAY_NAMES[new Date(`${rest} UTC`).getUTCDay()], whole);
+      }
+      // Copied, either way, it is the site's own.
+      for (const date of [quote.deadline.display, due]) {
+        assert.deepEqual(ReplyForm.mismatches(`Finished by ${date}.`, [quote], MEMBER.workingRules), []);
+      }
+    }
+  }
+
+  /**
    * A sample member's agent says the person is invented when asked whether they are real
    * or can be hired, and only then, so the caller's answer cards do not each repeat it
    * (Guild Street's page says it once, at its foot). A real member's agent has no such line.
@@ -1280,7 +1327,7 @@ class MemberSiteTest {
     assert.equal(late.feasible, false);
     assert.equal(late.whyNot, "Sam can start on Mon, Dec 21, 2026, after the deadline, Fri, Dec 18, 2026.");
     assert.equal(late.earliestFinish.date, "2026-12-22");
-    assert.equal(late.priceIsFor, "finishing on the earliest finish date");
+    assert.equal(late.priceIsFor, "finishing on the earliest finish date, Tue, Dec 22, 2026");
     assert.equal(late.price, 560);
     // A start that leaves the deadline in reach but not by the finish: from Thu Dec 17, two
     // days end on Fri Dec 18, which meets a deadline of Dec 18, and Thu Dec 18 minus a day does not.
@@ -1771,6 +1818,7 @@ test("no tool result tells the agent whether a rule rules a package out: it read
 test("when the deadline is the only obstacle, the package is taken with the quote's earliest finish as the condition", MemberSiteTest.testDeadlineOnlyObstacleIsACondition);
 test("packages that run one after another are quoted again with notBefore", MemberSiteTest.testChainedPackagesUseNotBefore);
 test("a visitor on the member's page gets an ordinary answer, not the three lines", MemberSiteTest.testDirectVisitorGetsAnOrdinaryAnswer);
+test("a date goes from the request to the answer in one form: the instructions, the request and the quote agree", MemberSiteTest.testADateIsCopiedAsTheQuoteWritesIt);
 test("a sample member's agent says the person is invented only when asked", MemberSiteTest.testSampleRuleOnlyWhenAsked);
 test("the answer check finds an unclear answer and a number the site did not quote", MemberSiteTest.testReplyFormChecks);
 test("notBefore worked by hand on a test member", MemberSiteTest.testNotBeforeWorkedByHand);

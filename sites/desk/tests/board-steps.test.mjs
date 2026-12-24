@@ -458,7 +458,7 @@ class BoardStepsTest {
     notice.hidden = true;
     App.page.setRequest("A landing page, live in four weeks.");
     const cases = [
-      [{noAnswer: "empty"}, "The guildmaster's answer came back empty, so no packages were added. Ask him again in the chat."],
+      [{noAnswer: "empty"}, "The guildmaster's answer came back empty, so no packages were added. Ask again in the chat."],
       [{noAnswer: "steps", maxSteps: 12}, "The guildmaster used up his 12 steps before he could answer, so no packages were added. Ask him again in the chat, or send a shorter request."],
       [{error: "Failed to fetch"}, "The guildmaster could not answer, so no packages were added. The chat says why."],
     ];

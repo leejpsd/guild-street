@@ -39,7 +39,9 @@ test("the wall's pictures are the size they are laid on, and the plank is held w
     assert.deepEqual(size(name), [216, 246], name);
     assert.ok(BLOCK.includes(`assets/qb/${name}`), `${name} is not used`);
   }
-  assert.match(BLOCK, /width: calc\(216 \* var\(--u\)\);\s*height: calc\(246 \* var\(--u\)\);/);
+  assert.match(BLOCK, /background: url\("assets\/qb\/gm-rack\.png"\) 0 0 \/ calc\(216 \* var\(--u\)\) calc\(246 \* var\(--u\)\) no-repeat;/);
+  // the box is as wide as the picture, or ends at the window's edge: it never makes the page wider
+  assert.match(BLOCK, /width: min\(calc\(216 \* var\(--u\)\), calc\(var\(--qb-c2\) - var\(--rack-x\) \+ var\(--qb-r, 0px\)\)\);\s*height: calc\(246 \* var\(--u\)\);/);
   for (const name of ["stone-dusk.png", "stone-dusk-band.png", "stone-dusk-low.png"]) {
     assert.deepEqual(size(name), size("stone.png"), name);
   }
