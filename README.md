@@ -290,6 +290,29 @@ pages load no third-party scripts and host their fonts; the arbiter reads seller
 their own sites; receipts are signed. What each of these means, how to check it, and what is
 not guaranteed: [`SECURITY.md`](SECURITY.md).
 
+## Tested by another entry
+
+On 2026-12-24 [Mandate Desk](https://github.com/JM-03/mandate-desk), another entry, ran two
+tests with our consent and published them in its own
+[EVIDENCE.md](https://github.com/JM-03/mandate-desk/blob/d57036b/EVIDENCE.md)
+("Guild Street interop + Tally House trap-pack"):
+
+- Its buyer desk called a freelancer's site here, `jp.guildstreet.site`, the maker's real page.
+  `quote_work` answered 34 hours at $72, $2,448, from the site's own data. The desk's private
+  ceiling of $2,600 was never sent: the action's schema is closed and has no field for one.
+  Nothing was booked.
+- It settled three times through Tally House with a sample shop on another domain whose sealed
+  limit is published nowhere: public $240, caps $216, $204 and $192, settled at $204, $198 and
+  $192. From the three receipts it could narrow the shop's sealed maximum discount only to a
+  band (20% to under 22.5%), not to a value. All three receipts verified offline against the
+  arbiter's public key, and copies with an altered total failed 3 of 3.
+- It asked 3 questions, inside the 5 a day one address gets, so it did not test the counting.
+  What repeated asking gives away is in "What was measured" above.
+
+It is one consented test by one team, not adoption. The exchange is in
+[discussion #242](https://github.com/cognizant-ai-labs/agentic-web/discussions/242) and
+[JM-03/mandate-desk#2](https://github.com/JM-03/mandate-desk/issues/2).
+
 ## Contributions to the challenge's kit
 
 Things found while building this, sent to the organizers' repository on 2026-12-24:
