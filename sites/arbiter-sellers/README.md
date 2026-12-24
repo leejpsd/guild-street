@@ -21,7 +21,7 @@ The addresses are `arbiterService.sellers` in `shared/site-addresses.json`.
 | `<id>/offer.json` | The public offer (`guild-arbiter-offer/1`). **Source**: edit it here. Based on `services/arbiter/tests/fixtures/`, without `page` and with Harbor Inn's `validUntil` moved to 2027-06-30, so the offer outlasts judging. |
 | `<id>/sealed-terms.json` | Generated: the private terms sealed to the arbiter's key in `shared/arbiter-keys.json`, bound to the offer's `id` and to this `offer.json`. |
 | `<id>/index.html` | Generated: the seller's one-screen page, its prices from `offer.json`. |
-| `<id>/vercel.json` | Generated: the static host's headers (`deploy/vercel.md`): CORS and a JSON type on `offer.json` and `sealed-terms.json`, revalidation on everything. |
+| `<id>/vercel.json` | Generated: the static host's headers (`deploy/vercel.md`): CORS and a JSON type on `offer.json` and `sealed-terms.json`, revalidation on everything, and a `Content-Security-Policy` that lets no script run (the page has none). |
 
 The private terms in plain text (lowest prices, discounts) and a `sealSecret`, so the build
 seals repeatably, are in `tools/sample-sellers/<id>.private.json`: outside `sites/`, so no

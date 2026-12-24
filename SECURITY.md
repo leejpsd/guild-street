@@ -39,9 +39,19 @@ member's site. Test: `sites/desk/tests/private-budget.test.mjs`.
 The pages load their scripts, styles and fonts from their own origin. They do talk to other
 origins on purpose: the other Guild Street sites, the arbiter, and the model provider.
 
-**Check.** Read the pages' HTML, or filter the Network panel by domain. This is how the pages
-are written; it is not enforced by a Content Security Policy on the pages (only the sandbox
-worker has one).
+**Check.** Read the pages' HTML, or filter the Network panel by domain. Since 2026-12-25 every
+site also sends a Content-Security-Policy header that enforces it:
+`curl -sI https://guildstreet.site/ | grep -i content-security-policy`. Only the site's own
+script files run (`script-src 'self'`: no inline script, no script from another origin), there
+is no `<base>` and no plug-in content, and member pages and Tally House open no frames. The two
+sample seller pages run no script at all. The policies are in
+`services/arbiter/src/page-policy.mjs`, and `deploy/check-production.mjs` compares what
+production sends with that file.
+
+**Not guaranteed.** Styles may still be inline (`style-src 'unsafe-inline'`). `connect-src`
+allows any `https:` host, because a visitor's key goes to the provider they choose and the
+sites call each other. The policy sets no `frame-ancestors`, because other sites frame a
+site's bridge page in order to call it. Trusted Types are not used.
 
 ## The arbiter reads terms from the sellers' own sites
 

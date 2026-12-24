@@ -291,7 +291,7 @@ test("unsealed, sealed to another arbiter, stale: each seller accepts only what 
   assert.deepEqual(plain.discount, {
     pct: 0,
     stepPct: 2.5,
-    text: "At the public prices: Lantern Walks accepts nothing below its public price, so the sellers' own terms allow no discount.",
+    text: "At the public prices: Lantern Walks has no terms sealed for Tally House, so nothing comes off the public prices.",
   });
   assert.deepEqual(plain.terms.changed, []);
   assert.deepEqual(plain.sellers.map((seller) => seller.sealedTerms), ["used", "none"]);
@@ -304,7 +304,7 @@ test("unsealed, sealed to another arbiter, stale: each seller accepts only what 
   await web.publishOffer(HARBOR, harbor.offer, harbor.terms, other);
   const elsewhere = await receiptFor(keys, web, exampleDeal(360));
   assert.deepEqual(elsewhere.sellers.map((seller) => seller.sealedTerms), ["other-arbiter", "used"]);
-  assert.equal(elsewhere.discount.text, "At the public prices: Harbor Inn accepts nothing below its public price, so the sellers' own terms allow no discount.");
+  assert.equal(elsewhere.discount.text, "At the public prices: Harbor Inn has no terms sealed for Tally House, so nothing comes off the public prices.");
   // Harbor Inn edits its offer after sealing: the sealed terms are refused until it seals
   // again, and the message names no value.
   const stale = await sellerWeb(keys);

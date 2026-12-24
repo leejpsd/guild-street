@@ -297,6 +297,9 @@ that file):
   .well-known/nsdeploy-agent.json, so other agent sites can read them.
 - Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none';
   worker-src 'none' on runtime/sandbox-worker.js.
+- Content-Security-Policy on every other file: the policy in the <meta> line near the top
+  of index.html. The page keeps it on any host, since the line is in the page itself; the
+  header gives it to bridge/action-bridge.html too.
 - Nothing that blocks framing (X-Frame-Options, frame-ancestors) on bridge/: agent sites
   that call this one load bridge/action-bridge.html in a hidden frame.
 
@@ -314,6 +317,13 @@ addresses only. Whoever chats with the agent connects their own AI account in
 key is saved in that person's browser, and their messages go from there to the provider
 they choose. "llm_router" in agent-manifest.json names the default router. The page and
 its quote form work without a key.
+
+ONLY ITS OWN SCRIPTS RUN
+
+Because that key is in the browser for this address, any script on the page could read it.
+So the policy in index.html lets only this folder's own script files run. If you add a
+script from elsewhere, such as a visit counter, or write one into the page, the browser
+refuses it.
 
 HOW TO UPDATE IT
 

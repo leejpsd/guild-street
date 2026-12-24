@@ -153,6 +153,15 @@ Any static host works. Serve `agent-manifest.json`, `mina_agent.network.json`,
 `Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'`.
 Do not block framing for `bridge/`. Use HTTPS.
 
+Serve every other file with the page's own `Content-Security-Policy`, the one in the `<meta>`
+line near the top of `index.html`: only this site's own script files run, since a visitor who
+connects their own AI account has a key in this browser's storage for this address. The page
+keeps the policy without the header; the header gives it to `bridge/action-bridge.html` too. It
+lets the page call any https address, because the visitor chooses the AI provider, and frame
+nothing, because this agent calls no other site. An inline `<script>`, an `on...` attribute or a
+script from another host does not run. The policy and the reasons are in
+`services/arbiter/src/page-policy.mjs`, and a test keeps every copy the same.
+
 `vercel.json` says all of this for Vercel, where Guild Street hosts this site
 (`deploy/vercel.md`).
 

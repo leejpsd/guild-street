@@ -142,13 +142,13 @@ test("a budget over the public total with a sealed team: halfway, 2.5% off every
   assert.deepEqual(plain.discount, {
     pct: 0,
     stepPct: 2.5,
-    text: "At the public quotes: Tomás accepts nothing below the public quote, so the team's own terms allow no discount.",
+    text: "At the public quotes: Tomás's site has no terms sealed for Tally House, so the public quotes are the price.",
   });
   assert.deepEqual(amounts(plain), [["mina", "$1,400", "$1,400"], ["tomas", "$2,200", "$2,200"]]);
   assert.equal(plain.total.display, "$3,600");
   const bothOpen = await sampleWeb(keys, {mina: {terms: null}, tomas: {terms: null}});
   assert.equal((await receiptFor(keys, bothOpen.web, teamRequest("2026-12-31", 4000))).discount.text,
-    "At the public quotes: Mina and Tomás accept nothing below their public quotes, so the team's own terms allow no discount.");
+    "At the public quotes: Mina's and Tomás's sites have no terms sealed for Tally House, so the public quotes are the price.");
 });
 
 test("each quote is the member's own site's quote, from the member sites' rules", async () => {
@@ -675,7 +675,7 @@ test("scene A: the front end waits for the design, so the team needs one more we
   assert.deepEqual(receipt.discount, {
     pct: 0,
     stepPct: 2.5,
-    text: "At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount.",
+    text: "At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price.",
   });
   assert.deepEqual(receipt.terms.changed, ["deadline"]);
   assert.deepEqual(receipt.terms.deadline, {

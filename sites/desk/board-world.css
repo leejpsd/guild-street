@@ -1341,14 +1341,28 @@ body[data-view] #desk .board-columns { gap: 0; }
 /* what is under "How it was checked": one size, each on its own */
 #desk .result .verify-more > :not(summary) { margin: calc(3 * var(--u)) 0 0; font-size: .875rem; line-height: 1.5; max-width: 68ch; }
 /* no room between the letters for the slip (a phone): it hangs under them both, from the middle of
-   each letter's foot, then the seal, and who signed under the seal, all on one middle line */
+   each letter's foot, then the seal, on the same middle line. The signature's two sentences stand at
+   the seal's two sides, and how it was checked under it: with both sentences under the seal they ran
+   off a phone's first window */
 #desk .is-stacked .post-sum { --most: 1.375rem; }
 #desk .is-stacked .post-what { margin-top: calc(8 * var(--u)); }
-#desk .is-stacked .post { padding-bottom: calc(6 * var(--u)); }
-#desk .is-stacked .price-slip { grid-area: 2 / 1 / 3 / -1; margin-top: calc(16 * var(--u)); }
-#desk .is-stacked > .verify { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding-top: calc(39 * var(--u)); }
-#desk .result .is-stacked .verified { font-size: 1rem; text-align: center; }
+#desk .is-stacked .post { padding-bottom: calc(4 * var(--u)); }
+#desk .is-stacked .price-slip { grid-area: 2 / 1 / 3 / -1; margin-top: calc(13 * var(--u)); }
+#desk .is-stacked > .verify { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding-top: calc(5 * var(--u)); }
+#desk .result .is-stacked .verified { font-size: 1rem; text-align: center; min-height: calc(34 * var(--u)); }
+/* the seal hangs in the 30 art pixels between the two, its wax clear of both */
+#desk .is-stacked .signed-by { display: grid; grid-template-columns: minmax(0, 1fr) calc(30 * var(--u)) minmax(0, 1fr); align-items: center; }
+#desk .is-stacked .signed-by > span { text-wrap: balance; }
+#desk .is-stacked .signed-by > span:first-child { justify-self: end; text-align: right; }
+#desk .is-stacked .signed-by > span:last-child { grid-column: 3; justify-self: start; text-align: left; font-weight: 500; font-size: .875rem; }
 #desk .is-stacked .verify-more > summary { justify-self: center; }
+/* text set much larger than usual does not fit beside the seal: it goes under it. The 13em is the
+   signature's own, so it grows with the reader's text size */
+#desk .is-stacked .verified { container-type: inline-size; }
+@container (max-width: 13em) {
+  #desk .is-stacked .signed-by { display: block; padding-top: calc(34 * var(--u)); }
+  #desk .is-stacked .signed-by > span:nth-child(n) { display: block; text-align: center; }
+}
 /* no price: each letter's loose end hangs under it */
 #desk .two-letters.is-apart.is-stacked { padding-bottom: calc(14 * var(--u)); }
 #desk .result .fineprint { color: var(--qb-ink-2); }
@@ -1851,6 +1865,18 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .result .term-amounts .total td:last-child[data-label] { padding-left: 8px; }
   /* as large as its column takes it: --chars from js/settle-step.js; cqi is the sheet's width */
   #desk .result .term-amounts .total td:last-child .moved-to { font-size: min(1.0625rem, calc(38cqi / (var(--chars, 6) * .585))); }
+}
+/* a phone: the sheet's parts stand closer, so the seal and who signed are in the first window, on a
+   screen with larger art pixels too (390 x 844 at 2 and at 3). The 8px round "Deal" stay, for its
+   focus ring */
+@media (max-width: 640px) {
+  #desk .result.sheet.is-deal { padding-top: calc(3 * var(--u)); row-gap: 8px; }
+  #desk .result.is-deal .result-head > .result-id { margin-bottom: 0; }
+  #desk .result.is-deal .result-body { row-gap: 8px; }
+  #desk .result.is-deal .term-amounts :is(th, td) { padding-block: calc(1.5 * var(--u)); }
+  #desk .result.is-deal .term-amounts .head-row th { padding-top: 0; }
+  #desk .is-deal .letters-say { margin-top: 0; }
+  #desk .is-deal .two-letters { margin-top: var(--u); }
 }
 /* on the narrowest phones a long address in "Who does what, and when" ended on the paper's torn edge */
 @media (max-width: 374px) { #desk .result .term-work td[data-label] { padding-left: 5.5rem; } }

@@ -500,7 +500,7 @@ class DemoTest {
       assert.deepEqual(DemoTest.find(body, (node) => node.tag === "s").map((node) => node.textContent), ["Thu, Jan 14, 2027"]);
       const tiles = DemoTest.find(body, (node) => node.tag === "div" && /^trade/.test(node.className)).map((tile) => [tile.className, DemoTest.plain(tile)]);
       assert.deepEqual(tiles, [
-        ["trade moved", "Deadlinewas Thu, Jan 14, 2027, now Thu, Jan 21, 2027"],
+        ["trade moved", "DeadlineYou allowed this: was Thu, Jan 14, 2027, now Thu, Jan 21, 2027"],
         ["trade", "UpfrontAs each member's own terms say."],
         ["trade", "RevisionsAs each member's own terms say."],
         ["trade", "PortfolioNot agreed: members ask before showing this work."],
@@ -511,7 +511,7 @@ class DemoTest {
         // arbiter's own sentence under how the sheet was checked.
         "You pay $4,388, the public quotes with nothing off. The team never saw your cap.",
         "Eddy Lee's site has no terms sealed for Tally House, so the public quotes are the price.",
-        "How Tally House put it: “At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount.”",
+        "How Tally House put it: “At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price.”",
         "The last package finishes Fri, Jan 15, 2027, after your deadline, Thu, Jan 14, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed.",
         "Not covered: Privacy notice in Japanese.",
         " Nobody on this team takes the Translation package. It is not part of these terms.",
@@ -1025,7 +1025,7 @@ test("scene A from the generated member sites: JP has no sealed terms, so $4,388
   const receipt = result.body.receipt;
   assert.equal(receipt.outcome, "deal");
   assert.equal(receipt.basis, "public-quotes");
-  assert.equal(receipt.discount.text, "At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount.");
+  assert.equal(receipt.discount.text, "At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price.");
   assert.deepEqual(receipt.members.map((member) => [member.handle, member.sealedTerms, member.amount.display]), [["mina", "used", "$1,400"], ["jp", "none", "$2,448"], ["aiko", "used", "$540"]]);
   assert.equal(receipt.total.display, "$4,388");
   assert.deepEqual(receipt.terms.changed, ["deadline"]);

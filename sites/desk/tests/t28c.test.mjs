@@ -36,6 +36,7 @@ import { isKept, keptFetch, setKeptFiles } from "../runtime/remote.js";
 import { requiresThirdPartyApproval } from "../runtime/runner.js";
 import { MemberGenerator } from "../../../tools/gen-member.mjs";
 import { RuntimeFixes } from "../../../tools/runtime-fixes.mjs";
+import { PAGE_POLICY } from "../../../services/arbiter/src/page-policy.mjs";
 
 const ROOT = new URL("../../../", import.meta.url);
 const BASE = "http://127.0.0.1:8080/";
@@ -385,7 +386,8 @@ test("the service worker serves the cache, 404 for anything missing, and pages w
   assert.equal(json.status, 200);
   assert.equal(await json.text(), "{}");
   const page = await W.respond({kind: "cache", key: `${FOLDER}index.html`});
-  assert.equal(page.headers.get("Content-Security-Policy"), "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
+  // A member's page's own policy, and only the desk frames it (services/arbiter/src/page-policy.mjs).
+  assert.equal(page.headers.get("Content-Security-Policy"), `${PAGE_POLICY}; frame-ancestors 'self'`);
   assert.equal((await W.respond({kind: "cache", key: `${FOLDER}gone.json`})).status, 404);
   assert.equal((await W.respond({kind: "missing"})).status, 404);
   assert.equal((await W.respond({kind: "method"})).status, 405);

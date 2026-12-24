@@ -143,7 +143,21 @@ answers a chat by saying so", and visitors without a key of their own are told t
 
 The relay stops at $5 of model calls a UTC day (and $1 per caller address), counted from
 the usage the provider reports. Those counts live in the process's memory, so a restart
-(every deploy) starts the day again. Set a hard limit on the provider side too, so a bug
+(every deploy) starts the day again.
+
+A call the provider leaves unanswered is tried once more: the relay waits 25 seconds for
+the first byte, pauses half a second, and asks again, and both tries together end within
+75 seconds (a member's card on the desk waits 90). It does so only before any byte has gone
+to the visitor, and also after a dropped connection or a 5xx; never after a 4xx or one of
+its own limits. A try that gave no answer still counts against both caps, at the most the
+call could have cost, so a long outage uses the caps up faster than it spends money. The log
+line of such a call carries `retry=<reason>` (or `no-retry=daily-cap` / `address-cap`), and
+the answer carries `Guild-Relay-Attempts: 2`.
+
+Tally House's own pages get their page policy from this server
+(`services/arbiter/src/static-site.mjs`), the same text the Vercel sites send
+(`deploy/vercel.md`); `examples/buyer.html` keeps its script inside the page, and the server
+allows exactly that script by its hash. Set a hard limit on the provider side too, so a bug
 or a restart cannot spend more:
 
 - On otari.ai, give the key a spending limit, for example $10 for the judging weeks.

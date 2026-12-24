@@ -51,6 +51,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sealingKeyOf } from "../services/arbiter/src/keys.js";
 import { checkOffer } from "../services/arbiter/src/offer-data.js";
+import { SELLER_POLICY } from "../services/arbiter/src/page-policy.mjs";
 import {
   ATTEMPT_LIMIT,
   ATTEMPT_WINDOW_HOURS,
@@ -682,7 +683,8 @@ ${asked}
   /**
    * Write a sample seller's vercel.json: offer.json and sealed-terms.json are public files
    * any page or tool may read, so they get Access-Control-Allow-Origin: * and a JSON
-   * content type; everything revalidates, so a new seal shows at once.
+   * content type; everything revalidates, so a new seal shows at once. Its page has no script,
+   * and its policy lets none run (SELLER_POLICY).
    *
    * :return: The file's text.
    */
@@ -698,7 +700,7 @@ ${asked}
       headers: [
         {source: "/offer.json", headers: json},
         {source: "/sealed-terms.json", headers: json},
-        {source: "/(.*)", headers: [{key: "X-Content-Type-Options", value: "nosniff"}]},
+        {source: "/(.*)", headers: [{key: "X-Content-Type-Options", value: "nosniff"}, {key: "Content-Security-Policy", value: SELLER_POLICY}]},
       ],
     };
     return `${JSON.stringify(config, null, 2)}\n`;

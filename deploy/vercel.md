@@ -34,8 +34,22 @@ The headers `tools/agentify/references/bundle_and_hosting.md` ("Static hosting")
   uploads `.well-known/` like any other folder, so the file needs no ignore rule.
 - `runtime/sandbox-worker.js` with
   `Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'`.
+- Every other file with the page policy (rule `/((?!runtime/sandbox-worker).*)` on the desk
+  and the members, `/(.*)` on the two sellers). Its one source is
+  `services/arbiter/src/page-policy.mjs`; `services/arbiter/tests/page-policy.test.mjs` fails
+  when a `vercel.json`, the members' page or the desk's `my-shop-sw.js` carries another text.
+  - The desk and the members: only the site's own script files run (`script-src 'self'`, no
+    inline script, no `eval`). The visitor's chosen AI provider stays reachable
+    (`connect-src 'self' https:` and the visitor's own computer), and the desk may frame
+    other sites' bridges (`frame-src 'self' https:`); a member frames nothing.
+  - The two sellers: no script at all (`script-src 'none'`).
+  - Styles keep `'unsafe-inline'`: the agentify runtime's interface writes its own.
+  - A preview deployment's Vercel toolbar is blocked by this policy. Production has none.
 - Nothing that blocks framing, so other sites can load `bridge/action-bridge.html` in a
-  hidden frame. Vercel sends no `X-Frame-Options` by default; no file adds one.
+  hidden frame. Vercel sends no `X-Frame-Options` by default; no file adds one, and the page
+  policy names no `frame-ancestors`.
+- `node deploy/check-production.mjs` reads these headers from the deployed sites and fails
+  when one differs from `page-policy.mjs`.
 - `Cache-Control: public, max-age=0, must-revalidate` on everything, so a new deploy shows
   at once, and `X-Content-Type-Options: nosniff`.
 

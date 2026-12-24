@@ -3,12 +3,14 @@
 // routes always win. Also the log's "via" and the caller address behind a proxy.
 // Run from the repository root: node --test "services/arbiter/tests/*.test.mjs"
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import http from "node:http";
 import test from "node:test";
 import { ArbiterApi } from "../../../sites/arbiter/js/api.js";
 import { callerAddress, createArbiterHandler, DEFAULT_SITE_DIR, parseArgs, ROUTES } from "../server.mjs";
 import { MemoryAttemptCounter } from "../src/attempts.js";
+import { PAGE_POLICY, pagePolicy } from "../src/page-policy.mjs";
 import { StaticSite, WORKER_CSP } from "../src/static-site.mjs";
 import { exampleDeal, makeDeps, makeKeys, sampleWeb, sellerWeb } from "./helpers.mjs";
 
@@ -113,7 +115,8 @@ test("the bundle files get CORS, the worker its policy, the bridge no framing bl
   const bridge = await fetch(`${base}/bridge/action-bridge.html`);
   assert.equal(bridge.status, 200);
   assert.equal(bridge.headers.get("x-frame-options"), null);
-  assert.equal(bridge.headers.get("content-security-policy"), null);
+  assert.equal(bridge.headers.get("content-security-policy"), PAGE_POLICY);
+  assert.doesNotMatch(PAGE_POLICY, /frame-ancestors/);
   const origins = await fetch(`${base}/registered-origins.json`);
   assert.equal(origins.headers.get("cache-control"), "no-store");
   assert.ok(Array.isArray((await origins.json()).production));
@@ -129,6 +132,28 @@ test("the bundle files get CORS, the worker its policy, the bridge no framing bl
   const folder = await fetch(`${base}/examples`, {redirect: "manual"});
   assert.equal(folder.status, 301);
   assert.equal(folder.headers.get("location"), "/examples/");
+});
+
+test("every file but the worker gets the pages' policy; the buyer example runs exactly the script it holds", async (t) => {
+  const {base} = await start(t);
+  for (const file of ["/", "/index.html", "/seal.html", "/js/api.js", "/agent-manifest.json"]) {
+    const response = await fetch(`${base}${file}`);
+    assert.equal(response.status, 200, file);
+    assert.equal(response.headers.get("content-security-policy"), PAGE_POLICY, file);
+  }
+  const page = await fetch(`${base}/examples/buyer.html`);
+  const html = await page.text();
+  const inline = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((found) => found[1]);
+  assert.equal(inline.length, 1);
+  const hash = createHash("sha256").update(inline[0]).digest("base64");
+  assert.equal(page.headers.get("content-security-policy"), pagePolicy({scripts: `'self' 'sha256-${hash}'`}));
+  // The policy is sent with a 304 too, so a browser that kept the page has today's.
+  const again = await fetch(`${base}/examples/buyer.html`, {headers: {"If-None-Match": page.headers.get("etag")}});
+  assert.equal(again.status, 304);
+  assert.equal(again.headers.get("content-security-policy"), page.headers.get("content-security-policy"));
+  // Another spelling of the path gets a policy without the hash, or nothing: never a wider one.
+  const other = await fetch(`${base}/examples/buyer%2Ehtml`);
+  assert.ok(other.status !== 200 || other.headers.get("content-security-policy") === PAGE_POLICY);
 });
 
 test("paths outside the site, and dot files other than .well-known, are refused", async (t) => {

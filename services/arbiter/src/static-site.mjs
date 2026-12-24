@@ -7,7 +7,8 @@
 //   - Access-Control-Allow-Origin: * on the public bundle files only: agent-manifest.json,
 //     each network file the manifest names, links.json, agent-mcp.json and the two
 //     .well-known files, so other agent sites and check_partner.mjs can read them;
-//   - runtime/sandbox-worker.js with its Content-Security-Policy;
+//   - runtime/sandbox-worker.js with its Content-Security-Policy, and every other file with
+//     the pages' own (page-policy.mjs): only this site's script files run;
 //   - nothing that blocks framing (no X-Frame-Options, no frame-ancestors), so other sites
 //     can load bridge/action-bridge.html in a hidden frame.
 // And for a public host:
@@ -18,13 +19,23 @@
 //   - X-Content-Type-Options: nosniff.
 // It refuses paths outside the folder (also through links), and dot files and folders
 // except .well-known/.
+import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { PAGE_POLICY, policyWithInlineScripts } from "./page-policy.mjs";
 
 /**
  * The policy for the coded-tool worker, from "Static hosting" in bundle_and_hosting.md.
  */
 export const WORKER_CSP = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
+
+/**
+ * Pages that keep their script inside them, served with that script's hash in the policy
+ * (policyWithInlineScripts()). The buyer example is one file to copy to another site, so its
+ * script stays in it; the hash is worked out from the file as it is served, so a new build needs
+ * no list kept by hand. Any other page's inline script does not run.
+ */
+export const INLINE_SCRIPT_PAGES = new Set(["/examples/buyer.html"]);
 
 /**
  * Files served with Cache-Control: no-store.
@@ -171,8 +182,12 @@ export class StaticSite {
     if ((await this.publicPaths()).has(urlPath)) {
       headers["Access-Control-Allow-Origin"] = "*";
     }
+    headers["Content-Security-Policy"] = PAGE_POLICY;
     if (urlPath === "/runtime/sandbox-worker.js") {
       headers["Content-Security-Policy"] = WORKER_CSP;
+    } else if (INLINE_SCRIPT_PAGES.has(urlPath)) {
+      headers["Content-Security-Policy"] = policyWithInlineScripts(await readFile(file, "utf8"),
+        (text) => createHash("sha256").update(text, "utf8").digest("base64"));
     }
     return headers;
   }

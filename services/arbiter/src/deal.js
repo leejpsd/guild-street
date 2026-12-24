@@ -672,12 +672,11 @@ function discountOf(deal, sellers) {
   }
   const pct = (deal.steps * DISCOUNT_STEP_BP) / 100;
   if (deal.basis === "public-quotes") {
+    // A fact of what is published, not what the seller would accept: nobody asked them.
     const open = sellers.filter((seller) => seller.terms === null).map(nameOf);
-    const text = open.length === 1
-      ? `At the public prices: ${open[0]} accepts nothing below its public price, so the sellers' own terms allow no discount.`
-      : (open.length
-        ? `At the public prices: ${namesText(open)} accept nothing below their public prices, so the sellers' own terms allow no discount.`
-        : `At the public prices: halfway between ${between} rounds to no discount, in steps of ${step}.`);
+    const text = open.length
+      ? `At the public prices: ${namesText(open)} ${open.length === 1 ? "has" : "have"} no terms sealed for Tally House, so nothing comes off the public ${sellers.length === 1 ? "price" : "prices"}.`
+      : `At the public prices: halfway between ${between} rounds to no discount, in steps of ${step}.`;
     return {pct: pct, stepPct: DISCOUNT_STEP_PCT, text: text};
   }
   return {

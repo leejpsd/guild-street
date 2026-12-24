@@ -54,6 +54,7 @@ the facts it reads, to the LLM provider you choose. It never takes a budget.
 | `index.html`, `styles.css` | The landing page (design 8.1), with the assistant mounted. |
 | `js/landing.js` | The page's code: fills in addresses, keys and limits from `js/arbiter-config.js`, the snippets, "Check my folder", and "Try it". One press is one settlement: "Try it" and "Settle again" are held until the board stands still and the sheet is shown. **Private**: holds the try-it limits. |
 | `js/early-press.js` | A plain script, first in the page, and the same file as `members/template/early-press.js`: "Check my folder" or "Try it" pressed before `js/landing.js` has loaded is held, the page says it is still loading, and `landing.js` acts on it once. The browser never sends a form of this page (it would reload it with the field in its address); without scripts the forms, `method="dialog"`, do nothing. |
+| `js/page-place.js` | A plain script after it: a place named in the address (`#learn`), or by a link inside the page, keeps its heading at the window's top while the parts above it are still getting their height (the prices, the frames sized to the pixel grid, the assistant). It lets go for good once the visitor moves the page or presses anything, and leaves a reload, back and forward to the browser. |
 | `js/pixel-scale.js`, `js/counting-board.js` | How the page looks: the art pixel's size, the planks' lettering, the counting board. A lettered plank's word is a `::after` of its button, so every such button is `position: relative` (the assistant's Send too: without it the word was drawn far below a blank button). `FirstScreen` keeps "Try it" in the first screen: on a phone, and where the button would fall below the window's edge, the page gets the class `is-short`, and `styles.css` shows less of the street and the cornice and draws in the words and the space around the board; in a window shorter still, `is-shorter` draws them in further and the street gives up as many of its top rows as are missing. A window with room for all of it is unchanged. The board is laid out again when the window's width changes. |
 | `fonts/` | Self-hosted, each with its SIL OFL licence beside it: Atkinson Hyperlegible Next for the text, and Guild Street's lettering (Pinboard Eleven and Seven, built from `shared/type/` by `npm run build`; sites/desk/README.md, "The lettering") for "What the sellers publish" and "Try it". Those are real text, at 16 and 10 art pixels to the em and no other size; the oak planks keep their painted words. |
 | `seal.html`, `js/seal-tool.js` | The seal tool (design 5.2). Seals in the browser; sends nothing. |
@@ -143,10 +144,14 @@ Serve these with `Access-Control-Allow-Origin: *`: `agent-manifest.json`,
 `guild_arbiter.network.json`, `links.json`, `agent-mcp.json`, `.well-known/nsdeploy.json`
 and `.well-known/nsdeploy-agent.json`. Serve `runtime/sandbox-worker.js` with
 `Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'`.
+Serve every other file with the pages' own policy (`PAGE_POLICY` in
+`services/arbiter/src/page-policy.mjs`): only this site's script files run, so no page here has an
+inline script but `examples/buyer.html`, whose policy names that script by its hash.
 Send no `X-Frame-Options` or `frame-ancestors` for `bridge/`. `registered-origins.json` needs
 no CORS header (the bridge reads it on its own origin) and must not be cached for long.
-`serve_site.mjs` does all of this locally, and so does the arbiter's own server, which
-serves this folder on the API's origin in production (`services/arbiter/src/static-site.mjs`;
+`serve_site.mjs` does this locally but for the pages' policy, and the arbiter's own server does
+all of it: it serves this folder on the API's origin, in production too
+(`services/arbiter/src/static-site.mjs`;
 `registered-origins.json` with `Cache-Control: no-store`). Use HTTPS in production. The
 deploy steps are in `deploy/README.md`: the server and this folder go to Fly.io as one
 image (`deploy/fly/`), built after `GUILD_USE=production npm run build`.

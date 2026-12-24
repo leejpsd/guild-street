@@ -24,6 +24,10 @@
 // - answers everything else that is wrong with an error status and a text/plain sentence:
 //   4xx for a request it does not take, 502 or 429 when the provider failed;
 // - streams the provider's answer back unchanged;
+// - asks the provider once more when it stays silent for RELAY_SILENCE_TIMEOUT_MS, answers
+//   5xx or drops the connection, and only while the visitor has been sent nothing: once a
+//   byte of an answer is on its way, a call is never repeated. Both tries count towards the
+//   day's money (lostCost());
 // - answers CORS for Guild Street's own pages only, on errors too, and refuses a request
 //   from any other page's origin before anything is sent;
 // - logs one line per call: the time, a hash of the caller's address, the model, the
@@ -48,6 +52,8 @@ import {
   RELAY_MAX_TOKENS,
   RELAY_MODELS,
   RELAY_PRICE,
+  RELAY_RETRY_PAUSE_MS,
+  RELAY_SILENCE_TIMEOUT_MS,
   RELAY_UPSTREAM_TIMEOUT_MS,
 } from "./policy.js";
 
@@ -110,6 +116,18 @@ export const RELAY_LIMITS = {
   "daily-cap": "daily-cap",
   "busy": "busy",
 };
+
+/**
+ * How many times the provider was asked, on an answer (or a failure) that took a second try.
+ * An answer from the first try has no such header.
+ */
+export const ATTEMPTS_HEADER = "Guild-Relay-Attempts";
+
+/**
+ * The connection errors that come before anything is sent: no connection was made, so the
+ * provider has no call to bill. Any other failure may have come after it took the call.
+ */
+const NEVER_SENT = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"];
 
 /**
  * What a declined request's chat reply gives as its model: no model wrote the sentence.
@@ -196,6 +214,23 @@ export function callCostNano(inputTokens, outputTokens) {
  */
 export function estimateCostNano(bodyBytes) {
   return callCostNano(bodyBytes + 1000, RELAY_MAX_TOKENS);
+}
+
+/**
+ * What a try with no answer is counted at. The provider reports the tokens only at the end of
+ * an answer, so the relay cannot know what a dropped try cost: it counts the whole estimate,
+ * which is never below the cost. The only tries counted at nothing are the two the provider
+ * cannot bill: a request it refused itself (4xx), and one that never reached it.
+ *
+ * :param result: What ask() returned: "refused" or "failed".
+ * :param estimate: The call's estimate.
+ * :return: The cost to count, in nano-dollars.
+ */
+export function lostCost(result, estimate) {
+  if (result.kind === "refused") {
+    return result.status < 500 ? 0 : estimate;
+  }
+  return result.sent ? estimate : 0;
 }
 
 /**
@@ -287,7 +322,7 @@ export class RelaySpend {
    *
    * :param caller: The caller's key.
    * :param estimate: The amount held.
-   * :param cost: What the call cost: 0 when nothing reached the provider.
+   * :param cost: What the call cost (lostCost() for one with no answer).
    * :param date: The time.
    */
   settle(caller, estimate, cost, date) {
@@ -374,7 +409,8 @@ export class LlmRelay {
    *     now: () => Date,
    *     fetchImpl: fetch,
    *     log: (line) => void,
-   *     models, maxTokens, maxBody, maxConcurrent, timeoutMs: the policy's values unless given,
+   *     models, maxTokens, maxBody, maxConcurrent, timeoutMs, silenceMs, retryPauseMs: the
+   *       policy's values unless given,
    *     spend: a RelaySpend, burst and day: attempt counters, salt: bytes for the address hash,
    *     debugErrors: true to log the first 300 characters of a provider's error reply, with
    *       the provider key replaced by "[key removed]" if the provider repeats it,
@@ -394,6 +430,8 @@ export class LlmRelay {
     this.maxBody = options.maxBody || RELAY_MAX_BODY;
     this.maxConcurrent = options.maxConcurrent || RELAY_MAX_CONCURRENT;
     this.timeoutMs = options.timeoutMs || RELAY_UPSTREAM_TIMEOUT_MS;
+    this.silenceMs = options.silenceMs || RELAY_SILENCE_TIMEOUT_MS;
+    this.retryPauseMs = options.retryPauseMs === undefined ? RELAY_RETRY_PAUSE_MS : options.retryPauseMs;
     this.spend = options.spend || new RelaySpend();
     this.burst = options.burst || new MemoryAttemptCounter({limit: RELAY_BURST_LIMIT, windowMs: RELAY_BURST_WINDOW_MINUTES * 60000});
     this.day = options.day || new MemoryAttemptCounter({limit: RELAY_DAY_LIMIT, windowMs: 24 * 3600000});
@@ -548,16 +586,18 @@ export class LlmRelay {
   }
 
   /**
-   * Write the log line for one call. It holds no message, key or address.
+   * Write the log line for one call. It holds no message, key or address. "retry" says why the
+   * provider was asked a second time; "no-retry" which of the day's limits had no room for it.
    *
-   * :param fields: {caller, model, usage, status, reason, started}.
+   * :param fields: {caller, model, usage, status, reason, retry, noRetry, started}.
    */
   logCall(fields) {
     const tokens = fields.usage
       ? `in=${fields.usage.prompt_tokens} out=${fields.usage.completion_tokens}`
       : `in=- out=-${fields.estimated ? " (estimated)" : ""}`;
     this.log(`relay ${this.now().toISOString()} caller=${fields.caller || "-"} model=${fields.model || "-"} ${tokens} status=${fields.status}`
-      + `${fields.reason ? ` reason=${fields.reason}` : ""} ${Date.now() - fields.started}ms`);
+      + `${fields.reason ? ` reason=${fields.reason}` : ""}`
+      + `${fields.retry ? ` retry=${fields.retry}` : ""}${fields.noRetry ? ` no-retry=${fields.noRetry}` : ""} ${Date.now() - fields.started}ms`);
   }
 
   /**
@@ -725,6 +765,102 @@ export class LlmRelay {
   }
 
   /**
+   * Ask the provider once and wait for the first byte of its answer, at most silenceMs. A try
+   * that brings none is dropped, connection and all, so the relay never has two running.
+   *
+   * :param outgoing: The body to send.
+   * :param signal: Stops the whole call: the visitor left, or its time is up.
+   * :return: {kind: "answer", upstream, reader, first} with the answer's first bytes;
+   *     {kind: "refused", status, reason} when the provider answered with an error status; or
+   *     {kind: "failed", reason, sent} when no answer came, with sent false when the provider
+   *     cannot have received the request.
+   */
+  async ask(outgoing, signal) {
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    let silent = false;
+    let answered = false;
+    let upstream = null;
+    const timer = setTimeout(() => {
+      silent = true;
+      stop();
+    }, this.silenceMs);
+    timer.unref?.();
+    signal.addEventListener("abort", stop);
+    if (signal.aborted) {
+      stop();
+    }
+    try {
+      // Only these headers go to the provider: none of the browser's.
+      upstream = await this.fetchImpl(this.upstreamUrl, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
+          "Accept": "text/event-stream",
+        },
+        body: outgoing,
+        signal: controller.signal,
+        redirect: "error",
+      });
+      if (!upstream.ok) {
+        const text = await upstream.text().catch(() => "");
+        if (this.debugErrors && text) {
+          // A provider may repeat the key it was sent in its error (as upstream PR #213 found
+          // for the visitor's key in the browser runtime): the log never holds it.
+          const shown = this.apiKey ? text.split(this.apiKey).join("[key removed]") : text;
+          this.log(`relay upstream error ${upstream.status}: ${shown.slice(0, 300).replace(/\s+/g, " ")}`);
+        }
+        return {kind: "refused", status: upstream.status, reason: `upstream-${upstream.status}`};
+      }
+      const reader = upstream.body ? upstream.body.getReader() : null;
+      let part = reader ? await reader.read() : {done: true};
+      while (!part.done && part.value.length === 0) {
+        part = await reader.read();
+      }
+      if (part.done) {
+        return {kind: "failed", reason: "upstream-empty", sent: true};
+      }
+      answered = true;
+      return {kind: "answer", upstream: upstream, reader: reader, first: part.value};
+    } catch (error) {
+      if (silent || signal.aborted) {
+        return {kind: "failed", reason: "upstream-timeout", sent: true};
+      }
+      const code = error && error.cause && error.cause.code;
+      return {
+        kind: "failed",
+        reason: upstream ? "upstream-broken" : "upstream-unreachable",
+        sent: upstream !== null || !NEVER_SENT.includes(code),
+      };
+    } finally {
+      clearTimeout(timer);
+      if (!answered) {
+        // An answer keeps listening: a visitor who leaves while it streams stops it too.
+        signal.removeEventListener("abort", stop);
+      }
+    }
+  }
+
+  /**
+   * Wait before asking again, unless the call is stopped meanwhile.
+   *
+   * :param signal: The call's signal.
+   */
+  async pause(signal) {
+    if (signal.aborted || this.retryPauseMs <= 0) {
+      return;
+    }
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, this.retryPauseMs);
+      signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        resolve();
+      }, {once: true});
+    });
+  }
+
+  /**
    * POST /llm/v1/chat/completions.
    *
    * :param request: The request.
@@ -786,58 +922,71 @@ export class LlmRelay {
     await this.burst.take(caller, nowMs);
     await this.day.take(caller, nowMs);
     this.active += 1;
+    // What this call holds now, what the try it is held for cost, and what the log says.
+    let holding = estimate;
     let cost = 0;
     let usage = null;
     let status = 0;
     let reason = "";
+    let retry = "";
+    let noRetry = "";
     let estimated = false;
+    let left = false;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     timer.unref?.();
     // A visitor who closes the page stops the call.
     response.on("close", () => {
       if (!response.writableFinished) {
+        left = true;
         controller.abort();
       }
     });
     try {
-      let upstream;
-      try {
-        // Only these headers go to the provider: none of the browser's.
-        upstream = await this.fetchImpl(this.upstreamUrl, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${this.apiKey}`,
-            "Content-Type": "application/json",
-            "Accept": "text/event-stream",
-          },
-          body: outgoing,
-          signal: controller.signal,
-          redirect: "error",
-        });
-      } catch (error) {
-        // A provider's failure stays an error (here and below): it is not the allowance, the
-        // relay does not know when it ends, and a 200 would hide an outage from whoever
-        // watches the relay or would try again.
-        status = 502;
-        reason = controller.signal.aborted ? "upstream-timeout" : "upstream-unreachable";
-        this.sendText(response, 502, RELAY_MESSAGES.upstream("no answer"), cors);
-        return;
-      }
-      if (!upstream.ok) {
-        const text = await upstream.text().catch(() => "");
-        status = upstream.status === 429 ? 429 : 502;
-        reason = `upstream-${upstream.status}`;
-        if (this.debugErrors && text) {
-          // A provider may repeat the key it was sent in its error (as upstream PR #213 found
-          // for the visitor's key in the browser runtime): the log never holds it.
-          const shown = this.apiKey ? text.split(this.apiKey).join("[key removed]") : text;
-          this.log(`relay upstream error ${upstream.status}: ${shown.slice(0, 300).replace(/\s+/g, " ")}`);
+      let result = await this.ask(outgoing, controller.signal);
+      // One more try, and only here: nothing has been sent to the visitor yet.
+      const again = result.kind === "failed" || (result.kind === "refused" && result.status >= 500);
+      if (again && !controller.signal.aborted) {
+        // The first try is counted now, and the second needs its own room under the day's
+        // limits: a call that asks twice can cost twice.
+        this.spend.settle(caller, holding, lostCost(result, estimate), this.now());
+        holding = 0;
+        const room = this.spend.hold(caller, estimate, this.now());
+        if (room.ok) {
+          holding = estimate;
+          retry = result.reason;
+          await this.pause(controller.signal);
+          // A visitor who left during the pause: the second try is never sent.
+          result = controller.signal.aborted
+            ? {kind: "failed", reason: "upstream-timeout", sent: false}
+            : await this.ask(outgoing, controller.signal);
+        } else {
+          noRetry = room.reason;
         }
-        this.sendText(response, status, RELAY_MESSAGES.upstream(`HTTP ${upstream.status}`), cors);
+      }
+      const headers = Object.assign({}, cors);
+      if (retry) {
+        headers[ATTEMPTS_HEADER] = "2";
+        if (cors["Access-Control-Expose-Headers"]) {
+          headers["Access-Control-Expose-Headers"] = `${cors["Access-Control-Expose-Headers"]}, ${ATTEMPTS_HEADER}`;
+        }
+      }
+      if (result.kind !== "answer") {
+        // A provider's failure stays an error: it is not the allowance, the relay does not
+        // know when it ends, and a 200 would hide an outage from whoever watches the relay or
+        // would try again.
+        cost = holding ? lostCost(result, estimate) : 0;
+        estimated = cost > 0;
+        status = result.status === 429 ? 429 : 502;
+        reason = left ? "stopped" : result.reason;
+        if (!left) {
+          const said = result.kind === "refused" ? `HTTP ${result.status}` : "no answer";
+          this.sendText(response, status, RELAY_MESSAGES.upstream(said), headers);
+        }
         return;
       }
       // From here the provider may be billing: count the estimate unless it reports usage.
+      const {upstream, reader} = result;
       cost = estimate;
       estimated = true;
       status = upstream.status;
@@ -845,36 +994,41 @@ export class LlmRelay {
         "Content-Type": upstream.headers.get("content-type") || "text/event-stream",
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
-      }, cors));
-      const reader = new UsageReader();
+      }, headers));
+      const meter = new UsageReader();
       try {
-        for await (const chunk of upstream.body) {
-          reader.push(chunk);
-          if (!response.write(chunk)) {
+        for (let part = {done: false, value: result.first}; !part.done; part = await reader.read()) {
+          meter.push(part.value);
+          if (response.destroyed) {
+            await reader.cancel();
+            break;
+          }
+          if (!response.write(part.value)) {
             await new Promise((resolve) => {
               response.once("drain", resolve);
               response.once("close", resolve);
+              controller.signal.addEventListener("abort", resolve, {once: true});
             });
           }
-          if (response.destroyed) {
-            break;
-          }
         }
-        reader.end();
+        meter.end();
       } catch (error) {
         reason = controller.signal.aborted ? "stopped" : "stream-broken";
       }
       response.end();
-      if (reader.usage) {
-        usage = reader.usage;
+      if (meter.usage) {
+        usage = meter.usage;
         cost = callCostNano(usage.prompt_tokens, usage.completion_tokens);
         estimated = false;
       }
     } finally {
       clearTimeout(timer);
       this.active -= 1;
-      this.spend.settle(caller, estimate, cost, this.now());
-      this.logCall({caller: caller, model: model, usage: usage, status: status, reason: reason, estimated: estimated, started: started});
+      this.spend.settle(caller, holding, cost, this.now());
+      this.logCall({
+        caller: caller, model: model, usage: usage, status: status, reason: reason,
+        retry: retry, noRetry: noRetry, estimated: estimated, started: started,
+      });
     }
   }
 }

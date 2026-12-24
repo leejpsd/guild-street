@@ -175,7 +175,7 @@ Node.js 22 or later. There are no dependencies to install.
 npm run keys:arbiter   # first, on a fresh clone: your own development keys for the arbiter
 npm run build          # then: regenerates the sites and seals the sample terms to your key
 npm run check          # fails if a generated file differs from its source
-npm test               # the Node tests of every site and the arbiter (1,027 on 2026-12-24; 2 skip here)
+npm test               # the Node tests of every site and the arbiter (1,054 on 2026-12-25; 2 skip here)
 ```
 
 The committed generated files are sealed to the maker's development key, whose private half is
@@ -291,7 +291,8 @@ the desk checks are in [`PROTOCOL.md`](PROTOCOL.md).
 ## Security
 
 A visitor's own AI key goes from the browser to the model provider, not to Guild Street; the
-pages load no third-party scripts and host their fonts; the arbiter reads sellers' terms from
+pages load no third-party scripts and host their fonts, and every site sends a
+Content-Security-Policy under which only its own script files run; the arbiter reads sellers' terms from
 their own sites; receipts are signed. What each of these means, how to check it, and what is
 not guaranteed: [`SECURITY.md`](SECURITY.md).
 

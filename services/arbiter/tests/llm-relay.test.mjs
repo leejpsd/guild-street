@@ -4,7 +4,8 @@
 // per address, the day's money in all and per address, busy, no key) gets status 200 with the
 // sentence as a chat reply and Guild-Relay-Limit saying why, while a request it does not take
 // keeps its 4xx. CORS allows Guild Street's pages only, on errors too, and the log holds no
-// message.
+// message. A provider that stays silent, drops the call or answers 5xx is asked once more,
+// only before the visitor has a byte, and both tries count towards the day's money.
 // No real provider is called.
 // Run from the repository root: node --test "services/arbiter/tests/*.test.mjs"
 import assert from "node:assert/strict";
@@ -26,6 +27,7 @@ import {
 } from "../src/llm-relay.mjs";
 import {
   RELAY_ADDRESS_DAILY_CAP_NANO, RELAY_BURST_LIMIT, RELAY_BURST_WINDOW_MINUTES, RELAY_DAILY_CAP_NANO, RELAY_DAY_LIMIT, RELAY_MAX_TOKENS, RELAY_MODELS,
+  RELAY_RETRY_PAUSE_MS, RELAY_SILENCE_TIMEOUT_MS, RELAY_UPSTREAM_TIMEOUT_MS,
 } from "../src/policy.js";
 import { makeDeps, makeKeys, ROOT, sampleWeb } from "./helpers.mjs";
 
@@ -64,19 +66,56 @@ async function listen(t, handler) {
 }
 
 /**
- * A fake provider that records each request and answers as `mode` says.
+ * A fake provider that records each request and answers as `mode` says, or as each request's
+ * place in the list setModes() was given says (the last one for every request after it).
  *
  * :param t: The test context.
- * :return: {url, requests, setMode}.
+ * :return: {url, requests, setMode, setModes}; a request's `closed` says that its connection
+ *     was closed before it was answered.
  */
 async function fakeProvider(t) {
   const requests = [];
-  let mode = "stream";
+  let modes = ["stream"];
   const url = await listen(t, (request, response) => {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));
     request.on("end", () => {
-      requests.push({headers: request.headers, body: JSON.parse(Buffer.concat(chunks).toString("utf8"))});
+      const mode = modes.length > 1 ? modes.shift() : modes[0];
+      const seen = {headers: request.headers, body: JSON.parse(Buffer.concat(chunks).toString("utf8")), closed: false};
+      requests.push(seen);
+      response.on("close", () => { seen.closed = !response.writableFinished; });
+      if (mode === "silent") {
+        return;
+      }
+      if (mode === "headers-only") {
+        response.writeHead(200, {"Content-Type": "text/event-stream"});
+        response.flushHeaders();
+        return;
+      }
+      if (mode === "drop") {
+        request.socket.destroy();
+        return;
+      }
+      if (mode === "empty") {
+        response.writeHead(200, {"Content-Type": "text/event-stream"});
+        response.end();
+        return;
+      }
+      if (mode === "partial") {
+        response.writeHead(200, {"Content-Type": "text/event-stream"});
+        response.write(STREAM[0], () => setTimeout(() => request.socket.destroy(), 20));
+        return;
+      }
+      if (mode === "stall") {
+        response.writeHead(200, {"Content-Type": "text/event-stream"});
+        response.write(STREAM[0]);
+        return;
+      }
+      if (mode === "bad-gateway") {
+        response.writeHead(502, {"Content-Type": "text/plain"});
+        response.end("bad gateway");
+        return;
+      }
       if (mode === "error") {
         response.writeHead(500, {"Content-Type": "application/json"});
         response.end(JSON.stringify({error: {message: "upstream exploded"}}));
@@ -102,7 +141,7 @@ async function fakeProvider(t) {
       response.end();
     });
   });
-  return {url: `${url}/api/v1/chat/completions`, requests: requests, setMode: (value) => { mode = value; }};
+  return {url: `${url}/api/v1/chat/completions`, requests: requests, setMode: (value) => { modes = [value]; }, setModes: (list) => { modes = [...list]; }};
 }
 
 /**
@@ -122,6 +161,7 @@ async function startRelay(t, options = {}) {
     allowedOrigins: [PAGE, "http://localhost:8081"],
     now: () => new Date(clock),
     log: (line) => logs.push(line),
+    retryPauseMs: 5,
   }, options));
   const base = await listen(t, (request, response) => relay.handle(request, response, new URL(request.url, "http://relay.invalid").pathname));
   return {base: base, relay: relay, provider: provider, logs: logs, advance: (ms) => { clock += ms; }};
@@ -339,7 +379,7 @@ test("the day's money: reported usage is counted at Haiku 5.5's prices, and past
   assert.equal(spend.spent, perCall);
 });
 
-test("an answer with no usage is counted at the estimate, and a provider error costs nothing", async (t) => {
+test("an answer with no usage is counted at the estimate, and so is each try the provider failed; its refusals cost nothing", async (t) => {
   const spend = new RelaySpend();
   const {base, provider} = await startRelay(t, {spend: spend});
   provider.setMode("no-usage");
@@ -354,8 +394,246 @@ test("an answer with no usage is counted at the estimate, and a provider error c
   assert.equal(failed.text, `${RELAY_MESSAGES.upstream("HTTP 500")}\n`);
   assert.doesNotMatch(failed.text, /exploded/);
   assert.equal(failed.headers["access-control-allow-origin"], PAGE);
-  assert.equal(spend.spent, estimate);
+  // Asked twice, and nobody can say what the provider did before it failed.
+  assert.equal(provider.requests.length, 3);
+  assert.equal(spend.spent, 3 * estimate);
   assert.equal(spend.held, 0);
+  // A request the provider refused itself is not billed.
+  for (const mode of ["rate-limit", "echo-key"]) {
+    provider.setMode(mode);
+    await chat(base);
+  }
+  assert.equal(spend.spent, 3 * estimate);
+  assert.equal(spend.held, 0);
+});
+
+/**
+ * What one call of chat() holds and, with no usage reported, costs.
+ *
+ * :param provider: The fake provider, after at least one request.
+ * :return: The estimate, in nano-dollars.
+ */
+function estimateOf(provider) {
+  return estimateCostNano(Buffer.byteLength(JSON.stringify(provider.requests[0].body)));
+}
+
+test("a first try that brings no byte is asked once more, and the visitor gets one whole answer", async (t) => {
+  const tries = [
+    ["silent", "upstream-timeout"], ["headers-only", "upstream-timeout"], ["drop", "upstream-unreachable"],
+    ["empty", "upstream-empty"], ["error", "upstream-500"], ["bad-gateway", "upstream-502"],
+  ];
+  for (const [mode, why] of tries) {
+    const {base, relay, provider, logs} = await startRelay(t, {silenceMs: 500});
+    provider.setModes([mode, "stream"]);
+    const answer = await chat(base);
+    assert.equal(answer.status, 200, mode);
+    assert.equal(answer.text, STREAM.join(""), `${mode}: the second answer, whole, and nothing of the first`);
+    assert.equal(provider.requests.length, 2, mode);
+    assert.deepEqual(provider.requests[1].body, provider.requests[0].body, mode);
+    assert.equal(answer.headers["guild-relay-attempts"], "2", mode);
+    assert.equal(answer.headers["access-control-expose-headers"], "Retry-After, Guild-Relay-Limit, Guild-Relay-Attempts", mode);
+    assert.equal(answer.headers["guild-relay-limit"], undefined, mode);
+    if (mode === "silent" || mode === "headers-only") {
+      assert.equal(provider.requests[0].closed, true, `${mode}: the first try is hung up on, so two never run at once`);
+    }
+    // One line for the call, with the second try's tokens and why there was one.
+    assert.equal(logs.length, 1, mode);
+    assert.match(logs[0], new RegExp(` in=1200 out=300 status=200 retry=${why} \\d+ms$`), mode);
+    // The dropped try is counted whole, the second as reported; nothing stays held.
+    assert.equal(relay.spend.spent, estimateOf(provider) + callCostNano(1200, 300), mode);
+    assert.equal(relay.spend.held, 0, mode);
+    assert.equal(relay.active, 0, mode);
+  }
+});
+
+test("an answer that comes the first time says nothing of tries, and a slow stream is not a silent one", async (t) => {
+  // The pieces come further apart than the silence limit: only the wait for the first counts.
+  const slow = await listen(t, async (request, response) => {
+    request.resume();
+    response.writeHead(200, {"Content-Type": "text/event-stream"});
+    for (const piece of STREAM) {
+      response.write(piece);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    response.end();
+  });
+  const {base, logs} = await startRelay(t, {upstreamUrl: slow, silenceMs: 400});
+  const answer = await chat(base);
+  assert.equal(answer.text, STREAM.join(""));
+  assert.equal(answer.headers["guild-relay-attempts"], undefined);
+  assert.equal(answer.headers["access-control-expose-headers"], "Retry-After, Guild-Relay-Limit");
+  assert.match(logs[0], /status=200 \d+ms$/);
+});
+
+test("both tries fail: one retry and no more, the relay's one sentence, and both are counted", async (t) => {
+  const cases = [
+    [["silent"], "no answer", "upstream-timeout", "upstream-timeout"],
+    [["drop"], "no answer", "upstream-unreachable", "upstream-unreachable"],
+    [["error"], "HTTP 500", "upstream-500", "upstream-500"],
+    [["silent", "error"], "HTTP 500", "upstream-500", "upstream-timeout"],
+    [["error", "empty"], "no answer", "upstream-empty", "upstream-500"],
+  ];
+  for (const [modes, said, reason, retry] of cases) {
+    const {base, relay, provider, logs} = await startRelay(t, {silenceMs: 100});
+    provider.setModes(modes);
+    const failed = await chat(base);
+    assert.equal(failed.status, 502);
+    assert.equal(failed.text, `${RELAY_MESSAGES.upstream(said)}\n`);
+    assert.equal(failed.headers["guild-relay-attempts"], "2");
+    assert.equal(failed.headers["guild-relay-limit"], undefined);
+    assert.equal(provider.requests.length, 2);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], new RegExp(` status=502 reason=${reason} retry=${retry} \\d+ms$`));
+    assert.equal(relay.spend.spent, 2 * estimateOf(provider));
+    assert.equal(relay.spend.held, 0);
+    assert.equal(relay.active, 0);
+  }
+  // The second try's refusal is passed on as a first one's is, and costs nothing itself.
+  const {base, relay, provider} = await startRelay(t);
+  provider.setModes(["error", "rate-limit"]);
+  const refused = await chat(base);
+  assert.equal(refused.status, 429);
+  assert.equal(refused.text, `${RELAY_MESSAGES.upstream("HTTP 429")}\n`);
+  assert.equal(relay.spend.spent, estimateOf(provider));
+});
+
+test("once a byte of the answer is on its way the call is never repeated, however it ends", async (t) => {
+  const {base, relay, provider, logs} = await startRelay(t, {silenceMs: 500});
+  provider.setMode("partial");
+  const cut = await chat(base);
+  assert.equal(cut.status, 200);
+  assert.equal(cut.text, STREAM[0]);
+  assert.equal(provider.requests.length, 1);
+  assert.equal(cut.headers["guild-relay-attempts"], undefined);
+  assert.match(logs[0], /in=- out=- \(estimated\) status=200 reason=stream-broken \d+ms$/);
+  assert.equal(relay.spend.spent, estimateOf(provider));
+  // The same after a retry: two requests, not three.
+  provider.setModes(["silent", "partial"]);
+  assert.equal((await chat(base)).text, STREAM[0]);
+  assert.equal(provider.requests.length, 3);
+  assert.match(logs[1], /status=200 reason=stream-broken retry=upstream-timeout \d+ms$/);
+});
+
+test("no second try for what the provider refused itself, or for what the relay declines", async (t) => {
+  const {base, relay, provider} = await startRelay(t);
+  for (const [mode, status] of [["rate-limit", 429], ["echo-key", 502]]) {
+    provider.setMode(mode);
+    const before = provider.requests.length;
+    const refused = await chat(base);
+    assert.equal(refused.status, status);
+    assert.equal(refused.headers["guild-relay-attempts"], undefined);
+    assert.equal(provider.requests.length, before + 1, mode);
+  }
+  assert.equal(relay.spend.spent, 0);
+  relay.active = relay.maxConcurrent;
+  const before = provider.requests.length;
+  const busy = await chat(base);
+  assertDeclined(busy, RELAY_MESSAGES.busy, "busy");
+  assert.equal(busy.headers["guild-relay-attempts"], undefined);
+  assert.equal(provider.requests.length, before);
+});
+
+test("the second try needs its own room under the day's money, in all and per address", async (t) => {
+  const first = await startRelay(t);
+  await chat(first.base);
+  const estimate = estimateOf(first.provider);
+  for (const [caps, why] of [[{dailyCap: 2 * estimate - 1}, "daily-cap"], [{addressCap: 2 * estimate - 1}, "address-cap"]]) {
+    const spend = new RelaySpend(caps);
+    const {base, provider, logs} = await startRelay(t, {spend: spend});
+    provider.setMode("error");
+    const failed = await chat(base);
+    // It was the provider that failed, and the sentence says so.
+    assert.equal(failed.status, 502);
+    assert.equal(failed.text, `${RELAY_MESSAGES.upstream("HTTP 500")}\n`);
+    assert.equal(failed.headers["guild-relay-attempts"], undefined);
+    assert.equal(provider.requests.length, 1, why);
+    assert.match(logs[0], new RegExp(` status=502 reason=upstream-500 no-retry=${why} \\d+ms$`));
+    assert.equal(spend.spent, estimate);
+    assert.equal(spend.held, 0);
+    assertDeclined(await chat(base), RELAY_MESSAGES[why === "daily-cap" ? "dailyCap" : "addressCap"], why);
+  }
+  // With room for exactly two, both are asked, and never more is counted than the cap.
+  const spend = new RelaySpend({dailyCap: 2 * estimate});
+  const {base, provider} = await startRelay(t, {spend: spend});
+  provider.setMode("error");
+  await chat(base);
+  assert.equal(provider.requests.length, 2);
+  assert.equal(spend.spent, 2 * estimate);
+});
+
+test("a call asked twice is one call of the visitor's: one of the burst's and one of the day's", async (t) => {
+  const {base, provider} = await startRelay(t, {burst: new MemoryAttemptCounter({limit: 2, windowMs: 600000})});
+  provider.setModes(["error", "stream", "error", "stream"]);
+  assertServed(await chat(base));
+  assertServed(await chat(base));
+  assert.equal(provider.requests.length, 4);
+  assertDeclined(await chat(base), RELAY_MESSAGES.burst, "burst");
+});
+
+test("what never reached the provider costs nothing; anything else the relay cannot rule out counts whole", async (t) => {
+  const failure = (code) => async () => { throw Object.assign(new TypeError("fetch failed"), {cause: Object.assign(new Error(code), {code: code})}); };
+  const real = await startRelay(t);
+  await chat(real.base);
+  const estimate = estimateOf(real.provider);
+  for (const [code, cost] of [["ECONNREFUSED", 0], ["ENOTFOUND", 0], ["UND_ERR_CONNECT_TIMEOUT", 0], ["ECONNRESET", 2 * estimate], ["UND_ERR_SOCKET", 2 * estimate]]) {
+    const {base, relay, logs} = await startRelay(t, {fetchImpl: failure(code)});
+    assert.equal((await chat(base)).status, 502);
+    assert.equal(relay.spend.spent, cost, code);
+    assert.match(logs[0], /reason=upstream-unreachable retry=upstream-unreachable/);
+  }
+  // A real closed port, as Node's own fetch reports it.
+  const gone = http.createServer();
+  await new Promise((resolve) => gone.listen(0, "127.0.0.1", resolve));
+  const {port} = gone.address();
+  await new Promise((resolve) => gone.close(resolve));
+  const {base, relay} = await startRelay(t, {upstreamUrl: `http://127.0.0.1:${port}/`});
+  assert.equal((await chat(base)).status, 502);
+  assert.equal(relay.spend.spent, 0);
+});
+
+test("a visitor who leaves while the provider is silent: no second try, and the first is counted", async (t) => {
+  const {base, relay, provider, logs} = await startRelay(t, {silenceMs: 60000});
+  provider.setMode("silent");
+  const {hostname, port} = new URL(base);
+  const request = http.request({hostname, port, path: "/llm/v1/chat/completions", method: "POST", headers: {"Content-Type": "application/json", Origin: PAGE}});
+  request.on("error", () => {});
+  request.end(JSON.stringify(chatBody()));
+  while (provider.requests.length === 0) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  request.destroy();
+  while (logs.length === 0) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.match(logs[0], / status=502 reason=stopped \d+ms$/);
+  assert.equal(provider.requests.length, 1);
+  assert.equal(relay.spend.spent, estimateOf(provider));
+  assert.equal(relay.spend.held, 0);
+  assert.equal(relay.active, 0);
+});
+
+test("the whole call has one time limit: it ends a stream that goes on, and leaves no room for a second try after it", async (t) => {
+  const {base, relay, provider, logs} = await startRelay(t, {silenceMs: 60000, timeoutMs: 500});
+  provider.setMode("silent");
+  const failed = await chat(base);
+  assert.equal(failed.status, 502);
+  assert.equal(failed.text, `${RELAY_MESSAGES.upstream("no answer")}\n`);
+  assert.equal(provider.requests.length, 1);
+  assert.match(logs[0], /reason=upstream-timeout \d+ms$/);
+  assert.equal(relay.active, 0);
+  provider.setMode("stall");
+  assert.equal((await chat(base)).text, STREAM[0]);
+  assert.equal(provider.requests.length, 2);
+  assert.match(logs[1], /status=200 reason=stopped \d+ms$/);
+  assert.equal(relay.active, 0);
+});
+
+test("the relay's times: two silent tries end before a proxy's 60 seconds, and a whole call before the desk's 90", async () => {
+  const {MemberCalls} = await import("../../../sites/desk/js/member-calls.js");
+  assert.equal(RELAY_SILENCE_TIMEOUT_MS, 25000);
+  assert.ok(2 * RELAY_SILENCE_TIMEOUT_MS + RELAY_RETRY_PAUSE_MS < 60000);
+  assert.ok(RELAY_UPSTREAM_TIMEOUT_MS > 2 * RELAY_SILENCE_TIMEOUT_MS + RELAY_RETRY_PAUSE_MS);
+  assert.ok(RELAY_UPSTREAM_TIMEOUT_MS < MemberCalls.TIME_LIMIT_MS);
 });
 
 test("a provider's failure stays an error, with no Guild-Relay-Limit: it is not the allowance", async (t) => {

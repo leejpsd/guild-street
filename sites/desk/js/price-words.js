@@ -14,8 +14,9 @@
 // - The team's lowest price is hidden only when every member's sealed terms were used. A member's site
 //   with none that Tally House can open (sealedTerms in the receipt) is said as that fact, never as
 //   what the person would or would not take.
-// - The team never saw the cap, except where the price is the cap itself: the sheet they get shows that
-//   number, so the letter says so, whether a step landed on the cap or none fitted.
+// - The team never saw the cap, except where the price is the cap itself: then this sheet shows that
+//   number, so the letter says so, whether a step landed on the cap or none fitted. It is not said that
+//   anyone has seen the sheet: the site sends it to no member.
 //
 // PRIVATE: it is given the cap, so only the settle step uses it (js/settle-step.js).
 import { Figures } from "./figures.js";
@@ -74,7 +75,7 @@ export class PriceWords {
     };
     const unseen = party.one ? `${party.who} never saw it` : "the team never saw it";
     // a price that is the cap to the cent: the number is on the sheet
-    const seen = `now the price, so ${party.one ? party.who : "the team"} sees it`;
+    const seen = "now the price, so it is on this sheet";
     if (receipt.outcome !== "deal") {
       return PriceWords.noDeal(words, receipt, {cap, party, members, sealed, theirs, unseen});
     }

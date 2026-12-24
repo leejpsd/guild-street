@@ -1059,13 +1059,13 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
     this is the step nearest halfway." "Halfway" is never said as exact. That the step nearest halfway
     always lies between the two limits is a property of the arbiter's `splitPrice()`, and tested.
   - The price is the cap to the cent: it is not said to lie between the two, but "Halfway between them,
-    rounded to a discount step, comes to your cap.", and your letter says "now the price, so the team
-    sees it": the number is on the sheet they get.
+    rounded to a discount step, comes to your cap.", and your letter says "now the price, so it is on
+    this sheet". It does not say the team sees it: the site sends the sheet to no member.
   - A cap above the public quotes: "Your cap covers the public quotes, so the price is about halfway
     from them to the team's lowest price.", and the right side is an open sheet with the quotes, not a
     letter.
   - The budget shared (basis `budget-shared`): "No 2.5% discount step fell between them, so the price
-    is your cap." Your letter shows the cap, "now the price, so the team sees it", and the slip hangs
+    is your cap." Your letter shows the cap, "now the price, so it is on this sheet", and the slip hangs
     from your letter and a nail, not from the team's letter.
   - Halfway rounds to nothing off: the price alone, with the reason.
   - A member's site with no terms that Tally House can open (`sealedTerms` "none" or "other-arbiter" in
@@ -1087,7 +1087,11 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   The words are ordinary text; only the things under them are drawn, on one canvas, one art pixel to
   one canvas pixel, placed by where the words are and drawn again whenever their room, an art pixel or
   the fonts change. Where the slip does not fit between the letters it hangs under them (a phone), its string from
-  the middle of each letter's foot, then the seal, and who signed under the seal.
+  the middle of each letter's foot, then the seal, the signature's two sentences at its two sides, and
+  "How it was checked" under it. A phone's rows also stand closer, so that at 390 x 844 a live run
+  shows the seal and who signed without scrolling (12/24, `design/quest-board/p15-touchup`). With text set much larger than usual the two sentences go under the seal.
+- The wax over the sealed sum keeps its lit pixels on its rim, so every pixel of "sealed" has 4.5:1 or
+  more (it is drawn a row higher than it stands over its foot for the same reason).
   `design/quest-board/p11-letters/tools/sweep.mjs` measures every case in a real browser from 320 to
   2560 px.
 - The terms: the deadline (the requested one struck through when it moved), and the upfront,
@@ -1097,7 +1101,9 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   "Changed:" on a sheet not to rely on. The receipt does not say what a changed term was before. The price is in the amounts and on its slip,
   and is not said a third time here. A moved value reads "was ~~Thu, Jan 14, 2027~~, now Thu, Jan
   21, 2027": the words "was" and "now" are on the page, so a screen reader and a copy of
-  the text read the earlier and the agreed value, not a range of dates.
+  the text read the earlier and the agreed value, not a range of dates. A deadline moved by no
+  more days than the request gave starts "You allowed this:" too; on a sheet not to rely on it
+  reads "was …, now …" alone.
 - On a screen narrower than 640 pixels each table row becomes a short list, each value
   beside its column's name (`data-label`), so no word or address is split. On wider
   screens a cell breaks a word only when it cannot fit at all. When the last package finishes after the requested deadline,
@@ -1145,8 +1151,8 @@ scene's members): cap $4,500, up to 7 days later. The sheet: Landing page design
 Park, Mon, Jan 4, 2027 to Fri, Jan 8, 2027; Landing page build, Eddy Lee, Mon, Jan 11, 2027 to
 Fri, Jan 15, 2027, after Landing page design (Eddy Lee's own rule); Japanese landing page copy, Aiko
 Tanaka, Mon, Jan 4 to Wed, Jan 6, 2027; $1,400, $2,448 and $540 as quoted, total $4,388;
-"At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms
-allow no discount."; deadline was ~~Thu, Jan 14, 2027~~, now Thu, Jan 21, 2027; "Not
+"At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes
+are the price."; deadline was ~~Thu, Jan 14, 2027~~, now Thu, Jan 21, 2027; "Not
 covered: Privacy notice in Japanese."; signature checked.
 
 JP's page is Eddy Lee's own page (T29: a real member, `sample: false`), and he runs the arbiter, so JP has no private
@@ -1852,6 +1858,30 @@ marks as the visitor's shop or as added by address. A manifest without `visitor_
 those refused. The page's own reads of a member's site (`read()`), in a live and in a recorded
 run, are held to the same policy. `tests/peer-calls.test.mjs` checks each row.
 
+## What the page may load
+
+A visitor's own AI key is kept in this browser for this address, and any script on the page
+could read it. So `vercel.json` sends every file but the coded-tool worker (which has its own) a
+`Content-Security-Policy`, written and explained in `services/arbiter/src/page-policy.mjs`; the
+other sites send the same one, and `services/arbiter/tests/page-policy.test.mjs` fails when a
+copy differs or a page gains an inline script.
+
+| What | Allowed | Why |
+| --- | --- | --- |
+| Scripts, the worker | this site's own files | No inline script, no `on...` attribute, no script from a string or from another host. |
+| Calls | this site, any https address, `http://localhost` and `http://127.0.0.1` | The visitor chooses the AI provider, on any host or on their own computer. A policy cannot name `[::1]`: a model there has to be given as `localhost`. |
+| Frames | this site, any https address | The bridges of the members, and of a shop the visitor brings from any address. Only the desk frames other sites. |
+| Styles | this site's files and inline ones | The runtime's interface and parts of this page write a `<style>` or `style` attributes. |
+| Pictures, fonts | this site's files and `data:` | Some are inside the styles. |
+| Plugins, `<base>` | nothing | |
+| Where a form may send | this site | No form is sent: the page's code answers them. |
+
+It says nothing about who may frame this site, because other agent sites load
+`bridge/action-bridge.html` in a hidden frame. The skill's `serve_site.mjs` does not send
+`vercel.json`'s headers, so the policy is on only where they are:
+`node sites/desk/tests/member_host.mjs sites/desk --port 8080 --local` sends them locally
+(`--local` lets it frame and call the other local sites, which are http).
+
 ## Linked sites
 
 - **This site calls** the members the visitor approves on the board, at their network
@@ -2078,8 +2108,8 @@ in this browser, and the board says "only in this browser" wherever it shows.
   files at `my-shop/` (the page), `my-shop/<handle>_agent` (the network) and the bridge, and
   `my-shop/runtime/*.js` from this site's `runtime/`. It answers no address outside its scope, only
   GET and HEAD, only plain file names, and 404 for any file the shop does not have; every page it
-  serves carries `Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'none';
-  frame-ancestors 'self'`. Removing the shop deletes the cache: every `my-shop/` address is then
+  serves carries a member's page's own `Content-Security-Policy` (see "What the page may load"),
+  with `frame-ancestors 'self'`. Removing the shop deletes the cache: every `my-shop/` address is then
   404. Other visitors, and the server, never have the files.
 - **How it answers.** The board's connector (`js/member-calls.js`) asks it like a
   member, with the same consent path (`verdict()`), the same limits and 90-second wait, the same bridge
@@ -2404,7 +2434,7 @@ listed: the member is kept in this browser only.
   and `member.json` (the member template's and a moved shop's `vercel.json` do). The skill's
   `serve_site.mjs` sends it on the agent files only, not on `member.json`, so to try this
   locally in a browser, serve the site with `node sites/desk/tests/member_host.mjs <folder>
-  --port 8087 --open-as localhost`, which sends the folder's own `vercel.json` headers.
+  --port 8087 --open-as localhost --local`, which sends the folder's own `vercel.json` headers.
 
 `tests/add-member.test.mjs` checks the address rules, each failure, redirects, the store, the
 board, the view, and end to end: a shop moved with "Move to my own address", unzipped and

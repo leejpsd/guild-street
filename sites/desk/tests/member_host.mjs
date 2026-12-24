@@ -7,12 +7,13 @@
 //
 // Usage, from the repository root:
 //   node sites/desk/tests/member_host.mjs <site folder> [--port 8087] [--host 127.0.0.1]
-//        [--open-as localhost]
+//        [--open-as localhost] [--local]
 // It listens on 127.0.0.1 by default, prints the address, and stops with Ctrl+C.
 //
-// Only vercel.json's "headers" are read, with a source that is an exact path or "/(.*)". Tests
-// can add changes of their own (MemberHost.start options): headers to drop, redirects, slow or
-// broken answers.
+// Only vercel.json's "headers" are read, with a source that is an exact path or a pattern in
+// brackets, such as "/(.*)". Tests can add changes of their own (MemberHost.start options): headers
+// to drop, redirects, slow or broken answers. --local lets the pages' Content-Security-Policy frame
+// and call http addresses too: in production every site is https, here every site is http.
 import { readFile, realpath, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
@@ -41,16 +42,17 @@ export class MemberHost {
    * Make a host.
    *
    * :param root: The site folder.
-   * :param options: {drop, redirects, routes}: drop, header names to leave out by path
+   * :param options: {drop, redirects, routes, local}: drop, header names to leave out by path
    *   ({"/member.json": ["Access-Control-Allow-Origin"]}); redirects, paths that answer 302 to
    *   another address ({"/agent-manifest.json": "http://..."}); routes, paths a test answers
-   *   itself: (request, response) => void.
+   *   itself: (request, response) => void; local, allow http where the policy allows https.
    */
   constructor(root, options = {}) {
     this.root = path.resolve(root);
     this.drop = options.drop || {};
     this.redirects = options.redirects || {};
     this.routes = options.routes || {};
+    this.local = options.local === true;
     this.requests = [];
     this.server = null;
     this.rules = [];
@@ -77,9 +79,9 @@ export class MemberHost {
   headersFor(urlPath) {
     const headers = {};
     for (const rule of this.rules) {
-      if (rule.source === urlPath || rule.source === "/(.*)") {
+      if (rule.source.includes("(") ? new RegExp(`^${rule.source}$`).test(urlPath) : rule.source === urlPath) {
         for (const entry of rule.headers || []) {
-          headers[entry.key] = entry.value;
+          headers[entry.key] = this.local && entry.key === "Content-Security-Policy" ? entry.value.replaceAll(" https:", " https: http:") : entry.value;
         }
       }
     }
@@ -179,10 +181,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   };
   const folder = args.find((arg, index) => !arg.startsWith("--") && (index === 0 || !args[index - 1].startsWith("--")));
   if (!folder) {
-    console.error("Usage: node sites/desk/tests/member_host.mjs <site folder> [--port 8087] [--host 127.0.0.1] [--open-as localhost]");
+    console.error("Usage: node sites/desk/tests/member_host.mjs <site folder> [--port 8087] [--host 127.0.0.1] [--open-as localhost] [--local]");
     process.exitCode = 2;
   } else {
-    const host = new MemberHost(folder);
+    const host = new MemberHost(folder, {local: args.includes("--local")});
     const listenOn = value("--host", "127.0.0.1");
     const port = await host.listen(Number(value("--port", "8087")), listenOn);
     const shown = value("--open-as", listenOn.includes(":") ? `[${listenOn}]` : listenOn);

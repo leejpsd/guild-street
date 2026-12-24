@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SettleStep, SettleTerms } from "./site_harness.mjs";
+import { MemberRules } from "../js/member-rules.js";
 import { settle, splitPrice } from "../../../services/arbiter/src/settle.js";
 import { makeDeps, makeKeys, SCENE_NOW, SCENE_SITES, sceneRequest, sceneWeb } from "../../../services/arbiter/tests/helpers.mjs";
 
@@ -79,13 +80,13 @@ test("a price that is the cap itself: not said to lie between the two, nor that 
     "$3,726",
     "10% off the public quotes.",
     "Discounts come in 2.5% steps; this is the step nearest halfway.",
-    "$3,726 | Your cap | now the price, so the team sees it",
+    "$3,726 | Your cap | now the price, so it is on this sheet",
   ]);
   assert.doesNotMatch(words.says, /between them\.$/);
   // one member, her price her client's cap to the cent
   const {receipt: hers} = await settled(1200, {}, "mina");
   const mina = PriceWords.of({...hers, total: {...hers.total, cents: 120000, display: "$1,200"}}, {mandate: {budgetCap: {amount: 1200, currency: "USD"}}});
-  assert.deepEqual([mina.lede, mina.yours.who], ["You pay $1,200, your whole cap and no less than Mina's lowest price.", "now the price, so Mina sees it"]);
+  assert.deepEqual([mina.lede, mina.yours.who], ["You pay $1,200, your whole cap and no less than Mina's lowest price.", "now the price, so it is on this sheet"]);
 });
 
 test("a cap above the public quotes: between the quotes and the lowest price, the quotes an open sheet", async () => {
@@ -122,7 +123,7 @@ test("halfway rounds to nothing off: the public quotes, and why no step fitted",
   assert.deepEqual([words.theirs, words.yours, words.agreed], [null, null, "Agreed"]);
 });
 
-test("the budget shared: your letter shows your cap, now the price, and says that the team sees it", async () => {
+test("the budget shared: your letter shows your cap, now the price, and says that it is on the sheet", async () => {
   const {receipt, words} = await settled(3700, HALF);
   assert.equal(receipt.basis, "budget-shared");
   assert.equal(words.kind, "shared");
@@ -133,13 +134,13 @@ test("the budget shared: your letter shows your cap, now the price, and says tha
     "$3,700",
     "Your whole cap.",
     "Every member takes the same share off.",
-    "$3,700 | Your cap | now the price, so the team sees it",
+    "$3,700 | Your cap | now the price, so it is on this sheet",
     "The price tells you a range for the team's lowest price, never the number itself.",
   ]);
   assert.equal(words.agreed, "Agreed");
   // of one member there is no share to speak of
   const mina = (await settled(1000, ALL, "mina")).words;
-  assert.deepEqual([mina.kind, mina.price.off, mina.price.rule, mina.yours.who], ["shared", "Your whole cap.", "", "now the price, so Mina sees it"]);
+  assert.deepEqual([mina.kind, mina.price.off, mina.price.rule, mina.yours.who], ["shared", "Your whole cap.", "", "now the price, so it is on this sheet"]);
 });
 
 test("a site with no sealed terms: said as that fact of the site, not as what its person accepts", async () => {
@@ -254,6 +255,36 @@ test("a changed term is said as allowed only where the request sent allows it", 
   assert.deepEqual([allowed({extraDays: 28, upfrontUpToPct: 0, oneRevisionRound: false, showInPortfolio: false}), allowed(undefined), allowed(body.mandate.canGive, {})], [[], [], []]);
   const upfront = {upfront: {changed: true, pct: 50}};
   assert.deepEqual([allowed({upfrontUpToPct: 49}, upfront), allowed({upfrontUpToPct: 50}, upfront), allowed({upfrontUpToPct: 75}, upfront)], [[], ["upfront"], ["upfront"]]);
+});
+
+test("a deadline moved later is said as allowed only where the request sent gave that many days", async () => {
+  const {receipt, body} = await settled(3750, {extraDays: 28});
+  assert.equal(receipt.outcome, "deal");
+  assert.equal(receipt.terms.deadline.changed, true);
+  const moved = MemberRules.daysBetween(receipt.terms.deadline.requested.date, receipt.terms.deadline.date);
+  assert.ok(moved > 0 && moved <= 28, String(moved));
+  const allowed = (canGive, terms = receipt.terms) => SettleTerms.allowed("deadline", terms, canGive);
+  assert.equal(allowed(body.mandate.canGive), true);
+  assert.deepEqual([allowed({extraDays: moved}), allowed({extraDays: moved - 1}), allowed({extraDays: 0}), allowed({}), allowed(undefined)], [true, false, false, false, false]);
+  // a deadline the receipt kept, or one with no date asked for, is never said as allowed
+  const kept = {deadline: {...receipt.terms.deadline, changed: false}};
+  const unasked = {deadline: {...receipt.terms.deadline, requested: undefined}};
+  assert.deepEqual([allowed(body.mandate.canGive, kept), allowed(body.mandate.canGive, unasked)], [false, false]);
+});
+
+test("the sheet's deadline row says who allowed it, and only on a sheet that can be relied on", async () => {
+  const {receipt} = await settled(3750, {extraDays: 28});
+  const sheet = SettleTerms.sheet(receipt);
+  // a row's words as a reader meets them: its plain strings and its elements' text, in order
+  const said = (node) => (typeof node === "string" ? node : node.textContent + node.children.map(said).join(""));
+  const row = (allowed) => {
+    const parts = new SettleStep().dealParts(sheet, null, allowed).terms;
+    return said(parts.find((part) => part.className === "traded").children[0]);
+  };
+  const dates = `was ${sheet.deadline.requested}, now ${sheet.deadline.agreed}`;
+  assert.equal(row(() => true), `DeadlineYou allowed this: ${dates}`);
+  // render() passes no leave for a sheet whose signature does not check or that answers another request
+  assert.equal(row(() => false), `Deadline${dates}`);
 });
 
 test("the step on the slip is the one nearest halfway, whatever the two limits are", () => {

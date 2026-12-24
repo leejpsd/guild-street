@@ -77,6 +77,9 @@ and the issuer that receipts name are one address, `https://arbiter.guildstreet.
   `guild_arbiter.network.json`, `links.json`, `agent-mcp.json`, `.well-known/nsdeploy.json`,
   `.well-known/nsdeploy-agent.json`), read from the site's manifest;
 - `runtime/sandbox-worker.js` with its `Content-Security-Policy`;
+- every other file with the pages' own policy (`src/page-policy.mjs`): only this site's script
+  files run, and nothing is framed. `examples/buyer.html` is one file to copy, so its script stays
+  inside it, and its policy adds that script's SHA-256, worked out from the file as it is served;
 - nothing that blocks framing, so other sites can load `bridge/action-bridge.html`;
 - `registered-origins.json` with `Cache-Control: no-store`, so a team added to it can open
   the settle window as soon as the file is uploaded; every other file `no-cache` with an
@@ -513,9 +516,10 @@ looser limit of their own (see "Limits on trying again").
 A deal: scene A of `planning/protocol-v2-proposal.md` (section 5.1), the request above with
 `follows: null` on the front end, settled on Mon, Jan 4, 2027. JP's own page says his front
 end starts after design, so it waits for Mina's design and finishes a day past the deadline;
-the client allows a week, and the deadline moves one week. JP publishes no sealed terms, so
-he accepts only his public quote, the team allows no discount, and the price is the public
-quotes. Abridged; the test `settle.test.mjs` pins every field:
+the client allows a week, and the deadline moves one week. JP's site has no terms sealed for this
+arbiter, so nothing comes off the team's quotes and the price is the public quotes. The
+sentence in `discount.text` says that fact of the site; it does not say what JP would accept,
+which nobody asked him. Abridged; the test `settle.test.mjs` pins every field:
 
 ```json
 {
@@ -538,7 +542,7 @@ quotes. Abridged; the test `settle.test.mjs` pins every field:
     "outcome": "deal",
     "basis": "public-quotes",
     "discount": {"pct": 0, "stepPct": 2.5,
-                 "text": "At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount."},
+                 "text": "At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price."},
     "terms": {
       "changed": ["deadline"],
       "deadline": {"changed": true, "date": "2027-01-21", "display": "Thu, Jan 21, 2027",
@@ -588,13 +592,13 @@ budget). The sentences:
 | `basis` | `discount.text` |
 | --- | --- |
 | `halfway` | "Settled halfway between the discount the budget needed and the most the team's own terms allow, in steps of 2.5%: 15% off every public quote." |
-| `public-quotes`, a member with no sealed terms | "At the public quotes: Eddy accepts nothing below the public quote, so the team's own terms allow no discount." (two or more: "Eddy and Tomás accept nothing below their public quotes, …") |
+| `public-quotes`, a member with no sealed terms | "At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price." (two or more: "Eddy's and Tomás's sites have no terms sealed for Tally House, …"; a team of one: "…, so the public quote is the price.") |
 | `public-quotes`, every member sealed | "At the public quotes: halfway between the discount the budget needed and the most the team's own terms allow rounds to no discount, in steps of 2.5%." |
 | `budget-shared` | "No 2.5% step lies between the discount the budget needed and the most the team's own terms allow, so the budget is shared in proportion to the public quotes: every member takes the same share off." |
 
 The same sentence serves whether or not the budget needed a discount, so the sentence does
 not tell the members whether the budget covered the public total. `sealedTerms` is `used`,
-`none` (the member published none and takes only their public quote) or `other-arbiter`
+`none` (the member published none, so they are settled at their public quote) or `other-arbiter`
 (sealed to another key; treated as `none`).
 
 No deal has `outcome: "no-deal"`, the same `request`, `notCovered` and `members` (site,
@@ -1252,7 +1256,8 @@ Limits, all in `src/policy.js`:
 | Calls per address | 300 in 10 minutes, 600 in 24 hours | a chat reply with `Retry-After` |
 | Calls at once | 16 | a chat reply, "busy", `Retry-After: 5` |
 | Body size | 256 KB | 413 |
-| Provider time | 120 seconds | the stream ends |
+| The provider's silence, before the first byte of an answer | 25 seconds (`RELAY_SILENCE_TIMEOUT_MS`) | one more try, then 502 (below) |
+| One call in all, both tries and the streaming | 75 seconds (`RELAY_UPSTREAM_TIMEOUT_MS`) | the stream ends, or 502 when none began |
 
 **What it says when it cannot serve a chat.** A valid request past one of the first four
 limits, or while the relay has no key, gets status 200 and an ordinary streamed chat
@@ -1268,10 +1273,34 @@ a chat request, another model, `stream` not true, no messages), 403 (another pag
 404, 405 and 413. These checks come first, so a malformed request gets its 4xx whatever the
 allowance is.
 
-**When the provider fails** (no answer, or an error status) the relay answers 502, or 429
-when the provider said 429, with `text/plain` and no `Guild-Relay-Limit`. That is an error,
-not an allowance: the relay cannot say when it ends, and a 200 would hide an outage from
-whoever watches the relay or would try again.
+**One more try.** Now and then a call to the provider hangs. When the first try brings no byte
+of an answer within 25 seconds, ends without one, loses its connection, or is answered 5xx,
+the relay hangs up on it, waits half a second and asks once more, once only. The rules:
+
+- Only while the visitor has been sent nothing. The relay waits for the first byte of the
+  answer before it sends even its own headers. Once a byte is on its way the call is never
+  repeated, however it ends, so an answer is never doubled or stitched from two.
+- Not for a 4xx, 429 included (the provider refused the request, and would again), not for
+  anything the relay itself declines or refuses, and not when the visitor has left.
+- Two silent tries take 50.5 seconds with the pause: under the 90 seconds a card on the desk
+  waits for its member, and under a minute of silence, at which proxies commonly hang up. The
+  25 seconds come from the QA rounds of December 2026: of 277 calls, 273 were over, whole,
+  within 5 seconds (median about 2.5), and the others took 20, 29, 61 and 66 seconds.
+- Both tries count towards the day's money. The provider reports a call's tokens only at the
+  end of its answer, so nobody can say what a dropped try cost. It counts at the estimate below,
+  which is never under its cost, also for a 5xx. The two that cannot be billed count nothing:
+  a 4xx, and a try that never reached the provider (no connection was made). The second try
+  must fit under both money limits beside the first; when it does not, it is not made and the
+  visitor gets the first one's failure.
+- It stays one call of the visitor's for the limits on calls (10 minutes, 24 hours, at once).
+
+It shows in the log (`retry=<why>`, below) and on the answer, as `Guild-Relay-Attempts: 2`, which
+Guild Street's pages can read. An answer from the first try has no such header.
+
+**When the provider fails** (no answer, or an error status, and again on the second try where
+there is one) the relay answers 502, or 429 when the provider said 429, with `text/plain` and
+no `Guild-Relay-Limit`. That is an error, not an allowance: the relay cannot say when it ends,
+and a 200 would hide an outage from whoever watches the relay or would try again.
 
 **What one address is**: the same as for the settlement limits, by the same function
 (`callerNetwork` in `src/address-guard.mjs`). An IPv4 address, or the first 64 bits of an
@@ -1298,8 +1327,8 @@ $0.50 per million output tokens, $0.50 and $2.50 past a 100,000-token prompt), f
 usage the provider reports at the end of the stream. While a call runs it holds an
 estimate that is never below its cost (the body's bytes as input tokens plus 1,000, as it
 came in or as it goes on, whichever is longer, and the whole `max_tokens` as output), so calls running at once cannot pass the cap together; an
-answer with no usage line is counted at that estimate. A refusal from the provider costs
-nothing. The chat shows each of the relay's sentences as written. Behind Fly's
+answer with no usage line is counted at that estimate, and so is a try that brought no answer
+("One more try", above). A refusal from the provider (4xx) costs nothing. The chat shows each of the relay's sentences as written. Behind Fly's
 proxy, the address is `Fly-Client-IP` (`--client-ip-header`), as for the other limits.
 
 **The counts live in memory.** A restart (every deploy) starts the day's money and the
@@ -1325,8 +1354,13 @@ dollars and the `max_tokens`. `deploy/check-production.mjs` reads it, and so doe
 settings panel when it checks the model.
 
 **What it logs.** One line per call: `relay <time> caller=<hash> model=<model> in=<tokens>
-out=<tokens> status=<status> [reason=<why>] <ms>`. A declined chat is logged with status 200
-and its reason, such as `status=200 reason=daily-cap`. The caller is the first 12 hex digits of
+out=<tokens> status=<status> [reason=<why>] [retry=<why>] [no-retry=<limit>] <ms>`. A declined
+chat is logged with status 200 and its reason, such as `status=200 reason=daily-cap`. `retry`
+says that the provider was asked twice and what was wrong with the first try:
+`upstream-timeout` (silent), `upstream-unreachable` (no connection, or lost before any answer),
+`upstream-broken` (lost after the headers), `upstream-empty`, or `upstream-<status>`; the tokens
+on the line are the second try's. `no-retry` names the money limit that had no room for a second
+try. `reason=stopped` is a visitor who left, or the 75 seconds. The caller is the first 12 hex digits of
 a SHA-256 of the address (an IPv6 one's network) with a random salt made at start, so the log never holds an
 address and the hash changes with each restart. Never a message, a tool result, a key or a
 header. With `LLM_RELAY_DEBUG_ERRORS=1` it also logs the first 300 characters of a

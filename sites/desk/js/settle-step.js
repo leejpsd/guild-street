@@ -1105,7 +1105,11 @@ export class SettleStep {
     parts.push(amounts);
     const traded = App.element("dl", undefined, "traded");
     traded.setAttribute("aria-label", "Terms");
-    traded.append(SettleStep.trade("Deadline", sheet.deadline.changed, SettleStep.moved(sheet.deadline.changed ? sheet.deadline.requested : null, sheet.deadline.agreed)));
+    const dates = SettleStep.moved(sheet.deadline.changed ? sheet.deadline.requested : null, sheet.deadline.agreed);
+    if (sheet.deadline.changed && allowed("deadline")) {
+      dates.unshift("You allowed this: ");
+    }
+    traded.append(SettleStep.trade("Deadline", sheet.deadline.changed, dates));
     for (const term of sheet.terms) {
       traded.append(SettleStep.trade(term.title, term.changed, [term.changed ? `${allowed(term.id) ? "You allowed this" : "Changed"}: ${term.text}` : term.text]));
     }

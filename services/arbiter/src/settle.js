@@ -420,8 +420,8 @@ function termsOf(deal, requested) {
 /**
  * Describe how the price was set, for the receipt: the discount off every public quote, the
  * step it moves in, and a sentence. The sentence names no limit: only the step, the
- * discount, and the members who accept only their public quote (whose sealedTerms the
- * receipt already gives).
+ * discount, and the members whose sites have no terms sealed for this arbiter (the receipt
+ * already gives each one's sealedTerms).
  *
  * :param deal: The deal.
  * :param members: The loaded members, in team order.
@@ -440,12 +440,12 @@ function discountOf(deal, members) {
   }
   const pct = (deal.steps * DISCOUNT_STEP_BP) / 100;
   if (deal.basis === "public-quotes") {
-    const open = members.filter((member) => member.terms === null).map((member) => MemberRules.shortName(member.data));
-    const text = open.length === 1
-      ? `At the public quotes: ${open[0]} accepts nothing below the public quote, so the team's own terms allow no discount.`
-      : (open.length
-        ? `At the public quotes: ${MemberRules.listText(open)} accept nothing below their public quotes, so the team's own terms allow no discount.`
-        : `At the public quotes: halfway between ${between} rounds to no discount, in steps of ${step}.`);
+    // A fact of the site, not what the person would accept: nobody asked them.
+    const open = members.filter((member) => member.terms === null).map((member) => `${MemberRules.shortName(member.data)}'s`);
+    const price = members.length === 1 ? "the public quote is the price" : "the public quotes are the price";
+    const text = open.length
+      ? `At the public quotes: ${MemberRules.listText(open)} ${open.length === 1 ? "site has" : "sites have"} no terms sealed for Tally House, so ${price}.`
+      : `At the public quotes: halfway between ${between} rounds to no discount, in steps of ${step}.`;
     return {pct: pct, stepPct: DISCOUNT_STEP_PCT, text: text};
   }
   return {

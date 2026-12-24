@@ -185,6 +185,13 @@ export class Letters {
       slip: box(scene.querySelector(".price-slip")),
       kind: [...scene.classList].map((name) => /^is-(between|above|shared|apart|none|open|plain)$/.exec(name)).filter(Boolean).map((found) => found[1])[0] || "plain",
     };
+    // Two envelopes with no slip end where the longer one's words end, plus its foot. Their boxes are
+    // not asked: a browser can give one a few hundredths of a pixel differently after a resize than on
+    // a fresh draw, which at half an art pixel is one row more or less
+    if (!plan.slip && plan.stacked && theirs && yours) {
+      const foot = Math.max(...[...scene.querySelectorAll(".post > p")].map((line) => line.getBoundingClientRect().bottom + parseFloat(getComputedStyle(line.parentElement).paddingBottom)));
+      theirs.h = yours.h = Math.floor((foot - from.top) / unit + 0.51) - theirs.y;
+    }
     plan.string = Letters.string(plan);
     return plan;
   }
@@ -383,7 +390,9 @@ export class Letters {
    */
   static cover(pen, {x, y, w, h}) {
     const [light, soft, face, dark] = Letters.C.wax;
-    const top = y + Math.round(h * 0.16);
+    // a row higher than it stands over its foot: at some sizes the tops of the word's tall letters
+    // reached the rim and the note behind it
+    const top = y + Math.round(h * 0.16) - 1;
     const foot = y + h - Math.round(h * 0.16);
     for (let c = 0; c < w; c += 1) {
       const end = Math.min(c, w - 1 - c);
@@ -392,8 +401,10 @@ export class Letters {
       Letters.rect(pen, face, x + c, a, 1, b - a);
       Letters.rect(pen, soft, x + c, a, 1, 1);
       Letters.rect(pen, dark, x + c, b - 2, 1, 2);
+      // the glint lies on the rim itself: two rows lower it ran under the tops of "sealed"'s letters,
+      // where the word on it fell to 3:1
       if ((c + 4) % 13 < 4 && end > 2) {
-        Letters.rect(pen, light, x + c, a + 2, 1, 1);
+        Letters.rect(pen, light, x + c, a, 1, 1);
       }
     }
   }

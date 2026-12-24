@@ -11,6 +11,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { plan } from "../../../deploy/check-production.mjs";
+import { DESK_POLICY, PAGE_POLICY, SELLER_POLICY } from "../src/page-policy.mjs";
 
 /**
  * The repository root.
@@ -168,6 +169,11 @@ test("fly.toml: one always-on machine of 256 MB in iad, the issuer and the proxy
 });
 
 /**
+ * vercel.json's pattern for every path but the coded-tool worker, which has a policy of its own.
+ */
+const ALL_BUT_WORKER = "/((?!runtime/sandbox-worker).*)";
+
+/**
  * Check one static site's vercel.json against its folder.
  *
  * :param folder: The site folder, from the root.
@@ -180,12 +186,16 @@ async function checkVercel(folder, publicFiles, {noindex = false} = {}) {
   const config = JSON.parse(await text(`${folder}/vercel.json`));
   const headersFor = (urlPath) => {
     const found = {};
-    // The files use exact paths, and "/(.*)" for every path.
+    // The files use exact paths, "/(.*)" for every path, and one pattern for every path but the
+    // coded-tool worker, so no path gets two policies and nothing hangs on which rule wins.
     for (const rule of config.headers) {
-      assert.ok(rule.source === "/(.*)" || !/[()*:+?]/.test(rule.source), `${folder}: ${rule.source} is not an exact path`);
-      if (rule.source === "/(.*)" || rule.source === urlPath) {
+      const pattern = ["/(.*)", ALL_BUT_WORKER].includes(rule.source);
+      assert.ok(pattern || !/[()*:+?]/.test(rule.source), `${folder}: ${rule.source} is not an exact path`);
+      if (pattern ? new RegExp(`^${rule.source}$`).test(urlPath) : rule.source === urlPath) {
         for (const header of rule.headers) {
-          found[header.key.toLowerCase()] = header.value;
+          const key = header.key.toLowerCase();
+          assert.ok(key !== "content-security-policy" || found[key] === undefined, `${folder}: ${urlPath} gets two policies`);
+          found[key] = header.value;
         }
       }
     }
@@ -216,8 +226,12 @@ async function checkVercel(folder, publicFiles, {noindex = false} = {}) {
 test("each static site's vercel.json: CORS and JSON on the public files, the worker's policy, nothing against framing", async () => {
   const bundle = (network) => ["/agent-manifest.json", `/${network}.network.json`, "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json"];
   const worker = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
+  const pages = ["/", "/index.html", "/bridge/action-bridge.html", "/runtime/engine.js", "/runtime/sandbox.js"];
   const desk = await checkVercel("sites/desk", bundle("guild_desk"), {noindex: true});
   assert.equal(desk("/runtime/sandbox-worker.js")["content-security-policy"], worker);
+  for (const urlPath of [...pages, "/my-shop-sw.js"]) {
+    assert.equal(desk(urlPath)["content-security-policy"], DESK_POLICY, `sites/desk: ${urlPath}`);
+  }
   const members = (await readdir(path.join(ROOT, "sites/members"), {withFileTypes: true})).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
   assert.ok(members.length >= 4);
   for (const handle of members) {
@@ -225,9 +239,13 @@ test("each static site's vercel.json: CORS and JSON on the public files, the wor
     assert.equal(manifest.networks[0].hocon, `./${handle}_agent.network.json`);
     const member = await checkVercel(`sites/members/${handle}`, [...bundle(`${handle}_agent`), "/member.json", "/sealed-terms.json"], {noindex: true});
     assert.equal(member("/runtime/sandbox-worker.js")["content-security-policy"], worker);
+    for (const urlPath of pages) {
+      assert.equal(member(urlPath)["content-security-policy"], PAGE_POLICY, `${handle}: ${urlPath}`);
+    }
   }
   for (const seller of ["harbor-inn", "lantern-walks"]) {
-    await checkVercel(`sites/arbiter-sellers/${seller}`, ["/offer.json", "/sealed-terms.json"]);
+    const headers = await checkVercel(`sites/arbiter-sellers/${seller}`, ["/offer.json", "/sealed-terms.json"]);
+    assert.equal(headers("/")["content-security-policy"], SELLER_POLICY, seller);
   }
 });
 

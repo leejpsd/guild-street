@@ -236,9 +236,26 @@ export const RELAY_MAX_TOKENS = 8192;
 export const RELAY_MAX_CONCURRENT = 16;
 
 /**
- * How long the relay waits for the provider to finish one call, in milliseconds.
+ * How long the relay lets the provider stay silent, in milliseconds: from sending a call to
+ * the first byte of its answer. Past it the relay drops the call and asks once more, if it has
+ * not done so yet. Of 277 calls in the QA rounds of December 2026, 273 were over within 5
+ * seconds; the rest took 20, 29, 61 and 66. So 25 seconds is five times an ordinary whole
+ * call, and two silent tries and the pause between them (50.5 seconds) still end well before
+ * the 90 seconds a card on the desk waits for its member, and before 60 seconds of silence, at
+ * which proxies on the way commonly give up.
  */
-export const RELAY_UPSTREAM_TIMEOUT_MS = 120000;
+export const RELAY_SILENCE_TIMEOUT_MS = 25000;
+
+/**
+ * How long the relay waits before it asks again, in milliseconds.
+ */
+export const RELAY_RETRY_PAUSE_MS = 500;
+
+/**
+ * How long one visitor's call may take in all, in milliseconds: both tries and the streaming
+ * of the answer. Under the desk's 90 seconds, so the relay's own answer comes first.
+ */
+export const RELAY_UPSTREAM_TIMEOUT_MS = 75000;
 
 /**
  * Write the rules in plain words: version 4 (POST /deal), with version 3 (POST /settle)

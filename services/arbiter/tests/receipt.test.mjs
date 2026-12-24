@@ -187,6 +187,27 @@ test("version 4 receipts (POST /deal) pass offline with verify.js, and every kin
   assert.equal((await verifyReceipt(signed, (await makeKeys()).keySet)).ok, false);
 });
 
+test("a receipt signed with the sentence the arbiter used before still verifies, word for word, here and in both pages' copies", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const old = JSON.parse(await readFile(new URL("./fixtures/receipts-old-sentence.json", import.meta.url), "utf8"));
+  const pages = [await import("../../../sites/desk/js/verify-receipt.js"), await import("../../../sites/arbiter/js/verify.js")];
+  const keys = await makeKeys();
+  assert.equal(Object.keys(old).length, 3);
+  for (const [name, canonical] of Object.entries(old)) {
+    const receipt = JSON.parse(canonical);
+    assert.match(receipt.discount.text, /accepts nothing below/, name);
+    const signed = await signReceipt(receipt, keys.signing);
+    assert.equal(canonicalJson(signed.receipt), canonical, name);
+    for (const { verifyReceipt: check } of [{ verifyReceipt }, ...pages]) {
+      assert.equal((await check(signed, keys.keySet)).ok, true, name);
+      // Its sentence is signed too: today's words in yesterday's receipt do not pass.
+      const reworded = structuredClone(signed);
+      reworded.receipt.discount.text = "At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price.";
+      assert.equal((await check(reworded, keys.keySet)).ok, false, name);
+    }
+  }
+});
+
 test("the desk runs the arbiter's own files: generated copies of verify.js and schedule.js, with no imports", async () => {
   const { readFile } = await import("node:fs/promises");
   const { SharedTables } = await import("../../../tools/gen-shared.mjs");

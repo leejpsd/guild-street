@@ -31,6 +31,7 @@ import { SHOP_TEMPLATE } from "../js/shop-site-template.js";
 import { Zip } from "../js/zip.js";
 import { MemberGenerator } from "../../../tools/gen-member.mjs";
 import { RuntimeFixes } from "../../../tools/runtime-fixes.mjs";
+import { PAGE_POLICY } from "../../../services/arbiter/src/page-policy.mjs";
 
 const ROOT = new URL("../../../", import.meta.url);
 const DESK = new URL("../", import.meta.url);
@@ -630,6 +631,13 @@ test("the line under the button, README.txt and vercel.json say what is true of 
   assert.deepEqual(sent.headers, member.headers.filter((rule) => rule.source !== "/sealed-terms.json"));
   assert.equal(sent.headers.length, member.headers.length - 1);
   assert.ok(files.get("vercel.json").endsWith("}\n"));
+  // Hosts other than Vercel ignore that file, so the page carries its policy itself, before
+  // anything it loads; README.txt says so, and what the policy means for a script added later.
+  const page = files.get("index.html");
+  assert.ok(page.includes(`<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}">`));
+  assert.ok(page.indexOf("Content-Security-Policy") < Math.min(page.indexOf("<link"), page.indexOf("<script")));
+  assert.match(files.get("README.txt"), /the policy in the <meta> line near the top\n {2}of index\.html/);
+  assert.match(files.get("README.txt"), /ONLY ITS OWN SCRIPTS RUN/);
   // The rule must be there to drop: a template without it stops the download.
   const noRule = {...MOVE_TEMPLATE, vercelJson: MOVE_TEMPLATE.vercelJson.replace("/sealed-terms.json", "/other.json")};
   assert.throws(() => ShopMove.siteFiles(SHOP, SHOP_TEMPLATE, noRule), /vercel\.json has changed/);

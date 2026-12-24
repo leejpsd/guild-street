@@ -23,12 +23,19 @@
 //      served manifest names it as the publisher-funded router; a preflight from the desk's
 //      origin is allowed and one from another origin is refused; GET /llm/v1/models lists
 //      the desk network's model and says the relay has its provider key. It makes no model
-//      call, so it spends nothing.
+//      call, so it spends nothing;
+//   5. (production only) the page policy each site sends, against its one source,
+//      services/arbiter/src/page-policy.mjs: the desk, each member and Tally House send the
+//      policy that lets only the site's own script files run; each sample seller sends the one
+//      that runs no script; runtime/sandbox-worker.js keeps its own; and no bridge page is
+//      forbidden to be framed, since other sites load it in a hidden frame.
 // It sends no budget and settles nothing. It exits with 1 when a check fails.
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { DESK_POLICY, PAGE_POLICY, SELLER_POLICY } from "../services/arbiter/src/page-policy.mjs";
 
 /**
  * The repository root.
@@ -216,6 +223,57 @@ async function checkRelay(checks, fail) {
 }
 
 /**
+ * Check the Content-Security-Policy each deployed site sends against its source.
+ *
+ * :param checks: From plan().
+ * :param fail: Called with a message for each failure.
+ */
+async function checkPolicies(checks, fail) {
+  const header = "content-security-policy";
+  const pages = checks.networks.map((network) => ({
+    name: network.name,
+    site: new URL(".", network.url).href,
+    policy: network.name === "desk" ? DESK_POLICY : PAGE_POLICY,
+  }));
+  for (const page of pages) {
+    const root = await get(page.site);
+    const sent = root.headers.get(header);
+    if (sent === page.policy) {
+      console.log(`ok   ${page.name}: ${page.site} sends the page policy of page-policy.mjs`);
+    } else {
+      fail(`${page.name}: ${page.site} sends ${sent === null ? "no Content-Security-Policy" : `another Content-Security-Policy than page-policy.mjs: ${sent}`}`);
+    }
+    const bridge = await get(`${page.site}bridge/action-bridge.html`);
+    const bridgePolicy = bridge.headers.get(header) || "";
+    if (bridge.status !== 200) {
+      fail(`${page.name}: ${page.site}bridge/action-bridge.html answered ${bridge.status}`);
+    } else if (/frame-ancestors/i.test(bridgePolicy) || bridge.headers.get("x-frame-options") !== null) {
+      fail(`${page.name}: the bridge page may not be framed (frame-ancestors or X-Frame-Options), so no other site can call this one`);
+    } else {
+      console.log(`ok   ${page.name}: the bridge page can be framed by a calling site`);
+    }
+    const worker = await get(`${page.site}runtime/sandbox-worker.js`);
+    const workerPolicy = worker.headers.get(header) || "";
+    if (worker.status !== 200) {
+      fail(`${page.name}: ${page.site}runtime/sandbox-worker.js answered ${worker.status}`);
+    } else if (!/script-src blob:/.test(workerPolicy) || /script-src 'self'/.test(workerPolicy)) {
+      fail(`${page.name}: runtime/sandbox-worker.js does not keep its own policy: ${workerPolicy || "none sent"}`);
+    } else {
+      console.log(`ok   ${page.name}: runtime/sandbox-worker.js keeps its own policy`);
+    }
+  }
+  for (const seller of checks.sellers) {
+    const root = await get(seller.site);
+    const sent = root.headers.get(header);
+    if (sent === SELLER_POLICY) {
+      console.log(`ok   seller ${seller.id}: ${seller.site} sends the policy that runs no script`);
+    } else {
+      fail(`seller ${seller.id}: ${seller.site} sends ${sent === null ? "no Content-Security-Policy" : `another Content-Security-Policy than page-policy.mjs: ${sent}`}`);
+    }
+  }
+}
+
+/**
  * Run the script.
  *
  * :param argv: The arguments after the script name.
@@ -255,6 +313,9 @@ async function main(argv) {
       console.log(`would check the seller ${seller.id} at ${seller.site}`);
     }
     console.log(`would check the model relay at ${checks.relay} (the desk's manifest, preflights, models; no model call)`);
+    if (use === "production") {
+      console.log("would check the page policy each site sends against services/arbiter/src/page-policy.mjs");
+    }
     return 0;
   }
   const failures = [];
@@ -282,6 +343,14 @@ async function main(argv) {
     await checkRelay(checks, fail);
   } catch (error) {
     fail(`the model relay at ${checks.relay} could not be reached: ${error.message}`);
+  }
+  if (use === "production") {
+    console.log("\n== the page policy each site sends");
+    try {
+      await checkPolicies(checks, fail);
+    } catch (error) {
+      fail(`the page policies could not be read: ${error.message}`);
+    }
   }
   console.log("");
   if (failures.length) {

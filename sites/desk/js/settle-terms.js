@@ -14,6 +14,7 @@
 // sends the request. The board, the actions and the bridge never import this file.
 import { ARBITER_URL } from "./arbiter-config.js";
 import { Packages } from "./packages.js";
+import { MemberRules } from "./member-rules.js";
 
 /**
  * Builds the arbiter request and reads the arbiter's answer into a term sheet.
@@ -278,7 +279,7 @@ export class SettleTerms {
    * term only within what the client can give (its rules, GET /rules), so for a receipt that answers
    * this request it always did; the page still says it only of what the request sent shows.
    *
-   * :param id: "upfront", "revisions" or "portfolio".
+   * :param id: "deadline", "upfront", "revisions" or "portfolio".
    * :param terms: The receipt's terms.
    * :param canGive: The request's mandate.canGive, or nothing.
    * :return: True when the term changed and the request allowed it.
@@ -286,6 +287,11 @@ export class SettleTerms {
   static allowed(id, terms, canGive) {
     if (!canGive || !terms || !terms[id] || terms[id].changed !== true) {
       return false;
+    }
+    if (id === "deadline") {
+      // later than asked for, and by no more days than the request gave
+      const {date, requested} = terms.deadline;
+      return Boolean(requested) && MemberRules.daysBetween(requested.date, date) <= canGive.extraDays;
     }
     if (id === "upfront") {
       return Number.isInteger(terms.upfront.pct) && terms.upfront.pct <= canGive.upfrontUpToPct;

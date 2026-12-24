@@ -341,9 +341,10 @@ test("only a call that Guild Street's free AI refused is said to be its limit: a
 
 test("one failed call, and then the AI answers: the notice says so, and stays as it was while the failures go on", async (t) => {
   const live = {mode: "live", reason: "relay"};
-  // The real relay and the real client; the provider behind it fails call by call, as told.
+  // The real relay and the real client; the provider behind it fails call by call, as told. The
+  // relay asks a failing provider once more, so a call that fails has failed twice there.
   const upstream = [];
-  const {base} = await serveRelay(t, {fetchImpl: async () => {
+  const {base} = await serveRelay(t, {retryPauseMs: 0, fetchImpl: async () => {
     const fails = upstream.shift();
     return fails
       ? new Response("no", {status: 502})
@@ -364,14 +365,17 @@ test("one failed call, and then the AI answers: the notice says so, and stays as
       RecordedRun.sayAnswering(calls, at);
     }
   });
-  const call = async (fails) => {
-    upstream.push(fails);
+  const call = async (...tries) => {
+    upstream.push(...(tries[0] && tries.length === 1 ? [true, true] : tries));
     await client.chat({model: MODEL, messages: [{role: "user", content: "Hello"}], origin: "test"}).catch(() => {});
+    assert.equal(upstream.length, 0, "The relay asked as often as told.");
     return words(notice);
   };
   const down = "Can't reach the AI now. See the recorded run in a new tab, or use your own AI.";
   await call(false);
   assert.equal(notice.hidden, true, "An answered call shows no notice.");
+  await call(true, false);
+  assert.equal(notice.hidden, true, "A call answered at the relay's second try shows none either.");
   assert.equal(await call(true), down);
   assert.equal(notice.hidden, false);
   assert.equal(await call(true), down, "It stays while the calls go on failing.");

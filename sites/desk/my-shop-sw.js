@@ -25,9 +25,10 @@ var MyShopWorker = {
   CACHE: "guildstreet-my-shop",
 
   /**
-   * The policy every page the worker serves gets.
+   * The policy every page the worker serves gets: a member's page's own (PAGE_POLICY in
+   * services/arbiter/src/page-policy.mjs), and only this site may frame it.
    */
-  POLICY: "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+  POLICY: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
 
   /**
    * Decide what to do with one request.
