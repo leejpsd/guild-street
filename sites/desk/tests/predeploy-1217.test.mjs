@@ -136,7 +136,7 @@ test("N9: boxes are read in rows from the top, each row left to right", () => {
 });
 
 // ------------------------------------------------------------------ N8: Enter pins the job
-test("N8: Enter pins the job from the sheet and from the panel; Shift+Enter is a new line; an input method keeps its Enter", () => {
+test("N8: Enter pins the job from the sheet; Shift+Enter is a new line; an input method keeps its Enter", () => {
   const started = [];
   const panel = new StreetPanel({ example: "A landing page.", hooks: { start: (text, mode) => started.push([text, mode]) } });
   panel.setDecision({ mode: "live", model: "a model" });
@@ -157,16 +157,8 @@ test("N8: Enter pins the job from the sheet and from the panel; Shift+Enter is a
   assert.equal(press("#sheet-job"), true);
   assert.equal(started.length, 1);
   assert.equal($("#sheet-job").getAttribute("aria-invalid"), "true");
-  // the panel's field
-  panel.open($("#note-example"));
-  $("#job").value = "A site in Korean";
-  assert.equal(press("#job", { shiftKey: true }), false);
-  assert.equal(press("#job"), true);
-  assert.deepEqual(started.at(-1), ["A site in Korean", "live"]);
   // locked (recorded run): Enter pins the recorded request; Shift+Enter would type, so it is stopped and the line says why
-  // (closing the panel carried its words to the sheet: empty both, as a fresh visit has them)
   $("#sheet-job").value = "";
-  $("#job").value = "";
   panel.setDecision({ mode: "recorded", model: "" }, "A landing page.");
   assert.equal($("#sheet-job").readOnly, true);
   assert.equal(press("#sheet-job", { shiftKey: true }), true);
@@ -275,7 +267,7 @@ test("D7: after Next step focus stays on Next step, and a live line says what th
 });
 
 // ------------------------------------------------------------------ D3: the live answers in view
-test("D3: Ask puts the answers at the top of the window, with 2. Members right above them", () => {
+test("D3: Ask puts the answers at the top of the window; 2. Members, which the step's note says, stays over it (p41)", () => {
   const before = globalThis.window;
   const answers = $("#answers-heading"), members = $("#members-heading");
   const boxes = [answers.getBoundingClientRect, members.getBoundingClientRect, answers.getClientRects];
@@ -287,8 +279,7 @@ test("D3: Ask puts the answers at the top of the window, with 2. Members right a
   try {
     const page = Object.create(App.prototype);
     assert.equal(page.revealAnswers(), true);
-    assert.deepEqual(scrolls.pop(), { top: 900 + 560 - App.TABS_GAP, left: 0, behavior: "instant" });
-    // the heading far below the step's heading: the answers' own heading goes to the top
+    assert.deepEqual(scrolls.pop(), { top: 900 + 640 - App.TABS_GAP, left: 0, behavior: "instant" });
     members.getBoundingClientRect = () => ({ top: 100, bottom: 140, left: 0, right: 800, width: 800, height: 40 });
     page.revealAnswers();
     assert.equal(scrolls.pop().top, 900 + 640 - App.TABS_GAP);
@@ -302,10 +293,12 @@ test("D3: Ask puts the answers at the top of the window, with 2. Members right a
 });
 
 // ------------------------------------------------------------------ D4, N2, N5: colours and the cut
-test("D4, N2, N5: Remove in the sheet's ink, Found and Reading not red, no clipped word at the cut", () => {
+test("D4, N2, N5: Remove in the colour of what it lies on, Found and Reading not red, no clipped word at the cut", () => {
   const css = strip(read("../board-world.css"));
-  assert.match(css, /body\[data-view\] #desk :is\(\.result, \.send-strip, \.package-form, \.team-summary, \.private-box, #add-member\) \.step-back \{ color: var\(--qb-ink\); \}/);
-  assert.match(css, /#desk #add-member \.field-message:not\(\[data-kind\]\) \{ color: var\(--qb-ink\); \}/);
+  assert.match(css, /body\[data-view\] #desk :is\(\.result, \.send-strip, \.package-form, \.team-summary, \.private-box\) \.step-back \{ color: var\(--qb-ink\); \}/);
+  // p41: "Add a member by address" lies on the oak, no sheet of its own: its words are the board's cream
+  assert.doesNotMatch(css, /#desk #add-member,|:is\([^{}]*#add-member[^{}]*\)[^{}]*\{ color: var\(--qb-ink/);
+  assert.match(css, /#desk #add-member \.field-message:not\(\[data-kind\]\) \{ color: var\(--qb-cream\); \}/);
   assert.equal(read("../js/add-member.js").includes('remove.className = "step-back";'), true);
   // the cut (redrawn 12/23, video-path.test.mjs): no picture of a word with its tops missing
   assert.ok(!css.includes("chiro-word-low.png") && !css.includes("chiro-word-top.png") && !css.includes('chiro-word.png"'));

@@ -69,6 +69,11 @@ export class ShopData {
   static WORK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
   /**
+   * How many pieces of work the form takes. The member data takes 12.
+   */
+  static MAX_SHOWN = 4;
+
+  /**
    * Handles a shop may not take: the street's other buildings in the cast and on the lot.
    * Members' handles are added by the caller (the directory).
    */
@@ -79,6 +84,18 @@ export class ShopData {
    */
   static UNSAFE = "Remove the brackets or backticks: your page can't show them.";
   static TODO = "Your page can't show the word TODO.";
+
+  /**
+   * What a field says when a number in it can't be read as written (unread()).
+   */
+  static UNREAD = {
+    rate: "Write your rate in digits, with a dot for cents and no commas: 68.50 or 1200.",
+    hours: "Write whole hours in digits, such as 8, with no dot or comma.",
+    week: "Write the hours you work a week as a whole number in digits, such as 30.",
+    link: "Write the link's whole address, starting with https://, or leave it empty.",
+    pct: "Write the percent as a whole number in digits, such as 20.",
+    days: "Write the days as a whole number in digits, such as 7.",
+  };
 
   /**
    * Find a kind of work in the shared table.
@@ -104,20 +121,49 @@ export class ShopData {
   }
 
   /**
-   * Make a handle from a name: the ASCII letters and digits, lowercased, starting with a
-   * letter, at most 30. "myshop" when fewer than 2 are left. A handle already taken (a
-   * member's, or the street's other buildings) gets the next free number: "mina2".
+   * Latin letters that have no plain letter inside them for NFKD to take out.
+   */
+  static LETTERS = {"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l", "đ": "d", "ð": "d", "þ": "th", "ħ": "h", "ŧ": "t", "ŋ": "ng", "ı": "i"};
+
+  /**
+   * What a new shop's handle may end in: no vowel, so no word comes out of it, and nothing
+   * that reads as another character (0 and o, 1 and l).
+   */
+  static TAIL = "bcdfghjkmnpqrstvwxz23456789";
+
+  /**
+   * Draw the four characters a new shop's handle ends in. A shop is opened in a browser that
+   * knows of no other shop, so two people of one name would get one handle, and a board can't
+   * hold both (Tally House and the board tell members apart by handle). With 27 characters in
+   * four places, two shops of one name differ but once in about 530,000.
+   *
+   * :return: Such as "k4x7".
+   */
+  static newTail() {
+    const drawn = crypto.getRandomValues(new Uint32Array(4));
+    return [...drawn].map((number) => ShopData.TAIL[number % ShopData.TAIL.length]).join("");
+  }
+
+  /**
+   * Make a handle from a name: its Latin letters and digits without accents, lowercased,
+   * starting with a letter, at most 30. "shop" when fewer than 2 are left, as for a name in
+   * another script: the page shows the name itself, and a guess at its spelling would be wrong
+   * for many. A handle already taken (a member's, or the street's other buildings) gets the
+   * next free number: "mina2".
    *
    * :param name: The visitor's name.
    * :param taken: Handles already in use.
+   * :param tail: What it ends in (newTail()), or "".
    * :return: The handle, valid for the member data.
    */
-  static handleFrom(name, taken = []) {
-    const ascii = String(name).normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    let handle = ascii.replace(/^[^a-z]+/, "").slice(0, 30);
-    if (handle.length < 2) {
-      handle = "myshop";
+  static handleFrom(name, taken = [], tail = "") {
+    const plain = String(name).toLowerCase().replace(/[^\x00-\x7f]/g, (letter) => ShopData.LETTERS[letter] || letter);
+    const ascii = plain.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    let base = ascii.replace(/^[^a-z]+/, "");
+    if (base.length < 2) {
+      base = "shop";
     }
+    const handle = `${base.slice(0, 30 - tail.length)}${tail}`;
     const used = new Set([...ShopData.RESERVED, ...taken]);
     if (!used.has(handle)) {
       return handle;
@@ -129,6 +175,18 @@ export class ShopData {
         return candidate;
       }
     }
+  }
+
+  /**
+   * The time zones to choose from: every one this browser lists, UTC, and those given (the
+   * browser's own and the shop's may be under a name the list does not have).
+   *
+   * :param more: Time zones to have in it, when they are ones this browser knows.
+   * :return: The names, in order, each once.
+   */
+  static zones(more = []) {
+    const listed = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+    return [...new Set([...listed, "UTC", ...more])].filter((zone) => ShopData.knownZone(zone)).sort();
   }
 
   /**
@@ -238,6 +296,7 @@ export class ShopData {
       rate: "",
       weeklyHours: "",
       rules: [""],
+      shown: [],
       availableFrom: MemberRules.today(timezone),
       workDays: [...ShopData.WORK_DAYS],
       location: "",
@@ -272,6 +331,7 @@ export class ShopData {
       rate: String(data.rate.amount),
       weeklyHours: String(data.weeklyHours),
       rules: data.workingRules.length ? [...data.workingRules] : [""],
+      shown: data.portfolio.map((item) => ({title: item.title, url: item.url || ""})),
       availableFrom: data.availableFrom,
       workDays: ShopData.WEEK.filter((day) => data.workDays.includes(day)),
       location: data.location,
@@ -287,7 +347,8 @@ export class ShopData {
   }
 
   /**
-   * Read a whole number as typed, such as "18".
+   * Read a whole number as typed, such as "18": digits only, so nothing in it can mean
+   * another number (money()).
    *
    * :param text: The field's text.
    * :return: The number, or null when it is not a whole number.
@@ -297,14 +358,83 @@ export class ShopData {
   }
 
   /**
-   * Read an amount of US dollars as typed: "55", "$55", "1,200" or "55.50".
+   * Read an amount of US dollars as typed: "55", "$55", "55.5" or "55.50".
+   *
+   * Digits, with one dot before one or two digits of cents, and nothing else (p48). A comma, a
+   * space or a dot before three digits means cents to one reader and thousands to another:
+   * "68,50" is 68.50 in most of Europe, and was published as $6,850 while commas were dropped.
+   * Which one was meant can't be known from the text, so none is taken; the field says how to
+   * write it (UNREAD).
    *
    * :param text: The field's text.
    * :return: The number, or null when it is not one.
    */
   static money(text) {
-    const plain = String(text).trim().replace(/^\$\s*/, "").replaceAll(",", "");
-    return /^\d+(\.\d+)?$/.test(plain) ? Number(plain) : null;
+    const found = String(text).trim().match(/^(?:\$ ?)?(\d{1,9}(?:\.\d{1,2})?)$/);
+    return found ? Number(found[1]) : null;
+  }
+
+  /**
+   * Read a link as typed: a whole https address. Nothing is added to one that is not (which
+   * site "example.com/me" means is the person's to say), and no address with a name or a
+   * password in it goes on a page.
+   *
+   * :param text: The field's text.
+   * :return: The address, as a browser writes it, or null when it is not one.
+   */
+  static link(text) {
+    const typed = String(text).trim();
+    if (!/^https:\/\/[^/]/i.test(typed)) {
+      return null;
+    }
+    try {
+      const url = new URL(typed);
+      return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * The rate as the shop's page will say it, for the line under its field.
+   *
+   * :param form: The form.
+   * :return: Such as "$68.50/hour", or "" while there is no rate that can be published.
+   */
+  static rateShown(form) {
+    const amount = ShopData.money(form.rate);
+    return amount !== null && MemberData.isMoneyAmount(amount, 100000) ? MemberRules.rateText({rate: {amount: amount, currency: "USD", per: "hour"}}) : "";
+  }
+
+  /**
+   * The numbers and links in the form that can't be read as they are written, each on its
+   * field. An empty field is not one of them.
+   *
+   * :param form: The form.
+   * :return: A list of {id, msg, order, text}, in the form's order.
+   */
+  static unread(form) {
+    const found = [];
+    const look = (typed, read, place, text) => {
+      if (String(typed).trim() && read(typed) === null) {
+        // Just before what the generator would say of the same field.
+        found.push({...place, order: place.order - 0.0001, text: text});
+      }
+    };
+    form.works.forEach((work, index) => {
+      for (const size of MemberRules.SIZES) {
+        look(work[size], ShopData.whole, ShopData.place("work", index, size), ShopData.UNREAD.hours);
+      }
+    });
+    look(form.rate, ShopData.money, ShopData.place("rate"), ShopData.UNREAD.rate);
+    look(form.weeklyHours, ShopData.whole, ShopData.place("week"), ShopData.UNREAD.week);
+    if (form.rush) {
+      look(form.rushPct, ShopData.whole, ShopData.place("rushPct"), ShopData.UNREAD.pct);
+      look(form.rushDays, ShopData.whole, ShopData.place("rushDays"), ShopData.UNREAD.days);
+    }
+    look(form.minHours, ShopData.whole, ShopData.place("min"), ShopData.UNREAD.hours);
+    form.shown.forEach((item, index) => look(item.url, ShopData.link, ShopData.place("shown", index, "url"), ShopData.UNREAD.link));
+    return found;
   }
 
   /**
@@ -341,7 +471,7 @@ export class ShopData {
    * :param form: The form.
    * :param handle: The shop's handle.
    * :return: The member data. A number the visitor has not given, or not as a whole number
-   *   or an amount, is null.
+   *   or an amount, is null; a link that can't be read is left out (unread() says so).
    */
   static toData(form, handle) {
     const packages = [];
@@ -379,8 +509,21 @@ export class ShopData {
       minHours: ShopData.whole(form.minHours),
       packages: packages,
       workingRules: form.rules.map(ShopData.oneLine).filter(Boolean),
-      portfolio: [],
+      portfolio: form.shown.filter(ShopData.isShown).map((item) => {
+        const url = ShopData.link(item.url);
+        return url === null ? {title: ShopData.oneLine(item.title)} : {title: ShopData.oneLine(item.title), url: url};
+      }),
     };
+  }
+
+  /**
+   * Say whether a row for a piece of work has anything in it. An empty row is no work.
+   *
+   * :param item: {title, url}, as typed.
+   * :return: True when it has.
+   */
+  static isShown(item) {
+    return Boolean(String(item.title).trim() || String(item.url).trim());
   }
 
   /**
@@ -407,8 +550,15 @@ export class ShopData {
         ruleRows.push(index);
       }
     });
-    const found = [];
-    // The one check of the form's own: hours typed in a row need a kind of work.
+    const shownRows = [];
+    form.shown.forEach((item, index) => {
+      if (ShopData.isShown(item)) {
+        shownRows.push(index);
+      }
+    });
+    // The form's own checks: what can't be read as written, and hours typed in a row
+    // that need a kind of work.
+    const found = ShopData.unread(form);
     form.works.forEach((work, index) => {
       if (!ShopData.kind(work.kind) && (index > 0 || rows.length > 0)) {
         found.push({...ShopData.place("work", index, "kind"), text: index === 0 ? "Choose the kind of work you take." : "Choose a kind of work, or remove this one."});
@@ -420,7 +570,7 @@ export class ShopData {
       if (!rows.length && problem.kind === "count" && (problem.field === "roles" || problem.field === "skills")) {
         continue;
       }
-      found.push(ShopData.say(problem, form, rows, ruleRows));
+      found.push(ShopData.say(problem, form, {work: rows, rule: ruleRows, shown: shownRows}));
     }
     found.sort((a, b) => a.order - b.order);
     const problems = [];
@@ -438,9 +588,10 @@ export class ShopData {
    * Where a problem shows: the control to focus, its message element, and its place in the
    * form's order.
    *
-   * :param field: The control's name: "name", "work", "rule" or a "Filled in" field.
-   * :param row: The row, for "work" and "rule".
-   * :param part: For "work": "kind", "small", "standard" or "large".
+   * :param field: The control's name: "name", "work", "rule", "shown" or a "Filled in" field.
+   * :param row: The row, for "work", "rule" and "shown".
+   * :param part: For "work": "kind", "small", "standard" or "large"; for "shown": "title" or
+   *   "url".
    * :return: {id, msg, order}.
    */
   static place(field, row = 0, part = "kind") {
@@ -467,6 +618,9 @@ export class ShopData {
     if (field === "rule") {
       return {id: `rule-${row}`, msg: `rule-${row}-msg`, order: 60 + row * 0.01};
     }
+    if (field === "shown") {
+      return {id: `shown-${row}-${part}`, msg: `shown-${row}-msg`, order: 65 + row * 0.01 + (part === "url" ? 0.001 : 0)};
+    }
     const [id, order, msg] = fixed[field];
     return {id: id, msg: msg || `${id}-msg`, order: order};
   }
@@ -476,11 +630,11 @@ export class ShopData {
    *
    * :param problem: {field, kind, text} from MemberData.problems().
    * :param form: The form.
-   * :param rows: For each package in the data, its row in the form.
-   * :param ruleRows: For each working rule in the data, its row in the form.
+   * :param rows: {work, rule, shown}: for each package, working rule and piece of work in the
+   *   data, its row in the form.
    * :return: {id, msg, order, text}.
    */
-  static say(problem, form, rows, ruleRows) {
+  static say(problem, form, rows) {
     const {field, kind} = problem;
     const text = (empty, long) => {
       if (kind === "unsafe") {
@@ -503,7 +657,7 @@ export class ShopData {
       if (field === "packages") {
         return {...ShopData.place("work", 0, "kind"), text: "Choose the kind of work you take."};
       }
-      const row = rows[index] ?? 0;
+      const row = rows.work[index] ?? 0;
       if (kind === "duplicate") {
         return {...ShopData.place("work", row, "kind"), text: "You chose this kind of work twice. Choose another, or remove this one."};
       }
@@ -517,13 +671,16 @@ export class ShopData {
       return {...ShopData.place("work", row, size), text: allWhole ? "Each size takes 1 to 1,000 hours." : "Add your hours for all three sizes, in whole hours."};
     }
     if (top === "rate") {
-      return {...ShopData.place("rate"), text: String(form.rate).trim() ? "Write your rate in US dollars, such as 55 or 55.50." : "Add your hourly rate in US dollars."};
+      return {...ShopData.place("rate"), text: String(form.rate).trim() ? "A rate is above $0 and at most $100,000 an hour." : "Add your hourly rate in US dollars."};
     }
     if (top === "weeklyHours") {
       return {...ShopData.place("week"), text: "Add the hours you work a week, from 1 to 80."};
     }
     if (top === "workingRules") {
-      return {...ShopData.place("rule", ruleRows[index] ?? 0), text: text("Write the rule in a sentence.", "Keep each rule to 200 characters.")};
+      return {...ShopData.place("rule", rows.rule[index] ?? 0), text: text("Write the rule in a sentence.", "Keep each rule to 200 characters.")};
+    }
+    if (top === "portfolio") {
+      return {...ShopData.place("shown", rows.shown[index] ?? 0, "title"), text: text("Add a title for this work, or remove it.", "Keep each title to 100 characters.")};
     }
     if (top === "location" || top === "timezone") {
       return {...ShopData.place("location"), text: text("Add where you work, such as your city.", "Keep this to 80 characters.")};
@@ -559,9 +716,45 @@ export class ShopData {
   }
 
   /**
+   * What code filled in for the person, each as the page will state it, whether they changed
+   * it since or not: the page says these as facts about them.
+   *
+   * :param data: The member data, as toData() makes it.
+   * :return: A list of {id, key, label, value}: the field in the form, the name in
+   *   member.json, and the words. A value not given is "not given".
+   */
+  static facts(data) {
+    const given = (items) => (items.length ? items.join(", ") : "not given");
+    const smallest = Number.isInteger(data.minHours) && data.minHours > 0;
+    const days = data.rushWithinDays === 1 ? "1 day" : `${data.rushWithinDays} days`;
+    return [
+      {id: "f-from", key: "availableFrom", label: "Available from", value: MemberRules.isDate(data.availableFrom) ? MemberRules.formatDate(data.availableFrom) : "not given"},
+      {id: "f-day-Mon", key: "workDays", label: "Work days", value: data.workDays.length ? MemberRules.workDaysText(data.workDays).replace("–", " to ") : "not given"},
+      {id: "f-zone", key: "timezone", label: "Time zone", value: data.timezone},
+      {id: "f-languages", key: "languages", label: "Languages", value: given(data.languages)},
+      {id: "f-roles", key: "roles", label: "Roles", value: given(data.roles)},
+      {id: "f-skills", key: "skills", label: "Skills", value: given(data.skills)},
+      {id: "f-rush-add", key: "rushSurchargePct, rushWithinDays", label: "Rush fee", value: ShopData.hasRush(data) ? `${data.rushSurchargePct}% more when the deadline is less than ${days} away` : "none"},
+      {id: "f-min", key: "minHours", label: "Smallest job", value: smallest ? MemberRules.hoursText(data.minHours) : "not given"},
+    ];
+  }
+
+  /**
+   * Say whether the data has a whole rush fee: a percent and its days, both read as numbers.
+   *
+   * :param data: The member data.
+   * :return: True when it has.
+   */
+  static hasRush(data) {
+    return Number.isInteger(data.rushSurchargePct) && Number.isInteger(data.rushWithinDays) && MemberRules.hasRush(data);
+  }
+
+  /**
    * The line under "Filled in for you": every value code filled in, so nothing on the page
-   * is a surprise. "Available today, Mon to Fri, English and Portuguese, no rush fee, smallest
-   * job 1 hour". Pre-deploy QA 12/17: the location is the visitor's own field now, not here.
+   * is a surprise. "Available today; Mon to Fri; time zone Europe/Lisbon; English and
+   * Portuguese; role Web designer; skills Web design and Mobile layouts; no rush fee; smallest
+   * job 1 hour". Each of facts() is in it (p48: the time zone, the roles and the skills were
+   * not). Pre-deploy QA 12/17: the location is the visitor's own field now, not here.
    *
    * :param data: The member data from toData().
    * :param today: Today in the shop's time zone, "YYYY-MM-DD".
@@ -576,13 +769,14 @@ export class ShopData {
     }
     const days = data.workDays.length ? MemberRules.workDaysText(data.workDays).replace("–", " to ") : "no work days";
     const languages = data.languages.length ? MemberRules.listText(data.languages) : "no language";
+    const several = (one, items) => (items.length ? `${one}${items.length > 1 ? "s" : ""} ${MemberRules.listText(items)}` : `no ${one} yet`);
     let rush = "no rush fee";
-    if (Number.isInteger(data.rushSurchargePct) && Number.isInteger(data.rushWithinDays) && MemberRules.hasRush(data)) {
+    if (ShopData.hasRush(data)) {
       const within = data.rushWithinDays === 1 ? "1 day" : `${data.rushWithinDays} days`;
       rush = `rush fee ${data.rushSurchargePct}% within ${within}`;
     }
     const smallest = Number.isInteger(data.minHours) && data.minHours > 0 ? `smallest job ${MemberRules.hoursText(data.minHours)}` : "no smallest job";
-    return [from, days, languages, rush, smallest].join(", ");
+    return [from, days, `time zone ${data.timezone}`, languages, several("role", data.roles), several("skill", data.skills), rush, smallest].join("; ");
   }
 
   /**

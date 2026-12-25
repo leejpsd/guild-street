@@ -12,7 +12,7 @@ import test from "node:test";
 import { SITE } from "./site_harness.mjs";
 
 const SOURCE = await readFile(new URL("js/page-place.js", SITE), "utf8");
-const PAGE = (await readFile(new URL("index.html", SITE), "utf8")).replace(/<!--[\s\S]*?-->/g, "");
+const PAGE = (await readFile(new URL("developers.html", SITE), "utf8")).replace(/<!--[\s\S]*?-->/g, "");
 
 /**
  * A window on a page whose places sit below a part that grows.
@@ -143,7 +143,7 @@ class Page {
 }
 
 test("the script is on the page before anything a visitor can press, a file of this site and no module", () => {
-  assert.match(PAGE, /<body class="hall">\s*<script src="js\/early-press\.js"><\/script>\s*<script src="js\/page-place\.js"><\/script>\s*<div/);
+  assert.match(PAGE, /<body class="hall back-room">\s*<script src="js\/early-press\.js"><\/script>\s*<script src="js\/page-place\.js"><\/script>\s*<div/);
   // the places the page's own links name are all on it
   const links = [...PAGE.matchAll(/href="#([a-z-]+)"/g)].map((match) => match[1]);
   assert.ok(links.includes("learn") && links.length >= 9);

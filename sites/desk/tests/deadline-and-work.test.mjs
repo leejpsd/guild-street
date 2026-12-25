@@ -426,8 +426,6 @@ test("under ?recorded the first screen says what the address does, not that no A
     assert.equal(text(line), "This link replays a recording. Try it live");
     assert.equal(line[1].getAttribute("href"), "https://guildstreet.site/");
     assert.equal(text(panel.lockedLine(StreetPanel.LOCKED_KEPT)), "This link replays a recording, so this can't run here. Try it live");
-    panel.showKept();
-    assert.doesNotMatch(panel.message.textContent, /No AI/);
     // With the AI off, the line still says that.
     panel.setDecision({mode: "recorded", model: "", reason: "relay-off"}, EXAMPLE);
     assert.equal(text(panel.lockedLine(StreetPanel.LOCKED)), "No AI is on, so this replays a recording. Use your own AI");

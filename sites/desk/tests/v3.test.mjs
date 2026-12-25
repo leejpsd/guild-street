@@ -307,7 +307,7 @@ function testAttemptsFromTheHeader() {
   assert.equal(SettleStep.attemptsLine(SettleStep.readAttempts("team=2/3 in 24h, address=27/30 in 1h, seller=1/5 in 24h")), "Tally House answers up to 5 different sets of terms about the same member in 24 hours, whoever else is on the team: 1 left. Sending the same terms again does not count.");
   assert.equal(SettleStep.attemptsLine(SettleStep.readAttempts("team=2/3 in 24h, address=27/30 in 1h, seller=4/5 in 24h")), "Tally House answers up to 3 different sets of terms for this team in 24 hours: 2 left. Sending the same terms again does not count.");
   const member = {code: "too-many-attempts", message: "Mina is asked at most 5 different questions from one address in 24 hours, whoever else is in the deal. Sending one of those requests again still gets its answer.", retryAt: "2027-01-05T03:00:00.000Z"};
-  assert.equal(SettleStep.refusalText(member), "The arbiter did not settle: Mina is asked at most 5 different questions from one address in 24 hours, whoever else is in the deal. It limits attempts, so that nobody can find someone's limit by trying again and again. Nothing was settled.");
+  assert.equal(SettleStep.refusalText(member), "Tally House did not settle: Mina is asked at most 5 different questions from one address in 24 hours, whoever else is in the deal. It limits attempts, so that nobody can find someone's limit by trying again and again. Nothing was settled.");
   const retryAt = "2027-01-05T03:00:00.000Z";
   const team = {code: "too-many-attempts", message: `This team has already been asked 3 different questions about these kinds of work in 24 hours. Sending one of those requests again still gets its answer. Try a new one after ${retryAt}.`, retryAt: retryAt};
   assert.equal(SettleStep.refusalKind(team), "team");
@@ -320,7 +320,7 @@ function testAttemptsFromTheHeader() {
   assert.equal(SettleStep.refusalText(address), "Tally House has settled as many times as it takes from your network address. Nothing was settled.");
   const refused = {code: "too-many-attempts", message: `Too many refused settlement requests from this address. Try again after ${retryAt}.`, retryAt: retryAt};
   assert.equal(SettleStep.refusalKind(refused), "other");
-  assert.match(SettleStep.refusalText(refused), /^The arbiter did not settle: Too many refused settlement requests from this address\./);
+  assert.match(SettleStep.refusalText(refused), /^Tally House did not settle: Too many refused settlement requests from this address\./);
 }
 
 /**

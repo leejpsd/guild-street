@@ -216,12 +216,10 @@ export class Directory {
       skills: [...member.skills],
       kinds: [...member.kinds],
       siteUrl: member.siteUrl,
-      siteAddress: new URL(member.siteUrl).host,
+      siteAddress: Directory.addressText(member.siteUrl),
       networkUrl: member.networkUrl,
     };
     if (member.added) {
-      // Added by the visitor: their site may be in a folder, which the board shows too.
-      facts.siteAddress = Directory.addressText(member.siteUrl);
       facts.added = true;
     }
     return facts;

@@ -544,7 +544,7 @@ class DemoTest {
       assert.equal(document.getElementById("settle-result").className, "sheet result is-deal");
       // The same request is not sent twice: Settle stays off until the terms change.
       assert.equal(button.disabled, true);
-      assert.equal(document.getElementById("settle-needs").textContent, "The arbiter has already answered exactly this request. Change your terms, or choose another team, to settle again.");
+      assert.equal(document.getElementById("settle-needs").textContent, "Tally House has already answered exactly this request. Change your terms, or choose another team, to settle again.");
       assert.equal(document.getElementById("settle-body").textContent, shown, "\"exactly as sent\" shows another request than the one that went.");
       DemoTest.set("settle-cap", "4501", "input");
       assert.equal(button.disabled, false);
@@ -560,7 +560,9 @@ class DemoTest {
       // signed sheet can be downloaded, as JSON, to check anywhere.
       const [learn, download] = DemoTest.find(body, (node) => node.tag === "a");
       assert.deepEqual([learn.textContent, learn.getAttribute("href"), learn.getAttribute("target"), learn.getAttribute("rel")], ["What each side can learn", `${SettleTerms.ARBITER}#learn`, "_blank", "noopener noreferrer"]);
-      assert.ok((await readFile(new URL("sites/arbiter/index.html", ROOT), "utf8")).includes('id="learn"'));
+      // Tally House takes "#learn" to its developers' page, where the section is (js/old-places.js there).
+      assert.ok((await readFile(new URL("sites/arbiter/js/old-places.js", ROOT), "utf8")).includes('"learn"'));
+      assert.ok((await readFile(new URL("sites/arbiter/developers.html", ROOT), "utf8")).includes('id="learn"'));
       assert.match(download.getAttribute("download"), /^guild-street-sheet-[0-9a-f]{32}\.json$/);
       const signed = JSON.parse(decodeURIComponent(download.getAttribute("href").replace(/^data:application\/json;charset=utf-8,/, "")));
       assert.equal(signed.receipt.total.display, "$4,388");
@@ -586,7 +588,7 @@ class DemoTest {
         ["Settle request, with your private terms. Answered: HTTP 200", "The arbiter (http://127.0.0.1:8090/settle)", shown],
         ["Read of the arbiter's public keys. Answered: HTTP 200", "The arbiter (http://127.0.0.1:8090/keys)", "(nothing: a read of the arbiter's public keys)"],
       ]);
-      assert.deepEqual(DeskHarness.allTexts(document.getElementById("activity-facts")), ["3 sentences to members' agents", `${DemoTest.reads.length} reads of members' sites`, "2 requests to the arbiter"]);
+      assert.deepEqual(DeskHarness.allTexts(document.getElementById("activity-facts")), ["3 sentences to members' agents", `${DemoTest.reads.length} reads of members' sites`, "2 requests to Tally House"]);
       // The private terms reached no model call, no member's site and no action result.
       const board = await DeskHarness.readState();
       for (const [where, text] of [["a model call", JSON.stringify(FakeWeb.modelCalls)], ["a read of a member's site", JSON.stringify(DemoTest.reads)], ["a request to a member's site", JSON.stringify(FakeWeb.fetched)], ["the board state", JSON.stringify(board)]]) {
@@ -873,7 +875,7 @@ class DemoTest {
       // has its own heading, and the screen has one way back to the terms ("Change my terms").
       assert.equal(document.getElementById("step-where").textContent, "Step 5 of 5: No deal");
       assert.equal(document.getElementById("step-agreement-name").textContent, "No deal");
-      assert.equal(document.getElementById("settle-heading").textContent, "5. The arbiter's answer");
+      assert.equal(document.getElementById("settle-heading").textContent, "5. Tally House's answer");
       assert.equal(document.getElementById("agreement-back").hidden, true);
       const body = document.getElementById("settle-result-body");
       const texts = DeskHarness.allTexts(body);
@@ -957,7 +959,7 @@ class DemoTest {
     restore = await DemoTest.serveArbiter({status: 400, body: {error: {code: "bad-request", message: "The request has no team."}}});
     try {
       await DemoTest.pressSettle();
-      assert.equal(document.getElementById("settle-message").textContent, "The arbiter did not settle: The request has no team.");
+      assert.equal(document.getElementById("settle-message").textContent, "Tally House did not settle: The request has no team.");
       assert.equal(document.getElementById("settle-button").disabled, true);
     } finally {
       restore();

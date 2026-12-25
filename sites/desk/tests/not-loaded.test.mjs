@@ -49,17 +49,16 @@ async function loadError(change) {
  *
  * :param problem: AssistantMount.whyNot()'s answer, or null.
  * :param typed: What the visitor had typed.
- * :return: {line, links, kept}.
+ * :return: {line, links, note}.
  */
 async function street(problem, typed = "") {
   const decision = await ModelAccess.decide({engine: null, search: "", model: "", problem: problem});
   assert.deepEqual([decision.mode, decision.reason], ["recorded", "no-runtime"]);
   document.querySelector("#sheet-job").value = typed;
-  document.querySelector("#job").value = typed;
   const panel = new StreetPanel({example: EXAMPLE});
   panel.setDecision(decision, EXAMPLE);
   const nodes = panel.lockedLine(typed ? StreetPanel.LOCKED_KEPT : StreetPanel.LOCKED);
-  return {line: nodes[0], links: nodes.length - 1, kept: panel.message.textContent, note: ModelAccess.relayNote(decision)};
+  return {line: nodes[0], links: nodes.length - 1, note: ModelAccess.relayNote(decision)};
 }
 
 test("a mistake in the desk's own network is named, in both places", async () => {
@@ -74,7 +73,7 @@ test("a mistake in the desk's own network is named, in both places", async () =>
   assert.doesNotMatch(said.note, /free AI is off/);
   const kept = await street(problem, "A logo for our bakery");
   assert.equal(kept.line, "This page's agent network has a mistake, so this can't run here.");
-  assert.match(kept.kept, /^The assistant could not load, so this page cannot run your request\./);
+  assert.equal(kept.links, 0);
 });
 
 test("a file that cannot be read, and any other error, are said without the address or the code", async () => {

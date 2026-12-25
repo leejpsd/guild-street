@@ -106,7 +106,7 @@ page, the network file or both, and the build checks those.
 | `languages` | list of text | Languages the member works in. |
 | `roles` | list of text | Roles, such as "Brand designer". The agent's first sentence uses them. |
 | `skills` | list of text | Skills, shown as chips. |
-| `sample` | true or false | True for an invented person. The page then says so once, in one plain sentence under the name ("This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person."), with no "Sample" badge; the agent's instructions get one line telling it to say the person is invented when asked whether they are real, can be hired or did the listed work, and only then, so a caller's three-line answer never repeats it; and `get_profile` returns `sample: true`, which Guild Street's main site uses for its own notice. False: none of these. |
+| `sample` | true or false | True for an invented person. The page then says so once, in one plain sentence under the headline ("This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person."), with no "Sample" badge; the agent's instructions get one line telling it to say the person is invented when asked whether they are real, can be hired or did the listed work, and only then, so a caller's three-line answer never repeats it; and `get_profile` returns `sample: true`, which Guild Street's main site uses for its own notice. False: none of these. |
 | `rate` | `{amount, currency, per}` | Public rate. `amount` has at most two decimals, `currency` is an ISO 4217 code such as `USD`, and `per` is always `"hour"`. |
 | `rushSurchargePct` | whole number, 0 to 200 | The rush surcharge, in percent of the price. 0 for none. |
 | `rushWithinDays` | whole number, 0 to 60 | A deadline fewer than this many days after today is a rush. 0 for never. *(Added: the brief's fields had no rule for when the surcharge applies.)* |
@@ -117,7 +117,7 @@ page, the network file or both, and the build checks those.
 | `packages` | list of `{id, label, language, hours, startsAfter}` | The kinds of work the member takes. `id` comes from the shared list below, once each. `label` is the member's own name for it. `hours` is the member's own whole-number hours for each size: `{"small": 10, "standard": 20, "large": 36}`, 1 to 1000, no size fewer than the one before it. A quote by size uses these hours. `language` and `startsAfter` are optional: see "The language of the words" and "When a package starts" below. |
 | `workingRules` | list of text | The member's rules in their own words, such as "I don't write copy." The page shows them as written, and the agent applies them when asked whether the member can take a piece of work. |
 | `labelRules` | list of `{rule, kinds, words}`, optional | Working rules that rule out a package by the words of its label. A floor under the agent's own judgment. See "Rules read against a label" below. |
-| `portfolio` | list of `{title, url}` | Past work. `title` is required. `url` is optional: when given it is a full http or https address and the page shows a link; when absent the page shows the title as plain text. Sample profiles give no `url`, because their work is invented and no link may point at an address that is not real work. JP's one item is his blog, `https://www.eddy-dev.xyz/`. |
+| `portfolio` | list of `{title, url}` | Past work. `title` is required. `url` is optional: when given it is a full http or https address and the page shows a link; when absent the page shows the title as plain text. Sample profiles give no `url`, because their work is invented and no link may point at an address that is not real work. JP's one item is his blog, `https://www.eddy-dev.xyz/`. Each item is one drawn object with its title on it, in the room's own kind (see "The room behind the door"); a member with no items has no portfolio part at all. |
 
 ### Rules read against a label: `labelRules`
 
@@ -240,7 +240,7 @@ site never uses it: each member quotes from their own `hours`.
 
 ### The four members
 
-Mina, Tomás and Aiko are invented people, with `"sample": true`, so each page says once, under the name, that it is a sample profile. **JP is real** (T29, decided 12/15): he is Eddy Lee (Jungpyo Lee), the person who made Guild Street, with `"sample": false`, so his page has no sample notice and his agent is not told he is invented. His legal name appears only in the desk's footer; his data file says "Eddy Lee", so every card, receipt and sentence does too. His one portfolio item is his blog, a real link. He has no private file, by design: he runs the arbiter, so the honest choice is not to seal terms, and the arbiter does not guard him with its limit on different questions (nothing private of his can be found by asking). His page is built for him by Guild Street at `jp.guildstreet.site`.
+Mina, Tomás and Aiko are invented people, with `"sample": true`, so each page says once, under the headline, that it is a sample profile. **JP is real** (T29, decided 12/15): he is Eddy Lee (Jungpyo Lee), the person who made Guild Street, with `"sample": false`, so his page has no sample notice and his agent is not told he is invented. His legal name appears only in the desk's footer; his data file says "Eddy Lee", so every card, receipt and sentence does too. His one portfolio item is his blog, a real link. He has no private file, by design: he runs the arbiter, so the honest choice is not to seal terms, and the arbiter does not guard him with its limit on different questions (nothing private of his can be found by asking). His page is built for him by Guild Street at `jp.guildstreet.site`.
 Their figures differ so that team options come out differently:
 
 | Member | Works as | Rate | Hours a week | From | Packages (standard hours) | Working rules |
@@ -484,14 +484,37 @@ output does not depend on today's date, and sealing is repeatable, so `--check` 
 any day. Run `tools/gen-shared.mjs` first (`npm run build` does), since the template's
 `package-kinds.js` comes from it.
 
+## The room behind the door
+
+Each kind of work has its own room, chosen the way the street chooses the house: `MemberData.roomOf(packages)` in `shared/member-data.mjs` gives the same kind as the street's `StreetPanel.kindOf()`.
+
+| Kinds of work | Room | What carries the words |
+| --- | --- | --- |
+| Design (logo, illustration) | `studio` | An easel, a ledger, a price tag, a wall calendar, prints on a cord, a plan chest |
+| Code (landing page, front end, back end) | `build` | A painted sign, a ledger, a slate, a joiner's bench and its drawers, hanging signs, a blueprint |
+| Words (translation, copywriting) | `words` | An open book with the visitor's page facing the member's, a lending slip, volumes on the shelf, a scroll, an index card |
+| More than one of those, or none | `workshop` | A stone tablet, irons and keys, a forge with its anvil, iron plates, a brass plate |
+
+`index.html` holds one plan a room (`data-plan`, the room's fixtures and the order of its parts) and one copy of each part (`data-piece`: the headline, the terms, the work, the quote form and so on). `MemberData.furnish(html, room, bare)` keeps the member's plan, puts each part in its place and drops the rest, so the order in the HTML is the order on the screen in every room. An unknown room gets the workshop. The room is on `<main data-room>`, and `styles.css` has one block of rules for each.
+
+Over the room is the street, as the street's own code draws it from this member's door: `street.png` and, for a phone, whose street has every house the other way round, `street-phone.png` (`StreetView` in `tools/gen-member.mjs`). The house is lit and its door ajar. A member with a house on the street also gets `walk-in.js` (`members/street/walk-in.js`): a visitor who pressed the house on Guild Street finds the page at that door, up close, and it settles from there.
+
+**The place to ask is in the first window.** In every room the agent's ledger comes second, straight after the headline, in the HTML and on the screen; rate, availability and work follow. On a phone the band of street ends right under the sign (118 art pixels, with 14 of the roof's edge), the fixtures are small, the headline is 22px, and the ledger opens at its field: its ruled lines come with the first question. The field and Send end at most 661px down at 390 by 844, 675 at 360 by 740 and 464 at 320 by 640 (the free AI off adds up to 46), and inside a laptop's 1366 by 641 and 1280 by 585. A phone on its side (390 high) has no room for it. AI model settings are always folded when the page opens: the runtime opens them itself for a visitor with no key, which on a shop at its own address, where no relay pays, put a form of 900 pixels between the headline and the work, and stretched the easel by as much. `AssistantMount.foldSettings()` in `site.js` folds them again; a Send without a key still opens them at the key field. On the easel the work stands right under the headline, so an open form or a long chat beside it moves nothing.
+
+The headline is the member's own words; `MemberData.headlineHtml()` only holds each hyphenated word whole, so no line ends on "front-" (one wider than its sheet may still part).
+
+**A portfolio shows titles, never a stand-in for the work.** The site has no pictures of anybody's work, so in a real person's shop (`"sample": false`: the maker's own, and every shop made on Guild Street) each item is a plain sheet, sign, book or daybook with its title. Only a page that says its person is invented (`.sample-note`) has drawn studies on the studio's prints and devices on the book covers: `styles.css` asks for that note, so a page without it can never show one.
+
+The pictures of the rooms are drawn by `design/quest-board/p44-shops/` and spliced into `styles.css`. The words are always text over them, never part of a picture.
+
 ## The template
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The page: profile, rate, availability, working rules, packages (with "Starts after: …" for a package that has `startsAfter`), quote form, portfolio, the assistant and "This agent's files". |
-| `styles.css` | The page's styles. Colors, fonts and spacing are custom properties on `:root`. In a short wide window (900px wide or more, 700px high or less) the headline is 17px, so that a long one takes two lines and the ask field stays on the first screen. |
+| `index.html` | The four rooms and the parts they are furnished with (see "The room behind the door"): profile, rate, availability, working rules, packages (with "Starts after: …" for a package that has `startsAfter`), quote form, portfolio, the assistant and "This agent's files". |
+| `styles.css` | The page's styles. Colors, fonts and spacing are custom properties on `:root`. In a short wide window (900px wide or more, 700px high or less) the headline is smaller and the strip of street over the page is shorter, so that the ask field stays in the first window (see "The room behind the door"). |
 | `assistant.css` | The agentify skill's `templates/assistant.css`, with the page's palette and the chat stacked for the side column. Its fields and buttons are given the page's font by name (12/23): form controls do not inherit it, and the ask field was drawn in Arial. |
-| `page.js` | The page's script: the start date, the addresses and the quote form (kind, size with the member's own hours, hours that replace them, optional deadline). Also the page's look: the art pixel's size, the parchment frames (`FrameSnap`, which measures again whenever a fold opens or closes, so the ledger does not keep the height of closed model settings), and the sign (`HouseFront`), which letters the name and the whole address the site is served from, at any length: `HouseFront.lay()` lays it out in whole art pixels, the address on as many lines as a phone needs. |
+| `page.js` | The page's script: the start date, the addresses and the quote form (kind, size with the member's own hours, hours that replace them, optional deadline). Also the page's look: the art pixel's size, the room's frames, painted in whole art pixels (`FrameSnap`, which measures again whenever a fold opens or closes, so the ledger does not keep the height of closed model settings), and the sign (`HouseFront`), which letters the name and the whole address the site is served from, at any length: `HouseFront.lay()` lays it out in whole art pixels, the address on as many lines as a phone needs. |
 | `member-rules.js` | The rules. No DOM. The generator uses its formatting too, such as `startsAfterText`. `profile()` gives each package's `startsAfter`, always a list. |
 | `package-kinds.js` | Generated from `shared/package-kinds.json` by `tools/gen-shared.mjs`; copied unchanged. |
 | `member-actions.js` | The three reads (`get_profile` with each package's `startsAfter`, `get_availability`, `quote_work` with `notBefore`), their descriptions and inputs. |

@@ -69,7 +69,7 @@ test("the band is one line plus the honest sentence, always visible; the day, th
 });
 
 test("one weight per job: the way on is madder and larger, Back is words, off is the bleached plank", () => {
-  assert.match(CSS, /body\[data-view\] #desk :is\(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, \.replay-next, \.option-foot > button\),[^{]*\{\s*border-image-source: url\("assets\/qb\/plank-red\.png"\);[^}]*min-height: 52px;/);
+  assert.match(CSS, /body\[data-view\] #desk :is\(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, \.replay-next, \.option-foot > button, \.nodeal-actions > button:first-child\),[^{]*\{\s*border-image-source: url\("assets\/qb\/plank-red\.png"\);[^}]*min-height: 52px;/);
   assert.match(CSS, /body\[data-view\] #desk \.step-back \{[^}]*border-image: none;[^}]*text-decoration: underline;/);
   assert.match(CSS, /:is\(:disabled, \[aria-disabled="true"\]\),[^{]*\{\s*border-image-source: url\("assets\/qb\/plank-off\.png"\);/);
   // the base plank is :where()d, so the weights above win by their own selectors

@@ -39,7 +39,7 @@ export class AssistantMount {
    * Each is true in its own state; the page reads the state as the desk does.
    */
   static RELAY_NOTES = {
-    on: "Guild Street pays for this demo's AI during judging, up to a daily limit. Your messages pass through Guild Street's relay to its AI provider, and may go to a second one when the first does not answer; the relay keeps no copy. With your own AI account connected in the settings below, they go straight to your provider instead.",
+    on: "Guild Street pays for this demo's AI, up to a daily limit. Your messages pass through Guild Street's relay to its AI provider, and may go to a second one when the first does not answer; the relay keeps no copy. With your own AI account connected in the settings below, they go straight to your provider instead.",
     off: "No AI model is available from Guild Street right now: its free AI is off. To chat with this agent, connect your own AI account in the settings below; your messages then go straight to your provider.",
     own: "Your own AI account is connected: your messages go straight to your provider, on your key.",
   };
@@ -213,8 +213,24 @@ export class AssistantMount {
     status.textContent = needsKey
       ? "The agent needs your AI provider key. Add it in AI model settings below."
       : "The agent is connected to this page.";
-    if (!needsKey) {
+    if (needsKey) {
+      AssistantMount.foldSettings();
+    } else {
       AssistantMount.greet();
+    }
+  }
+
+  /**
+   * Fold AI model settings again. The runtime opens them on a page whose visitor has no key
+   * yet, and a shop on its own address would start with a long form where its work and its
+   * price should be. The status line says where the key goes, and a Send without a key opens
+   * the settings and moves to the key field. They stay open under a second message in the
+   * chat: that is a sign-in that failed, and the settings say why.
+   */
+  static foldSettings() {
+    const settings = document.querySelector("#agent-app .ns-settings");
+    if (settings && document.querySelectorAll("#ns-msgs .ns-msg.bot").length < 2) {
+      settings.open = false;
     }
   }
 

@@ -494,6 +494,9 @@ function masonry(t, U, Z, seed, h = 4, l = 9, light = 0) {
 
 // A window: frame, sill, panes with a glint in each, shutters if it has them. Returns a colour, or
 // undefined outside it. Lit windows give their glass pixels to the street (s.glass), which lights them.
+// p42: a house wakes when the pointer or the keyboard is at it (wakeOf()): lamplight behind its glass and
+// in its open door, brighter towards the foot, the same tones the street's lit windows have.
+const glow = (f) => at(LIT, 3.6 - f * 2.2);
 function windowAt(op, U, Z, q, t, glass) {
   const { u, z, w, h } = op, sw = op.shutters ? Math.ceil(w / 2) : 0;
   if (U < u - 1 - sw || U > u + w + sw || Z < z - 2 || Z > z + h) return undefined;
@@ -512,6 +515,7 @@ function windowAt(op, U, Z, q, t, glass) {
   const cu = (U - u) / (pw + 1), cz = (Z - z) / (ph + 1);
   if (cu - Math.floor(cu) >= pw / (pw + 1) - 1e-9 || cz - Math.floor(cz) >= ph / (ph + 1) - 1e-9) return at(WOOD, t === 0 ? 4 : 3);   // mullions
   if (op.inside) { const c = op.inside(U - u, Z - z); if (c) return c; }
+  if (op.wake) return glow((Z - z) / h);
   if (op.lit) { glass?.push([q.px, q.py, (Z - z) / h]); return at(GLASS, 1); }
   if (Z === z + h - 1) return at(GLASS, 0);                                                     // the recess under the lintel
   const pu = Math.floor(cu) * (pw + 1) + u, pz = Math.floor(cz) * (ph + 1) + z + Math.floor(ph) - 1;
@@ -529,6 +533,11 @@ function doorAt(op, U, Z, q, t) {
   if (U === u - 1 || U === u + w || Z === z + h || arch) return timber(t, -1);                // the frame
   const D = op.paint || WOOD;
   const k = t === 0 ? 3 : t === -1 ? 2 : 1.6;
+  if (op.wake) {                                                                                // p42: ajar, then open on the lit room
+    const leaf = op.wake > 1 ? 2 : Math.ceil(w * 0.55);
+    if (U >= u + leaf) return U === u + leaf ? at(WOOD, 0) : glow((Z - z) / h);
+    return at(D, U === u + leaf - 1 ? k + 1 : k - 1);
+  }
   if (U === u && t === 0) return at(D, k - 2);                                                  // the jamb's shadow
   if (Z === z + h - 1) return at(D, k - 2);
   if (Z === z + 5 || Z === z + h - 7) return U < u + w - 2 ? at(IRON, 1) : at(D, k);             // straps
@@ -763,25 +772,36 @@ function ladderTo(K, x, y, yWall, z, after) {
   K.hull([[x, y, 0], [x + 0.31, y, 0], [x, yWall, z], [x + 0.31, yWall, z]]);
 }
 
+// p42: the shop's keeper on the sill, a person of the street's own (folk.js), before whatever stands
+// in front of the door
+function keeperAt(K, o, face, x, y, after) {
+  if (o.wake !== 2 || !o.person || !KEEPERS[o.kind]) return;
+  const spr = o.person(KEEPERS[o.kind], (face === 'R') === !K.mirror ? 'x' : 'y');
+  after.push(() => { const [sx, sy] = K.P(x, y, RULES.plinth); spr.blit(K.s, Math.round(sx) - spr.ax, Math.round(sy) - spr.ay); });
+}
+const KEEPERS = { studio: 'mina', build: 'tomas', words: 'aiko' };   // Eddy is a real person: his forge answers for him
+
 // ---- the four shops: one design each, from the work its owner sells (StreetPanel.kindOf())
 // Each returns {after: [drawings over the walls], top: where its chimney smokes}. Sizes are the
 // rules' (RULES); a face's U and Z are in art pixels (U along the face from its left end).
 const PARCHMENT = ramp('#6f5a4a', '#9b8370', '#c2a986', '#dcc59c', '#ecdcb4', '#f7ecd0');
+// p42: o.wake (wakeOf()): 1, its lamps lit and its door ajar; 2, awake. Each does its own thing: Mina and
+// Aiko come to the door, Tomás to his bench, the forge at Eddy's flares (street.js adds its sparks).
 const DESIGNS = {
   // Mina, brand and web design: a painter's studio. One tall storey; a north window 29 wide and 23
   // high on its long side, canvases leaning inside it; a skylight in the roof; its door in the gable
   // under a lit loft window; an easel out in front.
   studio(K, o, glass) {
-    const w = 3, d = 2.5, H = 40, seed = o.seed, after = [];
+    const w = 3, d = 2.5, H = 40, seed = o.seed, after = [], wake = o.wake;
     const canvases = (x, y) => {
       if (y > 9) return null;
       for (const [a, b, c, top] of [[2, 9, PRODUCE.yellow, 8], [8, 13, SHUT.blue, 9], [17, 24, PRODUCE.red, 7]]) if (x >= a && x <= b && y <= top) return x === a || y === top ? at(WOOD, 4) : at(c, y > top - 3 ? 3 : 2);
       return null;
     };
     const L = (rise) => wallPaint({ o: [0, d], e: [1, 0], len: w * TW, H, rise, frame: true, beams: [4], braces: [[3, 6, 10, 36]], seed, glass,
-      open: [{ u: 13, z: 9, w: 29, h: 23, cols: 5, rows: 3, inside: canvases }] });
+      open: [{ u: 13, z: 9, w: 29, h: 23, cols: 5, rows: 3, inside: canvases, wake }] });
     const R = (rise) => wallPaint({ o: [w, d], e: [0, -1], len: d * TW, H, rise, frame: true, beams: [4], posts: [[12, 2], [26, 2]], seed: seed + 1, glass,
-      open: [{ kind: 'door', u: 15, z: 4, w: 10, h: 25, arch: true, paint: SHUT.green }, { u: 30, z: 12, w: 6, h: 9, shutters: SHUT.red }, { u: 17, z: 46, w: 6, h: 7, lit: true }] });
+      open: [{ kind: 'door', u: 15, z: 4, w: 10, h: 25, arch: true, paint: SHUT.green, wake }, { u: 30, z: 12, w: 6, h: 9, shutters: SHUT.red, wake }, { u: 17, z: 46, w: 6, h: 7, lit: true }] });
     const sky = (C, Rr, T, q) => {
       if (q.x < 1.25 || q.x > 2.25 || Rr < 18 || Rr > 33) return null;
       const edge = q.x < 1.32 || q.x > 2.18 || Rr === 18 || Rr === 33, mid = Math.abs(q.x - 1.75) < 0.04;
@@ -791,6 +811,7 @@ const DESIGNS = {
     const roof = gabled(K, { x0: 0, y0: 0, x1: w, y1: d, H, ridge: 'x', roof: 'clay', seed, L, R, extra: sky });
     const top = chimneyOf(K, 2.3, 0.375, 0.375, H, roof.zR + 5);
     stepsTo(K, 'R', d - 25 / TW - 0.06, d - 15 / TW + 0.06, w);
+    keeperAt(K, o, 'R', w + 0.14, d - 19 / TW, after);
     putProp(K, easel(), 0.55, d + 0.55, after);
     return { after, top };
   },
@@ -799,14 +820,14 @@ const DESIGNS = {
   // doors standing open on the bench and the tools inside, the loft door over them and a hoist beam
   // out of its peak; the house door is in the end gable; a sawhorse in the yard.
   build(K, o, glass) {
-    const w = 2.75, d = 2.5, H = 42, seed = o.seed, after = [];
+    const w = 2.75, d = 2.5, H = 42, seed = o.seed, after = [], wake = o.wake;
     const shop = (x, y) => {   // inside the open doors: the back wall dark, a bench, tools on the wall
       if (y >= 9 && y <= 10) return at(WOOD, y === 10 ? 4 : 3);
       if (y < 9 && (x === 2 || x === 13)) return at(WOOD, 2);
       if (x >= 3 && x <= 6 && y >= 14 && y <= 18) return y === 18 || x === 3 ? at(IRON, 2) : at(IRON, 1);   // a saw
       if (x === 10 && y >= 13 && y <= 19) return at(WOOD, 4);                                       // a mallet's handle
       if (x >= 9 && x <= 11 && y >= 18 && y <= 19) return at(WOOD, 2);
-      return at(WOOD, y < 2 ? 1 : 0);
+      return wake ? (y < 2 ? at(WOOD, 3) : glow(y / 24 + 0.25)) : at(WOOD, y < 2 ? 1 : 0);
     };
     const gx0 = 0.625, gx1 = 2.125, gy = 1.25 + 0.125, Hd = 48, gl = (gx1 - gx0) * TW;
     const L = (rise) => wallPaint({ o: [0, d], e: [1, 0], len: w * TW, H, rise, frame: true, boards: 34, beams: [4, 34], seed, glass, open: [] });
@@ -816,7 +837,7 @@ const DESIGNS = {
     const roof = gabled(K, { x0: 0, y0: 0, x1: w, y1: d, H, ridge: 'x', roof: 'thatch', seed, L, R, gap: [gx0, gx1, d - (Hd - H - RULES.roof) / RULES.pitch] });
     // the wall dormer: a pixel proud of the wall, from the ground to its own gable at the street's pitch
     const front = (rise) => wallPaint({ o: [gx0, d + 0.0625], e: [1, 0], len: gl, H: Hd, rise, frame: true, boards: 34, beams: [4, 34], seed: seed + 2, glass,
-      open: [{ u: 4, z: 4, w: 16, h: 24, cols: 1, rows: 1, inside: shop }, { kind: 'door', u: 8, z: 37, w: 8, h: 11 }] });
+      open: [{ u: 4, z: 4, w: 16, h: 24, cols: 1, rows: 1, inside: shop }, { kind: 'door', u: 8, z: 37, w: 8, h: 11, wake }] });
     const side = () => wallPaint({ o: [gx1, d + 0.0625], e: [0, -1], len: (d + 0.0625 - gy) * TW, H: Hd, frame: true, boards: 34, beams: [4, 34], seed: seed + 3, glass, open: [] });
     const dormer = gabled(K, { x0: gx0, y0: gy, x1: gx1, y1: d + 0.0625, H: Hd, ridge: 'y', roof: 'thatch', seed: seed + 5, L: front, R: side, ov: 0.125, og: 0.125 });
     // the doors stand open, each leaf turned out square to the wall; the hoist beam, a rope, its hook
@@ -826,6 +847,7 @@ const DESIGNS = {
     after.push(() => { const [rx, ry] = K.P(bx, d + 0.45, dormer.zR - 10); K.s.rect(rx, ry, 1, 9, at(KRAFT, 2)); K.s.rect(rx - 1, ry + 9, 3, 1, at(IRON, 1)); K.s.set(rx + 1, ry + 10, at(IRON, 1)); });
     const top = chimneyOf(K, 0.375, 0.5, 0.4375, H, roof.zR + 8);
     stepsTo(K, 'R', d - 25 / TW - 0.06, d - 15 / TW + 0.06, w);
+    keeperAt(K, o, 'L', gx0 + 12.5 / TW, d + 0.2, after);
     putProp(K, sawhorse(), 2.45, d + 0.7, after);
     return { after, top };
   },
@@ -833,7 +855,7 @@ const DESIGNS = {
   // jettied out over the lower; a bay window of books under its own small roof; a barrel of scrolls
   // by the door.
   words(K, o, glass) {
-    const w = 2.5, d = 2.25, H = 60, mid = 34, j = 0.125, seed = o.seed, after = [];
+    const w = 2.5, d = 2.25, H = 60, mid = 34, j = 0.125, seed = o.seed, after = [], wake = o.wake;
     const shelves = (x, y) => {   // three shelves of spines, a scroll lying on the top one
       const shelf = Math.floor(y / 6), r = y - shelf * 6;
       if (r === 0) return at(WOOD, 3);
@@ -843,15 +865,15 @@ const DESIGNS = {
       return r <= tall ? at(c, (x & 1) ? 1 : 2) : at(WOOD, 0);
     };
     const ground = { o: [0, d], e: [1, 0], len: w * TW, H: mid, frame: true, beams: [4], posts: [[23, 2]], seed, glass,
-      open: [{ kind: 'door', u: 27, z: 4, w: 10, h: 25, arch: true, paint: SHUT.plum }] };
+      open: [{ kind: 'door', u: 27, z: 4, w: 10, h: 25, arch: true, paint: SHUT.plum, wake }] };
     const gp = K.part();
     K.face([[0, d, 0], [w, d, 0], [w, d, mid], [0, d, mid]], wallPaint(ground), { part: gp });
     K.face([[w, d, 0], [w, 0, 0], [w, 0, mid], [w, d, mid]], wallPaint({ o: [w, d], e: [0, -1], len: d * TW, H: mid, frame: true, beams: [4], seed: seed + 2, glass,
-      open: [{ u: 12, z: 12, w: 7, h: 11, shutters: SHUT.plum }] }), { part: gp });
+      open: [{ u: 12, z: 12, w: 7, h: 11, shutters: SHUT.plum, wake }] }), { part: gp });
     // the jettied upper floor and the gable (walls from the floor up)
     const joists = { kind: 'paint', at: (U, Z, q, t) => (Z < 2 ? (U % 4 === 1 ? at(WOOD, 0) : timber(t, 1)) : undefined) };
     const L = (rise) => wallPaint({ o: [0, d + j], e: [1, 0], z0: mid, len: w * TW, H: H - mid, rise, frame: true, plinth: 0, beams: [], braces: [[3, 3, 6, 20], [37, 3, 34, 20]], seed: seed + 3, glass,
-      open: [joists, { u: 6, z: 7, w: 8, h: 11, shutters: SHUT.plum, lit: true }, { u: 26, z: 7, w: 8, h: 11, shutters: SHUT.plum }, { u: 17, z: 31, w: 6, h: 7, cols: 2, rows: 1 }] });
+      open: [joists, { u: 6, z: 7, w: 8, h: 11, shutters: SHUT.plum, lit: true }, { u: 26, z: 7, w: 8, h: 11, shutters: SHUT.plum, wake }, { u: 17, z: 31, w: 6, h: 7, cols: 2, rows: 1, wake }] });
     const R = () => wallPaint({ o: [w, d + j], e: [0, -1], z0: mid, len: (d + j) * TW, H: H - mid, frame: true, plinth: 0, seed: seed + 4, glass,
       beams: [0], open: [{ u: 14, z: 7, w: 8, h: 11, lit: true }] });
     const roof = gabled(K, { x0: 0, y0: 0, x1: w, y1: d + j, H, foot: mid, ridge: 'y', roof: 'moss', seed, L, R });
@@ -871,6 +893,7 @@ const DESIGNS = {
     const top = chimneyOf(K, 1.625, 0.375, 0.375, H, roof.zR + 6);
     stepsTo(K, 'L', 27 / TW - 0.06, 37 / TW + 0.06, d);
     after.push(...flowers);
+    keeperAt(K, o, 'L', 32 / TW, d + 0.14, after);
     putProp(K, scrolls(), 1.48, d + 0.5, after);
     putProp(K, books(), 2.55, d + 0.45, after);
     return { after, top };
@@ -879,27 +902,28 @@ const DESIGNS = {
   // shutter let down as a counter with keys on the board inside, a forge's chimney built up the gable
   // with the fire's glow at its foot, and a ramp to the door instead of steps.
   workshop(K, o, glass) {
-    const w = 3, d = 2, H = 34, seed = o.seed, after = [];
+    const w = 3, d = 2, H = 34, seed = o.seed, after = [], wake = o.wake;
     const keys = (x, y) => {   // a board of keys behind the counter: two rows of three, each on its hook
-      if (y < 1 || x < 1 || x > 9) return at(WOOD, 0);
+      if (y < 1 || x < 1 || x > 9) return at(WOOD, wake ? 2 : 0);
       const col = Math.floor((x - 1) / 3), c = (x - 1) % 3, row = y >= 7 ? 1 : 0, r = y - (row ? 7 : 1);
       if (r === 5 && c === 1) return at(IRON, 2);                              // the hook
       if ((r === 3 || r === 4) && c < 2) return at(BRASS, r === 4 ? 4 : 3);      // the bow
       if (r < 3 && c === 1) return at(BRASS, 2);                                // the shank
       if (r === 0 && c === 0) return at(BRASS, 2);                              // the bit
-      return at(WOOD, col % 2 ? 1 : 0);
+      return at(WOOD, (col % 2 ? 1 : 0) + (wake ? 2 : 0));
     };
     const L = (rise) => wallPaint({ o: [0, d], e: [1, 0], len: w * TW, H, rise, frame: true, stone: 16, beams: [16], posts: [[17, 2], [30, 2]], seed, glass,
-      open: [{ kind: 'door', u: 19, z: 4, w: 10, h: 25, arch: true, paint: SHUT.blue }, { u: 34, z: 13, w: 11, h: 13, cols: 1, rows: 1, inside: keys }, { u: 6, z: 14, w: 7, h: 10, lit: true }] });
-    const glow = { kind: 'paint', at: (U, Z, q, t) => (U >= 2 && U <= 5 && Z >= 4 && Z <= 10 ? (Z === 10 || U === 2 || U === 5 ? at(IRON, 0) : (glass.push([q.px, q.py, (Z - 4) / 6]), at(GLASS, 1))) : undefined) };
+      open: [{ kind: 'door', u: 19, z: 4, w: 10, h: 25, arch: true, paint: SHUT.blue, wake }, { u: 34, z: 13, w: 11, h: 13, cols: 1, rows: 1, inside: keys }, { u: 6, z: 14, w: 7, h: 10, lit: true }] });
+    // p42: the forge flares: its fire fills the hearth's mouth to the iron, white at its foot
+    const fire = { kind: 'paint', at: (U, Z, q, t) => (U >= 2 && U <= 5 && Z >= 4 && Z <= 10 ? (wake && Z < 10 ? at(LIT, (wake > 1 ? 4.4 : 3.4) - (Z - 4) * 0.4 - (U === 2 || U === 5 ? 1 : 0)) : Z === 10 || U === 2 || U === 5 ? at(IRON, 0) : (glass.push([q.px, q.py, (Z - 4) / 6]), at(GLASS, 1))) : undefined) };
     const R = (rise) => wallPaint({ o: [w, d], e: [0, -1], len: d * TW, H, rise, frame: true, stone: 16, beams: [16], seed: seed + 1, glass,
-      open: [{ u: 4, z: 18, w: 6, h: 9, shutters: SHUT.blue }] });
+      open: [{ u: 4, z: 18, w: 6, h: 9, shutters: SHUT.blue, wake }] });
     const roof = gabled(K, { x0: 0, y0: 0, x1: w, y1: d, H, ridge: 'x', roof: 'dusk', seed, L, R });
     // the forge's chimney built against the gable: a breast half a tile wide round the hearth, its
     // shoulders weathered back at the street's pitch, a stack above through the eave to over the ridge;
     // the fire's glow in the hearth's mouth
     const part = K.part(), zt = roof.zR + 7, b0 = 0.75, b1 = 1.25, c0 = 0.84375, c1 = 1.15625, bx1 = w + 0.25, sx1 = w + 0.25;
-    const stack = (o2, e, glowing) => (q) => { const U = along(q, o2, e), Z = Math.floor(q.z); const g = glowing ? glow.at(U, Z, q, toneOf(q)) : undefined; return g !== undefined ? g : masonry(toneOf(q), U, Z, seed + 7, 3, 5); };
+    const stack = (o2, e, glowing) => (q) => { const U = along(q, o2, e), Z = Math.floor(q.z); const g = glowing ? fire.at(U, Z, q, toneOf(q)) : undefined; return g !== undefined ? g : masonry(toneOf(q), U, Z, seed + 7, 3, 5); };
     K.face([[w, b1, 0], [bx1, b1, 0], [bx1, b1, 22], [w, b1, 22]], stack([w, b1], [1, 0]), { part });
     K.face([[bx1, b1, 0], [bx1, b0, 0], [bx1, b0, 22], [bx1, b1, 22]], stack([bx1, b1], [0, -1], true), { part });
     K.face([[w, b1, 22], [bx1, b1, 22], [bx1, c1, 26], [w, c1, 26]], (q) => at(STONE, q.lit ? 5 : 3), { part });
@@ -1450,12 +1474,12 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
 
   for (const hs of L.houses) {
     const spr = house(hs);
-    put(spr, hs.x, hs.y, { depth: hs.x + hs.w + hs.y + hs.d - 0.3, house: hs, box: [hs.x, hs.y, hs.x + hs.w, hs.y + hs.d] });
+    put(spr, hs.x, hs.y, { depth: hs.x + hs.w + hs.y + hs.d - 0.3, house: hs, wake: (wake, person) => house({ ...hs, wake, person }), box: [hs.x, hs.y, hs.x + hs.w, hs.y + hs.d] });
     keep(hs.x - 0.6, hs.y - 0.6, hs.x + hs.w + 1.1, hs.y + hs.d + 1.1);   // 12/16: its steps, its trade's things and its lamp stand on the two sides you see
   }
   if (L.tally) {
     const t = L.tally;
-    put(tallyHouse(t), t.x, t.y, { depth: t.x + t.w + t.y + t.d + 0.4, tally: t, box: [t.x, t.y, t.x + t.w, t.y + t.d + 1.25] });   // 12/16: the portico and its steps reach 1.25 tiles out
+    put(tallyHouse(t), t.x, t.y, { depth: t.x + t.w + t.y + t.d + 0.4, tally: t, wake: (wake) => tallyHouse({ ...t, wake }), box: [t.x, t.y, t.x + t.w, t.y + t.d + 1.25] });   // 12/16: the portico and its steps reach 1.25 tiles out
     keep(t.x - 0.8, t.y - 0.8, t.x + t.w + 0.8, t.y + t.d + 2.0);
   }
   // phase 3: the quest board, sized by its layout; nothing grows in front of it (its notes' words
@@ -1471,7 +1495,10 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
   if (L.lot && !L.lot.built) {   // T28: once your shop stands on the lot, its stakes and string are gone
     const l = L.lot;
     put(lotMarks(l.w, l.d), l.x, l.y, { depth: l.x + l.y + 0.2 });
-    keep(l.x - 0.3, l.y - 0.3, l.x + l.w + 0.3, l.y + l.d + 0.3);
+  }
+  if (L.lot) {   // p44: the same clearing before and after your house stands on it, so building it moves no tree
+    const l = L.lot;
+    keep(l.x - 0.6, l.y - 0.6, l.x + l.w + 1.1, l.y + l.d + 1.1);
   }
   for (const st of L.stalls) {
     put(stall(st), st.x, st.y, { depth: st.x + (st.w || 1.8) + st.y + (st.d || 1.25) - 0.4, box: [st.x, st.y, st.x + (st.w || 1.8), st.y + (st.d || 1.25)] });
@@ -1537,12 +1564,19 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
       put(spr, sg.x, sg.y, { sign: sg });
       const [sx, sy] = P(sg.x, sg.y), bx = Math.round(sx - spr.ax) + spr.board.x, by = Math.round(sy - spr.ay) + spr.board.y;
       if (size.h) shades.push([bx, by, size.w, size.h]);
-      // the trees are kept clear of the empty lot's spot for its sign, wherever the sign stands
-      // now, so moving it does not replant the street
-      const [ox, oy] = sg.from || [sg.x, sg.y], [px, py] = P(ox, oy), cx = Math.round(px) - Math.floor(size.w / 2), cy = Math.round(py) - (size.h || 12) - 10;
+      // the trees are kept clear of the lot's spot for its sign, wherever the sign stands now and
+      // however long the name on it is, so building your shop does not replant the street
+      const [ox, oy] = sg.from || [sg.x, sg.y], [px, py] = P(ox, oy);
       keep(ox - 0.4, oy - 0.4, ox + 0.4, oy + 0.4);
-      clearScreen.push([cx - 14, cy - 6, cx + size.w + 14, cy + (size.h || 12) + 40]);
+      clearScreen.push([px - 56, py - 34, px + 56, py + 58]);
     }
+  }
+  // p44: a door is walked in at, so no tree grows up in front of one. (Not yours: its lot is a clearing
+  // already, and building on it must not replant the street.)
+  for (const h of L.houses) {
+    if (h.id === 'yours' || !h.door?.at) continue;
+    const [dx, dy] = h.door.face === 'L' ? P(h.x + h.door.at[0], h.y + h.d) : P(h.x + h.w, h.y + h.door.at[1]);
+    clearScreen.push([dx - 38, dy - 4, dx + 38, dy + 54]);
   }
 
   // trees: a few groves and single trees, thicker towards the edges; in the open grass, clumps of
@@ -1648,7 +1682,7 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
     if (t.mailbox) info.mailbox = { x: t.spr.slot[0] + ox, y: t.spr.slot[1] + oy, top: oy, foot: [sx, sy] };
     if (t.falls) info.falls = { x: ox + t.spr.ax - 4, y: oy + t.spr.ay - 26, w: 8, h: 24 };
     // anything that can stand in front of a person walking by: its pixels are redrawn over them
-    info.occluders.push({ buf: t.spr, x: ox, y: oy, w: t.spr.w, h: t.spr.h, depth: t.depth, box: t.box });
+    info.occluders.push({ buf: t.spr, x: ox, y: oy, w: t.spr.w, h: t.spr.h, depth: t.depth, box: t.box, house: t.house?.id || (t.tally ? 'arbiter' : ''), wake: t.wake });
   }
   // phase 2: each sign board's shadow, two pixels down and right of it, on the wall or the ground
   // behind (the board itself is HTML, over this)
@@ -1670,6 +1704,25 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
 }
 
 
+// p42: a house awake (a stage, 1 or 2): the pixels that change, and only those, as a picture laid over
+// the street's at (x, y). The house is drawn again by the same hand with its lamps lit and its door
+// open (o.wake), and compared with itself at rest; whatever stands in front of it (a lamp, a bush)
+// stays in front. person: folk.js's, who draws the keeper. Null for a house with nothing to show.
+export function wakeOf(info, id, stage, person) {
+  const i = info.occluders.findIndex((o) => o.house === id && o.wake), rest = info.occluders[i];
+  if (!rest) return null;
+  const on = rest.wake(stage, person), dx = rest.buf.ax - on.ax, dy = rest.buf.ay - on.ay, out = new Buf(rest.w, rest.h);
+  const front = info.occluders.slice(i + 1).filter((o) => o.x < rest.x + rest.w && o.x + o.w > rest.x && o.y < rest.y + rest.h && o.y + o.h > rest.y);
+  let any = false;
+  for (let y = 0; y < rest.h; y++) for (let x = 0; x < rest.w; x++) {
+    const c = on.get(x - dx, y - dy);
+    if (!c || c === rest.buf.get(x, y) || front.some((o) => o.buf.get(x + rest.x - o.x, y + rest.y - o.y))) continue;
+    out.set(x, y, c); any = true;
+  }
+  return any ? { buf: out, x: rest.x, y: rest.y } : null;
+}
+
+
 // ================================================================== v1: the first screen's new pieces
 // Tally House (the arbiter): a stone hall of two storeys at the head of the street, on its own plaza,
 // built with the same rules as the shops (RULES). A hipped slate roof at the street's pitch; on its
@@ -1682,7 +1735,7 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
 // clock (the front clock face's middle) and frieze (the name's box before its slant), sprite pixels.
 export function tallyHouse(o) {
   const { w, d } = o, H = 60, mid = 34, m = RULES.pitch, ov = RULES.eave, th = RULES.roof;
-  const span = o.portico ?? 3.375, fh = o.frieze ?? 12, pd = 0.875;
+  const span = o.portico ?? 3.375, fh = o.frieze ?? 12, pd = 0.875, wake = o.wake;
   const s = sprite(Math.ceil((w + d + 1.6) * TW) + 40, Math.ceil((w + d) * TH) + 220, Math.ceil((d + pd + 0.9) * TW) + 20, 190);
   const K = new Mason(s), P = s.P, seed = 77, after = [];
   const xm = w / 2, ym = d / 2, x0c = xm - span / 2, x1c = xm + span / 2, yf = d + pd;
@@ -1692,6 +1745,7 @@ export function tallyHouse(o) {
     if (Z === z - 1 || Z === z + h + 1 || U === u - 1 || U === u + ww) return at(STONE, t === 0 ? 5 : 3);   // the dressed surround
     if (Z === z + h) return at(STONE, 1);
     if (U === u + (ww >> 1)) return at(STONE, t === 0 ? 4 : 3);
+    if (wake) return glow((Z - z) / h);
     const glint = (U - u) % ((ww >> 1) + 1) + (z + h - 1 - Z) < 2;
     return at(GLASS, glint ? (t === 0 ? 3 : 2) : Z < z + h * 0.45 ? 0 : 1);
   } });
@@ -1710,7 +1764,7 @@ export function tallyHouse(o) {
     if (U < doorU - 1 || U > doorU + 14 || Z < zb || Z > zb + 26) return undefined;
     if (U === doorU - 1 || U === doorU + 14 || Z === zb + 26) return at(STONE, t === 0 ? 5 : 3.6);
     if (U < doorU + 2 || U > doorU + 11) return at(WOOD, U === doorU || U === doorU + 13 ? 1 : 2);   // the open leaves
-    return Z < zb + 2 ? at(STONE, 1) : hex('#17120e');                                                  // the empty hall
+    return Z < zb + 2 ? at(STONE, wake ? 4 : 1) : wake ? glow((Z - zb) / 26) : hex('#17120e');                                                  // the empty hall
   } };
   const rules = { kind: 'paint', at: (U, Z, q, t) => {
     const u0 = doorU + 17;
@@ -1748,7 +1802,7 @@ export function tallyHouse(o) {
   }, { part: tower });
   K.face([[s1, v1, zs], [s1, v0, zs], [s1, v0, zs + sh], [s1, v1, zs + sh]], (q) => {
     const U = along(q, [s1, v1], [0, -1]), Z = Math.floor(q.z - zs);
-    if (U > 2 && U < (v1 - v0) * TW - 3 && Z > 2 && Z < sh - 3) return Z % 3 === 0 ? at(WOOD, 2) : hex('#211a14');   // louvres
+    if (U > 2 && U < (v1 - v0) * TW - 3 && Z > 2 && Z < sh - 3) return Z % 3 === 0 ? at(WOOD, 2) : wake ? glow(Z / sh) : hex('#211a14');   // louvres
     return at(STONE, 3);
   }, { part: tower });
   K.box(t0 - e, u0 - e, zs + sh, t1 + e, u1 + e, zs + sh + 2, (q) => at(STONE, q.sun ? 5 : 3), { part: tower, shadow: false });
@@ -1791,7 +1845,7 @@ export function tallyHouse(o) {
     if (Z > edge - 3) return at(STONE, 3);                                                   // the moulding's shadow on the field
     const su = U + 0.5 - half;
     if (Math.abs(su) < 15 && Z >= 7 && Z <= 12) {
-      if (Z === 9 + (Math.floor(su / 2) & 1) && Math.abs(su) < 14) return at(STONE, 1);   // the split, cut in a zigzag
+      if (Z === 9 + (Math.floor(su / 2) & 1) && Math.abs(su) < 14 && wake !== 2) return at(STONE, 1);   // the split, cut in a zigzag
       if (Z === 12 || (Z === 11 && Math.floor(su + 15) % 3 === 0 && Math.abs(su) < 13)) return at(STONE, 2);   // its top edge and its notches
       if (Z === 7) return at(STONE, 3);
       return at(KRAFT, Z > 9 ? 3 : 2);                                                       // the stick: wood set in the stone

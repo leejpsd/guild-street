@@ -1387,15 +1387,19 @@ class MemberSiteTest {
   static async testPageShowsTheData() {
     const html = PAGE_HTML;
     const has = (text) => html.includes(Harness.escapeHtml(text));
+    const words = html.replace(/<[^>]*>/g, "");
     for (const text of [MEMBER.name, MEMBER.headline, MEMBER.location, MemberRules.rateText(MEMBER), MemberRules.weekText(MEMBER)]) {
       assert.ok(has(text), `The page does not show "${text}".`);
     }
+    // the headline in the member's own words, with nothing in it but what holds a hyphenated word whole
+    const headline = /<p class="headline">(.*)<\/p>/.exec(html)[1];
+    assert.equal(headline.replace(/<span class="whole-word">([^<\s]+-[^<\s]+)<\/span>/g, "$1"), Harness.escapeHtml(MEMBER.headline));
     for (const text of [...MEMBER.roles, ...MEMBER.skills, ...MEMBER.workingRules, ...MEMBER.languages]) {
       assert.ok(has(text), `The page does not show "${text}".`);
     }
     for (const item of MEMBER.packages) {
       assert.ok(html.includes(`<option value="${item.id}">${Harness.escapeHtml(item.label)}</option>`), `The quote form has no ${item.id}.`);
-      assert.ok(has(MemberRules.sizesText(item)), `The page does not show the hours by size for ${item.id}.`);
+      assert.ok(words.includes(Harness.escapeHtml(MemberRules.sizesText(item))), `The page does not show the hours by size for ${item.id}.`);
     }
     // A package that starts after other kinds of work says which, under the package.
     const after = MEMBER.packages.map((item) => MemberRules.startsAfterText(item)).filter((text) => text);
@@ -1436,8 +1440,11 @@ class MemberSiteTest {
     assert.equal(/sample-mark|>Sample</.test(html), false);
     assert.equal((html.match(/invented/g) || []).length, MEMBER.sample ? 1 : 0);
     if (MEMBER.sample) {
-      const head = html.slice(html.indexOf('<header class="profile-head">'), html.indexOf("</header>"));
-      assert.ok(head.includes(`<p class="sample-note">${note}</p>`), "The sample note is not under the name.");
+      const who = html.slice(html.indexOf('<div class="profile-id">'));
+      assert.match(who, /^<div class="profile-id">\s*<p class="headline">.*<\/p>\s*<div class="front-notes">\s*<p class="sample-note">/, "The sample note is not under what the member does.");
+      for (const later of ['class="terms"', 'id="packages-heading"', 'id="assistant"', 'id="portfolio-heading"', 'id="quote"']) {
+        assert.ok(html.indexOf(note) < html.indexOf(later), `The sample note comes after ${later}.`);
+      }
     }
     assert.ok(html.includes("made with Guild Street"));
     // No third-party scripts, styles or fonts: every src and href is on this site, a
@@ -1484,7 +1491,7 @@ class MemberSiteTest {
     const forty = "noor-haddad-translation-studio.pages.dev";
     assert.equal(forty.length, 40);
     const oneWord = `${"bartholomewfeatherstonehaughtranslationsandeditorialwork".slice(0, 56)}.vercel.app`;
-    const addresses = [own, "tomas.guildstreet.site", "noorhaddad-shop.vercel.app", forty, oneWord, "localhost:8081", "[::1]:8083", "192.168.100.101:18081", "only in this browser"];
+    const addresses = [own, "tomas.guildstreet.site", "noorhaddad-shop.vercel.app", forty, oneWord, "noorhaddad.github.io/portfolio-shop", "localhost:8087/shops/noor", "localhost:8081", "[::1]:8083", "192.168.100.101:18081", "only in this browser"];
     const names = [MEMBER.name, "Noor Haddad", "Bartholomew Featherstonehaugh", "Studio 54 & Co.", "Aleksandrina-Konstantinova Papadopoulou-Wolfeschlegel"];
     for (const [phone, room] of Object.entries(MemberSiteTest.SIGN_ROOMS)) {
       const wide = phone.endsWith("wide");
@@ -1511,6 +1518,10 @@ class MemberSiteTest {
         assert.equal(HouseFront.lay(MEMBER.name, oneWord, room, true, pad).address.broken, true, phone);
       }
     }
+    // p48: a site in a folder has its folder in its address: name.github.io alone is another site
+    assert.deepEqual([
+      "https://mina.guildstreet.site/", "https://name.github.io/shop/", "https://name.github.io/shop/index.html?utm_source=x#quote", "http://localhost:8087/shops/noor/",
+    ].map((page) => MemberPage.siteAddress(page)), ["mina.guildstreet.site", "name.github.io/shop", "name.github.io/shop", "localhost:8087/shops/noor"]);
     // the member's own part first, the street's under it; on one line where there is room
     const lines = (address, limit) => PlankLetters.layout(address, limit).lines;
     assert.deepEqual(lines("tomas.guildstreet.site", 65), ["tomas.", "guildstreet.site"]);
@@ -1898,6 +1909,10 @@ test("closing the model settings gives the parchment its height back (QA 12/23, 
 test("a short wide window sets a long headline in two lines, so the ask field stays above its foot (QA 12/23, M4)", async () => {
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
   // after the headline's own rule, or it would not take
-  const rule = "@media (min-width: 900px) and (max-height: 700px) { .headline { font-size: 17px; } }";
+  const rule = "@media (min-width: 900px) and (max-height: 700px) { .headline { font-size: 26px; } }";
   assert.ok(css.indexOf(rule) > css.indexOf(".headline { margin: 0;") && css.includes(rule));
+  // less of the street too, but never less than the whole sign: it hangs from row 62, and its foot
+  // is 46 rows further down
+  const rows = Number(/max-height: 700px\) \{\s*\.member-page \{ --street-rows: (\d+); \}/.exec(css)[1]);
+  assert.ok(rows >= 62 + 46 && rows < Number(/--street-rows: (\d+);/.exec(css)[1]));
 });

@@ -88,14 +88,15 @@ export class ShopView {
     this.frameReady = false;
     this.auto = {roles: "", skills: "", languages: "", from: ""};
     this.taken = Directory.MEMBERS.map((member) => member.handle);
+    this.tail = ShopData.newTail();
     this.el = {};
     for (const id of ["shop-view", "desk", "shop-form", "shop-title", "shop-lede", "shop-here", "shop-nostore", "form-problems",
-      "problems-title", "problems-list", "shop-name", "shop-headline", "work-rows", "add-work", "shop-rate", "shop-week",
-      "rule-rows", "add-rule", "filled-in", "filled-sum", "f-from", "f-from-from", "f-location",
-      "f-zone", "f-languages", "f-languages-from", "f-roles", "f-roles-from", "f-skills", "f-skills-from", "f-rush-none",
+      "problems-title", "problems-list", "shop-name", "shop-headline", "work-rows", "add-work", "shop-rate", "shop-rate-shown", "shop-week",
+      "rule-rows", "add-rule", "shown-rows", "add-shown", "filled-in", "filled-sum", "f-from", "f-from-from", "f-location",
+      "f-zone", "f-zone-from", "f-languages", "f-languages-from", "f-roles", "f-roles-from", "f-skills", "f-skills-from", "f-rush-none",
       "f-rush-add", "f-rush-fields", "f-rush-pct", "f-rush-days", "f-rush-remove", "f-min", "f-min-unit", "shop-job", "shop-cant",
       "shop-submit", "shop-status", "shop-keep", "shop-remove", "remove-button", "shop-confirm", "remove-yes",
-      "remove-no", "shop-preview-box", "shop-preview-frame", "shop-move", "move-button", "move-status"]) {
+      "remove-no", "shop-preview-box", "shop-preview-frame", "shop-move", "move-facts", "move-change", "move-button", "move-status"]) {
       this.el[id] = doc.getElementById(id);
     }
     this.days = [...doc.querySelectorAll("#f-days button")];
@@ -112,6 +113,8 @@ export class ShopView {
     form.addEventListener("input", (event) => this.onEdit(event));
     form.addEventListener("change", (event) => this.onEdit(event));
     form.addEventListener("submit", (event) => this.onSubmit(event));
+    // A number that can't be read as written says so once its field is left, not while typing.
+    form.addEventListener("focusout", () => this.later());
     for (const button of this.days) {
       button.addEventListener("click", () => {
         button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") === "true" ? "false" : "true");
@@ -126,6 +129,11 @@ export class ShopView {
     this.el["add-rule"].addEventListener("click", () => {
       const row = this.addRule("");
       row.querySelector("textarea").focus();
+      this.onEdit({target: row});
+    });
+    this.el["add-shown"].addEventListener("click", () => {
+      const row = this.addShown({title: "", url: ""});
+      row.querySelector("input").focus();
       this.onEdit({target: row});
     });
     this.el["f-rush-add"].addEventListener("click", () => {
@@ -153,6 +161,7 @@ export class ShopView {
     this.el["remove-yes"].addEventListener("click", () => this.onRemove());
     if (this.el["move-button"]) {
       this.el["move-button"].addEventListener("click", () => this.onMove());
+      this.el["move-change"].addEventListener("click", () => this.changeFacts());
     }
     this.shop.events.addEventListener("change", (event) => this.onShopChange(event.detail));
     if (typeof ResizeObserver === "function") {
@@ -190,7 +199,7 @@ export class ShopView {
   }
 
   /**
-   * Offer "Put your shop on a job" once a shop is open (part C wires it to the job panel).
+   * Offer "Put your shop on a job" once a shop is open (part C writes the job on the street's sheet).
    *
    * :param onClick: What the button does.
    */
@@ -260,12 +269,16 @@ export class ShopView {
     for (const rule of form.rules.length ? form.rules : [""]) {
       this.addRule(rule);
     }
+    this.el["shown-rows"].replaceChildren();
+    for (const item of form.shown) {
+      this.addShown(item);
+    }
     this.el["f-from"].value = form.availableFrom;
     for (const button of this.days) {
       button.setAttribute("aria-pressed", form.workDays.includes(button.dataset.day) ? "true" : "false");
     }
     this.el["f-location"].value = form.location;
-    this.el["f-zone"].textContent = form.timezone;
+    this.showZones();
     this.el["f-languages"].value = form.languages;
     this.el["f-roles"].value = form.roles;
     this.el["f-skills"].value = form.skills;
@@ -309,6 +322,10 @@ export class ShopView {
       rate: this.el["shop-rate"].value,
       weeklyHours: this.el["shop-week"].value,
       rules: [...this.el["rule-rows"].querySelectorAll("textarea")].map((box) => box.value),
+      shown: [...this.el["shown-rows"].children].map((row) => {
+        const [title, url] = row.querySelectorAll("input");
+        return {title: title.value, url: url.value};
+      }),
       availableFrom: this.el["f-from"].value,
       workDays: this.days.filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => button.dataset.day),
       location: this.el["f-location"].value,
@@ -324,14 +341,45 @@ export class ShopView {
   }
 
   /**
-   * The shop's handle: the open shop's, or one made from the name.
+   * Fill the list of time zones, with this.timezone chosen.
+   */
+  showZones() {
+    const select = this.el["f-zone"];
+    select.replaceChildren(...ShopData.zones([this.browser.timeZone, this.timezone]).map((zone) => this.make("option", {value: zone}, zone.replaceAll("_", " "))));
+    select.value = this.timezone;
+  }
+
+  /**
+   * Take another time zone. "Available from" follows to today there while it is still the
+   * today code filled in.
+   *
+   * :param zone: The time zone.
+   */
+  setZone(zone) {
+    const following = this.el["f-from"].value === this.auto.from;
+    this.timezone = zone;
+    this.auto.from = MemberRules.today(zone);
+    if (following) {
+      this.el["f-from"].value = this.auto.from;
+    }
+  }
+
+  /**
+   * "Change these", above the download: open "Filled in for you" at its first field.
+   */
+  changeFacts() {
+    this.focusField("f-from");
+  }
+
+  /**
+   * The shop's handle: the open shop's, or one made from the name with an ending of its own.
    *
    * :param form: The form.
    * :return: The handle.
    */
   handle(form) {
     const record = this.shop.record();
-    return record ? record.data.handle : ShopData.handleFrom(form.name, this.taken);
+    return record ? record.data.handle : ShopData.handleFrom(form.name, this.taken, this.tail);
   }
 
   /**
@@ -377,7 +425,7 @@ export class ShopView {
     for (const size of MemberRules.SIZES) {
       const item = this.make("li");
       const sizeLabel = this.make("label", {}, MemberRules.sizeLabel(size));
-      const input = this.make("input", {"inputmode": "numeric", "autocomplete": "off", "maxlength": "4", "data-size": size});
+      const input = this.make("input", {"inputmode": "numeric", "autocomplete": "off", "maxlength": "20", "data-size": size});
       input.value = work[size];
       item.append(sizeLabel, input, this.make("span", {class: "typical"}));
       sizes.append(item);
@@ -427,9 +475,37 @@ export class ShopView {
   }
 
   /**
+   * Add a row for a piece of work the person has done: its title, and a link when it has one.
+   *
+   * :param item: {title, url}.
+   * :return: The row.
+   */
+  addShown(item) {
+    const row = this.make("div", {class: "rule-row shown-row"});
+    const title = this.make("input", {autocomplete: "off", maxlength: "100"});
+    title.value = item.title;
+    const url = this.make("input", {autocomplete: "off", inputmode: "url", spellcheck: "false", placeholder: "https://"});
+    url.value = item.url;
+    const link = this.make("label");
+    link.append("Link ", this.make("span", {class: "optional"}, "(optional)"));
+    row.append(this.make("label"), title, link, url, this.make("p", {class: "field-message"}));
+    const remove = this.make("button", {type: "button", class: "add-more row-remove"}, "Remove this work");
+    remove.addEventListener("click", () => {
+      row.remove();
+      this.renumber();
+      this.el["add-shown"].focus();
+      this.onEdit({target: this.el["add-shown"]});
+    });
+    row.append(remove);
+    this.el["shown-rows"].append(row);
+    this.renumber();
+    return row;
+  }
+
+  /**
    * Give the rows their ids and labels after a row is added or removed, so each problem
-   * finds its field: work-0-kind, work-0-small, work-0-msg, rule-0, rule-0-msg. The first
-   * row of each cannot be removed. Kinds chosen in one row are not offered in another.
+   * finds its field: work-0-kind, work-0-small, work-0-msg, rule-0, rule-0-msg, shown-0-title,
+   * shown-0-url, shown-0-msg. The first kind of work and the first rule cannot be removed. Kinds chosen in one row are not offered in another.
    */
   renumber() {
     const works = [...this.el["work-rows"].children];
@@ -470,6 +546,19 @@ export class ShopView {
       row.querySelector(".row-remove").hidden = index === 0;
     });
     this.el["add-rule"].hidden = rules.length >= ShopData.MAX_RULES;
+    const shown = [...this.el["shown-rows"].children];
+    shown.forEach((row, index) => {
+      const labels = row.querySelectorAll("label");
+      labels[0].textContent = index === 0 ? "Title" : `Title ${index + 1}`;
+      [...row.querySelectorAll("input")].forEach((input, at) => {
+        input.id = `shown-${index}-${at === 0 ? "title" : "url"}`;
+        input.setAttribute("aria-describedby", `shown-${index}-msg`);
+        labels[at].htmlFor = input.id;
+      });
+      row.querySelector(".field-message").id = `shown-${index}-msg`;
+    });
+    this.el["add-shown"].textContent = shown.length ? "Add another" : "Add work you have done";
+    this.el["add-shown"].hidden = shown.length >= ShopData.MAX_SHOWN;
   }
 
   /**
@@ -547,8 +636,18 @@ export class ShopView {
         this.auto[field] = next;
       }
     }
+    if (target && target === this.el["f-zone"]) {
+      this.setZone(target.value);
+    }
     this.dirty = true;
     this.el["shop-status"].textContent = "";
+    this.later();
+  }
+
+  /**
+   * Draw what follows the form shortly, once however often it is asked.
+   */
+  later() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.render(), ShopView.DELAY);
   }
@@ -598,6 +697,7 @@ export class ShopView {
    */
   onRemove() {
     this.shop.remove();
+    this.tail = ShopData.newTail();
     this.setConfirm(false);
     this.reset();
     this.el["shop-status"].textContent = ShopView.WORDS.removed;
@@ -652,6 +752,29 @@ export class ShopView {
    * :param focus: True to move focus to the box.
    */
   showProblems(problems, focus) {
+    this.markFields(problems);
+    const items = [];
+    for (const problem of problems) {
+      const item = this.make("li");
+      item.append(this.make("a", {href: `#${problem.id}`}, problem.text));
+      items.push(item);
+    }
+    this.el["problems-title"].textContent = problems.length === 1 ? "1 thing to fix" : `${problems.length} things to fix`;
+    this.el["problems-list"].replaceChildren(...items);
+    this.el["form-problems"].hidden = problems.length === 0;
+    if (problems.length && focus) {
+      this.el["form-problems"].focus({preventScroll: true});
+      this.el["form-problems"].scrollIntoView({block: "nearest"});
+    }
+  }
+
+  /**
+   * Put each problem's message under its field, which is marked aria-invalid, and take away
+   * every other.
+   *
+   * :param problems: A list of {id, msg, text}.
+   */
+  markFields(problems) {
     const form = this.el["shop-form"];
     for (const field of form.querySelectorAll("[aria-invalid]")) {
       field.removeAttribute("aria-invalid");
@@ -659,7 +782,6 @@ export class ShopView {
     for (const message of form.querySelectorAll(".field-message")) {
       message.textContent = "";
     }
-    const items = [];
     for (const problem of problems) {
       const message = this.doc.getElementById(problem.msg);
       if (message) {
@@ -672,16 +794,6 @@ export class ShopView {
       if (field && this.el["filled-in"].contains(field)) {
         this.el["filled-in"].open = true;
       }
-      const item = this.make("li");
-      item.append(this.make("a", {href: `#${problem.id}`}, problem.text));
-      items.push(item);
-    }
-    this.el["problems-title"].textContent = problems.length === 1 ? "1 thing to fix" : `${problems.length} things to fix`;
-    this.el["problems-list"].replaceChildren(...items);
-    this.el["form-problems"].hidden = problems.length === 0;
-    if (problems.length && focus) {
-      this.el["form-problems"].focus({preventScroll: true});
-      this.el["form-problems"].scrollIntoView({block: "nearest"});
     }
   }
 
@@ -767,6 +879,8 @@ export class ShopView {
     // T28 part D: only with a shop open, and only where this browser can make a download.
     if (this.el["shop-move"]) {
       this.el["shop-move"].hidden = !(record && ShopView.canDownload());
+      // What code filled in, once more, from the shop as it is saved: that is what downloads (p48).
+      this.el["move-facts"].replaceChildren(...(record ? ShopData.facts(record.data) : []).flatMap((fact) => [this.make("dt", {}, fact.label), this.make("dd", {}, fact.value)]));
       if (!record) {
         this.el["move-status"].textContent = "";
       }
@@ -781,8 +895,10 @@ export class ShopView {
   }
 
   /**
-   * Make the preview, the summary line and the source lines follow the form; after a
-   * submit with problems, the problems follow too (without moving focus).
+   * Make the preview, the summary line, the rate as it will be published and the source lines
+   * follow the form; after a submit with problems, the problems follow too (without moving
+   * focus). Before one, only a number that can't be read as written says so, when its field
+   * is not the one being typed in.
    */
   render() {
     clearTimeout(this.timer);
@@ -795,11 +911,18 @@ export class ShopView {
     this.auto.from = today;
     // Each source line says where a value came from while it is still code's.
     this.el["f-from-from"].hidden = form.availableFrom !== this.auto.from;
+    this.el["f-zone-from"].hidden = form.timezone !== this.browser.timeZone;
     this.el["f-languages-from"].hidden = !form.languages || form.languages !== this.auto.languages;
     this.el["f-roles-from"].hidden = !form.roles || form.roles !== this.auto.roles;
     this.el["f-skills-from"].hidden = !form.skills || form.skills !== this.auto.skills;
+    const rate = ShopData.rateShown(form);
+    this.el["shop-rate-shown"].hidden = !rate;
+    this.el["shop-rate-shown"].textContent = rate ? `On your page: ${rate}` : "";
     if (this.tried) {
       this.showProblems(ShopData.check(form, handle).problems, false);
+    } else {
+      const here = this.doc.activeElement ? this.doc.activeElement.id : "";
+      this.markFields(ShopData.unread(form).filter((problem) => problem.id !== here));
     }
     this.preview(data, today);
   }
@@ -834,6 +957,8 @@ export class ShopView {
         this.preview(later, laterToday);
       }
       this.fitFrame();
+      // The page's fonts come after its text, and change its height.
+      frame.contentDocument?.fonts?.ready.then(() => this.fitFrame());
     }, {once: true});
     frame.srcdoc = ShopPreview.documentHtml(data, today);
   }

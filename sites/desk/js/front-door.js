@@ -1,5 +1,5 @@
 // The desk's front door: the street (street/street.js) is the first screen, and the board is
-// the same page's second view. "Pin it" on the street's panel starts the board:
+// the same page's second view. "Pin it" on the street's sheet starts the board:
 // - with an AI model available (the visitor's own key, or Guild Street's relay while it is
 //   on; js/model-access.js), the live run: the request goes to the guildmaster as the
 //   visitor's chat message, exactly as if typed in the chat, and the board follows;
@@ -14,8 +14,8 @@
 // in this browser, the lot and these views).
 // T28, part C: the shop is a real candidate on the board. Its site is made and kept in this
 // browser (js/shop-host.js, my-shop-sw.js) and asked through the members' own path; once it
-// can be asked, "Put your shop on a job" (the lot's card, the shop view) opens the job panel
-// with a job written for its kind of work, or goes back to a board under way; with no AI model,
+// can be asked, "Put your shop on a job" (the lot's card, the shop view) writes a job
+// for its kind of work on the street's sheet, or goes back to a board under way; with no AI model,
 // "See your shop on the board" shows it there, not askable (design/t28/README.md, 4.2 to 4.9).
 //
 // Page code only: index.html loads it as a module after the board, the settle step and
@@ -230,7 +230,7 @@ export class FrontDoor {
   }
 
   /**
-   * Wait for the assistant, then decide the run and show it on the street's panel.
+   * Wait for the assistant, then decide the run and show it on the street's sheet.
    *
    * :return: A promise of the decision.
    */
@@ -554,11 +554,11 @@ export class FrontDoor {
   /**
    * "Put your shop on a job" (the lot's card and the shop view). With no AI model it shows the
    * shop on the board instead (seeOnBoard()). With a board under way, back to its Members step,
-   * members found again and the shop ticked; otherwise the street's job panel, with a job
+   * members found again and the shop ticked; otherwise the street's sheet, with a job
    * already written and a line that says where the shop is asked. Nothing is sent: "Find a
    * team", then the board's own Ask, do that.
    *
-   * Closing the job panel gives focus back to the button pressed. The card's button has closed
+   * Esc on the sheet gives focus back to the button pressed. The card's button has closed
    * with its card, and the shop view's is on another view: then to the plank under the shop's
    * sign, which says and does the same.
    *
@@ -594,12 +594,7 @@ export class FrontDoor {
     }
     const job = StreetPanel.jobFor(data.packages.map((item) => item.id), example);
     FrontDoor.show("street", true);
-    const panel = FrontDoor.street.panel;
-    panel.field.value = job.text;
-    panel.clearHint();
-    document.querySelector("#yours-asked-text").textContent = job.line;
-    document.querySelector("#yours-asked").hidden = !job.line;
-    panel.open(from, document.querySelector("#lot-next"));
+    FrontDoor.street.panel.write(job.text, {from: [from, document.querySelector("#lot-next")], asked: job.line});
   }
 
   /**
@@ -690,6 +685,7 @@ export class FrontDoor {
     // the chat's column, so it opens again.
     const assistant = document.querySelector("#assistant");
     App.setClass(assistant, "is-recorded", false);
+    App.layOut();
     if (FrontDoor.mount) {
       FrontDoor.mount.setFolded(false);
     }

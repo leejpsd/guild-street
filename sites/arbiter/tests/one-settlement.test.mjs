@@ -85,3 +85,9 @@ test("the buttons are free again when a settlement cannot be shown", async () =>
   assert.equal(tryIt.busy, false);
   assert.notEqual(tryIt.status.textContent, "");
 });
+
+test("a limit on trying again names the visitor's own hour, not a program's", () => {
+  const said = TryIt.clocked("Too many settlements from this address. Try again after 2026-12-25T06:10:11.843Z.");
+  assert.match(said, /^Too many settlements from this address\. Try again after Dec 2[45], \d{1,2}:\d\d\s[AP]M\.$/);
+  assert.equal(TryIt.clocked("Nothing was decided."), "Nothing was decided.");
+});

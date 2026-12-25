@@ -4,8 +4,9 @@
 //   own, with the CRCs checked against Node's zlib.
 // - The files: what tools/gen-member.mjs and the real agentify build write for the same data,
 //   byte for byte, but the documented changes for a hosted copy (written out here, apart from
-//   the code that makes them), README.txt added, and README.md and tests/ left out. The runtime
-//   is the member sites' copy, never the desk's.
+//   the code that makes them), README.txt and what other static hosts read
+//   (.nojekyll, 404.html, _headers) added, and README.md and tests/ left out. The runtime is
+//   the member sites' copy, never the desk's.
 // - Comments: the generator's and the template's header comments, untrue once the files are on
 //   the visitor's host, are swapped for a true one (each once, and a missing text stops the
 //   download); the runtime's own are not.
@@ -36,6 +37,12 @@ import { PAGE_POLICY } from "../../../services/arbiter/src/page-policy.mjs";
 
 const ROOT = new URL("../../../", import.meta.url);
 const DESK = new URL("../", import.meta.url);
+
+/**
+ * The public addresses, and the page the README's private lowest price is sealed on.
+ */
+const ADDRESSES = JSON.parse(await readFile(new URL("shared/site-addresses.json", ROOT), "utf8"));
+const SEAL_HTML = await readFile(new URL("sites/arbiter/seal.html", ROOT), "utf8");
 
 /**
  * The design's shop (design/t28/create/lib/sample-shop.json): QA data, not a person.
@@ -314,10 +321,10 @@ test("the zip is what gen-member and the agentify build write for the same data,
     ], {encoding: "utf8"});
     assert.equal(run.status, 0, run.stdout + run.stderr);
     const generated = await filesUnder(folder);
-    // The same list, but README.txt added, and README.md and tests/ (this repository's) left out.
+    // The same list, but README.txt and the other hosts' files added, and README.md and tests/ (this repository's) left out.
     const left = generated.filter((name) => !inZip.has(name));
     assert.deepEqual(left, ["README.md", ...generated.filter((name) => name.startsWith("tests/"))]);
-    assert.deepEqual([...inZip.keys()].filter((name) => !generated.includes(name)), ["README.txt"]);
+    assert.deepEqual([...inZip.keys()].filter((name) => !generated.includes(name)), ["README.txt", ".nojekyll", "404.html", "_headers"]);
     // Byte for byte, but the hosted changes: the words of the page and the .hocon, and the
     // comments at the top of the files (SWAPPED), and only those.
     const changed = [];
@@ -411,7 +418,9 @@ test("the manifest has the agentify template's visitor-key router: nothing point
   assert.match(relay, /\/llm\/v1$/);
   for (const [name, text] of files) {
     assert.ok(!text.includes(relay), `${name} names the relay`);
-    assert.ok(!/\/llm\/v1|guildstreet\.site\/llm|arbiter\.guildstreet\.site/.test(text), `${name} names a relay`);
+    // README.txt links Tally House's seal page, on the relay's host (p48): that address and no other.
+    const own = name === "README.txt" ? text.replace(`${ADDRESSES.arbiterService.site.production}seal.html`, "") : text;
+    assert.ok(!/\/llm\/v1|guildstreet\.site\/llm|arbiter\.guildstreet\.site/.test(own), `${name} names a relay`);
     assert.ok(!/publisher_funded/.test(text) || name.endsWith(".js"), `${name} says publisher_funded`);
   }
   // The page and the network say so; nothing says Guild Street pays.
@@ -425,17 +434,62 @@ test("the manifest has the agentify template's visitor-key router: nothing point
   assert.equal(JSON.parse(files.get("noorhaddad_agent.network.json")).llm_config.model_name, "anthropic/claude-haiku-5.5");
 });
 
-test("README.txt: what it is, how to host it, not listed, the visitor's own key, how to update", () => {
-  const readme = ShopMove.siteFiles(SHOP, SHOP_TEMPLATE, MOVE_TEMPLATE).get("README.txt");
-  for (const heading of ["WHAT THIS IS", "HOW TO HOST IT", "NOT LISTED ANYWHERE", "ITS AI MODEL: YOUR OWN KEY", "HOW TO UPDATE IT", "FILES"]) {
-    assert.ok(readme.includes(`\n${heading}\n`), heading);
+test("README.txt: how to host it, check it, be found from the street, whose key, what it says of the person, how to update", () => {
+  const files = ShopMove.siteFiles(SHOP, SHOP_TEMPLATE, MOVE_TEMPLATE);
+  const readme = files.get("README.txt");
+  const flat = readme.replace(/\s+/g, " ");
+  const parts = ["THE WHOLE WAY", "WHAT THIS IS", "HOW TO HOST IT", "CHECK IT", "HOW TO BE FOUND", "WHOSE AI KEY", "WHAT YOUR PAGE SAYS ABOUT YOU", "A LOWEST PRICE ONLY YOU KNOW", "HOW TO UPDATE IT", "ONLY ITS OWN SCRIPTS RUN", "FILES"];
+  let after = -1;
+  for (const heading of parts) {
+    const at = readme.indexOf(`\n${heading}\n`);
+    assert.ok(at > after, heading);
+    after = at;
+  }
+  // Each host in three lines at most, and no line too long for a plain editor.
+  for (const host of ["Vercel", "Netlify", "Cloudflare Pages", "GitHub Pages"]) {
+    const item = readme.match(new RegExp(`\\n- ${host}: .*(?:\\n  .*)*`));
+    assert.ok(item && item[0].trim().split("\n").length <= 3, host);
+  }
+  assert.ok(readme.split("\n").every((line) => line.length <= 88));
+  // The way in on the street, in the words its page has.
+  assert.ok(flat.includes("Open https://guildstreet.site, write a job that needs design work under \"What needs doing?\" and select \"Pin it\"."));
+  for (const words of ["What needs doing?", "Pin it", "Find members for each package", "Add a member by address", "Add member"]) {
+    assert.ok(flat.includes(`"${words}"`), words);
+    assert.ok(PAGE_HTML.includes(`>${words}<`), words);
+  }
+  assert.ok(flat.includes("\"Found Noor Haddad\" means that page read your files"));
+  assert.ok(flat.includes("Only people who have the address can add you."));
+  assert.ok(flat.includes("Questions from Guild Street need no key of yours"));
+  // Every fact the data states, with where to change it: each name in member.json is there, but
+  // what identifies the files.
+  for (const key of Object.keys(SHOP).filter((name) => !["handle", "sample"].includes(name))) {
+    assert.match(readme.slice(readme.indexOf("WHAT YOUR PAGE SAYS"), readme.indexOf("A LOWEST PRICE ONLY YOU KNOW")), new RegExp(`\\b${key}\\b`), key);
+  }
+  for (const line of ["Your public rate: $55/hour (\"Public rate\"; rate)", "Design: small 8 hours, standard 18 hours, large 40 hours", "Available from: Tue, Dec 15, 2026 (availableFrom)", "Languages: English, Portuguese (languages)", "Rush fee: none"]) {
+    assert.ok(flat.includes(line), line);
+  }
+  // Work the person has done, when the shop has any.
+  assert.ok(flat.includes("No work you have done (\"Work you have done\"; portfolio)"));
+  const worked = ShopMove.siteFiles({...SHOP, portfolio: [{title: "My entry", url: "https://example.com/entry"}, {title: "A poster"}]}, SHOP_TEMPLATE, MOVE_TEMPLATE);
+  const said = worked.get("README.txt").replace(/\s+/g, " ");
+  assert.ok(said.includes("Work you have done: My entry, https://example.com/entry (\"Work you have done\"; portfolio)"));
+  assert.ok(said.includes("Work you have done: A poster (\"Work you have done\"; portfolio)"));
+  assert.match(worked.get("index.html"), /<li><a href="https:\/\/example\.com\/entry">My entry<\/a> <span class="portfolio-host">example\.com<\/span><\/li>\s*<li>A poster<\/li>/);
+  // What follows without a private lowest price, and how to have one (the seal page's own
+  // address in production, and its words).
+  const lowest = flat.slice(flat.indexOf("A LOWEST PRICE ONLY YOU KNOW"), flat.indexOf("HOW TO UPDATE IT"));
+  assert.ok(lowest.includes("Without this step every team with you in it settles at its public quotes as they are, and when the client's cap is lower there is no deal."));
+  assert.ok(lowest.includes(`Open ${ADDRESSES.arbiterService.site.production}seal.html, choose member.json from this folder and select "Read my file".`));
+  assert.ok(SEAL_HTML.includes(">Read my file<") && SEAL_HTML.includes(">Seal<") && SEAL_HTML.includes("Download sealed-terms.json"));
+  assert.ok(lowest.includes("After any change to member.json, and after a new download, seal again or delete sealed-terms.json: with an old one, Tally House refuses every team you are on."));
+  // Every file of the folder is named, at its own path or in its folder.
+  const list = readme.slice(readme.indexOf("\nFILES\n"));
+  for (const file of [...files.keys()].filter((name) => name !== "README.txt")) {
+    assert.ok(list.includes(file.includes("/") ? `${file.split("/")[0]}/` : file), file);
   }
   assert.ok(readme.startsWith("Noor Haddad's shop: a website with its own agent\n"));
-  assert.ok(readme.includes("any static web host that serves HTTPS, with this\n   folder as the site's root"));
-  assert.ok(readme.includes("does not list the shop on Guild Street or anywhere else"));
-  assert.ok(readme.includes("does not use Guild Street's AI relay"));
-  assert.ok(readme.includes("\"Move to my own address\" again"));
-  assert.ok(readme.includes("https://shop.example.com/noorhaddad_agent"));
+  assert.ok(flat.includes("does not use Guild Street's AI relay"));
+  assert.ok(flat.includes("\"Move to my own address\" again"));
   // English, plain text.
   assert.ok(/^[\x20-\x7E\n]*$/.test(readme), "plain ASCII for this data");
 });
@@ -456,6 +510,9 @@ test("hostile shop values stay escaped in the downloaded site, and the hosted ch
   // The changed texts themselves, once each.
   assert.equal(page.split("To chat with this agent, connect your own AI account").length, 2);
   assert.equal(page.split(`<li><a href="member.json">member.json</a>: ${MemberData.escapeHtml(HOSTILE.name)}'s public data</li>`).length, 2);
+  // The page a host shows for a missing file.
+  assert.ok(files.get("404.html").includes("Zoë &quot;@@GS_shortName@@&quot; O&#39;Brien &amp; &quot;zqshopsentinelzq&quot;"));
+  assert.ok(!files.get("404.html").includes("\"@@GS"));
   // JSON files: the values word for word.
   const manifest = JSON.parse(files.get("agent-manifest.json"));
   assert.equal(manifest.brand, `${HOSTILE.name}'s agent`);
@@ -481,7 +538,7 @@ test("hostile shop values stay escaped in the downloaded site, and the hosted ch
 
 test("the shop view: the control and its line, secondary, only with a shop open, never on the street card", async () => {
   const note = "Downloads your shop's page and agent as files for any web host. Nothing is uploaded. There, visitors chat with its agent using their own AI key.";
-  assert.ok(PAGE_HTML.includes(`<button type="button" id="move-button" aria-describedby="move-note">Move to my own address</button>`));
+  assert.ok(PAGE_HTML.includes(`<button type="button" id="move-button" aria-describedby="move-facts-note move-note">Move to my own address</button>`));
   assert.ok(PAGE_HTML.includes(`<p class="shop-move-note" id="move-note">${note}</p>`));
   assert.ok(PAGE_HTML.includes(`<div class="shop-move" id="shop-move" hidden>`));
   // Not on the street's card.
@@ -544,9 +601,9 @@ test("no comment in the downloaded site says a generator or a template made it, 
     assert.ok(Buffer.from(zip.find((file) => file.name === `noorhaddad-shop/runtime/${name}`).data).equals(content), `runtime/${name}`);
   }
   // README.txt says the same about the files.
-  const readme = byName.get("README.txt");
-  assert.ok(readme.includes("The comment at the top of each\nof these files says the same: they are yours to edit by hand."));
-  assert.ok(readme.includes("The files in runtime/ are\nthe agentify runtime's own: leave them as they are."));
+  const readme = byName.get("README.txt").replace(/\s+/g, " ");
+  assert.ok(readme.includes("The comment at the top of each of these files says the same: they are yours to edit by hand."));
+  assert.ok(readme.includes("The files in runtime/ are the agentify runtime's own: leave them as they are."));
 });
 
 test("the comments hold a shop's name safely, and a template that has lost a swapped text stops the download", () => {
@@ -637,7 +694,7 @@ test("the line under the button, README.txt and vercel.json say what is true of 
   const page = files.get("index.html");
   assert.ok(page.includes(`<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}">`));
   assert.ok(page.indexOf("Content-Security-Policy") < Math.min(page.indexOf("<link"), page.indexOf("<script")));
-  assert.match(files.get("README.txt"), /the policy in the <meta> line near the top\n {2}of index\.html/);
+  assert.match(files.get("README.txt"), /the policy in index\.html, in the <meta> line near the top/);
   assert.match(files.get("README.txt"), /ONLY ITS OWN SCRIPTS RUN/);
   // The rule must be there to drop: a template without it stops the download.
   const noRule = {...MOVE_TEMPLATE, vercelJson: MOVE_TEMPLATE.vercelJson.replace("/sealed-terms.json", "/other.json")};

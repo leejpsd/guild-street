@@ -16,19 +16,19 @@
     <a id="street-link" class="street-link" href="#" hidden>Guild Street</a>
     <nav class="tool-nav" aria-label="Tally House">
       <a href="./">Tally House</a>
-      <a href="./#sell">Sell through it</a>
+      <a href="developers.html#sell">Sell through it</a>
     </nav>
   </header>
 
   <main class="tool">
     <h1>Seal your lowest terms</h1>
-    <p class="promise"><strong>Nothing you type here leaves this page.</strong> The file can be opened only by the arbiter that holds the private key for kid <code class="mono" data-sealing-kid></code>: Tally House. If you change offer.json, seal again.</p>
+    <p class="promise"><strong>Nothing you type here leaves this page.</strong> The file can be opened only by the arbiter that holds the private key for kid <code class="mono" data-sealing-kid></code>: Tally House. If you change your public file, seal again.</p>
 
     <section class="panel" aria-labelledby="offer-heading">
-      <h2 id="offer-heading">1. Your offer.json</h2>
-      <p>Choose the file you will publish, or paste its text. It is checked with the same code the arbiter runs.</p>
+      <h2 id="offer-heading">1. Your public file</h2>
+      <p>Choose the file you publish, or paste its text: offer.json, or the member.json of a shop you moved from Guild Street to your own address.</p>
       <div class="field">
-        <label for="offer-file">Choose offer.json</label>
+        <label for="offer-file">Choose offer.json or member.json</label>
         <input id="offer-file" name="offer-file" type="file" accept=".json,application/json">
       </div>
       <div class="field">
@@ -36,14 +36,14 @@
         <textarea id="offer-text" name="offer-text" spellcheck="false" autocomplete="off"></textarea>
       </div>
       <div class="actions">
-        <button id="offer-read" type="button">Read my offer</button>
+        <button id="offer-read" type="button">Read my file</button>
       </div>
       <div id="offer-problems" role="status"></div>
     </section>
 
     <section id="terms" class="panel" aria-labelledby="terms-heading" hidden>
       <h2 id="terms-heading">2. Your lowest terms (private)</h2>
-      <p>The lowest unit price you would accept for each item, and the discount you would give for each term your offer lists. The arbiter uses them only to settle, and never shows them to a buyer.</p>
+      <p>The lowest price you would accept for each item (for a shop, an hour of your work), and the discount you would give for each term. The arbiter uses them only to settle, and never shows them to a buyer.</p>
       <div id="terms-fields"></div>
       <div class="actions">
         <button id="seal-button" type="button">Seal</button>
@@ -59,7 +59,7 @@
         <label for="sealed-output">The sealed file</label>
         <textarea id="sealed-output" name="sealed-output" readonly spellcheck="false"></textarea>
       </div>
-      <p>Upload it to the same folder as offer.json, then use <a href="./#sell">Check my folder</a>.</p>
+      <p>Upload it to the same folder as your public file. For an offer.json, then use <a href="developers.html#sell">Check my folder</a>.</p>
     </section>
 
     <section class="panel" aria-labelledby="key-heading">

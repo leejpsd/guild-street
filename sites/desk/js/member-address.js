@@ -242,9 +242,12 @@ export class MemberAddress {
     if (handle === Directory.YOURS || ShopData.RESERVED.includes(handle)) {
       return MemberAddress.failure("clash", `This site's member has the handle "${handle}", which Guild Street keeps for its own use, so this board can't list them.`);
     }
-    const other = Directory.MEMBERS.find((entry) => entry.handle === handle) || Directory.added.find((entry) => entry.handle === handle);
+    const added = Directory.added.find((entry) => entry.handle === handle);
+    const other = Directory.MEMBERS.find((entry) => entry.handle === handle) || added;
     if (other) {
-      return MemberAddress.failure("clash", `This site's member has the handle "${handle}", the same as ${other.name} (${Directory.addressText(other.siteUrl)}). Two members on one board can't share a handle: Tally House tells them apart by it.`);
+      const again = "its owner can open the shop on Guild Street again and download it again: a new shop gets a handle of its own.";
+      const fix = added ? `If this is the same shop at a new address, remove the other one first. If not, ${again}` : `I${again.slice(1)}`;
+      return MemberAddress.failure("clash", `This site's member has the handle "${handle}", the same as ${other.name} (${Directory.addressText(other.siteUrl)}). Two members on one board can't share a handle: Tally House tells them apart by it. ${fix}`);
     }
     return null;
   }
@@ -439,8 +442,9 @@ export class MemberAddress {
       case "blocked":
         // D6 (pre-deploy QA 12/17): a page can't tell these two apart. A missing file's 404
         // seldom carries the header that lets other sites read it, so the browser hides it
-        // exactly as it hides a file the site keeps to itself.
-        return MemberAddress.failure("blocked", `Your browser could not read ${file} from ${host}: there is no ${file} at that address, or the site does not let other sites read it. A member's host must send "Access-Control-Allow-Origin: *" on agent-manifest.json and member.json, as a moved shop's vercel.json does on Vercel.`);
+        // exactly as it hides a file the site keeps to itself, or a sign-in page in its place.
+        // The fix named is the moved shop's (js/shop-move.js): the others' is their maker's.
+        return MemberAddress.failure("blocked", `Your browser could not read ${file} from ${host}: it is not at that address, the site asks visitors to sign in, or the host keeps its files from other sites. For a moved shop, put its _headers file (Netlify, Cloudflare Pages) or vercel.json (Vercel) next to index.html at the top of the site, and open the address in a private window to check that no one has to sign in.`);
       case "timeout":
         return MemberAddress.failure("timeout", `${host} did not send ${file} within ${seconds} seconds. Try again, or check the address.`);
       case "too-large":

@@ -9,6 +9,9 @@
     <meta name="description" content="Mina Park: Brand and web design for small food and lifestyle businesses. Ask Mina Park&#39;s agent what Mina takes on, when Mina can start and what a piece of work would cost.">
     <title>Mina Park: Brand and web design for small food and lifestyle businesses</title>
     <link rel="icon" href="data:,">
+    <link rel="preload" as="image" href="street.png" media="(min-width: 900px)">
+    <link rel="preload" as="image" href="street-phone.png" media="(max-width: 899px)">
+    <script src="walk-in.js" data-door="460" data-door-phone="500"></script>
     <link rel="stylesheet" href="fonts/pinboard-eleven.css">
     <link rel="stylesheet" href="fonts/pinboard-seven.css">
     <link rel="stylesheet" href="styles.css">
@@ -18,7 +21,7 @@
   </head>
   <body>
     <script src="early-press.js"></script>
-    <main class="member-page" data-handle="mina">
+    <main class="member-page" data-handle="mina" data-room="studio">
       <div class="house">
       <header class="profile-head">
         <div class="street-front">
@@ -34,65 +37,136 @@
           </div>
         </div>
         <div class="eave" aria-hidden="true"></div>
-        <div class="profile-id">
-          <p class="headline">Brand and web design for small food and lifestyle businesses</p>
-        </div>
-        <div class="front-wall">
-        <div class="front-notes">
-          <p class="sample-note">This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person.</p>
-        </div>
-        <div class="house-front" aria-hidden="true">
-          <div class="lamp"></div>
-          <div class="window"><svg class="avatar" viewBox="0 0 72 72" aria-hidden="true" focusable="false"><circle class="avatar-bg" cx="36" cy="36" r="36"/><text class="avatar-initials" x="36" y="36" text-anchor="middle" dominant-baseline="central">MP</text></svg></div>
-        </div>
-        <div class="terms">
-          <section class="term-rate" aria-labelledby="rate-heading">
-            <h2 id="rate-heading">Public rate</h2>
-            <p class="term-main">$70/hour</p>
-          </section>
-          <section class="term-when" aria-labelledby="availability-heading">
-            <h2 id="availability-heading">Availability</h2>
-            <p id="availability-start" class="term-main">Available from Thu, Dec 3, 2026</p>
-            <p class="term-note">20 hours a week, Mon–Fri</p>
-          </section>
-        </div>
-        </div>
       </header>
 
-      <aside class="side">
-        <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-          <h2 id="assistant-heading">Ask Mina's agent</h2>
-          <p id="assistant-status" role="status">Connecting the agent… If this message stays, the agent could not load. You can still use this page directly.</p>
-          <div id="agent-app">
-            <div class="assistant-panels">
-              <div data-ns-slot="chat"></div>
-              <div data-ns-slot="agents"></div>
-            </div>
-            <div data-ns-slot="settings"></div>
-            <div data-ns-slot="header"></div>
+      <!-- The room behind the front, by the kinds of work taken here. The pieces stand in the order
+           they are seen, so what is read out and what Tab visits follow the picture. The agent comes
+           second, straight after who is here: asking it is the first thing to do on the page. -->
+      <div class="room">
+        <div class="room-top">
+          <div class="prop sun" aria-hidden="true"></div>
+          <div class="easel" aria-hidden="true">
+            <div class="easel-back"></div>
+            <div class="easel-foot foot-l"></div>
+            <div class="easel-foot foot-r"></div>
+            <div class="easel-head"></div>
+            <div class="canvas"></div>
+            <div class="ledge"><div class="prop tubes"></div><div class="prop jar"></div></div>
+            <div class="prop palette"></div>
           </div>
-          <details class="chat-about">
-            <summary>How this chat works</summary>
-            <p class="assistant-scope">It answers from this page: what Mina takes on, the working rules, availability and prices from the public rates. It cannot book Mina or take payments.</p>
-            <p id="ai-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
-          </details>
-        </section>
+          <div class="profile-id">
+            <p class="headline">Brand and web design for small food and lifestyle businesses</p>
+            <div class="front-notes">
+              <p class="sample-note">This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person.</p>
+            </div>
+          </div>
+          <div class="corner">
+            <aside class="side">
+              <div class="owner" aria-hidden="true"></div>
+              <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+                <h2 id="assistant-heading">Ask Mina's agent</h2>
+                <p id="assistant-status" role="status">Connecting the agent… If this message stays, the agent could not load. You can still use this page directly.</p>
+                <div id="agent-app">
+                  <div class="assistant-panels">
+                    <div data-ns-slot="chat"></div>
+                    <div data-ns-slot="agents"></div>
+                  </div>
+                  <div data-ns-slot="settings"></div>
+                  <div data-ns-slot="header"></div>
+                </div>
+                <details class="chat-about">
+                  <summary>How this chat works</summary>
+                  <p class="assistant-scope">It answers from this page: what Mina takes on, the working rules, availability and prices from the public rates. It cannot book Mina or take payments.</p>
+                  <p id="ai-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
+                </details>
+              </section>
 
-        <details class="agent-files">
-          <summary><span id="files-heading">This agent's files</span></summary>
-          <p class="card-note">Anyone can read them. Other agent sites run Mina's agent from these files, in their own visitor's browser.</p>
-          <ul class="file-list">
-            <li><a href="agent-manifest.json">agent-manifest.json</a>: the network, its model router and the actions it can use</li>
-            <li><a href="mina_agent.network.json">mina_agent.network.json</a>: the agent and its instructions</li>
-            <li><a href="member.json">member.json</a>: Mina's public data, which the arbiter reads to work out quotes</li>
+              <details class="agent-files">
+                <summary><span id="files-heading">This agent's files</span></summary>
+                <p class="card-note">Anyone can read them. Other agent sites run Mina's agent from these files, in their own visitor's browser.</p>
+                <ul class="file-list">
+                  <li><a href="agent-manifest.json">agent-manifest.json</a>: the network, its model router and the actions it can use</li>
+                  <li><a href="mina_agent.network.json">mina_agent.network.json</a>: the agent and its instructions</li>
+                  <li><a href="member.json">member.json</a>: Mina's public data, which the arbiter reads to work out quotes</li>
               <li><a href="sealed-terms.json">sealed-terms.json</a>: Mina's private terms, sealed so that only the arbiter can open them</li>
+                </ul>
+                <p class="card-note">Network address: <code id="network-url">mina_agent</code></p>
+              </details>
+            </aside>
+            <div class="terms">
+              <section class="term-rate" aria-labelledby="rate-heading">
+                <h2 id="rate-heading">Public rate</h2>
+                <p class="term-main">$70/hour</p>
+              </section>
+              <section class="term-when" aria-labelledby="availability-heading">
+                <h2 id="availability-heading">Availability</h2>
+                <p id="availability-start" class="term-main">Available from Thu, Dec 3, 2026</p>
+                <p class="term-note">20 hours a week, Mon–Fri</p>
+              </section>
+            </div>
+          </div>
+          <section class="card card-work" aria-labelledby="packages-heading">
+            <h2 id="packages-heading">Work Mina takes</h2>
+            <ul class="packages">
+              <li>Brand and web design <span class="package-hours"><span>Small: 10 hours ·</span> <span>Standard: 20 hours ·</span> <span>Large: 36 hours</span></span></li>
+              <li>Logo design <span class="package-hours"><span>Small: 6 hours ·</span> <span>Standard: 10 hours ·</span> <span>Large: 16 hours</span></span></li>
+            </ul>
+            <p class="term-note">Takes work of 6 hours or more. Rush: +20% when the deadline is less than 7 days away.</p>
+          </section>
+        </div>
+        <div class="floor" aria-hidden="true"></div>
+        <div class="beam" aria-hidden="true"></div>
+        <section class="card card-portfolio" aria-labelledby="portfolio-heading">
+          <h2 id="portfolio-heading">Portfolio</h2>
+          <ul class="portfolio">
+            <li>Harbor Bakery: brand identity and website</li>
+              <li>Seoul Tea House: logo and menu design</li>
+              <li>Bloom Florist: landing page</li>
           </ul>
-          <p class="card-note">Network address: <code id="network-url">mina_agent</code></p>
-        </details>
-      </aside>
-
-      <div class="layout">
-        <div class="profile">
+        </section>
+        <div class="room-low">
+          <div class="chest">
+            <section id="quote" class="card card-quote" aria-labelledby="quote-heading">
+              <h2 id="quote-heading">Get a quote</h2>
+              <p class="card-note">The same calculation Mina's agent uses.</p>
+              <form id="quote-form" class="quote-form" method="dialog" data-early="quote-result" novalidate>
+                <label for="quote-package">Kind of work</label>
+                <select id="quote-package" name="packageId">
+                  <option value="design">Brand and web design</option>
+                <option value="logo">Logo design</option>
+                </select>
+                <label for="quote-size">Size</label>
+                <select id="quote-size" name="size">
+                  <option value="small">Small (10 hours)</option>
+                <option value="standard" selected>Standard (20 hours)</option>
+                <option value="large">Large (36 hours)</option>
+                </select>
+                <label for="quote-hours">Hours <span class="optional">(optional)</span></label>
+                <input id="quote-hours" name="hours" type="number" min="1" max="1000" step="1" inputmode="numeric" aria-describedby="quote-hours-note">
+                <p id="quote-hours-note" class="form-note">Leave empty to use Mina's own hours for the size. Hours here replace them.</p>
+                <label for="quote-deadline">Deadline <span class="optional">(optional)</span></label>
+                <input id="quote-deadline" name="deadline" type="date" aria-describedby="quote-deadline-note">
+                <p id="quote-deadline-note" class="form-note">Leave empty for the earliest finish.</p>
+                <label for="quote-notbefore">Start no earlier than <span class="optional">(optional)</span></label>
+                <input id="quote-notbefore" name="notBefore" type="date" aria-describedby="quote-notbefore-note">
+                <p id="quote-notbefore-note" class="form-note">For work that follows another package: Mina starts on the first working day on or after this date.</p>
+                <button type="submit">Get a quote</button>
+                <noscript><p class="form-note">The quote is worked out in your browser, so this form needs JavaScript.</p></noscript>
+              </form>
+              <div id="quote-result" class="quote-result" role="status" aria-live="polite"></div>
+            </section>
+            <div class="drawers" aria-hidden="true"></div>
+          </div>
+          <div class="pinned">
+            <section class="card card-rules" aria-labelledby="rules-heading">
+              <h2 id="rules-heading">Working rules</h2>
+              <p class="card-note">In Mina's own words. Mina's agent applies them.</p>
+              <ul class="rules">
+                <li>I start after 50% is paid upfront.</li>
+              <li>I don&#39;t write copy.</li>
+              <li>Two rounds of revisions are included.</li>
+              </ul>
+            </section>
             <section class="card card-about" aria-labelledby="about-heading">
               <h2 id="about-heading">About</h2>
               <p class="facts">Seoul, South Korea · Korean, English · Asia/Seoul time</p>
@@ -106,66 +180,11 @@
             <li class="chip">Figma</li>
               </ul>
             </section>
-
-          <section class="card card-work" aria-labelledby="packages-heading">
-            <h2 id="packages-heading">Work Mina takes</h2>
-            <ul class="packages">
-              <li>Brand and web design <span class="package-hours">Small: 10 hours · Standard: 20 hours · Large: 36 hours</span></li>
-              <li>Logo design <span class="package-hours">Small: 6 hours · Standard: 10 hours · Large: 16 hours</span></li>
-            </ul>
-            <p class="term-note">Takes work of 6 hours or more. Rush: +20% when the deadline is less than 7 days away.</p>
-          </section>
-
-          <section class="card card-rules" aria-labelledby="rules-heading">
-            <h2 id="rules-heading">Working rules</h2>
-            <p class="card-note">In Mina's own words. Mina's agent applies these rules when it answers.</p>
-            <ul class="rules">
-              <li>I start after 50% is paid upfront.</li>
-              <li>I don&#39;t write copy.</li>
-              <li>Two rounds of revisions are included.</li>
-            </ul>
-          </section>
-
-          <section id="quote" class="card card-quote" aria-labelledby="quote-heading">
-            <h2 id="quote-heading">Get a quote</h2>
-            <p class="card-note">Worked out from Mina's public rate, Mina's own hours for each size and availability. Mina's agent uses the same calculation.</p>
-            <form id="quote-form" class="quote-form" method="dialog" data-early="quote-result" novalidate>
-              <label for="quote-package">Kind of work</label>
-              <select id="quote-package" name="packageId">
-                <option value="design">Brand and web design</option>
-                <option value="logo">Logo design</option>
-              </select>
-              <label for="quote-size">Size</label>
-              <select id="quote-size" name="size">
-                <option value="small">Small (10 hours)</option>
-                <option value="standard" selected>Standard (20 hours)</option>
-                <option value="large">Large (36 hours)</option>
-              </select>
-              <label for="quote-hours">Hours <span class="optional">(optional)</span></label>
-              <input id="quote-hours" name="hours" type="number" min="1" max="1000" step="1" inputmode="numeric" aria-describedby="quote-hours-note">
-              <p id="quote-hours-note" class="form-note">Leave empty to use Mina's own hours for the size. Hours here replace them.</p>
-              <label for="quote-deadline">Deadline <span class="optional">(optional)</span></label>
-              <input id="quote-deadline" name="deadline" type="date" aria-describedby="quote-deadline-note">
-              <p id="quote-deadline-note" class="form-note">Leave empty for the earliest finish.</p>
-              <label for="quote-notbefore">Start no earlier than <span class="optional">(optional)</span></label>
-              <input id="quote-notbefore" name="notBefore" type="date" aria-describedby="quote-notbefore-note">
-              <p id="quote-notbefore-note" class="form-note">For work that follows another package: Mina starts on the first working day on or after this date.</p>
-              <button type="submit">Get a quote</button>
-              <noscript><p class="form-note">The quote is worked out in your browser, so this form needs JavaScript.</p></noscript>
-            </form>
-            <div id="quote-result" class="quote-result" role="status" aria-live="polite"></div>
-          </section>
-
-          <section class="card card-portfolio" aria-labelledby="portfolio-heading">
-            <h2 id="portfolio-heading">Portfolio</h2>
-            <ul class="portfolio">
-              <li>Harbor Bakery: brand identity and website</li>
-              <li>Seoul Tea House: logo and menu design</li>
-              <li>Bloom Florist: landing page</li>
-            </ul>
-          </section>
+            <div class="prop bin" aria-hidden="true"></div>
+          </div>
         </div>
       </div>
+
       </div>
 
       <footer class="page-footer">

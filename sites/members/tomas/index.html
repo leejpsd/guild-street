@@ -9,6 +9,9 @@
     <meta name="description" content="Tomás Rivera: Designer and front-end developer who builds fast, accessible websites. Ask Tomás Rivera&#39;s agent what Tomás takes on, when Tomás can start and what a piece of work would cost.">
     <title>Tomás Rivera: Designer and front-end developer who builds fast, accessible websites</title>
     <link rel="icon" href="data:,">
+    <link rel="preload" as="image" href="street.png" media="(min-width: 900px)">
+    <link rel="preload" as="image" href="street-phone.png" media="(max-width: 899px)">
+    <script src="walk-in.js" data-door="544" data-door-phone="460"></script>
     <link rel="stylesheet" href="fonts/pinboard-eleven.css">
     <link rel="stylesheet" href="fonts/pinboard-seven.css">
     <link rel="stylesheet" href="styles.css">
@@ -18,7 +21,7 @@
   </head>
   <body>
     <script src="early-press.js"></script>
-    <main class="member-page" data-handle="tomas">
+    <main class="member-page" data-handle="tomas" data-room="build">
       <div class="house">
       <header class="profile-head">
         <div class="street-front">
@@ -34,100 +37,73 @@
           </div>
         </div>
         <div class="eave" aria-hidden="true"></div>
-        <div class="profile-id">
-          <p class="headline">Designer and front-end developer who builds fast, accessible websites</p>
-        </div>
-        <div class="front-wall">
-        <div class="front-notes">
-          <p class="sample-note">This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person.</p>
-        </div>
-        <div class="house-front" aria-hidden="true">
-          <div class="lamp"></div>
-          <div class="window"><svg class="avatar" viewBox="0 0 72 72" aria-hidden="true" focusable="false"><circle class="avatar-bg" cx="36" cy="36" r="36"/><text class="avatar-initials" x="36" y="36" text-anchor="middle" dominant-baseline="central">TR</text></svg></div>
-        </div>
-        <div class="terms">
-          <section class="term-rate" aria-labelledby="rate-heading">
-            <h2 id="rate-heading">Public rate</h2>
-            <p class="term-main">$55/hour</p>
-          </section>
-          <section class="term-when" aria-labelledby="availability-heading">
-            <h2 id="availability-heading">Availability</h2>
-            <p id="availability-start" class="term-main">Available from Tue, Dec 1, 2026</p>
-            <p class="term-note">15 hours a week, Mon–Fri</p>
-          </section>
-        </div>
-        </div>
       </header>
 
-      <aside class="side">
-        <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-          <h2 id="assistant-heading">Ask Tomás's agent</h2>
-          <p id="assistant-status" role="status">Connecting the agent… If this message stays, the agent could not load. You can still use this page directly.</p>
-          <div id="agent-app">
-            <div class="assistant-panels">
-              <div data-ns-slot="chat"></div>
-              <div data-ns-slot="agents"></div>
+      <!-- The room behind the front, by the kinds of work taken here. The pieces stand in the order
+           they are seen, so what is read out and what Tab visits follow the picture. The agent comes
+           second, straight after who is here: asking it is the first thing to do on the page. -->
+      <div class="room">
+        <div class="rail" aria-hidden="true"></div>
+        <div class="bay">
+          <div class="hung">
+            <div class="painted">
+              <div class="profile-id">
+                <p class="headline">Designer and <span class="whole-word">front-end</span> developer who builds fast, accessible websites</p>
+                <div class="front-notes">
+                  <p class="sample-note">This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person.</p>
+                </div>
+              </div>
             </div>
-            <div data-ns-slot="settings"></div>
-            <div data-ns-slot="header"></div>
           </div>
-          <details class="chat-about">
-            <summary>How this chat works</summary>
-            <p class="assistant-scope">It answers from this page: what Tomás takes on, the working rules, availability and prices from the public rates. It cannot book Tomás or take payments.</p>
-            <p id="ai-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
-          </details>
-        </section>
+          <div class="stand">
+            <aside class="side">
+              <div class="owner" aria-hidden="true"></div>
+              <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+                <h2 id="assistant-heading">Ask Tomás's agent</h2>
+                <p id="assistant-status" role="status">Connecting the agent… If this message stays, the agent could not load. You can still use this page directly.</p>
+                <div id="agent-app">
+                  <div class="assistant-panels">
+                    <div data-ns-slot="chat"></div>
+                    <div data-ns-slot="agents"></div>
+                  </div>
+                  <div data-ns-slot="settings"></div>
+                  <div data-ns-slot="header"></div>
+                </div>
+                <details class="chat-about">
+                  <summary>How this chat works</summary>
+                  <p class="assistant-scope">It answers from this page: what Tomás takes on, the working rules, availability and prices from the public rates. It cannot book Tomás or take payments.</p>
+                  <p id="ai-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
+                </details>
+              </section>
 
-        <details class="agent-files">
-          <summary><span id="files-heading">This agent's files</span></summary>
-          <p class="card-note">Anyone can read them. Other agent sites run Tomás's agent from these files, in their own visitor's browser.</p>
-          <ul class="file-list">
-            <li><a href="agent-manifest.json">agent-manifest.json</a>: the network, its model router and the actions it can use</li>
-            <li><a href="tomas_agent.network.json">tomas_agent.network.json</a>: the agent and its instructions</li>
-            <li><a href="member.json">member.json</a>: Tomás's public data, which the arbiter reads to work out quotes</li>
+              <details class="agent-files">
+                <summary><span id="files-heading">This agent's files</span></summary>
+                <p class="card-note">Anyone can read them. Other agent sites run Tomás's agent from these files, in their own visitor's browser.</p>
+                <ul class="file-list">
+                  <li><a href="agent-manifest.json">agent-manifest.json</a>: the network, its model router and the actions it can use</li>
+                  <li><a href="tomas_agent.network.json">tomas_agent.network.json</a>: the agent and its instructions</li>
+                  <li><a href="member.json">member.json</a>: Tomás's public data, which the arbiter reads to work out quotes</li>
               <li><a href="sealed-terms.json">sealed-terms.json</a>: Tomás's private terms, sealed so that only the arbiter can open them</li>
-          </ul>
-          <p class="card-note">Network address: <code id="network-url">tomas_agent</code></p>
-        </details>
-      </aside>
-
-      <div class="layout">
-        <div class="profile">
-            <section class="card card-about" aria-labelledby="about-heading">
-              <h2 id="about-heading">About</h2>
-              <p class="facts">Lisbon, Portugal · Portuguese, Spanish, English · Europe/Lisbon time</p>
-              <ul class="chips" aria-label="Roles">
-                <li class="chip chip-role">Designer</li>
-            <li class="chip chip-role">Front-end developer</li>
-              </ul>
-              <ul class="chips" aria-label="Skills">
-                <li class="chip">UI design</li>
-            <li class="chip">HTML and CSS</li>
-            <li class="chip">JavaScript</li>
-              </ul>
-            </section>
-
-          <section class="card card-work" aria-labelledby="packages-heading">
-            <h2 id="packages-heading">Work Tomás takes</h2>
-            <ul class="packages">
-              <li>Web design <span class="package-hours">Small: 14 hours · Standard: 24 hours · Large: 44 hours</span></li>
-              <li>Front-end development <span class="package-hours">Small: 20 hours · Standard: 40 hours · Large: 70 hours</span></li>
-            </ul>
-            <p class="term-note">Takes work of 20 hours or more. Rush: +25% when the deadline is less than 10 days away.</p>
-          </section>
-
-          <section class="card card-rules" aria-labelledby="rules-heading">
-            <h2 id="rules-heading">Working rules</h2>
-            <p class="card-note">In Tomás's own words. Tomás's agent applies these rules when it answers.</p>
-            <ul class="rules">
-              <li>I don&#39;t work weekends.</li>
-              <li>I take projects of 20 hours or more.</li>
-            </ul>
-          </section>
-
+                </ul>
+                <p class="card-note">Network address: <code id="network-url">tomas_agent</code></p>
+              </details>
+            </aside>
+            <div class="terms">
+              <section class="term-rate" aria-labelledby="rate-heading">
+                <h2 id="rate-heading">Public rate</h2>
+                <p class="term-main">$55/hour</p>
+              </section>
+              <section class="term-when" aria-labelledby="availability-heading">
+                <h2 id="availability-heading">Availability</h2>
+                <p id="availability-start" class="term-main">Available from Tue, Dec 1, 2026</p>
+                <p class="term-note">15 hours a week, Mon–Fri</p>
+              </section>
+            </div>
+            <div class="tools" aria-hidden="true"><div class="prop saw"></div><div class="prop square"></div><div class="prop plane"></div><div class="prop pot"></div></div>
+          </div>
           <section id="quote" class="card card-quote" aria-labelledby="quote-heading">
             <h2 id="quote-heading">Get a quote</h2>
-            <p class="card-note">Worked out from Tomás's public rate, Tomás's own hours for each size and availability. Tomás's agent uses the same calculation.</p>
+            <p class="card-note">The same calculation Tomás's agent uses.</p>
             <form id="quote-form" class="quote-form" method="dialog" data-early="quote-result" novalidate>
               <label for="quote-package">Kind of work</label>
               <select id="quote-package" name="packageId">
@@ -154,7 +130,32 @@
             </form>
             <div id="quote-result" class="quote-result" role="status" aria-live="polite"></div>
           </section>
-
+        </div>
+        <div class="bench">
+          <div class="bench-in">
+            <div class="prop vise" aria-hidden="true"></div>
+            <section class="card card-work" aria-labelledby="packages-heading">
+              <h2 id="packages-heading">Work Tomás takes</h2>
+              <ul class="packages">
+                <li>Web design <span class="package-hours"><span>Small: 14 hours ·</span> <span>Standard: 24 hours ·</span> <span>Large: 44 hours</span></span></li>
+              <li>Front-end development <span class="package-hours"><span>Small: 20 hours ·</span> <span>Standard: 40 hours ·</span> <span>Large: 70 hours</span></span></li>
+              </ul>
+              <p class="term-note">Takes work of 20 hours or more. Rush: +25% when the deadline is less than 10 days away.</p>
+            </section>
+            <section class="card card-rules" aria-labelledby="rules-heading">
+              <h2 id="rules-heading">Working rules</h2>
+              <p class="card-note">In Tomás's own words. Tomás's agent applies them.</p>
+              <ul class="rules">
+                <li>I don&#39;t work weekends.</li>
+              <li>I take projects of 20 hours or more.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+        <div class="floor" aria-hidden="true"></div>
+        <div class="beam" aria-hidden="true"></div>
+        <div class="rail" aria-hidden="true"></div>
+        <div class="yard">
           <section class="card card-portfolio" aria-labelledby="portfolio-heading">
             <h2 id="portfolio-heading">Portfolio</h2>
             <ul class="portfolio">
@@ -162,8 +163,25 @@
               <li>Alfama Ceramics: shop redesign</li>
             </ul>
           </section>
+          <div class="yard-side">
+            <div class="yard-tools" aria-hidden="true"><div class="prop mallet"></div><div class="prop chisels"></div></div>
+            <section class="card card-about" aria-labelledby="about-heading">
+              <h2 id="about-heading">About</h2>
+              <p class="facts">Lisbon, Portugal · Portuguese, Spanish, English · Europe/Lisbon time</p>
+              <ul class="chips" aria-label="Roles">
+                <li class="chip chip-role">Designer</li>
+            <li class="chip chip-role">Front-end developer</li>
+              </ul>
+              <ul class="chips" aria-label="Skills">
+                <li class="chip">UI design</li>
+            <li class="chip">HTML and CSS</li>
+            <li class="chip">JavaScript</li>
+              </ul>
+            </section>
+          </div>
         </div>
       </div>
+
       </div>
 
       <footer class="page-footer">

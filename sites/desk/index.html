@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="street/street.css">
     <!-- Step 4b (design/quest-board/p2b): the board view in the street's world, on the street's pixel grid. -->
     <link rel="stylesheet" href="board-world.css">
+    <link rel="stylesheet" href="keep-sheet.css">
     <script type="module" src="js/board-grid.js"></script>
     <link rel="preload" href="fonts/pinboard-eleven.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="fonts/Jersey15-Regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -47,25 +48,30 @@
             <a class="tally-hit" id="tally-hit" tabindex="-1" aria-hidden="true"></a>
             <div class="gm-hit" id="gm-hit" aria-hidden="true"></div>
 
-            <!-- The quest board (design/quest-board/p2street2). The front sheet is the visitor's, a
-                 form written on where it hangs: the question, the field on its ruled lines, and
-                 "Pin it", which nails the sheet to the board and starts the run (js/street-panel.js).
+            <!-- The quest board (design/quest-board/p2street2; one note since p42). The front sheet is
+                 the visitor's, a form written on where it hangs: the question, the field on its ruled
+                 lines, and "Pin it", which nails the sheet to the board and starts the run
+                 (js/street-panel.js). In the visitor's hand the same sheet unfolds over the planks.
                  When no AI model is on, the field holds the recorded run's request, locked, and the
                  line under it says why and what to do instead. One note has words: the recorded
-                 run's request, by a short name (a button: the panel opens with the whole request in
-                 its field). p20: how it works is the line under the name now, not two notes here, so
-                 the example is larger. The rest of the board is a drawn poster, a tally stick and
-                 torn scraps (street/world.js questBoard()). The form takes focus only to hand it to its field. -->
+                 run's request, by a short name (a button: it writes the whole request on the
+                 sheet). The rest of the board is a drawn poster, a tally stick and torn scraps
+                 (street/world.js questBoard()). The form takes focus only to hand it to its field. -->
             <form method="dialog" class="pinboard" id="pinboard" tabindex="-1" novalidate>
               <span class="paper" id="paper" aria-hidden="true"></span>
               <label class="q" id="sheet-q" for="sheet-job">What needs doing?</label>
-              <textarea class="sheet-job" id="sheet-job" rows="2" maxlength="500" spellcheck="true" autocomplete="off" aria-describedby="sheet-note"></textarea>
+              <span class="lines"><textarea class="sheet-job" id="sheet-job" rows="2" maxlength="500" spellcheck="true" autocomplete="off" aria-describedby="sheet-note"></textarea></span>
               <p class="sheet-note" id="sheet-note" hidden></p>
-              <button class="pin-it" id="pin-it" type="submit">Pin it</button>
+              <!-- T28 part C: after "Put your shop on a job", where the visitor's shop is asked. -->
+              <p class="yours-asked" id="yours-asked" hidden><span class="pine-key" aria-hidden="true"></span><span id="yours-asked-text"></span></p>
+              <div class="sheet-foot">
+                <button class="example" id="example" type="button" hidden>Use an example</button>
+                <button class="pin-it" id="pin-it" type="submit">Pin it</button>
+              </div>
               <span class="pins" aria-hidden="true"><i></i><i></i><b class="nail"></b></span>
               <p class="visually-hidden" id="sheet-status" role="status"></p>
             </form>
-            <button class="note note-example" id="note-example" type="button" aria-controls="pin" data-request="A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.">Example: a Japanese landing page</button>
+            <button class="note note-example" id="note-example" type="button" aria-controls="pinboard" data-request="A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.">Example: a Japanese landing page</button>
             <!-- T28, part B: the empty lot (street/lot.js). The plot is a pointer target like Tally
                  House's (tabindex -1, hidden from assistive tech): its sign, "Open a shop", is the one
                  control for the keyboard and for screen readers. lot.js moves the tag, the touch
@@ -91,37 +97,10 @@
             <!-- What to do next with your shop, on a plank under its sign: after the card of the build
                  closes, and on every later visit (street/lot.js placeNext()). -->
             <button class="wood lot-next" id="lot-next" type="button" hidden>Put your shop on a job</button>
-            <!-- Phase 3: the guildmaster's speech bubble went; its words are the board's notes.
-                 js/street-panel.js still shows and hides #say, so it stays, empty, never shown. -->
-            <p class="say" id="say" aria-hidden="true"></p>
             <!-- Stage 1 conformance: the street's way to the guildmaster's chat, beside him (street.js
                  places it; js/front-door.js askGuildmaster() shows the board with the chat open and
                  the message box focused). aria-controls names the chat's column on the board. -->
             <button class="wood ask-gm" id="ask-gm" type="button" aria-controls="assistant">Ask the guildmaster</button>
-
-            <section class="pin" id="pin" aria-labelledby="pin-q" hidden>
-              <!-- The ropes and the rod are elements, so the opening drops the ropes and unrolls the
-                   sheet down to its rod (street/street.js). Both are decoration. -->
-              <span class="ropes" aria-hidden="true"></span>
-              <form method="dialog" id="pin-form" novalidate>
-                <div class="pin-head">
-                  <label class="pin-q" id="pin-q" for="job">What needs doing?</label>
-                  <button class="pin-close" id="pin-close" type="button">Close</button>
-                </div>
-                <textarea id="job" rows="3" maxlength="500" spellcheck="true" placeholder="One or two sentences" aria-describedby="job-msg"></textarea>
-                <!-- Right under the field: which run "Pin it" starts, and with no AI model on, why the
-                     field is locked and what to do instead (the board's sheet says the same). -->
-                <p class="run" id="run" role="status"></p>
-                <p class="job-msg" id="job-msg" aria-live="polite" hidden></p>
-                <div class="pin-foot">
-                  <button class="wood" id="go" type="submit">Pin it</button>
-                  <button class="example" id="example" type="button">Use an example</button>
-                  <!-- T28 part C: after "Put your shop on a job", where the visitor's shop is asked. -->
-                  <p class="yours-asked" id="yours-asked" hidden><span class="pine-key" aria-hidden="true"></span><span id="yours-asked-text"></span></p>
-                </div>
-              </form>
-              <span class="rod" aria-hidden="true"></span>
-            </section>
           </div>
         </div>
       </div>
@@ -154,6 +133,7 @@
         <details id="replay-how" class="replay-how"><summary>How it was recorded</summary><div class="replay-how-sheet"><p id="replay-how-text"></p></div></details>
         <div class="replay-actions">
           <p id="replay-what" class="replay-what"></p>
+          <p id="replay-short" class="replay-short" aria-hidden="true"></p>
           <button id="replay-next" class="replay-next" type="button" aria-describedby="replay-next-what">Next step</button>
           <p id="replay-next-what" class="replay-next-what" aria-live="polite"></p>
           <button id="replay-own-ai" class="replay-own" type="button">Use your own AI</button>
@@ -223,6 +203,8 @@
             <p id="members-message" class="field-message" aria-live="polite"></p>
             <p id="packages-empty" class="empty">No work packages yet. Ask the assistant to split your request, or add one below.</p>
             <ol id="package-list" class="package-list"></ol>
+            <!-- p41: blank slips where the packages will hang, while the request is split (js/blank-slips.js) -->
+            <div id="blank-slips" class="blank-slips" aria-hidden="true" hidden></div>
             <p class="column-note">These hours are typical, not quotes: each member quotes their own.</p>
             <details id="package-more" class="package-more">
             <summary id="package-more-summary">Add or change a package</summary>
@@ -253,9 +235,36 @@
             <h3 id="members-heading" tabindex="-1">2. Members</h3>
             <details id="who-asked" class="who-asked" open>
             <summary id="who-asked-summary" hidden>Change who is asked</summary>
-            <p class="column-note">Matched from each member's public profile, up to 4 per package.</p>
             <p id="candidates-empty" class="empty">Add packages, then find members for them.</p>
+            <!-- p41: each person once, in the street's order, their own site's address on their bill and,
+                 on it, each package they could take: a pin through it when they are asked about it. -->
             <ul id="candidate-list" class="candidate-list"></ul>
+
+            <!-- Right under them, and held at the window's foot while the bills are longer than the
+                 window: what is sent, in a sentence, and the button. The exact words fold under it. -->
+            <section id="ask-panel" class="ask-panel" aria-labelledby="ask-heading" hidden>
+              <h4 id="ask-heading" tabindex="-1">Who will be asked</h4>
+              <!-- What changed since the answers (js/board.js renderAskAgain()). -->
+              <p id="ask-changed" class="ask-changed" aria-live="polite" hidden></p>
+              <p id="ask-empty" class="empty">No member ticked yet.</p>
+              <!-- No date, no asking: Tally House settles against one (js/ask-date.js). -->
+              <div id="ask-deadline" class="ask-deadline" role="group" aria-labelledby="ask-deadline-title" aria-describedby="ask-deadline-text" hidden>
+                <p aria-live="polite"><strong id="ask-deadline-title"></strong> <span id="ask-deadline-text"></span></p>
+                <div class="ask-date-choices"><span id="ask-dates" class="ask-dates"></span> <span id="ask-date-other" class="ask-date-other"><label for="ask-date">Another date</label> <input id="ask-date" type="date" aria-describedby="ask-date-message"></span></div>
+                <p id="ask-date-message" class="field-message" aria-live="polite"></p>
+              </div>
+              <div class="ask-go">
+                <p id="ask-default" class="column-note ask-default"><span class="ask-until">Nothing goes to any member's site until you press the button.</span></p>
+                <button id="ask-button" type="button" aria-describedby="ask-default ask-deadline-title ask-deadline-text" disabled>Ask 0 agents</button>
+              </div>
+              <p id="ask-message" class="field-message" aria-live="polite"></p>
+              <details id="ask-words" class="ask-words">
+                <summary id="ask-words-summary">Read what will be sent</summary>
+                <p id="ask-note" class="ask-note">The button is your approval for the members listed here, and only them. Each one's agent runs in this browser, on the same AI model as the assistant, with only the sentence shown; then their site gives their working rules and a quote for each package.</p>
+                <ul id="ask-list" class="ask-list"></ul>
+                <p id="ask-why" class="column-note ask-why" hidden>Pinned for you: one member per package, a different one where possible, at the lowest total public price.</p>
+              </details>
+            </section>
 
             <section id="add-member" class="add-member" aria-labelledby="add-member-heading" hidden>
               <link rel="stylesheet" href="add-member.css">
@@ -273,25 +282,6 @@
               <ul id="added-list" class="added-list" hidden></ul>
               <script type="module" src="js/add-member.js"></script>
             </section>
-
-            <section id="ask-panel" class="ask-panel" aria-labelledby="ask-heading" hidden>
-              <h4 id="ask-heading" tabindex="-1">Who will be asked</h4>
-              <!-- What changed since the answers (js/board.js renderAskAgain()). -->
-              <p id="ask-changed" class="ask-changed" aria-live="polite" hidden></p>
-              <p class="column-note ask-default">Nothing goes to any member's site until you press the button.</p>
-              <p id="ask-why" class="column-note ask-why" hidden>Ticked for you: one member per package, a different one where possible, at the lowest total public price. Change any tick above.</p>
-              <p id="ask-empty" class="empty">No member ticked yet.</p>
-              <ul id="ask-list" class="ask-list"></ul>
-              <!-- No date, no asking: Tally House settles against one (js/ask-date.js). -->
-              <div id="ask-deadline" class="ask-deadline" role="group" aria-labelledby="ask-deadline-title" aria-describedby="ask-deadline-text" hidden>
-                <p aria-live="polite"><strong id="ask-deadline-title"></strong> <span id="ask-deadline-text"></span></p>
-                <div class="ask-date-choices"><span id="ask-dates" class="ask-dates"></span> <span id="ask-date-other" class="ask-date-other"><label for="ask-date">Another date</label> <input id="ask-date" type="date" aria-describedby="ask-date-message"></span></div>
-                <p id="ask-date-message" class="field-message" aria-live="polite"></p>
-              </div>
-              <p id="ask-note" class="ask-note">The button is your approval for the members listed here, and only them. Each one's agent runs in this browser, on the same AI model as the assistant, with only the sentence shown; then their site gives their working rules and a quote for each package.</p>
-              <button id="ask-button" type="button" aria-describedby="ask-deadline-title ask-deadline-text" disabled>Ask 0 agents</button>
-              <p id="ask-message" class="field-message" aria-live="polite"></p>
-            </section>
             </details>
 
             <section id="answers" class="answers" aria-labelledby="answers-heading" hidden>
@@ -306,7 +296,7 @@
               <p id="answers-note" class="column-note">Prices, hours and dates come from each member's own site. An answer that states a figure its site did not give is rejected.</p>
             </section>
 
-            <div class="step-actions">
+            <div id="members-foot" class="step-actions">
               <button id="members-back" class="step-back" type="button">Back</button>
               <button id="see-teams" type="button" aria-describedby="see-teams-note" disabled>See teams</button>
             </div>
@@ -407,8 +397,9 @@
               <h3 class="result-title" id="settle-result-title" tabindex="-1"></h3>
               <p id="settle-result-id" class="result-id"></p>
             </div>
-            <!-- R5: a phone's recorded run, once it is over, has its honest sentence here too (js/recorded-run.js render()); skin.css hides it elsewhere. -->
-            <p id="result-recorded" class="result-recorded"></p>
+            <!-- R5: a phone's recorded run, once it is over, has its honest sentence here too (js/recorded-run.js render()); skin.css hides it elsewhere.
+                 On a deal it stands over the two letters, where the page stops (js/settle-step.js). -->
+            <div id="result-recorded-place"><p id="result-recorded" class="result-recorded"></p></div>
             <div id="settle-result-body" class="result-body"></div>
             <!-- Step 4b: the sheet as a chirograph: the cut, and under it how Tally House set the price (two
                  letters, the price on its string, the seal). Only for a deal whose signature checks.
@@ -522,16 +513,17 @@
             <div class="field">
               <label for="shop-rate">Public rate</label>
               <div class="with-unit">
-                <span class="money-field"><span class="money-sign" aria-hidden="true">$</span><input id="shop-rate" name="rate" inputmode="decimal" autocomplete="off" maxlength="12" aria-describedby="shop-rate-unit shop-rate-msg"></span>
+                <span class="money-field"><span class="money-sign" aria-hidden="true">$</span><input id="shop-rate" name="rate" inputmode="decimal" autocomplete="off" maxlength="20" aria-describedby="shop-rate-unit shop-rate-shown shop-rate-msg"></span>
                 <span class="unit" id="shop-rate-unit">US dollars an hour</span>
               </div>
+              <p class="field-note" id="shop-rate-shown" hidden></p>
               <p class="field-message" id="shop-rate-msg"></p>
             </div>
 
             <div class="field">
               <label for="shop-week">Hours a week</label>
               <div class="with-unit">
-                <input id="shop-week" name="weeklyHours" inputmode="numeric" autocomplete="off" maxlength="3" aria-describedby="shop-week-note shop-week-msg">
+                <input id="shop-week" name="weeklyHours" inputmode="numeric" autocomplete="off" maxlength="20" aria-describedby="shop-week-note shop-week-msg">
                 <span class="unit" id="shop-week-note">Monday to Friday, unless you change it below</span>
               </div>
               <p class="field-message" id="shop-week-msg"></p>
@@ -542,6 +534,12 @@
               <p class="field-note" id="rule-note">In your own words. Your agent applies it when it answers.</p>
               <button type="button" class="add-more" id="add-rule">Add another rule</button>
             </div>
+
+            <fieldset class="field shown-field">
+              <legend>Work you have done <span class="optional">(optional)</span></legend>
+              <div class="rule-rows" id="shown-rows"></div>
+              <button type="button" class="add-more" id="add-shown">Add work you have done</button>
+            </fieldset>
           </div>
 
           <details class="filled-in" id="filled-in">
@@ -554,8 +552,8 @@
               <dd><div class="days" id="f-days" role="group" aria-labelledby="f-days-label">
                 <button type="button" id="f-day-Mon" data-day="Mon" aria-pressed="true">Mon</button><button type="button" id="f-day-Tue" data-day="Tue" aria-pressed="true">Tue</button><button type="button" id="f-day-Wed" data-day="Wed" aria-pressed="true">Wed</button><button type="button" id="f-day-Thu" data-day="Thu" aria-pressed="true">Thu</button><button type="button" id="f-day-Fri" data-day="Fri" aria-pressed="true">Fri</button><button type="button" id="f-day-Sat" data-day="Sat" aria-pressed="false">Sat</button><button type="button" id="f-day-Sun" data-day="Sun" aria-pressed="false">Sun</button>
               </div><p class="field-message" id="f-days-msg"></p></dd>
-              <dt>Time zone</dt>
-              <dd><span class="fixed" id="f-zone"></span><span class="from">From this browser</span></dd>
+              <dt><label for="f-zone">Time zone</label></dt>
+              <dd><select id="f-zone" aria-describedby="f-zone-from"></select><span class="from" id="f-zone-from">From this browser</span></dd>
               <dt><label for="f-languages">Languages</label></dt>
               <dd><input id="f-languages" autocomplete="off" aria-describedby="f-languages-from f-languages-msg"><span class="from" id="f-languages-from">From this browser</span><p class="field-message" id="f-languages-msg"></p></dd>
               <dt><label for="f-roles">Roles</label></dt>
@@ -566,14 +564,14 @@
               <dd>
                 <div class="rush-none" id="f-rush-none"><span class="fixed">None</span><button type="button" class="linkish add-rush" id="f-rush-add">Add a rush fee</button></div>
                 <div class="rush-fields" id="f-rush-fields" role="group" aria-labelledby="f-rush-label" hidden>
-                  <div class="with-unit"><label class="visually-hidden" for="f-rush-pct">Rush fee, in percent</label><input id="f-rush-pct" inputmode="numeric" autocomplete="off" maxlength="3" aria-describedby="f-rush-msg"><span class="unit">% more when the deadline is less than</span></div>
-                  <div class="with-unit"><label class="visually-hidden" for="f-rush-days">Days before the deadline</label><input id="f-rush-days" inputmode="numeric" autocomplete="off" maxlength="2" aria-describedby="f-rush-msg"><span class="unit">days away</span></div>
+                  <div class="with-unit"><label class="visually-hidden" for="f-rush-pct">Rush fee, in percent</label><input id="f-rush-pct" inputmode="numeric" autocomplete="off" maxlength="20" aria-describedby="f-rush-msg"><span class="unit">% more when the deadline is less than</span></div>
+                  <div class="with-unit"><label class="visually-hidden" for="f-rush-days">Days before the deadline</label><input id="f-rush-days" inputmode="numeric" autocomplete="off" maxlength="20" aria-describedby="f-rush-msg"><span class="unit">days away</span></div>
                   <button type="button" class="linkish" id="f-rush-remove">No rush fee</button>
                   <p class="field-message" id="f-rush-msg"></p>
                 </div>
               </dd>
               <dt><label for="f-min">Smallest job</label></dt>
-              <dd><div class="with-unit"><input id="f-min" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="f-min-unit f-min-msg"><span class="unit" id="f-min-unit">hour or more</span></div><p class="field-message" id="f-min-msg"></p></dd>
+              <dd><div class="with-unit"><input id="f-min" inputmode="numeric" autocomplete="off" maxlength="20" aria-describedby="f-min-unit f-min-msg"><span class="unit" id="f-min-unit">hour or more</span></div><p class="field-message" id="f-min-msg"></p></dd>
             </dl>
           </details>
 
@@ -586,7 +584,10 @@
           <p class="shop-keep" id="shop-keep" hidden></p>
 
           <div class="shop-move" id="shop-move" hidden>
-            <button type="button" id="move-button" aria-describedby="move-note">Move to my own address</button>
+            <p class="move-facts-note" id="move-facts-note"><b>Check these before you move.</b> Your page states them as facts about you, and we filled in what you didn't change.</p>
+            <dl class="filled-grid move-facts" id="move-facts"></dl>
+            <button type="button" class="linkish" id="move-change">Change these</button>
+            <button type="button" id="move-button" aria-describedby="move-facts-note move-note">Move to my own address</button>
             <p class="shop-move-note" id="move-note">Downloads your shop's page and agent as files for any web host. Nothing is uploaded. There, visitors chat with its agent using their own AI key.</p>
             <p class="shop-move-status" id="move-status" role="status"></p>
           </div>
@@ -614,7 +615,7 @@
       <p id="sample-notice" class="sample-notice">Mina, Tomás and Aiko are sample profiles I made up: their names, rates and rules are invented, and no one has hired them. The fourth shop is mine: I am Eddy Lee (Jungpyo Lee), I made Guild Street, and my rate and rules are real. Code computes every figure.</p>
       <details id="notice-more" class="notice-more">
         <summary>About this demo</summary>
-        <p>Guild Street has no users yet. During the challenge I run the arbiter, Tally House; its code will be published with the entry, and it keeps no one's terms (it only counts settlements, so no one can find a limit by trying again and again). Code computes every price, hour and date from the members' pages; no AI model produces a figure.</p>
+        <p>Guild Street has no users yet. During the challenge I run the arbiter, Tally House; its code is public at <a href="https://github.com/leejpsd/guild-street">github.com/leejpsd/guild-street</a>, and it keeps no one's terms (it only counts settlements, so no one can find a limit by trying again and again). Code computes every price, hour and date from the members' pages; no AI model produces a figure.</p>
         <p>Guild Street takes no fee. The arbiter signs a record of agreed terms, never a contract.</p>
       </details>
     </footer>

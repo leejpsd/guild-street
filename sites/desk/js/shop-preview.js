@@ -36,13 +36,20 @@ export class ShopPreview {
   /**
    * The preview's own styles, after the template's: the placeholders, and one column, since
    * the agent's column is left out. The placeholder's brown is 5.4:1 on the page; on the sign's
-   * oak, "Your name" is in the page's cream, 5.2:1 on the wood's lightest grain.
+   * oak, "Your name" is in the page's cream, 5.2:1 on the wood's lightest grain. The fonts are
+   * this site's own copies of the ones a member's page carries (the frame has no files of its
+   * own, so without these it fell back to a system font), and the name on the sign is in the
+   * guild's lettering, as the finished sign's is: one em is 16 art pixels, its only size.
    */
   static EXTRA_CSS = `
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/atkinson-hyperlegible-next-wght.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Pinboard Eleven"; src: url("fonts/pinboard-eleven.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+#member-name { font: 700 calc(16 * var(--u)) "Pinboard Eleven", var(--font-body); }
+#member-name .ph { font-style: normal; border-bottom-width: var(--px); }
+@media (min-width: 320px) { #member-name .ph { white-space: nowrap; } }
 body { overflow-x: hidden; }
-.ph { color: #725f48; border-bottom: 2px dashed #b9ab95; font-style: italic; font-weight: inherit; }
-h1 .ph { font-weight: 600; color: #f7ecd0; border-bottom-color: #f7ecd0; }
-.layout { grid-template-columns: minmax(0, 1fr); }
+.ph { color: inherit; border-bottom: 2px dashed; font-style: italic; font-weight: inherit; }
+h1 .ph { font-weight: 600; color: #f7ecd0; }
 .member-page[data-trade] { --trade-display: block; }
 .member-page[data-trade="compass"] { --house-trade: var(--art-street-emblem-compass); }
 .member-page[data-trade="mallet"] { --house-trade: var(--art-street-emblem-mallet); }
@@ -142,17 +149,22 @@ h1 .ph { font-weight: 600; color: #f7ecd0; border-bottom-color: #f7ecd0; }
       minHours: ok.min ? data.minHours : 1,
       rushSurchargePct: ok.rush ? data.rushSurchargePct : 0,
       rushWithinDays: ok.rush ? data.rushWithinDays : 0,
+      // Work with a title, as the page will list it; a row still being typed is not there yet.
+      portfolio: data.portfolio.filter((item) => text(item.title)),
       packages: complete.length ? complete : [{id: "design", label: "-", hours: {small: 1, standard: 1, large: 1}}],
     };
     const values = ShopPreview.MEMBER_DATA.values(full, false);
+    // A link here goes nowhere: pressed, it would load that site in the preview's own frame.
+    values.portfolioHtml = values.portfolioHtml.replace(/<a href="[^"]*">/g, "<a>");
+    // The room follows the kinds chosen so far, also before their hours are in.
+    values.room = MemberData.roomOf(data.packages.length ? data.packages : full.packages);
     const marks = {};
     if (!ok.name) {
       marks.name = ShopPreview.mark("Your name");
       marks.shortName = ShopPreview.mark("Name");
-      marks.avatarHtml = MemberData.avatarHtml("");
     }
     if (!ok.headline) {
-      marks.headline = ShopPreview.mark("What you do, in one line");
+      marks.headlineHtml = ShopPreview.mark("What you do, in one line");
     }
     if (!ok.location || !ok.languages) {
       const where = ok.location ? escape(data.location) : ShopPreview.mark("Your location");

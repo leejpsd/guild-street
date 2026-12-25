@@ -92,8 +92,9 @@ export class AddMember {
    * the reason; and the members added, each with Remove.
    */
   render() {
-    this.section.hidden = this.page.candidates.length === 0;
     const recorded = Boolean(this.page.replay);
+    // In a recorded run there is nothing to do here but take off a member added before it.
+    this.section.hidden = this.page.candidates.length === 0 || (recorded && Directory.added.length === 0);
     this.field.disabled = recorded;
     this.button.disabled = recorded;
     if (recorded) {

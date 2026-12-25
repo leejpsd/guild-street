@@ -225,9 +225,6 @@ export class PixelScale {
    * :param link: The link, hidden until it has its address.
    */
   static streetLink(link) {
-    if (!link) {
-      return;
-    }
     const local = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
     link.href = local ? "http://127.0.0.1:8080/" : "https://guildstreet.site/";
     link.hidden = false;
@@ -711,7 +708,7 @@ export class PlankLetters {
 
 if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
   PixelScale.start();
-  PixelScale.streetLink(document.getElementById("street-link"));
+  document.querySelectorAll(".street-link").forEach(PixelScale.streetLink);
   PlankLetters.start(document);
   FrameSnap.start();
   FirstScreen.start();   // last: it measures the button once FrameSnap has sized it

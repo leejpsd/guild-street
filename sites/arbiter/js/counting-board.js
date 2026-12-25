@@ -32,6 +32,11 @@ export class CountingBoard {
   static CELL = 20;
 
   /**
+   * A wide window's columns: 0% to 25% (styles.css, --cols-default).
+   */
+  static WIDE = 11;
+
+  /**
    * A counter's width in art pixels.
    */
   static COUNTER = 14;
@@ -76,12 +81,14 @@ export class CountingBoard {
   }
 
   /**
-   * The number of columns the page shows by default, from the style sheet (--cols).
+   * The number of columns the page shows by default: the style sheet's (--cols-default), and on a
+   * phone as many more as its width holds, up to a wide window's.
    *
    * :return: A whole number.
    */
   defaultColumns() {
-    return Number.parseInt(getComputedStyle(this.root).getPropertyValue("--cols-default"), 10) || 7;
+    const least = Number.parseInt(getComputedStyle(this.root).getPropertyValue("--cols-default"), 10) || 7;
+    return Math.max(least, Math.min(CountingBoard.WIDE, this.room()));
   }
 
   /**
@@ -90,9 +97,18 @@ export class CountingBoard {
    * :return: A whole number, at least the default.
    */
   maxColumns() {
-    const room = this.root.parentElement ? this.root.parentElement.clientWidth : Infinity;
-    const fit = Math.floor((room / PixelScale.cssPixels() - CountingBoard.FRAME) / CountingBoard.CELL);
-    return Math.max(this.defaultColumns(), Number.isFinite(fit) ? fit : this.defaultColumns());
+    return Math.max(this.defaultColumns(), this.room());
+  }
+
+  /**
+   * How many columns the board's place on the page has room for.
+   *
+   * :return: A whole number, or 0 when it is not known.
+   */
+  room() {
+    const width = this.root.parentElement ? this.root.parentElement.clientWidth : Infinity;
+    const fit = Math.floor((width / PixelScale.cssPixels() - CountingBoard.FRAME) / CountingBoard.CELL);
+    return Number.isFinite(fit) ? fit : 0;
   }
 
   /**

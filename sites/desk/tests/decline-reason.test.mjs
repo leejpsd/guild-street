@@ -151,6 +151,23 @@ test("a reason in the agent's own words is no condition, and with no rule given 
   }
 });
 
+test("a note too long to show whole is only in the fold when the refusal's reason is on its slip", () => {
+  const long = "Aiko can take the standard Japanese copywriting (Landing page copy): 12 hours, $540, done by Tue, Jan 12, 2027. She does not translate legal text.";
+  const base = {handle: "aiko", name: "Aiko Tanaka", siteAddress: "aiko.test", status: "stands", verdict: "Answer stands", takes: [], rulesQuoted: [LEGAL], checked: true, condition: null};
+  const ruled = {label: NOTICE.label, rules: [LEGAL], decidedBy: "agent"};
+  const begins = (text) => text.startsWith(App.trimWords(long).slice(0, 40));
+  // the reason is on the slip: the words that would stop half way are not, and the fold has them whole
+  const told = card({...base, declines: [ruled], agentNote: long});
+  assert.ok(told.some((text) => text.startsWith("By Aiko's rule: ")));
+  assert.deepEqual(told.filter(begins), [long], told.join(" / "));
+  assert.ok(told.includes("All their agent wrote"));
+  // short words are shown as they are, and words that give the only reason are never folded away
+  assert.ok(card({...base, declines: [ruled], agentNote: "Happy to help."}).includes("Happy to help."));
+  for (const declines of [[{label: NOTICE.label, rules: [], decidedBy: "agent-no-rule"}], [ruled, {label: COPY.label, rules: [], decidedBy: "site", siteRule: LEGAL}], []]) {
+    assert.ok(card({...base, declines: declines, agentNote: long}).includes(App.trimWords(long)));
+  }
+});
+
 test("an agent that takes nothing has no condition: its line is the reason", async () => {
   const state = await round([NOTICE], {aiko: {kinds: ["translation"], answer: `TAKES: none\nDECLINES: translation\nCONDITIONS: "${LEGAL}"`}}, "2027-01-21");
   assert.equal(state.answers[0].condition, null);

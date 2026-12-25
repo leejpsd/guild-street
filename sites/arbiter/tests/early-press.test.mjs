@@ -6,10 +6,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { ArbiterActions, ArbiterApi, PAGE_HTML, ROOT, SITE } from "./site_harness.mjs";
+import { StubDocument } from "./stub_document.mjs";
+import { ArbiterActions, ArbiterApi, DEVELOPERS_HTML, PAGE_HTML, ROOT, SITE } from "./site_harness.mjs";
 
+// The one stand-in page here holds the parts of both, as the page did before the developers' part
+// moved out of it: what is held and acted on is the same script and the same two starts.
+globalThis.document = StubDocument.fromHtml(PAGE_HTML + DEVELOPERS_HTML, "http://localhost:8091/");
 const { CountingBoard } = await import("../js/counting-board.js");
-const { Landing, TryIt } = await import("../js/landing.js");
+const { Developers } = await import("../js/developers.js");
+const { Dom } = await import("../js/dom.js");
+const { TryIt } = await import("../js/landing.js");
 
 /**
  * Presses that come before the page's code.
@@ -18,7 +24,7 @@ class EarlyPressTest {
   static WAIT = "The page is still loading. No need to press again.";
 
   /**
-   * The two controls that hold a press, with where the page says so (data-early).
+   * The two controls that hold a press, one on each page, with where the page says so (data-early).
    */
   static HELD = {"check-form": "check-result", "try-go": "try-status"};
 
@@ -58,22 +64,26 @@ class EarlyPressTest {
 
   /**
    * Every form is method="dialog", which does nothing outside a dialog, so no browser sends one
-   * without scripts either. The early script is the members' own, first in the body and no
-   * module, and names the elements this page has.
+   * without scripts either. The early script is the members' own and no module, and comes before
+   * anything a visitor can press: first in the body, after the one that takes an address to where
+   * its place is now. It names the elements its page has.
    */
   static async testMarkup() {
-    const page = PAGE_HTML.replace(/<!--[\s\S]*?-->/g, "");
-    const forms = page.match(/<form\b[^>]*>/g);
-    assert.equal(forms.length, 2);
-    for (const form of forms) {
-      assert.match(form, / method="dialog"/, form);
-    }
-    for (const [id, says] of Object.entries(EarlyPressTest.HELD)) {
+    const pages = {
+      "try-go": [PAGE_HTML, /<body class="hall">\s*<script src="js\/old-places\.js"><\/script>\s*<script src="js\/early-press\.js"><\/script>/],
+      "check-form": [DEVELOPERS_HTML, /<body class="hall back-room">\s*<script src="js\/early-press\.js"><\/script>/],
+    };
+    for (const [id, [html, first]] of Object.entries(pages)) {
+      const page = html.replace(/<!--[\s\S]*?-->/g, "");
+      const says = EarlyPressTest.HELD[id];
+      const forms = page.match(/<form\b[^>]*>/g);
+      assert.equal(forms.length, 1);
+      assert.match(forms[0], / method="dialog"/);
       assert.match(page, new RegExp(`<(?:form|button) id="${id}"[^>]* data-early="${says}"`));
       assert.match(page, new RegExp(` id="${says}"[^>]* role="status"`));
+      assert.equal(page.match(/data-early=/g).length, 1);
+      assert.match(page, first);
     }
-    assert.equal(page.match(/data-early=/g).length, 2);
-    assert.ok(page.slice(page.indexOf('<body class="hall">') + 19).trim().startsWith('<script src="js/early-press.js"></script>'));
     assert.equal(await readFile(new URL("js/early-press.js", SITE), "utf8"), await readFile(new URL("members/template/early-press.js", ROOT), "utf8"));
   }
 
@@ -113,7 +123,8 @@ class EarlyPressTest {
       tried += 1;
     };
     try {
-      Landing.start();
+      Developers.start();
+      new TryIt().start();
       await new Promise((resolve) => setTimeout(resolve, 5));
       assert.deepEqual(checked, [{site: "https://your-site.example/deals/"}]);
       assert.equal(tried, 1);
@@ -123,7 +134,8 @@ class EarlyPressTest {
       for (const id of Object.keys(EarlyPressTest.HELD)) {
         assert.ok(!at(id).dataset.held && !at(id).dataset.early);
       }
-      Landing.start();
+      Developers.start();
+      new TryIt().start();
       assert.equal(checked.length, 1);
       assert.equal(tried, 1);
     } finally {
@@ -143,7 +155,7 @@ class EarlyPressTest {
     EarlyPressTest.send(handlers);
     handlers.input({target: {form: document.getElementById("check-form")}});
     assert.equal(document.getElementById("check-result").textContent, "");
-    assert.equal(Landing.takeHeld(document.getElementById("check-form")), false);
+    assert.equal(Dom.takeHeld(document.getElementById("check-form")), false);
     handlers.input({target: {form: null}});
   }
 }

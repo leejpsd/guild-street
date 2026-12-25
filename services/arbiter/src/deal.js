@@ -36,6 +36,7 @@ import {
   questionsIn,
   sellerCountKeys,
   readJsonFile,
+  readSealedFile,
   termsThatApply,
   sampleOnly,
   takeAttempts,
@@ -1056,7 +1057,7 @@ export async function checkSeller(input, deps, context = {}) {
     });
     let state = "not-checked";
     if (valid) {
-      const envelope = await readJsonFile(new URL("sealed-terms.json", site).href, deps, {missingOk: true, unreachable: "seller-unreachable"});
+      const envelope = await readSealedFile(new URL("sealed-terms.json", site).href, {url: file.url, data: file.data}, deps, {unreachable: "seller-unreachable"});
       state = await sealedState(file, envelope, deps);
     }
     body.sealedTerms = {state: state, text: SEALED_TEXTS[state].replaceAll("{file}", fileName)};

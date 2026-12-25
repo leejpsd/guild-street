@@ -29,6 +29,12 @@ export class BoardGrid {
    */
   static COUNTER = 360;
   static GAP = 40;
+  /**
+   * The counter's width in a recorded run (js/recorded-run.js, chatOff()), in art pixels: the chat is
+   * off and he has one line to say, so the board takes the room. As wide as his shelf of tools, which
+   * hangs there still (board-world.css, #desk[data-tools]::after).
+   */
+  static COUNTER_QUIET = 140;
   static GUTTER = 24;
   static WIDEST = 1440;
   static WIDEST_LARGE = 1640;
@@ -53,11 +59,12 @@ export class BoardGrid {
    *
    * :param row: The row's width in art pixels.
    * :param unit: The art pixel in CSS pixels.
+   * :param widest: The widest it gets, in art pixels.
    */
-  static bill(row, unit) {
+  static bill(row, unit, widest = 110) {
     const across = (count) => Math.floor((row - BoardGrid.BETWEEN * (count - 1)) / count);
     const count = [4, 3].find((many) => across(many) * unit >= BoardGrid.PLATE) || 2;
-    return Math.max(80, Math.min(110, across(count)));
+    return Math.max(80, Math.min(widest, across(count)));
   }
 
   /**
@@ -84,9 +91,10 @@ export class BoardGrid {
     const art = (css) => Math.floor(css / unit) * unit;
     const frame = art(Math.min(widest, width - 2 * gutter));
     const x = Math.round(((width - frame) / 2) * dpr) / dpr;
-    const counter = art(width >= 1760 ? 420 : BoardGrid.COUNTER);
-    const gap = art(width >= 1760 ? 48 : BoardGrid.GAP);
     const two = width >= BoardGrid.TWO_COLUMNS;
+    const quiet = two && $("#assistant.is-recorded") !== null;
+    const counter = quiet ? BoardGrid.COUNTER_QUIET * unit : art(width >= 1760 ? 420 : BoardGrid.COUNTER);
+    const gap = art(width >= 1760 ? 48 : BoardGrid.GAP);
     const board = two ? frame - counter - gap : frame;
     // the cobbles under the whole page share the art pixel (body is not the page's root)
     document.body.style.setProperty("--qb-root-u", `${unit}px`);
@@ -107,7 +115,7 @@ export class BoardGrid {
       root.style.setProperty("--qb-c1", `${board}px`);
       root.style.setProperty("--qb-c2", `${two ? counter : frame}px`);
       root.style.setProperty("--qb-gap", `${gap}px`);
-      root.style.setProperty("--qb-bill", `${BoardGrid.bill(Math.floor((board - 28 * unit) / unit), unit) * unit}px`);
+      root.style.setProperty("--qb-bill", `${BoardGrid.bill(Math.floor((board - 28 * unit) / unit), unit, quiet ? 128 : 110) * unit}px`);
     }
   }
 
@@ -246,22 +254,24 @@ export class FrameSnap {
    */
   static FRAMES = [
     // parchment sheets and bills: 9, 11, 9, 12 around a 54 x 54 middle
-    ["#desk :is(.request-panel:not(.is-editing) > .request-summary, .request-panel.is-editing, .member-card, .ask-panel, .answers-board .shop-front, .team-options > li.option, .team-summary, .result.sheet, .package-form, .next-steps, .no-taker, #team-chart, .send-strip, .activity, .packages-note, .relay-down, #add-member, .replay.is-folded .replay-how[open] .replay-how-sheet), #desk #agent-app .ns-settings[open], #shop-view :is(.shop-form, .shop-preview)", "fill", 9, 11, 9, 12, 54, 54, true],
+    ["#desk :is(.request-panel:not(.is-editing) > .request-summary, .request-panel.is-editing, .member-card, .ask-panel, .answers-board .shop-front, .team-options > li.option, .team-summary, .result.sheet, .package-form, .next-steps, .no-taker, #team-chart, .send-strip, .activity[open], .packages-note, .relay-down, .replay.is-folded .replay-how[open] .replay-how-sheet), #desk #agent-app .ns-settings[open], #shop-view :is(.shop-form, .shop-preview)", "fill", 9, 11, 9, 12, 54, 54, true],
     // the sealed letter
     ["#desk .private-box, #shop-view .shop-confirm", "fill", 9, 11, 9, 12, 12, 12, true],
     // slips: the quest's slips, the steps' notes, packages, answers' slips, the colophon
-    ["#desk :is(.quest-tabs > li, .step-link, .package-card, .claims > li, .replay, .assistant > .chat-off, .option-schedule tr:not(.head-row), .ask-date-choices .linkish, .ask-date-other)", "fill", 4, 6, 5, 6, 20, 13, true],
+    ["#desk :is(.quest-tabs > li, .step-link, .package-card, .blank-slip, .claims > li, .replay, .option-schedule tr:not(.head-row), .ask-date-choices .linkish, .ask-date-other)", "fill", 4, 6, 5, 6, 20, 13, true],
+    // the rail under the answers with the way on (board-world.css, "The way on")
+    ["#desk:not(:has(> #replay:not([hidden], .is-done))) #members:not(:has(> .ask-panel)) > #members-foot:has(> #see-teams:not(:disabled, [hidden]))", "fill", 6, 9, 6, 10, 24, 12, true],
     // a slip sized by its words grows to whole art pixels instead
     ["#desk .candidate-package", "fit", 4, 6, 5, 6, 20, 13, true],
     // the guildmaster's ledger and his counter
     ["#desk #agent-app .ns-chat", "fill", 18, 12, 9, 13, 45, 54, true],
     ["#desk .assistant", "fill", 6, 9, 6, 10, 24, 12, true],
     // brass plates with an address; one centred on its bill keeps an even margin each side
-    ["#desk .answers-board .shop-sign .addr", "fill", 4, 4, 3, 3, 6, 6, true],
-    ["#desk :is(.site-address, .shop-sign .addr):not(.answers-board .addr)", "fit", 4, 4, 3, 3, 6, 6, true],
+    ["#desk :is(.answers-board .shop-sign .addr, .member-bill .site-address)", "fill", 4, 4, 3, 3, 6, 6, true],
+    ["#desk :is(.site-address, .shop-sign .addr):not(.answers-board .addr, .member-bill .site-address)", "fit", 4, 4, 3, 3, 6, 6, true],
     // planks (buttons), with their hover and pressed pictures; an off button keeps the style
     // sheet's own picture (bare paper)
-    ["#desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button, #add-member-button, #save-package, .next-steps button), #shop-view :is(#shop-submit, #move-button)", "fit", 5, 7, 5, 7, 8, 8, "states"],
+    ["#desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child, #add-member-button, #save-package, .next-steps button), #shop-view :is(#shop-submit, #move-button)", "fit", 5, 7, 5, 7, 8, 8, "states"],
   ];
 
   static watched = new WeakSet();
@@ -431,7 +441,7 @@ export class FrameSnap {
     }
     // an address plate as wide as its words (a phone's bill) grows to whole art pixels: shrunk
     // by one, its address would break in two
-    if (mode === "fill" && element.matches(".addr") && getComputedStyle(element).justifySelf === "start") {
+    if (mode === "fill" && element.matches(".addr, .site-address") && getComputedStyle(element).justifySelf === "start") {
       mode = "fit";
     }
     const box = element.getBoundingClientRect();
@@ -576,7 +586,9 @@ export class WallTools {
     const { unit } = BoardGrid.grid();
     const box = plank.getBoundingClientRect();
     const two = document.documentElement.clientWidth >= BoardGrid.TWO_COLUMNS;
-    const room = (window.innerHeight - WallTools.TOP - box.height) / unit;
+    // held lower while the street's houses hold to the window's top (js/street-strip.js)
+    const held = parseFloat(document.documentElement.style.getPropertyValue("--qb-hold")) || 0;
+    const room = (window.innerHeight - WallTools.TOP - held - box.height) / unit;
     const hang = two && box.height ? WallTools.hang(room, box.width / unit) : "";
     // on the body: the wall behind the board reads it too
     document.body.style.setProperty("--qb-plank", `${Math.round(box.height / unit) * unit}px`);
@@ -595,6 +607,7 @@ export class WallTools {
     new ResizeObserver(() => WallTools.measure()).observe(plank);
     window.addEventListener("resize", () => WallTools.measure());
     window.addEventListener("boardgrid", () => WallTools.measure());
+    window.addEventListener("streetstrip", () => WallTools.measure());
     WallTools.measure();
   }
 }

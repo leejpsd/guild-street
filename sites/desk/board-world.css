@@ -283,7 +283,7 @@ body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel {
 #desk .member-card, #desk .ask-panel, #desk .answers-board .shop-front, #desk .team-options > li.option,
 #desk .team-summary, #desk .result.sheet, #desk .package-form, #desk .next-steps, #desk .no-taker,
 #desk #team-chart, #desk .send-strip, #desk .activity, #desk .packages-note, #desk .relay-down,
-#desk #add-member, #desk .answers-alone-note,
+#desk .answers-alone-note,
 #shop-view .shop-form, #shop-view .shop-preview {
   border: solid transparent;
   border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
@@ -293,8 +293,8 @@ body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel {
   background: none;
   color: var(--qb-ink);
 }
-#desk .request-summary, #desk .answers-board .shop-front { border-image-source: url("assets/qb/parch-fresh.png"); }
-#desk .member-card, #desk .ask-panel, #desk .no-taker, #desk #add-member, #desk .send-strip, #desk .activity,
+#desk .request-summary, #desk .ask-panel, #desk .answers-board .shop-front { border-image-source: url("assets/qb/parch-fresh.png"); }
+#desk .member-card, #desk .no-taker, #desk .send-strip, #desk .activity,
 #desk .packages-note, #desk .relay-down { border-image-source: url("assets/qb/parch-old.png"); }
 /* painted: the frame is the element's background, its border's width already in its padding */
 #desk .is-painted, #shop-view .is-painted {
@@ -310,7 +310,7 @@ body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel {
 #desk .replay.is-folded.is-painted { background-color: var(--qb-oak); }
 
 /* slips: the tear-off slips of the quest sheet, the steps' notes, an answer's slip */
-#desk .quest-tabs > li, #desk .step-link, #desk .package-card, #desk .claims > li, #desk .candidate-package,
+#desk .quest-tabs > li, #desk .step-link, #desk .package-card, #desk .blank-slip, #desk .claims > li, #desk .candidate-package,
 #desk .replay {
   border: solid transparent;
   border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
@@ -365,6 +365,9 @@ body[data-view] #shop-view :where(button:not(.linkish, [data-day], .add-more)) {
   text-decoration: none;
   cursor: pointer;
 }
+/* the base sets a plank's display, which the attribute alone would lose to: a plank not up yet
+   ("Put your shop on a job" before the shop is open) is not on the page */
+:is(body[data-view] #desk, body[data-view] #shop-view) button[hidden] { display: none; }
 /* a phone's: the longest of them ("Download the signed sheet (JSON)") keeps to one line at 390 */
 @media (max-width: 640px) {
   body[data-view] #desk :where(a.btn-sm) { font-size: .9375rem; padding: 0 calc(3 * var(--u)); }
@@ -379,9 +382,11 @@ body[data-view] #shop-view :where(button:not(.linkish, [data-day], .add-more)):a
 /* planks or words, a button goes down one art pixel while pressed */
 body[data-view] #desk :where(button:not(.step-link, .step-back, [class*="ns-"])):active,
 body[data-view] #shop-view :where(button):active { transform: translateY(var(--u)); }
-/* the way on, one per step: madder, a size up */
-body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button),
-body[data-view] #shop-view :is(#shop-submit, #move-button) {
+/* the way on, one per step: madder, a size up. In the shop view js/shop-view.js says which it is:
+   "Open my shop", then "Put your shop on a job"; saving and moving are oak ones beside it. On a
+   sheet with no deal it is "Change my terms". */
+body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child),
+body[data-view] #shop-view :is(#shop-submit, #shop-job).primary {
   border-image-source: url("assets/qb/plank-red.png");
   color: var(--qb-cream);
   min-height: 52px;
@@ -393,22 +398,22 @@ body[data-view] #shop-view :is(#shop-submit, #move-button) {
 }
 /* Where an art pixel is small (a phone's: js/board-grid.js), 7 of them are too low to read: the planks
    take the headings' 11, and a long one stands on two lines in a plank of the same height. */
-body[data-view] #desk[data-fine] :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button),
-body[data-view] #shop-view[data-fine] :is(#shop-submit, #move-button) {
+body[data-view] #desk[data-fine] :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child),
+body[data-view] #shop-view[data-fine] :is(#shop-submit, #shop-job).primary {
   font: 700 calc(16 * var(--px))/calc(14 * var(--px)) var(--qb-lettering);
   white-space: normal;
   text-wrap: balance;
   justify-content: center;
 }
-body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button):hover,
-body[data-view] #shop-view :is(#shop-submit, #move-button):hover { border-image-source: url("assets/qb/plank-red-hover.png"); }
-body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button):active,
-body[data-view] #shop-view :is(#shop-submit, #move-button):active { border-image-source: url("assets/qb/plank-red-down.png"); }
+body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child):hover,
+body[data-view] #shop-view :is(#shop-submit, #shop-job).primary:hover { border-image-source: url("assets/qb/plank-red-hover.png"); }
+body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child):active,
+body[data-view] #shop-view :is(#shop-submit, #shop-job).primary:active { border-image-source: url("assets/qb/plank-red-down.png"); }
 /* the recorded run's band keeps its one line */
 body[data-view] #desk .replay.is-folded .replay-next { min-height: 44px; }
 /* off: the plank taken down. Its words stay readable (5:1 on the bleached wood). */
-body[data-view] #desk :is(button:not(.step-link, .step-back, [class*="ns-"]), #find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #add-member-button, .replay-next, .option-foot > button):is(:disabled, [aria-disabled="true"]),
-body[data-view] #shop-view :is(#shop-submit, #move-button):disabled {
+body[data-view] #desk :is(button:not(.step-link, .step-back, [class*="ns-"]), #find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, #add-member-button, .replay-next, .option-foot > button, .nodeal-actions > button:first-child):is(:disabled, [aria-disabled="true"]),
+body[data-view] #shop-view :is(#shop-submit, #shop-job, #move-button):disabled {
   border-image-source: url("assets/qb/plank-off.png");
   color: var(--qb-ink-3);
   cursor: not-allowed;
@@ -434,7 +439,7 @@ body[data-view] #desk .step-back {
   cursor: pointer;
 }
 body[data-view] #desk .step-back:hover { text-decoration-thickness: 2px; background: none; }
-body[data-view] #desk :is(.result, .send-strip, .package-form, .team-summary, .private-box, #add-member) .step-back { color: var(--qb-ink); }   /* D4 (pre-deploy QA 12/17): #add-member's Remove, 1.43:1 in cream */
+body[data-view] #desk :is(.result, .send-strip, .package-form, .team-summary, .private-box) .step-back { color: var(--qb-ink); }
 /* fields: fresh parchment pressed into the sheet */
 #desk input:not([type="checkbox"]):not([type="radio"]), #desk select, #desk textarea,
 #shop-view input:not([type="checkbox"]):not([type="radio"]), #shop-view select, #shop-view textarea {
@@ -496,19 +501,21 @@ body[data-view] #desk, body[data-view] #shop-view { color: var(--qb-cream); font
   max-width: 68ch;
 }
 #desk :is(.member-card, .ask-panel, .request-summary, .team-options, .team-summary, .result, .package-form, .next-steps,
-  .no-taker, #team-chart, .send-strip, .activity, .uncovered, .private-box, #add-member, .claims, .shop-front, .packages-note, .relay-down)
+  .no-taker, #team-chart, .send-strip, .activity[open], .uncovered, .private-box, .claims, .shop-front, .packages-note, .relay-down)
   :is(.column-note, .field-note, .section-sub, .placeholder, .empty, p, li, dt, dd, td, th, label, legend, summary, caption, h4, h5) { color: var(--qb-ink); }
-#desk :is(.member-card, .ask-panel, .team-options, .result, .package-form, .send-strip, .activity, .private-box, #add-member, .no-taker)
+#desk :is(.member-card, .ask-panel, .team-options, .result, .package-form, .send-strip, .activity[open], .private-box, .no-taker)
   :is(.column-note, .field-note) { color: var(--qb-ink-2); }
 #desk a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 #desk a:hover { text-decoration-thickness: 2px; }
 #desk summary { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 #desk summary:hover { text-decoration-thickness: 2px; }
 #desk .field-message, #desk .step-reason { color: #ffd0bd; font-weight: 700; }
-#desk :is(.private-box, .send-strip, .package-form, #add-member, .ask-panel) .field-message { color: var(--qb-madder); }
+#desk :is(.private-box, .send-strip, .package-form, .ask-panel) .field-message { color: var(--qb-madder); }
+/* a refusal is on the street's own paper, with its red: it was the one white web box on the board */
+#desk #settle-message.is-refusal { background: var(--qb-paper-fresh); border-color: var(--qb-madder); }
 /* N2 (pre-deploy QA 12/17): under "Add a member by address" the line is red only for a failure
-   (js/add-member.js sets data-kind); "Reading…", "Found…" and "Removed…" are in the sheet's ink */
-#desk #add-member .field-message:not([data-kind]) { color: var(--qb-ink); }
+   (js/add-member.js sets data-kind); "Reading…", "Found…" and "Removed…" are in the board's cream */
+#desk #add-member .field-message:not([data-kind]) { color: var(--qb-cream); }
 #desk .money, #desk .figure, #desk td, #desk .option-total { font-variant-numeric: tabular-nums lining-nums; }
 
 /* ------------------------------------------------------------------ the recorded run: one colophon line */
@@ -532,8 +539,18 @@ body[data-view] #replay.replay::before {
 }
 body[data-view] #replay { position: relative; }
 @media (min-width: 760px) {
-  body[data-view] #replay.replay.is-folded { position: sticky; top: 0; z-index: 15; box-shadow: none; }
+  body[data-view] #replay.replay.is-folded { position: sticky; top: var(--qb-strip, 0px); z-index: 15; box-shadow: none; }
 }
+/* p41: the street's houses hold to the window's top while its members are asked (js/street-strip.js);
+   the band goes under them, and the guildmaster's plank with his shelf is held lower */
+body[data-view="board"][data-strip] .site-header { position: sticky; top: calc(-1 * var(--qb-strip-cut, 0px)); z-index: 16; }
+@media (min-width: 1100px) {
+  body[data-view="board"][data-strip="held"] #desk > .assistant { top: calc(16px + var(--qb-hold, 0px)); max-height: calc(100vh - 32px - var(--qb-hold, 0px)); }
+}
+html:has(body[data-strip="held"]) { scroll-padding-top: calc(var(--qb-strip, 0px) + 8px); }
+@media (min-width: 760px) { html:has(body[data-strip="held"]):has(#replay.is-folded:not([hidden])) { scroll-padding-top: calc(var(--qb-strip, 0px) + 97px); } }
+/* a member's answer on its way from their house to their bill (js/answer-letters.js) */
+.answer-letter { --u: var(--px); position: fixed; z-index: 17; width: calc(22 * var(--u)); height: calc(16 * var(--u)); background: url("assets/qb/letter-small.png") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 #desk .replay-title { font: 700 1.0625rem/1.2 var(--qb-font); color: var(--qb-ink); }
 #desk .replay-title::after { content: "."; }
 #desk .replay-what { font-style: italic; color: var(--qb-ink); font-size: .9375rem; }
@@ -612,6 +629,23 @@ body[data-view] #replay { position: relative; }
     color: var(--qb-ink);
   }
   #desk #replay.is-done .replay-actions { background: none; border-top: 0; }
+  /* p41: the bar was 135 to 155 px of an 844 px window. One line that says what is recorded and what
+     is live (the whole sentence is what a screen reader reads, and stands in the band once the run is
+     over), and Next step with its words beside it. */
+  #desk #replay:not(.is-done) .replay-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 6px 14px calc(8px + env(safe-area-inset-bottom));
+  }
+  #desk #replay:not(.is-done) .replay-what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #desk #replay:not(.is-done) .replay-short { display: block; grid-column: 1 / 3; grid-row: 1; margin: 0; font-size: .8125rem; line-height: 1.25; font-style: italic; font-weight: 600; color: var(--qb-ink); }
+  #desk #replay:not(.is-done) .replay-own { grid-column: 3; grid-row: 1; min-height: 28px; padding: 0; font-size: .8125rem; }
+  #desk #replay:not(.is-done) .replay-next { grid-column: 1; grid-row: 2; }
+  #desk #replay:not(.is-done) .replay-next-what { grid-column: 2 / 4; grid-row: 2; margin: 0; font-size: .8125rem; line-height: 1.25; }
+  /* why the replay stopped is a paragraph: a row of its own */
+  #desk #replay:not(.is-done) .replay-next-what.is-long { grid-column: 1 / -1; grid-row: 3; }
 }
 
 /* ------------------------------------------------------------------ the quest sheet: what you asked */
@@ -631,6 +665,8 @@ body[data-view] #desk .request-panel {
 #desk .request-summary::before { left: calc(4 * var(--u)); top: calc(-3 * var(--u)); }
 #desk .request-summary::after { right: calc(8 * var(--u)); top: calc(-3 * var(--u)); }
 #desk .request-summary-text { font-size: 1.125rem; line-height: 1.35; color: var(--qb-ink); font-weight: 500; margin: 0; }
+/* p41: two lines high from the start: the date that comes beside the words later may wrap them */
+@media (min-width: 641px) { #desk .request-summary-text { display: grid; align-content: center; min-height: 2.7em; } }
 #desk .request-summary-due { color: var(--qb-ink); font-weight: 700; white-space: nowrap; }
 /* the visitor's words the date was read from stand right under it, as one block with it; and what the
    board could not take from the request comes under both, across the sheet: a deadline that is no
@@ -697,13 +733,13 @@ body[data-view] #desk .request-panel {
 /* While a recorded run is playing, "Next step" is the one red plank; the board's own step
    buttons are ordinary oak ones, as usable as before. The live run, and a recorded run once it
    is over, keep theirs. */
-body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button) {
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button, .nodeal-actions > button:first-child) {
   min-height: 44px; padding: 0 calc(6 * var(--u)); justify-content: center; white-space: normal;
   font: 600 1rem/1.15 var(--qb-font);
 }
-body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button):not(:disabled, [aria-disabled="true"]) { border-image-source: url("assets/qb/plank.png"); }
-body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button):not(:disabled, [aria-disabled="true"]):hover { border-image-source: url("assets/qb/plank-hover.png"); }
-body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button):not(:disabled, [aria-disabled="true"]):active { border-image-source: url("assets/qb/plank-down.png"); }
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button, .nodeal-actions > button:first-child):not(:disabled, [aria-disabled="true"]) { border-image-source: url("assets/qb/plank.png"); }
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button, .nodeal-actions > button:first-child):not(:disabled, [aria-disabled="true"]):hover { border-image-source: url("assets/qb/plank-hover.png"); }
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button, .nodeal-actions > button:first-child):not(:disabled, [aria-disabled="true"]):active { border-image-source: url("assets/qb/plank-down.png"); }
 @media (max-width: 640px) {
   #desk .request-summary-from { grid-column: 1; max-width: none; }
   #desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-summary-text { grid-row: 1; }
@@ -881,6 +917,17 @@ body[data-view] #desk .board-columns { gap: 0; }
   #desk .step-status.is-working > #split-status { align-self: end; }
 }
 @media (min-width: 1100px) { #desk .step-status.is-working::before { content: none; } }
+/* p41: on the Scope step the line stands where the step's button hangs once there are packages, and
+   keeps exactly its room, so the slips under it hang still when they come */
+#desk .step-actions.is-splitting { display: grid; justify-content: start; }
+#desk .step-actions.is-splitting > * { grid-area: 1 / 1; align-self: center; }
+#desk .step-actions.is-splitting > #find-members { visibility: hidden; }
+#desk .step-actions.is-splitting > .step-status.is-working { margin: 0; line-height: 1.25; }
+#desk .scope-head:has(> .is-splitting) { justify-content: start; }
+@media (max-width: 1099px) {   /* two lines on a phone, no higher than the button: the seconds go on after the words */
+  #desk .step-actions.is-splitting > .step-status.is-working { display: block; position: relative; padding-left: calc(33 * var(--u)); }
+  #desk .step-actions.is-splitting > .step-status.is-working::before { position: absolute; left: 0; top: 50%; margin: calc(-15 * var(--u)) 0 0; }
+}
 
 /* ---- 1 Scope: the slips, each a package */
 /* p20: the step's name and its one action on one line, over the slips; on a phone the action takes
@@ -891,15 +938,26 @@ body[data-view] #desk .board-columns { gap: 0; }
 /* p37: a request's packages side by side, so all of them and "Find members" are in a laptop's first
    window (two to a row, the fourth was under its edge): four where the board has room for four
    titles, three beside a narrower one. Whole art pixels wide, as the step notes over them. */
-#desk .package-list { --row: 3; display: grid; grid-template-columns: repeat(var(--row), round(down, calc((100% - (var(--row) - 1) * 6 * var(--u)) / var(--row)), var(--u))); gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: 0; border: 0; }
-@media (min-width: 960px) and (max-width: 1099px), (min-width: 1280px) { #desk .package-list { --row: 4; } }
+#desk :is(.package-list, .blank-slips) { --row: 3; display: grid; grid-template-columns: repeat(var(--row), round(down, calc((100% - (var(--row) - 1) * 6 * var(--u)) / var(--row)), var(--u))); gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: 0; border: 0; }
+@media (min-width: 960px) and (max-width: 1099px), (min-width: 1280px) { #desk :is(.package-list, .blank-slips) { --row: 4; } }
 /* no package, no range to explain, and no room held for one */
 #desk .package-list:empty { margin: 0; }
 #desk .package-list:empty ~ .column-note { display: none; }
 /* the slips' pins stand 4 art pixels over them: clear of the heading's letters */
-#desk .package-list:has(> .package-card) { margin-top: calc(10 * var(--u)); }
+#desk .package-list:has(> .package-card), #desk .blank-slips { margin-top: calc(10 * var(--u)); }
+/* p41: while the request is split, blank slips hang here (js/blank-slips.js), as high as a package
+   whose title takes two lines and that starts after another; no package is lower, so a row keeps its
+   height when the words come. They come from under the request and pass behind the steps' notes. */
+#desk { --slip-h: calc(1.0625rem * 2.5 + .875rem * 3 + 44px + 17 * var(--u)); }
+#desk .blank-slips { min-height: var(--slip-h); }
+#desk .blank-slips[hidden] { display: none; }
+#desk .blank-slip { position: relative; box-sizing: border-box; min-height: var(--slip-h); border-top-width: calc(5 * var(--u)); }
+#desk .blank-slip:not([data-pinned])::before { content: none; }
+#desk:has(.blank-slips:not([hidden])) :is(#request, #board-steps) { position: relative; z-index: 1; }
 #desk .package-card {
   position: relative;
+  box-sizing: border-box;
+  min-height: var(--slip-h);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto auto minmax(44px, 1fr);   /* what it is, how big, what comes first, each at one height across the row */
@@ -907,7 +965,7 @@ body[data-view] #desk .board-columns { gap: 0; }
   padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u)) calc(6 * var(--u));
   border-top-width: calc(5 * var(--u));
 }
-#desk .package-card::before {
+#desk :is(.package-card, .blank-slip)::before {
   content: "";
   position: absolute;
   left: round(down, calc(50% - 4 * var(--u)), var(--u));
@@ -937,11 +995,68 @@ body[data-view] #desk .board-columns { gap: 0; }
 /* under the agreement, on its own paper; shown only with the sheet and only with something to say */
 #desk #settle-result[hidden] + .settle-left-out, #desk .settle-left-out:empty, #desk[data-step="settle"] .settle-left-out { display: none; }
 
-/* ---- 2 Members: bills under each package's slip */
+/* ---- 2 Members: each person once, a bill on the board with their portrait, their name, the address
+   of their own site and the packages they could take. The bills hang where the answers' bills will
+   (the same width, gaps and heights), so nobody changes place once they are asked. */
 #desk .who-asked > summary { color: var(--qb-cream); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 #desk .who-asked > summary[hidden] { display: none; }
-#desk .candidate-list { display: grid; grid-template-columns: repeat(auto-fill, calc(150 * var(--u))); gap: calc(10 * var(--u)) calc(8 * var(--u)); margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); padding: 0; list-style: none; }
-#desk .candidate-group { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: calc(4 * var(--u)); padding-top: calc(5 * var(--u)); }
+/* the board's own small links start on its edge, under the step's heading: Back keeps its room to press */
+#desk :is(.package-more, .who-asked) > summary { padding-left: 0; }
+#desk :is(#members-back, #teams-back) { margin-left: calc(-2 * var(--u)); }
+#desk .candidate-list {
+  --bill: var(--qb-bill, calc(96 * var(--u)));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(10 * var(--u)) calc(7 * var(--u));
+  margin: calc(10 * var(--u)) 0 calc(8 * var(--u));
+  padding: 0;
+  list-style: none;
+}
+#desk .candidate-list:empty { margin: 0; }
+#desk .member-card {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  row-gap: calc(3 * var(--u));
+  width: var(--bill);
+  padding: calc(4 * var(--u)) calc(2 * var(--u)) 0;
+  outline: 0;
+}
+#desk .member-card::before {
+  content: "";
+  position: absolute;
+  left: round(down, calc(50% - 4 * var(--u)), var(--u));
+  top: calc(-6 * var(--u));
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  background: url("assets/qb/pin-iron.png") 0 0 / 100% 100% no-repeat;
+}
+#desk .member-bill { display: grid; justify-items: center; row-gap: calc(2 * var(--u)); text-align: center; }
+#desk .member-head .member-name { font: 700 1.25rem/1.1 var(--qb-font); color: var(--qb-ink); }
+#desk .member-bill .member-head { display: flex; flex-wrap: wrap; justify-content: center; margin: -.1em 0; padding: .1em 0; }
+#desk .member-bill .site-address { justify-self: stretch; padding-inline: 0; text-align: center; }
+#desk .member-roles { margin: 0; font-size: .875rem; color: var(--qb-ink-2); }
+#desk .member-card.not-this-size { border-image-source: url("assets/qb/parch-old.png"); }
+#desk .member-card :is(.member-added, .added-recorded, .yours-recorded) { margin: 0; font-size: .875rem; line-height: 1.35; }
+
+/* the packages, each a slip at the foot of the bill, on a line of cuts */
+#desk .ask-works { display: grid; margin: 0; padding: 0; list-style: none; }
+#desk .ask-work {
+  padding: calc(2 * var(--u)) 0;
+  background: url("assets/qb/cuts.png") 0 0 / calc(4 * var(--u)) var(--u) repeat-x;
+}
+#desk .ask-work-label { font: 700 1rem/1.25 var(--qb-font); color: var(--qb-ink); }
+#desk .ask-work.member-request { padding-left: calc(3 * var(--u)); }
+#desk .ask-work.member-request .ask-work-label { color: var(--qb-ink-2); }
+#desk .member-request-heading { margin: 0; font: italic 500 .8125rem/1.35 var(--qb-font); color: var(--qb-ink-2); }
+#desk .member-size-reason { margin: 0; font-size: .875rem; line-height: 1.35; color: var(--qb-ink-2); }
+
+/* a package nobody takes: under the bills, its name and what to do about it, the board's width */
+#desk .candidate-none { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: calc(3 * var(--u)); padding-top: calc(5 * var(--u)); }
+#desk .candidate-none > .no-taker { justify-self: stretch; }
 #desk .candidate-package {
   position: relative;
   justify-self: start;
@@ -961,23 +1076,6 @@ body[data-view] #desk .board-columns { gap: 0; }
   height: calc(9 * var(--u));
   background: url("assets/qb/pin-brass.png") 0 0 / 100% 100% no-repeat;
 }
-#desk .member-list { display: grid; gap: calc(4 * var(--u)); margin: 0; padding: 0; list-style: none; }
-#desk .member-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr);
-  grid-auto-flow: row dense;
-  column-gap: calc(5 * var(--u));
-  row-gap: calc(1 * var(--u));
-  padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(1 * var(--u)) calc(3 * var(--u));
-  outline: 0;
-}
-#desk .member-card > * { grid-column: 2; }
-#desk .member-card > .bill-bust { grid-column: 1; grid-row: 1 / span 3; }
-#desk .member-head .member-name { font: 700 1.125rem/1.15 var(--qb-font); color: var(--qb-ink); }
-#desk .member-roles { margin: 0; font-size: .875rem; color: var(--qb-ink-2); }
-#desk .member-card .ask-pick, #desk .member-card .member-request, #desk .member-card .added-recorded, #desk .member-card .member-added { grid-column: 1 / -1; }
-#desk .member-card.not-this-size { border-image-source: url("assets/qb/parch-old.png"); }
 
 /* a member's own address: engraved on a brass plate */
 #desk .site-address, #desk .shop-sign .addr, #desk .bill-address {
@@ -1010,10 +1108,11 @@ body[data-view] #desk .board-columns { gap: 0; }
 /* asking: a pin through the bill. No pin, a bare hole: not asked. */
 #desk .ask-pick {
   display: flex;
-  align-items: center;
-  gap: calc(3 * var(--u));
+  align-items: flex-start;
+  gap: calc(2 * var(--u));
   min-height: 44px;
   margin: 0;
+  padding: 0;
   color: var(--qb-ink);
   font-weight: 700;
   cursor: pointer;
@@ -1030,34 +1129,55 @@ body[data-view] #desk .board-columns { gap: 0; }
 }
 #desk .ask-pick input[type="checkbox"]:checked { background: url("assets/qb/pin-red.png") var(--u) var(--u) / calc(9 * var(--u)) calc(9 * var(--u)) no-repeat; }
 #desk .ask-pick input[type="checkbox"]:disabled { cursor: not-allowed; }
-#desk .ask-pick:has(input:checked) > span { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--qb-madder); text-underline-offset: .25em; }
 
-/* add a member by address: an empty bill, its portrait only pencilled in */
-#desk #add-member {
-  position: relative;
-  display: grid;
-  grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr);
-  column-gap: calc(6 * var(--u));
-  margin: calc(6 * var(--u)) 0 calc(8 * var(--u));
-  padding: calc(3 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
-  max-width: calc(320 * var(--u));
-}
-#desk #add-member::before {
-  content: "";
-  grid-row: 1 / span 3;
-  width: calc(30 * var(--u));
-  height: calc(32 * var(--u));
-  background: url("assets/qb/bust-empty.png") 0 0 / 100% 100% no-repeat;
-}
-#desk #add-member > * { grid-column: 2; }
-#desk #add-member > h4 { font-size: 1.25rem; color: var(--qb-ink); margin: 0; }
-#desk #add-member label { color: var(--qb-ink); font-weight: 700; }
+/* add a member by address: plain on the oak under the approval, so the one sheet there is the one to
+   act on (p41; it was a sheet of old parchment of its own). Words, then the field and its plank. */
+#desk #add-member { display: grid; grid-template-columns: minmax(0, 1fr); margin: calc(10 * var(--u)) 0 calc(8 * var(--u)); max-width: calc(320 * var(--u)); }
+#desk #add-member > h4 { font-size: 1.0625rem; line-height: 1.3; margin: 0; }
+#desk #add-member label { font-weight: 700; }
 #desk .add-member-row { gap: calc(4 * var(--u)); }
-#desk .added-list { grid-column: 1 / -1; }
+/* the one added is listed on the oak too: what they do in the board's own second cream */
+#desk .added-item .member-roles { color: var(--qb-cream-2); }
+#desk #add-member .field-message:empty, #desk #add-member[hidden] { display: none; }
+/* on a board with the room, one low row: what it is, then the field */
+@container (min-width: 860px) {
+  #desk #add-member { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: calc(12 * var(--u)); max-width: none; margin-top: calc(4 * var(--u)); align-items: start; }
+  #desk #add-member > .add-member-form { grid-column: 2; grid-row: 1 / span 3; }
+  #desk #add-member > :is(.field-message, #add-member-recorded, .added-list) { grid-column: 1 / -1; }
+}
 
-/* the approval: who will be asked, and the exact words each gets */
-#desk .ask-panel { padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)); margin: calc(4 * var(--u)) 0; }
+/* the approval, right under the people: what is sent, in a sentence, and the button; the exact words
+   each gets fold under it. While the bills are longer than the window it holds to the window's foot,
+   so the button is in sight wherever the reader is among them; opened, it lies where it is. */
+#desk .ask-panel { padding: calc(3 * var(--u)) calc(6 * var(--u)) 0; margin: 0 0 calc(8 * var(--u)); }
 #desk .ask-panel > h4 { color: var(--qb-ink); margin: 0 0 calc(2 * var(--u)); font-size: 1.375rem; }
+#desk .who-asked .ask-panel { position: sticky; bottom: calc(-1 * var(--u)); z-index: 2; }
+#desk .who-asked .ask-panel:has(.ask-words[open], .ask-deadline:not([hidden])) { position: static; }
+/* a keyboard's place among the bills is never under it (WCAG 2.4.11): it lies in its place meanwhile */
+#desk .who-asked:has(#candidate-list :focus-visible) .ask-panel { position: static; }
+/* The way on, once every member asked has answered (p47): Back and See teams on a rail of the
+   guildmaster's timber, so it is never read as one more answer. While their place in the page is under
+   the window the rail holds to the window's foot, and it lies in that place as soon as the window shows
+   it; nothing over it moves.
+   Not while a recorded run plays, whose own band has Next step, nor under an approval to ask again,
+   which is the way on then. js/board-grid.js paints it by the same words. */
+#desk:not(:has(> #replay:not([hidden], .is-done))) #members:not(:has(> .ask-panel)) > #members-foot:has(> #see-teams:not(:disabled, [hidden])) {
+  position: sticky; bottom: calc(-4 * var(--u)); z-index: 2;   /* the timber's own shadow lies under the edge */
+  padding: 0 calc(4 * var(--u));
+  border: solid transparent;
+  border-width: calc(6 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u));
+  border-image: url("assets/qb/board.png") 6 9 10 6 fill / calc(6 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)) repeat;
+}
+/* a keyboard's place among the answers is never under it (WCAG 2.4.11), as with the approval above */
+#desk #members:has(#answers :focus-visible:not(#answers-heading)) > #members-foot.step-actions { position: static !important; }
+/* under the bills it needs no title: the sentence names who. Read out, and shown over the answers. */
+#desk .who-asked .ask-panel > h4 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#desk .ask-go { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: calc(2 * var(--u)) calc(10 * var(--u)); }
+#desk .ask-deadline:not([hidden]) ~ .ask-go { margin-top: calc(6 * var(--u)); }
+#desk .ask-panel .ask-default { margin: 0; max-width: 60ch; font-size: 1rem; line-height: 1.4; font-weight: 600; text-wrap: pretty; }
+#desk .ask-words > summary { display: flex; align-items: center; width: fit-content; min-height: 44px; font-size: .9375rem; font-weight: 600; color: var(--qb-ink); }
+#desk .ask-words > :is(.ask-note, .ask-why) { max-width: 72ch; margin: 0 0 calc(3 * var(--u)); font-size: .9375rem; line-height: 1.45; }
+#desk .ask-list { margin: 0 0 calc(3 * var(--u)); }
 #desk .ask-list > li { border-color: var(--qb-paper-old); }
 #desk .ask-note, #desk .ask-default { color: var(--qb-ink); }
 /* the board changed after the answers: what changed, first on the approval that stands over them */
@@ -1079,9 +1199,12 @@ body[data-view] #desk .board-columns { gap: 0; }
    hangs a blank bill. */
 /* "Answers" is a part of "2. Members", which stands right over it: the same words at the same size
    read as two titles (final review 12/24) */
-#desk .answers > h4 { font: 700 1.25rem/1.2 var(--qb-font); color: var(--qb-cream); margin: 0 0 calc(2 * var(--u)); }
+/* p41: and how many are in goes on beside them, on one line: the room under it is for the answers */
+#desk .answers:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(5 * var(--u)); align-items: baseline; }
+#desk .answers > * { grid-column: 1 / -1; }
+#desk .answers > h4 { grid-column: 1; font: 700 1.25rem/1.2 var(--qb-font); color: var(--qb-cream); margin: 0 0 calc(10 * var(--u)); }
 @media (max-width: 759px) { #desk .answers > h4 { font-size: 1.0625rem; } }   /* a phone's step heading is 15px high */
-#desk .answers > .section-sub { color: var(--qb-cream-2); margin-bottom: calc(12 * var(--u)); }
+#desk .answers > .section-sub { grid-column: 2; color: var(--qb-cream-2); margin: 0 0 calc(10 * var(--u)); }
 #desk .answers-board {
   --bill: var(--qb-bill, calc(96 * var(--u)));
   display: flex;
@@ -1101,8 +1224,9 @@ body[data-view] #desk .board-columns { gap: 0; }
 }
 #desk .answers-board > .answers-grid[hidden] { display: none; }
 #desk .answers-board .answers-grid > li { width: var(--bill); }
-#desk .answers-board .answers-grid > li:nth-child(2n) { margin-top: calc(6 * var(--u)); }
-#desk .answers-board .answers-grid > li:nth-child(3n) { margin-top: calc(3 * var(--u)); }
+#desk .candidate-list > .member-card:nth-child(2n), #desk .answers-board .answers-grid > li:nth-child(2n) { margin-top: calc(6 * var(--u)); }
+#desk .candidate-list > .member-card:nth-child(3n), #desk .answers-board .answers-grid > li:nth-child(3n) { margin-top: calc(3 * var(--u)); }
+#desk .candidate-list > .member-card:nth-child(4n), #desk .answers-board .answers-grid > li:nth-child(4n) { margin-top: calc(4 * var(--u)); }
 #desk .answers-board .not-asked-list > li { margin-top: calc(4 * var(--u)); }
 #desk .answers-board .shop { display: grid; gap: 0; background: none; border: 0; box-shadow: none; padding: 0; clip-path: none; }
 #desk .answers-board .shop-front {
@@ -1209,13 +1333,43 @@ body[data-view] #desk .board-columns { gap: 0; }
   #desk .answers-board .shop-sign { justify-items: start; }
   #desk .answers-board :is(.verdict, .weekday-slip), #desk .not-asked-line { text-align: left; }
   #desk .answers-board .shop:not(.is-left-out) .weekday-slip { padding-left: 0; padding-right: 0; }   /* starts where the slips do */
-  #desk .answers-board .shop.is-waiting .verdict { font-size: 1.125rem; }
+  #desk .answers-board .shop.is-waiting .verdict { font-size: 1.125rem; min-height: 2.6em; }   /* two lines from the start: "Checking…" takes them, and nothing under it moves */
+}
+
+/* on a phone a bill lies across the board: the portrait beside the name and the address, the slips
+   under them; and the approval, held at the window's foot, is its question and its button: the line
+   that opens the exact words is under the window's edge until the last bill is read */
+@media (max-width: 640px) {
+  #desk .candidate-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(6 * var(--u)); margin-bottom: calc(6 * var(--u)); }
+  #desk .candidate-list > .member-card { width: auto; margin-top: 0; row-gap: calc(2 * var(--u)); padding: 0 calc(2 * var(--u)) 0 calc(3 * var(--u)); }
+  #desk .member-card::before { display: none; }
+  #desk .member-bill { grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr); justify-items: start; column-gap: calc(5 * var(--u)); row-gap: var(--u); text-align: left; align-content: center; }
+  #desk .member-bill > * { grid-column: 2; }
+  #desk .member-bill > .bill-bust { grid-column: 1; grid-row: 1 / span 3; }
+  #desk .member-bill .member-head { justify-content: flex-start; align-self: end; }
+  #desk .member-bill .site-address { justify-self: start; padding-inline: calc(3 * var(--u)); }
+  #desk .ask-work:not(.member-request) { padding: 0; }
+  #desk .ask-pick { align-items: center; }
+  #desk .ask-pick > span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .6em; flex: 1; }
+  #desk .ask-panel { padding: calc(2 * var(--u)) calc(3 * var(--u)) 0; }
+  #desk .ask-go { grid-template-columns: minmax(0, 1fr); }
+  #desk .ask-go > button { justify-self: stretch; }
+  #desk .who-asked .ask-default .ask-until { display: none; }
+  #desk .who-asked .ask-panel { bottom: calc(-44px - 10 * var(--u)); }
+  /* a recorded run has its own bar there, whose "Next step" is this button */
+  #desk:has(> #replay:not([hidden])) .who-asked .ask-panel { position: static; }
 }
 
 /* ---- 3 Teams: a party is its members' slips tied with twine */
 #desk .teams .section-sub, #desk #teams-summary { color: var(--qb-cream); font-size: 1rem; text-wrap: balance; }
 #desk .next-steps { padding: calc(3 * var(--u)) calc(6 * var(--u)); margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); }
 #desk .next-steps button { margin-top: calc(2 * var(--u)); }
+/* one way named and the room for it: its plank stands beside the words, so "Choose" under them is whole
+   in the first window at 1440 x 900 and 1536 x 864 (p47) */
+@container (min-width: 860px) {
+  #desk .next-steps:not([hidden]):has(> .next-steps-actions > button:only-child) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: calc(10 * var(--u)); }
+  #desk .next-steps > .next-steps-actions:has(> button:only-child) > button { margin-top: 0; }
+}
 #desk .team-options { display: grid; gap: calc(12 * var(--u)); margin: 0; padding: 0; list-style: none; }
 /* the twine hangs 6 art pixels under its bundle: clear of the line that follows */
 #desk .team-options:has(> .option) { margin-bottom: calc(10 * var(--u)); }
@@ -1375,6 +1529,11 @@ body[data-view] #desk .board-columns { gap: 0; }
    its string (--hang), and draws them where the words stand. */
 #desk :is(.not-covered, .traded dd) { text-wrap: pretty; }
 #desk .letters-say { margin: calc(2 * var(--u)) 0 0; font: 600 1rem/1.35 var(--qb-font); color: var(--qb-ink); text-wrap: pretty; }
+/* on a wide sheet it stands between the envelopes, on the string, a sentence to a line (js/letters.js) */
+#desk .is-over { display: grid; grid-template-columns: minmax(0, 1fr); }
+#desk .is-over > .letters-say { grid-area: 1 / 1; place-self: start center; width: calc((var(--w) - 2 * var(--post) - 8) * var(--u)); margin: 0; text-align: center; text-wrap: balance; }
+#desk .is-over > .letters-say > span { display: block; }
+#desk .is-over > .two-letters { grid-area: 1 / 1; margin-top: calc(5 * var(--u)); }
 #desk .two-letters {
   position: relative;
   display: grid;
@@ -1438,30 +1597,38 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .price-off { font: 700 1.0625rem/1.2 var(--qb-font); text-wrap: balance; }
 #desk .price-rule { font: 500 .875rem/1.25 var(--qb-font); text-wrap: balance; }
 /* Tally House's seal, its cord through a slit in the slip's foot, clear of the last word: only on a
-   sheet whose signature checks */
+   sheet whose signature checks. The largest thing of the sheet but the price, for it is what the last
+   act of the settlement leaves (p43): a disc 40 art pixels across, its middle under the slip's knot.
+   --short is how much of its cord stays behind the slip */
 #desk .chiro-seal {
+  --short: 0;
   position: absolute;
-  left: calc(50% - 16 * var(--u));
+  left: calc(50% - 21 * var(--u));
   top: calc(100% - 4 * var(--u));
-  width: calc(32 * var(--u));
-  height: calc(40 * var(--u));
+  width: calc(48 * var(--u));
+  height: calc((56 - var(--short)) * var(--u));
   background:
-    url("assets/qb/seal-slit.png") calc(10 * var(--u)) 0 / calc(12 * var(--u)) calc(3 * var(--u)) no-repeat,
-    url("assets/qb/seal.png") 0 0 / 100% 100% no-repeat;
+    url("assets/qb/seal-slit.png") calc(15 * var(--u)) 0 / calc(12 * var(--u)) calc(3 * var(--u)) no-repeat,
+    url("assets/qb/seal-hung.png") 0 100% / calc(48 * var(--u)) calc(56 * var(--u)) no-repeat;
 }
-/* that anyone can check it, and how it was checked, at the seal's two sides. Who signed is the
-   letterhead's (p37) */
+/* at the seal's two sides: that anyone can check it and how it was checked, and what can be done with
+   the sheet, keep it or go back to the terms (p43). Who signed is the letterhead's (p37) */
 #desk .chiro-theirs > .verify {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: calc(40 * var(--u));
+  column-gap: calc(52 * var(--u));
   align-items: start;
-  min-height: calc(38 * var(--u));
-  padding: calc(4 * var(--u)) 0 0;
+  min-height: calc(53 * var(--u));
+  padding: calc(12 * var(--u)) 0 0;
   border-top: 0;
 }
 #desk .chiro-theirs .verified { display: block; text-align: right; }
-#desk .chiro-theirs:not(.is-stacked) .verified { padding-top: 7px; }   /* on one line with "How it was checked" */
+#desk .chiro-theirs:not(.is-stacked) :is(.verified, .verify-more) { grid-column: 1; }
+#desk .chiro-theirs:not(.is-stacked) .verify-more > summary { justify-self: end; }
+#desk .sheet-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(3 * var(--u)); }
+#desk .chiro-theirs:not(.is-stacked) .sheet-next { grid-area: 1 / 2 / 3 / 3; align-self: start; margin-top: calc(2 * var(--u)); }
+/* the sheet's foot, its button gone up to the seal */
+#desk .result > .step-actions:not(:has(> *)) { display: none; }
 #desk .chiro-theirs .verified::before { content: none; }
 #desk .chiro-theirs .verify-more > summary { font: 700 1rem/1.3 var(--qb-font); }
 /* what is under "How it was checked": one size, each on its own */
@@ -1473,17 +1640,22 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .is-stacked .post-what { margin-top: calc(8 * var(--u)); }
 #desk .is-stacked .post { padding-bottom: calc(4 * var(--u)); }
 #desk .is-stacked .price-slip { grid-area: 2 / 1 / 3 / -1; margin-top: calc(13 * var(--u)); }
-#desk .is-stacked > .verify { column-gap: calc(30 * var(--u)); row-gap: 0; padding-top: calc(5 * var(--u)); container-type: inline-size; }
+#desk .is-stacked > .verify { column-gap: calc(48 * var(--u)); row-gap: 0; min-height: calc(51 * var(--u)); padding-top: calc(12 * var(--u)); container-type: inline-size; }
 #desk .result .is-stacked .verified { font-size: .875rem; }
-#desk .is-stacked :is(.verified, .verify-more > summary) { align-content: center; min-height: calc(34 * var(--u)); padding-block: 0; }
+#desk .is-stacked :is(.verified, .verify-more > summary) { align-content: center; min-height: max(44px, calc(34 * var(--u))); padding-block: 0; }
 #desk .is-stacked .verify-more > summary { padding-left: 1.15em; text-indent: -1.15em; }
+#desk .is-stacked .sheet-next { grid-column: 1 / -1; flex-direction: column; margin-top: calc(6 * var(--u)); }
+/* as wide as a phone's sheet; a tablet's plank is cut to its words, as every plank is */
+#desk[data-fine] .is-stacked #keep-sheet { width: 100%; }
+/* a phone's recorded run says so over the letters, where the page stops (js/settle-step.js) */
+#desk .chiro-theirs > .result-recorded { margin: 0 0 calc(4 * var(--u)); }
 /* what unfolds is as wide as the sheet, under the seal */
-#desk .result .is-stacked .verify-more > :not(summary) { margin-left: calc(-100% - 30 * var(--u)); }
+#desk .result .is-stacked .verify-more > :not(summary) { margin-left: calc(-100% - 48 * var(--u)); }
 /* text set much larger than usual does not fit beside the seal: it goes under it. An em here is the
    reader's own text size */
 @container (max-width: 13em) {
   #desk .is-stacked :is(.verified, .verify-more) { grid-column: 1 / -1; text-align: center; }
-  #desk .result .is-stacked .verified { padding-top: calc(34 * var(--u)); }
+  #desk .result .is-stacked .verified { padding-top: calc(40 * var(--u)); }
   #desk .is-stacked .verify-more { margin-top: calc(5 * var(--u)); }
   #desk .is-stacked .verify-more > summary { justify-self: center; }
   #desk .result .is-stacked .verify-more > :not(summary) { margin-left: 0; text-align: left; }
@@ -1496,6 +1668,16 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .sent-panel { background: none; border: 0; padding: 0; margin-top: calc(10 * var(--u)); }
 #desk .activity { padding: calc(3 * var(--u)) calc(6 * var(--u)); }
 #desk .activity summary { text-decoration: none; }
+/* p41: folded it is one line on the oak, under every step: what it is, and what did leave. A fact
+   that finds no room on the line goes to the next, which is not shown, so none is cut off. */
+#desk .activity:not([open]) { padding: 0; border: 0; background: none; }
+#desk .activity:not([open]) > summary { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 1.25rem; }
+#desk .activity:not([open]) .activity-title { flex: none; font: 600 .9375rem/1.5rem var(--qb-font); color: var(--qb-cream); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+#desk .activity:not([open]) > summary:hover .activity-title { text-decoration-thickness: 2px; }
+#desk .activity:not([open]) .facts { flex: 1 1 0; min-width: 0; height: 1.5rem; overflow: hidden; gap: 0 1.25rem; }
+#desk .activity:not([open]) .facts li { color: var(--qb-cream-2); line-height: 1.5rem; white-space: nowrap; }
+@media (max-width: 640px) { #desk .activity:not([open]) .facts { display: none; } }
+#desk .activity:not([open]) .facts li.is-open-only, #desk .activity:not([open]) .toggle { display: none; }
 #desk .activity-title { font: 700 1.125rem/1.2 var(--qb-font); color: var(--qb-ink); }
 #desk .activity .facts li { color: var(--qb-ink-2); }
 #desk .activity .toggle { color: var(--qb-ink); text-decoration: underline; }
@@ -1520,15 +1702,13 @@ body[data-view] #desk .assistant > h2::before {
 body[data-view] #desk .assistant > p, body[data-view] #desk .data-notes p { color: var(--qb-cream-2); }
 body[data-view] #desk .assistant .gm-fold { color: var(--qb-cream); background: none; border: 0; text-decoration: underline; min-height: 44px; cursor: pointer; font-weight: 600; }
 body[data-view] #desk .data-notes > summary { color: var(--qb-cream); }
-body[data-view] #desk .assistant > .chat-off {
-  margin: calc(2 * var(--u)) 0;
-  padding: calc(3 * var(--u)) calc(5 * var(--u));
-  background: none;
-  border: solid transparent;
-  border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
-  border-image: url("assets/qb/tab-old.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
-}
-body[data-view] #desk .assistant > .chat-off p { color: var(--qb-ink); }
+/* in a recorded run he says one line, plain on his plank, and offers no chat: his "Ask the
+   guildmaster" is there for a screen reader to find the column by */
+body[data-view] #desk .assistant > .chat-off { padding: 0; background: none; border: 0; }
+body[data-view] #desk .assistant > .chat-off p { font-size: .9375rem; font-weight: 600; color: var(--qb-cream); }
+body[data-view] #desk .assistant.is-recorded { grid-template-columns: auto minmax(0, 1fr); padding-bottom: calc(4 * var(--u)); }
+body[data-view] #desk .assistant.is-recorded > h2 { grid-column: 1; gap: 0; margin: 0; font-size: 0; }
+body[data-view] #desk .assistant.is-recorded > .chat-off { grid-column: 2; align-self: center; margin: 0; }
 body[data-view] #desk .assistant > .model-line { color: var(--qb-cream); }
 /* the board changed after the answers, said beside the chat where the change was asked for */
 body[data-view] #desk .assistant > .chat-ask-again { margin: 0 0 calc(4 * var(--u)); font-size: .9375rem; line-height: 1.4; color: var(--qb-cream); }
@@ -1556,6 +1736,15 @@ body[data-view] #desk .assistant > .chat-ask-again[hidden] { display: none; }
 }
 #desk #agent-app .ns-msgs { padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); }
 #desk #agent-app .ns-msg { color: var(--qb-ink); }
+/* he is asked for no table (guild_desk.hocon, cruse_rules); the runtime scrolls one he still writes
+   sideways, cut off at the paper's edge. Here each row is an entry: its first cell on a line of its
+   own, the others after one another under it, as many lines as they need. */
+#desk #agent-app .ns-msg table { display: block; font-size: .875rem; line-height: 1.4; }
+#desk #agent-app .ns-msg :is(thead, tbody) { display: block; }
+#desk #agent-app .ns-msg tr { display: flex; flex-wrap: wrap; column-gap: 1em; padding: calc(2 * var(--u)) 0; border-bottom: var(--u) solid var(--qb-paper-old); }
+#desk #agent-app .ns-msg :is(th, td) { padding: 0; border: 0; background: none; overflow-wrap: anywhere; }
+#desk #agent-app .ns-msg :is(th, td):first-child { flex: 0 0 100%; font-weight: 700; }
+#desk #agent-app .ns-msg th:not(:first-child) { font-weight: 400; color: var(--qb-ink-2); }
 /* the board's own count under a reply (site.js markCount()): a footnote under a rule, not his words */
 #desk #agent-app .ns-msg.bot > p.gm-board-count { border-top: var(--u) solid var(--qb-paper-old); padding-top: calc(2 * var(--u)); font-size: .8125rem; color: var(--qb-ink-2); }
 #desk #agent-app .ns-msg.user { background: var(--qb-paper); box-shadow: none; border-left: calc(2 * var(--u)) solid var(--qb-paper-old); }
@@ -1573,15 +1762,18 @@ body[data-view] #desk .assistant > .chat-ask-again[hidden] { display: none; }
   color: var(--qb-ink);
   font-size: max(16px, 1rem);
 }
+/* oak, as in the shops and at Tally House: the red plank is the step's own */
 #desk #agent-app #ns-send {
   border: solid transparent;
   border-width: calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u));
-  border-image: url("assets/qb/plank-red.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
+  border-image: url("assets/qb/plank.png") 5 7 7 5 fill / calc(5 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u)) calc(5 * var(--u)) repeat;
   background: none;
   color: var(--qb-cream);
   font: 700 1rem/1 var(--qb-font);
   padding: 0 calc(4 * var(--u));
 }
+#desk #agent-app #ns-send:hover { border-image-source: url("assets/qb/plank-hover.png"); }
+#desk #agent-app #ns-send:active { border-image-source: url("assets/qb/plank-down.png"); transform: translateY(var(--u)); }
 #desk #agent-app #ns-newchat { color: var(--qb-ink) !important; }
 /* What he asks back (a choice, a form): his own lines in the ledger, and each answer a slip of paper
    to take, as the steps' notes are; a form's fields and its button are the counter's. */
@@ -1671,7 +1863,7 @@ body[data-view] #desk .assistant > .chat-ask-again[hidden] { display: none; }
     /* past the lantern's reach, about the lower shelf, the stone is a shade darker again: the
        padding ends at --low, a whole number of tiles down, and there the darker tile's box
        begins, its first tile dithered (stone-dusk-band) */
-    --low: calc(16px + round(down, calc(var(--qb-plank, 224px) + 140 * var(--qb-root-u, 2px)), calc(48 * var(--qb-root-u, 2px))));
+    --low: calc(16px + round(down, calc(var(--qb-hold, 0px) + var(--qb-plank, 224px) + 140 * var(--qb-root-u, 2px)), calc(48 * var(--qb-root-u, 2px))));
     content: "";
     position: fixed;
     inset: 0;
@@ -1702,7 +1894,7 @@ body[data-view] #desk .assistant > .chat-ask-again[hidden] { display: none; }
     align-self: start;
     justify-self: start;
     position: sticky;
-    top: calc(16px + var(--rack-y));
+    top: calc(16px + var(--qb-hold, 0px) + var(--rack-y));
     z-index: -2;
     /* its light ends at the window's edge: at 1492 to 1509 px and scale 3 it ran 6 px past it, and
        the page could be pushed sideways */
@@ -1740,10 +1932,30 @@ body[data-view] .site-footer a, body[data-view] .site-footer summary { color: va
   #desk .answers-board .answers-grid > li, #desk .team-options > li.option {
     animation: qb-settle 240ms steps(4, end) both;
   }
+  #desk .answers.is-carried .answers-board .answers-grid > li { animation: none; }   /* p41: they were on the board already */
   #desk .answers-board .answers-grid > li:nth-child(2) { animation-delay: 60ms; }
   #desk .answers-board .answers-grid > li:nth-child(3) { animation-delay: 120ms; }
   #desk .answers-board .not-asked-list > li { animation-delay: 180ms; }
 }
+/* p41: an answer's slips are pinned as its letter arrives (js/answer-letters.js), a refusal and what is
+   said after it a beat later; in a recorded run, whose answers wait for nobody, a longer beat */
+@media (prefers-reduced-motion: no-preference) {
+  #desk .is-landed { --beat: 200ms; }
+  #desk .is-landed.is-held { --beat: 700ms; }
+  #desk .is-landed .claims > li { animation: qb-settle 240ms steps(4, end) both; }
+  #desk .is-landed .claims > li.is-decline { animation-delay: var(--beat); }
+  #desk .is-landed .claims:has(> .is-decline) ~ * { animation: qb-ink 240ms steps(3, end) calc(var(--beat) + 160ms) both; }
+}
+/* p41: the words come in on the slips that hung blank, one slip after another, in three strengths of
+   ink; a package that had no slip yet comes with its own */
+@media (prefers-reduced-motion: no-preference) {
+  #desk .package-card.is-inked > * { animation: qb-ink 240ms steps(3, end) both; }
+  #desk .package-card.is-inked:nth-child(2) > * { animation-delay: 120ms; }
+  #desk .package-card.is-inked:nth-child(3) > * { animation-delay: 240ms; }
+  #desk .package-card.is-inked:nth-child(4) > * { animation-delay: 360ms; }
+  #desk .package-card.is-brought { animation: qb-settle 240ms steps(4, end) 480ms both; }
+}
+@keyframes qb-ink { from { opacity: 0; } to { opacity: 1; } }
 @keyframes qb-settle {
   from { transform: translateY(calc(-4 * var(--u))); opacity: 0; }
   25% { opacity: 1; }
@@ -1792,7 +2004,6 @@ body[data-view] .cast li:is([data-handle="arbiter"], [data-handle="lot"], [data-
 @media (max-width: 640px) {
   body[data-view] #desk > #replay, body[data-view] #desk > #request, body[data-view] #desk > #board,
   body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel { margin-left: calc(10 * var(--u)); margin-right: calc(10 * var(--u)); }
-  #desk .candidate-list { grid-template-columns: minmax(0, 1fr); }
   #desk .team-options > li.option { padding-left: calc(14 * var(--u)); }
 }
 @media (forced-colors: active) {
@@ -1822,8 +2033,7 @@ body[data-view] #desk :is(input, select).is-private { border-image-source: url("
 #desk .member-card:has(.ask-pick input:checked) { border-image-source: url("assets/qb/parch-fresh.png"); }
 #desk .ask-pick > span::after {
   content: "Not asking" / "";
-  display: inline-block;
-  margin-left: .6em;
+  display: block;
   font: italic 500 .8125rem/1.2 var(--qb-font);
   color: var(--qb-ink-2);
   text-decoration: none;
@@ -1846,7 +2056,7 @@ body[data-view] #desk :is(input, select).is-private { border-image-source: url("
 #desk .answers-board .shop-sign .addr { display: block; justify-self: stretch; text-align: center; }
 @media (min-width: 641px) { #desk .answers-board .shop-sign .addr { padding-inline: 0; } }
 /* three bills to a narrow board: the plate runs into the bill's own margin, so the address stays whole */
-@media (min-width: 641px) and (max-width: 1365px) { #desk .answers-board .shop-sign { width: calc(100% + 4 * var(--u)); max-width: none; } }
+@media (min-width: 641px) and (max-width: 1365px) { #desk .answers-board .shop-sign, #desk .member-bill .site-address { width: calc(100% + 4 * var(--u)); max-width: none; } }
 @media (max-width: 640px) {
   /* beside the portrait: the name over its plate, both from the left */
   #desk .answers-board .shop-sign .shop-name, #desk .answers-board .shop-sign .addr { justify-self: start; }
@@ -1912,7 +2122,9 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .step-link[aria-current="step"] .step-number { grid-row: auto; }
   #desk .step-link[aria-current="step"] .step-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; font-size: .9375rem; }   /* "Unverified sheet" takes two lines (pre-deploy QA 12/24, defect 7: it ran 29px out of its note) */
   /* the scope's slips take the board's width, "Edit" beside the words */
-  #desk .package-list { grid-template-columns: minmax(0, 1fr); }
+  #desk :is(.package-list, .blank-slips) { grid-template-columns: minmax(0, 1fr); }
+  #desk { --slip-h: calc(1.0625rem * 1.25 + .875rem * 3 + 17 * var(--u)); }
+  #desk .blank-slips { align-content: start; min-height: calc(3 * var(--slip-h) + 12 * var(--u)); }   /* room for all three, so nothing under them moves */
   #desk .package-card { grid-template-rows: none; align-content: start; }
   #desk .package-card > :is(.package-head, .package-hours, .package-follows) { grid-column: 1; }
   #desk .package-card > .package-actions { grid-row: 1 / span 3; align-self: center; }
@@ -2055,24 +2267,38 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .result.sheet.is-deal { padding-top: calc(2 * var(--u)); }
   #desk .is-deal .result-body { row-gap: 8px; margin-top: -4px; }
   #desk .is-deal .term-amounts :is(th, td), #desk .is-deal .trade { padding-block: 4px; }
-  #desk .is-deal .chiro-theirs:not(.is-stacked) > .verify { padding-top: calc(2 * var(--u)); }
+  #desk .is-deal .chiro-theirs:not(.is-stacked) .chiro-seal { --short: 8; }
+  #desk .is-deal .chiro-theirs:not(.is-stacked) > .verify { min-height: calc(45 * var(--u)); padding-top: calc(6 * var(--u)); }
 }
 /* the settlement performed (js/deal-moment.js): its canvases, one art pixel to one canvas pixel, and
-   the parts of the sheet held back whole until their beat, never faded. None of these classes is on
-   the page when it is over. The words stay in the page for a screen reader throughout. */
+   the parts of the sheet held back whole until their beat, never faded and taking no press. None of
+   these classes is on the page when it is over. The words stay in the page for a screen reader
+   throughout. */
 .act-floor { position: absolute; left: 0; width: 100%; overflow: hidden; z-index: 30; pointer-events: none; }
 .act-floor > canvas { position: absolute; image-rendering: pixelated; }
 .act-band { display: block; image-rendering: pixelated; }
+.act-wax { position: absolute; left: 0; bottom: 0; width: calc(48 * var(--u)); height: calc(56 * var(--u)); image-rendering: pixelated; }
 #desk .chiro-cut.is-acted { background-image: none; }
-.hold-price .term-amounts :is(td:last-child > *, .head-row th:last-child), .hold-price .price-slip > p, .hold-why .price-why,
-.hold-terms :is(.traded, .not-covered, .deadline-why),
-.hold-from :is(.result-from, .result-id, .result-recorded), .hold-price .result-recorded,
-#desk:has(#settle-result.hold-price) .replay.is-done .replay-what, .hold-seal .chiro-seal, .hold-signed .verify { opacity: 0; }
-/* the rack with the tools that are at work off their hooks: c the twine, s the shears, l the ladle */
+#desk .hold-seal .chiro-seal { background-image: none; }
+#desk .result :is(.is-blank, tr.is-blank > *),
+#desk .hold-price .price-slip > p, #desk .hold-price .tells-price,
+#desk .hold-signed :is(.result-from, .result-id, .verify) { opacity: 0; pointer-events: none; }
+/* a table's lines are the table's own, not its rows': no empty form shows before its figures */
+#desk .result .term-amounts :is(tr.is-blank, tr.is-blank > *) { border-color: transparent; }
+/* a press that ended it does not also press what came to stand under it */
+#desk .is-ended .verify { pointer-events: none; }
+/* that a press ends it, in one word, beside where the seal comes to hang (js/deal-moment.js places it) */
+#desk .act-skip {
+  position: absolute;
+  translate: 0 -50%;
+  font: 700 1rem/1.3 var(--qb-font);
+  color: var(--qb-ink-2);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+/* the rack with the tool that is at work off its hook: c the twine, s the shears, l the ladle */
 #desk[data-off="c"][data-tools]::after { background-image: url("assets/qb/deal/rack-c.png"); }
-#desk[data-off="cs"][data-tools]::after { background-image: url("assets/qb/deal/rack-cs.png"); }
 #desk[data-off="s"][data-tools]::after { background-image: url("assets/qb/deal/rack-s.png"); }
-#desk[data-off="sl"][data-tools]::after { background-image: url("assets/qb/deal/rack-sl.png"); }
 #desk[data-off="l"][data-tools]::after { background-image: url("assets/qb/deal/rack-l.png"); }
 /* the visitor's sheet on the board: its torn edges show the planks. The plain paper of an older skin
    (skin.css) was still under it, filling them */

@@ -1,9 +1,9 @@
-// The landing page's own code: the arbiter's address, keys and limits filled in from
-// js/arbiter-config.js, the snippets other teams copy, "Check my folder", and "Try it",
-// which settles the worked example from this page's code (path B, design 1.3) and shows it
-// on Tally House's counting board (js/counting-board.js, display only). While it settles,
-// "Try it" and "Settle" stay focusable (aria-disabled), and the signed sheet is brought into
-// view with the keyboard's focus on its heading.
+// The visitor's page's own code: "Try it", which settles the worked example from this page's code
+// (path B, design 1.3) and shows it on Tally House's counting board (js/counting-board.js, display
+// only). While it settles, "Try it" and "Settle" stay focusable (aria-disabled), and the signed
+// sheet is brought into view with the keyboard's focus on its heading. What went into it, the
+// sellers' public prices and the example's limits, comes after the first result. What developers
+// need is on a page of its own (developers.html, js/developers.js).
 //
 // PRIVATE: the try-it form holds what the visitor types as their limits (js/settle-form.js)
 // and sends it to the arbiter only, in one POST /deal. index.html loads this module on its
@@ -12,18 +12,7 @@
 // checks the imports).
 import { ArbiterActions } from "./arbiter-actions.js";
 import { ArbiterApi } from "./api.js";
-import {
-  ARBITER_SIGNING_KEYS,
-  ARBITER_SEALING_KEY,
-  ARBITER_URL,
-  EXAMPLE_PRESET,
-  EXAMPLE_REQUEST,
-  NETWORK_URL,
-  RULES,
-  SAMPLE_SELLERS,
-  SITE_URL,
-  VERIFY_JS_SHA256,
-} from "./arbiter-config.js";
+import { EXAMPLE_PRESET, EXAMPLE_REQUEST, RULES } from "./arbiter-config.js";
 import { CountingBoard } from "./counting-board.js";
 import { Dom } from "./dom.js";
 import { QuoteView } from "./quote-view.js";
@@ -32,183 +21,20 @@ import { TermSheet } from "./term-sheet.js";
 import { base64UrlEncode } from "./verify.js";
 
 /**
- * Runs the landing page.
- */
-export class Landing {
-  /**
-   * The label other sites give the arbiter on their consent card, as suggested.
-   */
-  static LABEL = "Guild Street Arbiter";
-
-  /**
-   * The values the page shows from js/arbiter-config.js, by the name in data-config.
-   *
-   * :return: The values.
-   */
-  static configValues() {
-    return {
-      apiUrl: ARBITER_URL,
-      siteUrl: SITE_URL,
-      networkUrl: NETWORK_URL,
-      signingKid: ARBITER_SIGNING_KEYS.keys.map((key) => key.kid).join(", "),
-      sealingKid: ARBITER_SEALING_KEY.kid,
-      verifySha256: VERIFY_JS_SHA256,
-    };
-  }
-
-  /**
-   * Give the tool name another site's runtime makes from the arbiter's network URL: the
-   * URL's whole path, with "/" as "_".
-   *
-   * :param networkUrl: The network URL.
-   * :return: The tool name, such as "guild_arbiter".
-   */
-  static toolName(networkUrl) {
-    return new URL(networkUrl).pathname.replace(/^\/+/, "").replaceAll("/", "_");
-  }
-
-  /**
-   * Write the snippets another team copies, with this arbiter's addresses and key.
-   *
-   * :return: {hocon, manifest, line, check, page}.
-   */
-  static snippets() {
-    const origin = new URL(SITE_URL).origin;
-    const tool = Landing.toolName(NETWORK_URL);
-    return {
-      hocon: `"link_labels": {
-    ${JSON.stringify(NETWORK_URL)}: ${JSON.stringify(Landing.LABEL)}
-},
-...
-"tools": [${JSON.stringify(NETWORK_URL)}]`,
-      manifest: `"allowed_peers": [${JSON.stringify(origin)}]`,
-      line: `- To settle a fair price with sellers that publish an offer, ask ${tool} with the sellers' folder addresses, the items and quantities, and any deadline. Never put a budget or limit in the request: the visitor types it in the arbiter's own window. Pass on its summary lines exactly.`,
-      check: `node SKILL_DIR/scripts/build_network.mjs <your network>.hocon --manifest agent-manifest.json
-node SKILL_DIR/scripts/check_partner.mjs ${NETWORK_URL} --origin <your site's origin>`,
-      page: `import { verifyReceipt } from "./verify.js";   // a copy, next to your page
-
-const ARBITER = ${JSON.stringify(ARBITER_URL)};
-const PINNED_KEYS = ${JSON.stringify(ARBITER_SIGNING_KEYS)};
-
-const response = await fetch(\`\${ARBITER}deal\`, {
-  method: "POST",
-  headers: {"Content-Type": "application/json"},
-  body: JSON.stringify(request),   // sellers, items, nonce and mandate, built by your page code
-});
-const signed = await response.json();
-const result = await verifyReceipt(signed, PINNED_KEYS);   // then check issuer, format, request and nonce`,
-    };
-  }
-
-  /**
-   * Fill the page from js/arbiter-config.js and start its forms.
-   */
-  static start() {
-    const values = Landing.configValues();
-    for (const element of document.querySelectorAll("[data-config]")) {
-      element.textContent = values[element.dataset.config] || "";
-    }
-    for (const element of document.querySelectorAll("[data-rule]")) {
-      element.textContent = String(RULES[element.dataset.rule]);
-    }
-    for (const link of document.querySelectorAll("[data-api-href]")) {
-      link.href = new URL(link.dataset.apiHref, ARBITER_URL).href;
-    }
-    for (const link of document.querySelectorAll("[data-seller-href]")) {
-      const seller = SAMPLE_SELLERS.find((candidate) => candidate.id === link.dataset.sellerHref);
-      link.href = seller ? new URL("offer.json", seller.site).href : "#";
-    }
-    const snippets = Landing.snippets();
-    for (const [name, text] of Object.entries(snippets)) {
-      document.querySelector(`#snippet-${name}`).textContent = text;
-    }
-    document.querySelector("#pinned-key").textContent = JSON.stringify(ARBITER_SIGNING_KEYS, null, 2);
-    const check = document.querySelector("#check-form");
-    check.addEventListener("submit", Landing.checkFolder);
-    if (Landing.takeHeld(check)) {
-      Landing.checkFolder({preventDefault: () => {}});
-    }
-    new TryIt().start();
-  }
-
-  /**
-   * Whether a form or button was pressed before this code had loaded (js/early-press.js): the
-   * press is acted on now, once.
-   *
-   * :param pressed: The form or button.
-   * :return: True when it was.
-   */
-  static takeHeld(pressed) {
-    const held = Boolean(pressed.dataset.held);
-    delete pressed.dataset.early;
-    delete pressed.dataset.held;
-    return held;
-  }
-
-  /**
-   * Check the folder the visitor typed, through the arbiter.
-   *
-   * :param event: The form's submit event.
-   */
-  static async checkFolder(event) {
-    event.preventDefault();
-    const field = document.querySelector("#check-site");
-    const button = document.querySelector("#check-button");
-    const out = document.querySelector("#check-result");
-    const site = field.value.trim();
-    if (!/^https?:\/\/\S+$/.test(site)) {
-      field.setAttribute("aria-invalid", "true");
-      out.replaceChildren(Dom.element("p", "Type the full address of your folder, starting with https://.", "form-error"));
-      field.focus();
-      return;
-    }
-    field.setAttribute("aria-invalid", "false");
-    button.disabled = true;
-    out.replaceChildren(Dom.element("p", "Asking the arbiter…", "status"));
-    const result = await ArbiterActions.check({site: site});
-    button.disabled = false;
-    out.replaceChildren(...Landing.checkResult(result));
-  }
-
-  /**
-   * Show a folder check.
-   *
-   * :param result: From ArbiterActions.check().
-   * :return: The elements to show.
-   */
-  static checkResult(result) {
-    if (!result.ok) {
-      return [Dom.element("p", result.reason, "problem")];
-    }
-    const shown = [Dom.element("p", result.text, result.ready ? "sheet-check" : "problem")];
-    const problems = result.publicFile ? result.publicFile.problems : [];
-    if (problems.length > 1) {
-      const list = Dom.element("ul");
-      for (const problem of problems) {
-        list.append(Dom.element("li", problem));
-      }
-      shown.push(list);
-    }
-    if (result.sealedTerms && result.publicFile && result.publicFile.ok) {
-      shown.push(Dom.element("p", `Sealed terms: ${result.sealedTerms.text}`, "field-note"));
-    }
-    return shown;
-  }
-}
-
-/**
  * Settles the worked example from this page: the sellers' public prices, the visitor's
  * limits, one POST /deal, and the term sheet checked in this browser.
  *
  * "Try it" settles at once with the example's own limits (EXAMPLE_PRESET: what a visitor would
  * type), shows the result on the counting board and as the signed sheet, and then opens the
- * limits as a sealed letter, so the visitor can change them and settle again.
+ * limits as a sealed letter, with the sellers' public prices beside it, so the visitor can change
+ * them and settle again.
  */
 export class TryIt {
   /**
    * Find the section's elements.
    */
   constructor() {
+    this.inputs = document.querySelector("#try-inputs");
     this.quoteBox = document.querySelector("#try-quote");
     this.formElement = document.querySelector("#try-form");
     this.fields = document.querySelector("#try-fields");
@@ -230,7 +56,7 @@ export class TryIt {
     this.go.addEventListener("click", this.tryExample.bind(this));
     this.formElement.addEventListener("submit", this.settle.bind(this));
     this.ready = this.load();
-    if (Landing.takeHeld(this.go)) {
+    if (Dom.takeHeld(this.go)) {
       this.tryExample();
     }
     await this.ready;
@@ -270,6 +96,7 @@ export class TryIt {
       this.status.textContent = "Reading the sellers' public prices…";
       if (!await this.ready) {
         this.status.textContent = "The sellers' prices could not be read, so there is nothing to settle yet.";
+        this.inputs.hidden = false;
         return;
       }
     }
@@ -368,6 +195,15 @@ export class TryIt {
   }
 
   /**
+   * Show what went into the settlement: the example's limits, to change and settle again, and the
+   * sellers' public prices.
+   */
+  showInputs() {
+    this.formElement.hidden = false;
+    this.inputs.hidden = false;
+  }
+
+  /**
    * Bring the signed sheet into view and put the keyboard's focus on its heading, so the
    * visitor (and a screen reader) is taken to the result. Scrolls at once when the visitor
    * asks for reduced motion.
@@ -433,10 +269,11 @@ export class TryIt {
     const answer = await ArbiterApi.deal(Object.assign({format: ArbiterActions.DEAL_FORMAT}, sent, {mandate: mandate}));
     this.status.textContent = "";
     if (answer.status !== 200 || !answer.body) {
-      this.form.showProblem(ArbiterApi.problem(answer));
+      const problem = TryIt.clocked(ArbiterApi.problem(answer));
+      this.form.showProblem(problem);
       // Say it where the visitor pressed, too: the letter with the problem may be off screen.
-      this.status.textContent = ArbiterApi.problem(answer);
-      this.formElement.hidden = false;
+      this.status.textContent = problem;
+      this.showInputs();
       this.result.replaceChildren();
       this.readout.replaceChildren();
       this.board.reset();
@@ -456,9 +293,19 @@ export class TryIt {
     await this.board.show({needPct: needPct, pricePct: pricePct, stepPct: receipt.discount ? receipt.discount.stepPct : RULES.stepPct, shared: shared});
     this.readout.replaceChildren(...this.readoutLines(receipt, mandate, needPct));
     this.result.replaceChildren(TryIt.chirograph(TermSheet.element(receipt, check), check));
-    this.formElement.hidden = false;
+    this.showInputs();
     this.button.textContent = "Settle again";
     this.present();
+  }
+
+  /**
+   * Say a moment as the visitor's own clock does: the arbiter's words give it for a program.
+   *
+   * :param text: The arbiter's words, such as "Try again after 2026-12-25T06:10:11.843Z."
+   * :return: The same words, such as "Try again after Dec 25, 3:10 PM."
+   */
+  static clocked(text) {
+    return text.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, (moment) => new Date(moment).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}));
   }
 
   /**
@@ -474,11 +321,15 @@ export class TryIt {
     const wrap = Dom.element("div", "", `chirograph${check.ok ? " is-signed" : ""}`);
     const cut = Dom.element("div", "", "chiro-cut");
     cut.setAttribute("aria-hidden", "true");
-    // One line on what the cut is: the picture's own meaning, said once.
+    // One line on what the cut is and whether the signature checks, said once; the key's id and
+    // the receipt's number, for whoever wants them, are folded under it.
     const note = Dom.element("p", check.ok
-      ? "Your half of the tally: the signature below proves it came from Tally House."
+      ? "Your half of the tally. This browser checked the signature."
       : "Your half of the tally, but its signature does not check.", "chiro-note");
     sheet.prepend(note);
+    const details = Dom.element("details", "", "sheet-details");
+    details.append(Dom.element("summary", "Receipt details"), ...[...sheet.children].filter((part) => /^sheet-(check|meta)$/.test(part.className)));
+    sheet.append(details);
     wrap.append(cut, sheet);
     if (check.ok) {
       const seal = document.createElement("img");
@@ -493,7 +344,7 @@ export class TryIt {
   }
 }
 
-// Start only on the landing page, not when a test imports this module.
+// Start only on the visitor's page, not when a test imports this module.
 if (typeof window !== "undefined" && document.querySelector("#try-form")) {
-  Landing.start();
+  new TryIt().start();
 }

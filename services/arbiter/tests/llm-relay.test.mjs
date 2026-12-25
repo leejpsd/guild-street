@@ -1004,7 +1004,7 @@ test("the start of a 200: an error, a page that is no chat and a comment are no 
   }
   assert.equal(firstEvent(": keep-alive\n\n", true), undefined, "And nothing follows: it is empty.");
   // An answer, whatever came before it; an event that is no JSON; a chat reply in one JSON body.
-  for (const text of [STREAM[0], `: keep-alive\n\n${STREAM[0]}`, `${STREAM[0]}data: [DONE]\n\n`, error({error: null, choices: []}), `data: ${"x".repeat(70000)}`]) {
+  for (const text of [STREAM[0], `: keep-alive\n\n${STREAM[0]}`, `${STREAM[0]}data: [DONE]\n\n`, error({error: null, choices: [{delta: {content: "x"}}]}), `data: ${"x".repeat(70000)}`]) {
     assert.equal(firstEvent(text, false), null, text.slice(0, 40));
   }
   // The end of an answer with no answer before it: an empty one, and nothing more to wait for.
@@ -1015,6 +1015,86 @@ test("the start of a 200: an error, a page that is no chat and a comment are no 
   assert.deepEqual(firstEvent("<html>busy</html>", true), {status: 0});
   assert.equal(faultOf({kind: "failed", status: 429}), "account");
   assert.equal(faultOf({kind: "failed", status: 0}), "provider");
+});
+
+/**
+ * The first event of a chat stream as most providers send it: a role and nothing said.
+ */
+const ROLE = `data: ${JSON.stringify({id: "c1", model: MODEL, choices: [{index: 0, delta: {role: "assistant", content: ""}, finish_reason: null}]})}\n\n`;
+
+/**
+ * A provider that writes the given pieces, a moment apart so that each is a chunk of its own.
+ *
+ * :param t: The test context.
+ * :param pieces: The pieces.
+ * :param ends: False to leave the line open after them.
+ * :return: Its URL.
+ */
+async function providerOf(t, pieces, ends = true) {
+  return await listen(t, async (request, response) => {
+    request.resume();
+    response.writeHead(200, {"Content-Type": "text/event-stream"});
+    for (const piece of pieces) {
+      response.write(piece);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    if (ends) {
+      response.end();
+    }
+  });
+}
+
+test("a role and then silence is no answer: the second provider serves the call", async (t) => {
+  const {base, relay, second, logs} = await startWithBackup(t, {upstreamUrl: await providerOf(t, [ROLE], false), switchMs: 200});
+  const answer = await chat(base);
+  assert.equal(answer.text, STREAM.join(""));
+  assert.equal(answer.headers["guild-relay-attempts"], "2");
+  assert.equal(answer.headers["guild-relay-provider"], new URL(second.url).host);
+  assert.match(logs[0], / status=200 retry=upstream-timeout provider=/);
+  assert.deepEqual([relay.spend.held, relay.active], [0, 0]);
+});
+
+test("a role, then words: the visitor gets every byte the provider sent, in order, also of an event split in two", async (t) => {
+  const usageOnly = STREAM[2];
+  const pieces = [ROLE, ": keep-alive\n\n", usageOnly.slice(0, 17), usageOnly.slice(17), STREAM[0].slice(0, 30), STREAM[0].slice(30), STREAM[1], STREAM[3]];
+  const {base} = await startRelay(t, {upstreamUrl: await providerOf(t, pieces)});
+  const answer = await chat(base);
+  assert.equal(answer.text, pieces.join(""));
+  assert.equal(answer.headers["guild-relay-attempts"], undefined);
+});
+
+test("a role and then an error event is a failure with its status", async (t) => {
+  const error = `data: ${JSON.stringify({error: {message: "upstream exploded", code: 429}})}\n\n`;
+  const {base, logs} = await startRelay(t, {upstreamUrl: await providerOf(t, [ROLE, error])});
+  const answer = await chat(base);
+  assert.equal(answer.status, 502);
+  assert.match(logs[0], / status=502 reason=upstream-error-event-429 fault=account \d+ms$/);
+});
+
+test("only empty events, ended by [DONE] or by the close, are an empty answer", async (t) => {
+  for (const pieces of [[ROLE, STREAM[2], "data: [DONE]\n\n"], [ROLE, STREAM[2]]]) {
+    const {base, logs} = await startRelay(t, {upstreamUrl: await providerOf(t, pieces)});
+    const answer = await chat(base);
+    assert.equal(answer.status, 502);
+    assert.match(logs[0], / reason=upstream-empty fault=provider retry=upstream-empty,upstream-empty \d+ms$/);
+  }
+});
+
+test("what begins an answer: words, reasoning, a refusal, a tool call or a finish_reason; a role, an empty delta or usage alone does not", () => {
+  const event = (value) => `data: ${JSON.stringify(value)}\n\n`;
+  const delta = (value, finish = null) => event({choices: [{index: 0, delta: value, finish_reason: finish}]});
+  const call = {tool_calls: [{index: 0, id: "t1", type: "function", function: {name: "get_board_state", arguments: ""}}]};
+  for (const text of [delta({content: "Hi"}), delta({reasoning_content: "Hm"}), delta({reasoning: "Hm"}), delta({refusal: "No"}),
+    delta(call), delta({role: "assistant", content: null, ...call}), delta({}, "stop")]) {
+    assert.equal(firstEvent(`${ROLE}${text}`, false), null, text);
+  }
+  for (const text of [ROLE, delta({}), delta({role: "assistant"}), delta({content: null, tool_calls: []}), STREAM[2], event({choices: []}), "data:\n\n"]) {
+    assert.equal(firstEvent(text, false), undefined, text);
+    assert.equal(firstEvent(`${ROLE}${text}`, false), undefined, text);
+  }
+  assert.deepEqual(firstEvent(`${ROLE}data: [DONE]\n\n`, false), {status: 0, empty: true});
+  assert.deepEqual(firstEvent(`${ROLE}${event({error: {code: 503}})}`, false), {status: 503});
+  assert.equal(firstEvent(`${ROLE}data: ${"x".repeat(70000)}`, false), null, "the guard on what is read stays");
 });
 
 test("a second provider: asked as soon as the first brought no byte in time or failed, by its own key and model, and the answer and the log name it", async (t) => {

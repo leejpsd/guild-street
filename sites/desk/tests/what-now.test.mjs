@@ -11,6 +11,8 @@ import test from "node:test";
 import { App, PAGE_HTML } from "./site_harness.mjs";
 import { LotControl } from "../js/lot-control.js";
 import { layoutFor } from "../street/layout.js";
+import { yoursHouse } from "../street/lot.js";
+import { keepBox, signBox, SIGN_MARGIN } from "../street/scale.js";
 import { StreetPanel } from "../js/street-panel.js";
 import { MEMBERS } from "../js/directory-data.js";
 import { dayWords, RECORDED, RECORDING } from "./recording.mjs";
@@ -36,8 +38,8 @@ test("on a wide window the band's sentence has one line, so the agreement under 
   const two = css.indexOf(".replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; margin:");
   const one = css.search(/@media \(min-width: 1340px\) \{\s*#desk \.replay\.is-folded \.replay-what \{ grid-column: 1 \/ -1; max-width: none; margin: calc\(1 \* var\(--u\)\) 0 0; \}/);
   assert.ok(two > 0 && one > two, "The one-line rule is missing or comes before the rule it changes.");
-  // it stands with the price, not before it, when the settlement is performed (js/deal-moment.js)
-  assert.match(css, /#desk:has\(#settle-result\.hold-price\) \.replay\.is-done \.replay-what, [^{]*\{ opacity: 0; \}/);
+  // that it was recorded is there all the while the settlement is performed (js/deal-moment.js)
+  assert.doesNotMatch(css, /\.(hold-|is-acting)[^{]*(replay|result-recorded)[^{]*\{/);
   // narrower, "Use your own AI" stands on the sentence's row, so it keeps to its own columns
   assert.match(css, /@media \(min-width: 760px\) and \(max-width: 1339px\) \{[^@]*\.replay-own \{ grid-column: 4; grid-row: 2;/);
   const phone = css.slice(css.indexOf("repeat(6, round(down, calc((100% - 10 * var(--u)) / 6), var(--u)))"));
@@ -130,4 +132,18 @@ test("on a wide street the built shop's sign stands clear below the next shop's 
   assert.ok(x + y > sign.x + sign.y);
   assert.ok(Math.abs((x - y) - (sign.x - sign.y)) < 1e-6);
   assert.equal(layoutFor("tall", StreetPanel.shops(MEMBERS)).lot.signBuilt, null);
+});
+
+test("p44: on a wide street your built house stands clear of the next shop's sign, and the lot's board stays in a 1280 window", () => {
+  const wide = layoutFor("wide", StreetPanel.shops(MEMBERS));
+  const across = (x, y) => (x - y) * 16;   // world.js projector(): art pixels across the picture
+  const aiko = wide.houses.find((house) => house.id === "aiko");
+  // Her board hangs 4 art pixels past her corner post and is 89 wide with "aiko.guildstreet.site"
+  // on its brass (measured in the browser: 178 CSS px at 2 CSS px an art pixel).
+  const signRight = across(aiko.x + aiko.w, aiko.y) + 4 + 89;
+  const yours = yoursHouse(wide.lot);
+  const wallLeft = across(yours.x, yours.y + yours.d);
+  assert.ok(signRight <= wallLeft, `her sign ends at ${signRight}, your wall begins at ${wallLeft}`);
+  const keep = keepBox(wide), sign = signBox(wide);
+  assert.ok(sign[1] + SIGN_MARGIN - keep[0] <= 640 - 8, "the lot's board would leave a 1280 window");
 });

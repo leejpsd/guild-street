@@ -18,6 +18,7 @@
 // (js/settle-step.js, a page-only module) passes in the client's private mandate and
 // sends the request. The board, the actions and the bridge never import this file.
 import { ARBITER_URL } from "./arbiter-config.js";
+import { Directory } from "./directory.js";
 import { Packages } from "./packages.js";
 import { MemberRules } from "./member-rules.js";
 
@@ -435,7 +436,8 @@ export class SettleTerms {
    * :param receipt: The receipt (deal or no deal).
    * :return: The sheet as plain data: outcome, id, issuer, issuedAt; for a deal, deadline
    *   (with why: why it moved further than the work needs, or ""),
-   *   work (in the request's order), amounts, total, price (the arbiter's sentence on how
+   *   work (in the request's order) and amounts, each with its member and their site's
+   *   address as people read it (host: the host and the folder), total, price (the arbiter's sentence on how
    *   it set the price, or "" for a receipt without one), basis, terms and late; for no
    *   deal, hints; and for both, notCovered, samples and note.
    */
@@ -472,7 +474,7 @@ export class SettleTerms {
         kind: scope.packageId,
         label: SettleTerms.labelIn(receipt, scope.packageId),
         member: found.member.name,
-        host: new URL(found.member.site).host,
+        host: Directory.addressText(found.member.site),
         start: found.item.start.display,
         finish: found.item.earliestFinish.display,
         waits: SettleTerms.waitsText(receipt, found.member, found.item),
@@ -480,7 +482,7 @@ export class SettleTerms {
     }
     sheet.amounts = receipt.members.map((member) => ({
       member: member.name,
-      host: new URL(member.site).host,
+      host: Directory.addressText(member.site),
       publicQuote: member.publicQuote.display,
       amount: member.amount.display,
       changed: member.amount.cents !== member.publicQuote.cents,

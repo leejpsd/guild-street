@@ -48,7 +48,7 @@
       "file": "ui.js",
       "base_sha256": "572cbfd5c25f256db42f4111c4bb9201facd43253be5a2b94d86382b1c4c9994",
       "upstream": "none: Guild Street's own.",
-      "why": "A turn that ends without an answer showed its reason in the same chat bubble as an answer, marked only by a warning sign. It now shows a notice with a title of its own (.ns-stop), as a status for screen readers. And when an answer is in, the log rested at its end, with the question and the answer's start out of view: it now rests with the question at its top, or the answer when the question is long. It passes the page's names for its agents (engine.agentNames) to turn-status.js."
+      "why": "A turn that ends without an answer showed its reason in the same chat bubble as an answer, marked only by a warning sign. It now shows a notice with a title of its own (.ns-stop), as a status for screen readers. And when an answer is in, the log rested at its end, with the question and the answer's start out of view: it now rests with the question at its top, or the answer when the question is long. It passes the page's names for its agents (engine.agentNames) to turn-status.js. And the chat box's hint while a turn runs, \"Add guidance while the agents work…\", was cut off in the desk's column and on a narrow member page: it is \"Add a note…\"."
     }
   ]
 }

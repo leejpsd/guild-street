@@ -28,9 +28,11 @@ import { HOST_FETCH_LIMIT, HOST_FETCH_WINDOW_SECONDS } from "./policy.js";
 export class FetchFailed extends Error {
   /**
    * :param message: What happened.
-   * :param options: {kind, cause}. kind is "unreachable" (no connection, no address, no
-   *   answer in time) or "not-json"; leave it out for any other failure. cause is the
-   *   Node error this wraps, so its code can be told apart.
+   * :param options: {kind, cause, contentType}. kind is "unreachable" (no connection, no
+   *   address, no answer in time) or "not-json"; leave it out for any other failure. cause is
+   *   the Node error this wraps, so its code can be told apart. contentType: the type a 2xx
+   *   answer gave for what could not be taken (not JSON, or too large), so a page in place of
+   *   a file can be told apart (core.js, readSealedFile()).
    */
   constructor(message, options = {}) {
     super(message);
@@ -38,6 +40,7 @@ export class FetchFailed extends Error {
     this.code = "failed";
     this.kind = options.kind || null;
     this.cause = options.cause || null;
+    this.contentType = options.contentType || null;
   }
 }
 
@@ -128,7 +131,7 @@ export function createGuardedFetch(options = {}) {
    *
    * :param url: The parsed, checked URL.
    * :param signal: The abort signal for the whole read.
-   * :return: {status, location, body}.
+   * :return: {status, location, body, contentType}.
    */
   function requestOnce(url, signal) {
     return new Promise((resolve, reject) => {
@@ -153,10 +156,12 @@ export function createGuardedFetch(options = {}) {
           resolve({status: status, location: response.headers.location || null, body: null});
           return;
         }
+        const contentType = response.headers["content-type"] || null;
+        const tooLarge = () => new FetchFailed(`the file is larger than ${settings.maxBytes} bytes.`, status >= 200 && status <= 299 ? {contentType: contentType} : {});
         const declared = Number(response.headers["content-length"]);
         if (Number.isFinite(declared) && declared > settings.maxBytes) {
           response.destroy();
-          reject(new FetchFailed(`the file is larger than ${settings.maxBytes} bytes.`));
+          reject(tooLarge());
           return;
         }
         const chunks = [];
@@ -165,12 +170,12 @@ export function createGuardedFetch(options = {}) {
           size += chunk.length;
           if (size > settings.maxBytes) {
             response.destroy();
-            reject(new FetchFailed(`the file is larger than ${settings.maxBytes} bytes.`));
+            reject(tooLarge());
             return;
           }
           chunks.push(chunk);
         });
-        response.on("end", () => resolve({status: status, location: null, body: Buffer.concat(chunks)}));
+        response.on("end", () => resolve({status: status, location: null, body: Buffer.concat(chunks), contentType: contentType}));
         response.on("error", (error) => reject(new FetchFailed(error.message, {cause: error})));
       });
       request.on("error", (error) => {
@@ -224,7 +229,7 @@ export function createGuardedFetch(options = {}) {
         try {
           return {status: answer.status, json: JSON.parse(answer.body.toString("utf8"))};
         } catch (error) {
-          throw new FetchFailed("the file is not JSON.", {kind: "not-json"});
+          throw new FetchFailed("the file is not JSON.", {kind: "not-json", contentType: answer.contentType});
         }
       }
     } finally {

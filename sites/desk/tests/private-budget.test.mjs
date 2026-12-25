@@ -293,7 +293,7 @@ class PrivateBudgetTest {
       await SettleStep.step.finished;
       assert.deepEqual(sent, [{url: "http://127.0.0.1:8090/settle", body: shown}]);
       assert.equal(FakeWeb.fetched.length, fetched, "Settling contacted a member's site.");
-      assert.equal(document.getElementById("settle-message").textContent, "The arbiter did not settle: A test arbiter that settles nothing.");
+      assert.equal(document.getElementById("settle-message").textContent, "Tally House did not settle: A test arbiter that settles nothing.");
       // Nothing an agent or another site can read holds them, after settling either.
       const results = [await DeskHarness.call("get_board_state", {})];
       for (const [name, definition] of DeskHarness.sharedActions()) {

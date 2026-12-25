@@ -130,7 +130,40 @@ export class RecordedCalls {
     if (this.live && typeof this.live.approveReads === "function") {
       this.live.approveReads(list);
     }
-    return list.map((call) => Promise.resolve(this.answerFor(call)));
+    const answers = list.map((call) => this.answerFor(call));
+    const took = list.map((call, at) => (answers[at].ok ? this.recording.members.find((entry) => entry.handle === call.handle).answerMs : null));
+    const after = RecordedCalls.playAfter(took);
+    return answers.map((answer, at) => (after[at] > 0
+      ? new Promise((done) => setTimeout(done, after[at], answer))
+      : Promise.resolve(answer)));
+  }
+
+  /**
+   * How long after "Ask" the first and the last recorded answer play, and the least time between
+   * two, in milliseconds. The run took longer (each member's answerMs in the recording); the board
+   * says that it plays faster (App.answersStatus()).
+   */
+  static PLAY = {first: 700, last: 2900, apart: 600};
+
+  /**
+   * When each recorded answer plays: in the order they came in the recorded run, spread as they were
+   * then, over a few seconds.
+   *
+   * :param took: For each member asked, how long their agent took, in milliseconds, or null when
+   *   there is no recorded answer: that one is said at once.
+   * :return: For each, the milliseconds to wait.
+   */
+  static playAfter(took) {
+    const known = took.map((ms, at) => ({ms: ms, at: at})).filter(({ms}) => Number.isFinite(ms)).sort((one, other) => one.ms - other.ms);
+    const after = took.map(() => 0);
+    const {first, last, apart} = RecordedCalls.PLAY;
+    const span = known.length ? known[known.length - 1].ms - known[0].ms : 0;
+    let before = -Infinity;
+    for (const {ms, at} of known) {
+      before = Math.max(before + apart, first + (span > 0 ? (ms - known[0].ms) / span * (last - first) : 0));
+      after[at] = Math.round(before);
+    }
+    return after;
   }
 
   /**
@@ -391,14 +424,14 @@ export class RecordedRun {
    * The chat's one line while a recorded run is on: the chat's column folds to it
    * (chatOff()). Why the chat is off is in the band above the board.
    */
-  static CHAT_OFF = "Chat is off during the recorded run.";
+  static CHAT_OFF = "Chat is off in this run.";
 
   /**
    * Scope's line while the board has no packages during a run. The page's own asks the
    * assistant, which is off now: "Next step" brings them, or, once the replay has stopped,
    * only the visitor can.
    */
-  static NO_PACKAGES = "No work packages yet. “Next step” replays the ones the AI made from this request.";
+  static NO_PACKAGES = "No work packages yet.";
   static NO_PACKAGES_STOPPED = "No work packages yet. Add one below.";
 
   /**
@@ -542,6 +575,17 @@ export class RecordedRun {
   }
 
   /**
+   * The same in one line, for the bar at a phone's foot while the run is on.
+   *
+   * :param recording: The recording.
+   * :return: The words: "AI recorded Dec 25; sites checked live."
+   */
+  static shortText(recording) {
+    const day = Figures.toDate(recording.recordedOn);
+    return `AI recorded ${Figures.MONTH_NAMES[day.getUTCMonth()]} ${day.getUTCDate()}; sites checked live.`;
+  }
+
+  /**
    * What "How it was recorded" says, from the recording file: the one run it is, with its day,
    * where it was made and its model; how many runs were made to get it (the file says why the
    * others were not kept); which dates count from which day; and what is live.
@@ -552,7 +596,7 @@ export class RecordedRun {
   static howText(recording) {
     const source = recording.source || {};
     const day = Figures.dayText(recording.recordedOn);
-    const where = source.address ? ` at ${new URL(source.address).host}` : "";
+    const where = source.address ? ` at ${Directory.addressText(source.address)}` : "";
     const run = `One real run on ${day}, in a browser${where}, on ${recording.model}. The AI split this request into the packages on the board, and each member's agent answered the sentence shown at Members; its answer is replayed here word for word.`;
     // The recording's own deadline is said here, and only here: the board shows the deadline
     // the same number of days from today, the one Tally House is sent.
@@ -949,11 +993,13 @@ export class RecordedRun {
     const note = document.querySelector("#chat-off");
     document.querySelector("#chat-off-text").textContent = RecordedRun.CHAT_OFF;
     note.hidden = false;
-    // The chat's column folds to that one line (skin.css, .assistant.is-recorded) until the
-    // visitor chooses "Use your own AI" (js/front-door.js ownAi()).
+    // The chat's column folds to that one line and gives the board its room (skin.css,
+    // .assistant.is-recorded; js/board-grid.js) until the visitor chooses "Use your own AI"
+    // (js/front-door.js ownAi()).
     const assistant = RecordedRun.find("#assistant");
     if (assistant) {
       App.setClass(assistant, "is-recorded", true);
+      App.layOut();
     }
   }
 
@@ -1017,13 +1063,13 @@ export class RecordedRun {
       return {id: "tick", label: `Tick the members the recording asked: ${this.tickText()}`};
     }
     if (round === null || round.scope !== page.scopeText()) {
-      return {id: "ask", label: "Replay their recorded answers"};
+      return {id: "ask", label: "Replay their answers"};
     }
     if (!round.chosen) {
       if (step !== "teams") {
         return {id: "teams", label: "See teams"};
       }
-      return {id: "choose", label: "Choose the team the recording chose"};
+      return {id: "choose", label: "Choose the team the client chose"};
     }
     if (step !== "settle" && step !== "agreement") {
       return {id: "settle-step", label: "Settle with this team"};
@@ -1036,7 +1082,7 @@ export class RecordedRun {
     // The recorded terms are filled in once, and only into an empty form: never over what
     // the visitor typed or changed.
     if (!this.termsFilled && !document.querySelector("#settle-cap").value) {
-      return {id: "terms", label: "Fill in the private terms the client gave in the recording"};
+      return {id: "terms", label: "Fill in the private terms the client gave"};
     }
     const said = String(document.querySelector("#settle-message").textContent || "").trim();
     if (!button.disabled) {
@@ -1101,7 +1147,10 @@ export class RecordedRun {
         // D7: focus stays on Next step (keepFocus()); Ask is what the next press does
         break;
       case "ask":
-        page.goToStep("members");
+        // on the step already, the page stays where it is: the bills go from there to their answers
+        if (page.currentStep() !== "members") {
+          page.goToStep("members");
+        }
         page.onAskClick();
         if (page.finished && typeof page.finished.then === "function") {
           page.finished.then(() => this.render(), () => this.render());
@@ -1272,7 +1321,7 @@ export class RecordedRun {
   static RESULTS = {
     "split": "#scope-heading",
     "find": "#members-heading",
-    "tick": "#ask-heading",
+    "tick": "#members-heading",
     "ask": "#answers-heading",
     "teams": "#teams-heading",
     "other-request": "#scope-heading",
@@ -1284,9 +1333,12 @@ export class RecordedRun {
    * just under the band that sticks there (design/quest-board/p2b2; at the
    * video's size the answers and the team's price were left under the fold). Smoothly, or at
    * once with reduced motion. Nothing happens when neither a bar nor a sticking band is there.
+   * The page stays where it is when all the packages are in the window already: the first Next
+   * step brings them up on the board the reader is looking at, as App.revealPeople() does for
+   * the people.
    *
    * :param step: The step just done.
-   * :return: True when this placed the page, false otherwise.
+   * :return: True when the page is placed, false otherwise.
    */
   revealResult(step) {
     const selector = RecordedRun.RESULTS[step.id];
@@ -1296,29 +1348,27 @@ export class RecordedRun {
       return false;
     }
     // A phone: the bar is fixed at the foot, the heading goes to the window's top. A wider
-    // window: the band sticks to the top (App.stickyInset()), the heading goes just under it.
+    // window: the band sticks to the top, the heading goes just under it. Under the street's
+    // houses, where they hold to the top (App.stickyInset() counts both).
     const atFoot = window.getComputedStyle(actions).position === "fixed";
-    const inset = atFoot ? 0 : App.stickyInset();
-    if (!atFoot && !(inset > 0)) {
+    if (!atFoot && !(App.stickyInset() > 0)) {
       return false;
     }
     const node = RecordedRun.find(selector);
     if (!node || typeof node.getBoundingClientRect !== "function" || (typeof node.getClientRects === "function" && !node.getClientRects().length)) {
       return false;
     }
-    // The step's own heading right above it ("2. Members" over "Answers") comes along.
-    const context = RecordedRun.CONTEXT[step.id] ? RecordedRun.find(RecordedRun.CONTEXT[step.id]) : null;
-    // While the members' answers come in, the request above them still changes height.
-    App.travel(() => App.placeUnderBand(node, context, inset), () => step.id === "ask" && Boolean(this.page) && this.page.answersComing());
+    const packages = step.id === "split" ? RecordedRun.find("#package-list") : null;
+    if (packages && typeof packages.getBoundingClientRect === "function" && node.getBoundingClientRect().top >= App.stickyInset()
+      && packages.getBoundingClientRect().bottom <= (atFoot ? actions.getBoundingClientRect().top : window.innerHeight)) {
+      return true;
+    }
+    // Asking put the page at the answers already, at once (App.revealAnswers()); it is held there
+    // while they come in, since what is above them can still change height.
+    const ask = step.id === "ask";
+    App.travel(() => App.placeUnderBand(node), () => ask && Boolean(this.page) && this.page.answersComing(), ask ? 0 : null);
     return true;
   }
-
-  /**
-   * The step's heading over what a step showed, brought along when it sits right above it.
-   */
-  static CONTEXT = {
-    "ask": "#members-heading",
-  };
 
   /**
    * Keep the page's room for the phone's bar at the bar's own height: skin.css reads
@@ -1419,7 +1469,7 @@ export class RecordedRun {
     const what = `a ${cap} cap and up to ${terms.upfrontUpToPct}% upfront`;
     note.hidden = false;
     note.textContent = this.termsAsRecorded()
-      ? `Filled in from the recording: the recorded visitor's own inputs, ${what}. You can change them.`
+      ? `The recorded client's own terms: ${what}. You can change them.`
       : `You changed the terms filled in from the recording (${what}): these are yours now.`;
   }
 
@@ -1513,6 +1563,10 @@ export class RecordedRun {
     const done = step.id === "done";
     const status = RecordedRun.whatText(this.recording, done ? this.page.agreementOutcome : null);
     document.querySelector("#replay-what").textContent = status;
+    const short = RecordedRun.find("#replay-short");
+    if (short) {
+      short.textContent = RecordedRun.shortText(this.recording);
+    }
     // R5 (pre-deploy QA recheck 12/17): the same sentence once more at the agreement, for a phone,
     // where the run's end puts the bar back in the band at the top, out of the window (skin.css
     // shows this one only there)

@@ -1,0 +1,62 @@
+/* The page "Keep this sheet" prints (js/keep-sheet.js): white paper, ink, one red seal. No wood, no
+   wall, no chat, and nothing in a background, which browsers leave out on paper. The same file dresses
+   the page when it is saved as a file (html.is-kept). Out of sight on the site's own screen. */
+.kept { display: none; }
+@page { margin: 13mm 16mm; }
+@media print {
+  /* only while the sheet is open: any other step prints as the page it is */
+  /* min-height: the board may still be holding its place with one (js/board.js), a blank second sheet on paper */
+  html:has(#desk[data-step="agreement"]):has(> body > .kept) { min-height: 0 !important; background: none; }
+  body:has(#desk[data-step="agreement"]):has(> .kept) { display: block; min-height: 0; margin: 0; padding: 0; background: none; }
+  body:has(#desk[data-step="agreement"]):has(> .kept) > :not(.kept) { display: none !important; }
+  body:has(#desk[data-step="agreement"]):has(> .kept)::before, body:has(#desk[data-step="agreement"]):has(> .kept)::after { content: none; }
+  body:has(#desk[data-step="agreement"]) > .kept, .is-kept .kept { display: block; }
+}
+.is-kept body { margin: 0; background: #fff; }
+.is-kept .kept { display: block; box-sizing: border-box; max-width: 210mm; margin: 0 auto; padding: 24px 24px 48px; }
+@media print { .is-kept .kept { max-width: none; padding: 0; } .kept-json { display: none; } }
+
+.kept { color: #21141f; background: #fff; font: 400 10pt/1.4 "Atkinson", "Atkinson Figures", ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; text-align: left; overflow-wrap: break-word; }
+.kept :where(h1, p, dl, dd, table) { margin: 0; }
+.kept > * + * { margin-top: 10pt; }
+.kept :is(tr, .kept-foot, .kept-terms > div, .kept-price) { break-inside: avoid; }
+.kept a { color: inherit; }
+
+/* what it is and how much, on one line */
+.kept-head { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 16pt; border-bottom: 2pt solid; padding-bottom: 7pt; }
+.kept-head > .kept-name { grid-column: 1 / -1; font-weight: 700; }
+.kept-head > h1 { font: 700 40pt/.9 "Jersey 15", "Atkinson", sans-serif; }
+.kept-head > .kept-sum { font-weight: 800; font-size: 28pt; line-height: 1; }
+/* a recorded run says so before anything else */
+.kept-recorded { margin-inline: 1pt; border: 1pt solid; padding: 5pt 8pt; font-weight: 600; }   /* in from the edge, where a printed page cuts a line off */
+.kept-parties { font-weight: 600; }
+.kept > .kept-price { margin-top: 5pt; }
+
+.kept table { width: 100%; border-collapse: collapse; }
+.kept caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.kept .kept-work caption { position: static; width: auto; height: auto; clip-path: none; text-align: left; font-weight: 700; padding-bottom: 3pt; }
+.kept :is(th, td) { padding: 3pt 10pt 3pt 0; text-align: left; vertical-align: top; border-top: .5pt solid #a99a90; font-weight: 400; }
+.kept :is(th, td):last-child { padding-right: 0; }
+.kept tr:first-of-type th { border-top: 0; font-size: 9pt; font-weight: 600; }
+.kept-amounts :is(th, td):nth-child(n+2) { text-align: right; white-space: nowrap; }
+.kept-amounts td:last-child { font-weight: 700; }
+.kept-amounts .kept-total > * { border-top: 1.5pt solid; font-weight: 700; }
+.kept-who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10pt; }
+.kept-who > span, .kept-work td { font-size: 9pt; }
+.kept-work :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { white-space: nowrap; }
+
+.kept-terms > div { display: grid; grid-template-columns: 72pt minmax(0, 1fr); padding: 3pt 0; border-top: .5pt solid #a99a90; }
+.kept dt { font-weight: 600; }
+
+/* Tally House's half: the seal hangs from the cut, and what it stands for is beside it */
+.kept-cut { display: block; width: 100%; height: auto; }
+.kept-signed { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 14pt; align-items: center; }
+.kept-seal { display: block; width: 96px; height: 112px; image-rendering: pixelated; margin-top: -4px; }
+.kept-facts > div { display: grid; grid-template-columns: 64pt minmax(0, 1fr); }
+.kept-foot > .kept-note { margin-top: 6pt; font-size: 9pt; }
+@media screen and (max-width: 480px) {
+  .is-kept .kept-work :is(th, td) { white-space: normal !important; }
+  .is-kept .kept-work :is(th, td) { padding-right: 5pt; }
+  .is-kept .kept-facts > div { grid-template-columns: minmax(0, 1fr); padding-bottom: 3pt; }
+  .is-kept .kept-signed { align-items: start; }
+}

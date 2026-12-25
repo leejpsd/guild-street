@@ -47,21 +47,31 @@ read, so use a key with a low spending limit; afterwards select **Delete setup**
 **Advanced settings (optional)**, then close the tab. The assistant sends your messages, and
 the facts it reads, to the LLM provider you choose. It never takes a budget.
 
+The assistant on the page is the talk, the settings and the developer switch, as in the
+members' shops: the runtime's own title ("Guild Street Arbiter"), its key badge, its list of
+website actions and its list of agents are off (`styles.css`, under "What a visitor uses"),
+since the heading already names the house and the line under it says whether a key is needed.
+**Developer** still opens the trace.
+
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `styles.css` | The landing page (design 8.1), with the assistant mounted. |
-| `js/landing.js` | The page's code: fills in addresses, keys and limits from `js/arbiter-config.js`, the snippets, "Check my folder", and "Try it". One press is one settlement: "Try it" and "Settle again" are held until the board stands still and the sheet is shown. **Private**: holds the try-it limits. |
-| `js/early-press.js` | A plain script, first in the page, and the same file as `members/template/early-press.js`: "Check my folder" or "Try it" pressed before `js/landing.js` has loaded is held, the page says it is still loading, and `landing.js` acts on it once. The browser never sends a form of this page (it would reload it with the field in its address); without scripts the forms, `method="dialog"`, do nothing. |
+| `index.html` | Tally House, the visitor's page: what it does in one sentence, the counting board, "Try it" and its signed sheet, where to check a receipt, the assistant, and the way back to the street. The visitor's own limits and the sellers' public prices (`#try-inputs`) come after the first settlement. |
+| `developers.html` | "For developers": everything another site or its agent needs (design 8.1) - the rules, what each side can learn, selling through it, the snippets, checking a receipt, the comparison, limits and trust. Each heading is a link to itself. |
+| `js/old-places.js` | The two were one page until 12/25. A plain script, first in `index.html`: an address that names a place that moved (`#learn`, `#sell`, `#trust` and the rest) opens `developers.html` at it, in place of this page. `#try` and `#assistant` stayed. A place added to or taken from the developers' page goes into its list (`tests/old-places.test.mjs`). |
+| `styles.css` | Both pages and the seal tool. |
+| `js/landing.js` | The visitor's page: "Try it". One press is one settlement: "Try it" and "Settle again" are held until the board stands still and the sheet is shown. **Private**: holds the try-it limits. |
+| `js/developers.js` | The developers' page: fills in addresses, keys and limits from `js/arbiter-config.js`, the snippets, and "Check my folder". |
+| `js/early-press.js` | A plain script, before anything a visitor can press on either page, and the same file as `members/template/early-press.js`: "Check my folder" or "Try it" pressed before the page's own code has loaded is held, the page says it is still loading, and that code acts on it once. The browser never sends a form of these pages (it would reload it with the field in its address); without scripts the forms, `method="dialog"`, do nothing. |
 | `js/page-place.js` | A plain script after it: a place named in the address (`#learn`), or by a link inside the page, keeps its heading at the window's top while the parts above it are still getting their height (the prices, the frames sized to the pixel grid, the assistant). It lets go for good once the visitor moves the page or presses anything. A page left at its place is held there again after a reload, back or forward; one the visitor had moved is the browser's (this visit's history entry says which: `{moved: true}`). |
 | `js/pixel-scale.js`, `js/counting-board.js` | How the page looks: the art pixel's size, the planks' lettering, the counting board. A lettered plank's word is a `::after` of its button, so every such button is `position: relative` (the assistant's Send too: without it the word was drawn far below a blank button). `FirstScreen` keeps "Try it" in the first screen: on a phone, and where the button would fall below the window's edge, the page gets the class `is-short`, and `styles.css` shows less of the street and the cornice and draws in the words and the space around the board; in a window shorter still, `is-shorter` draws them in further and the street gives up as many of its top rows as are missing. A window with room for all of it is unchanged. The board is laid out again when the window's width changes. |
-| `fonts/` | Self-hosted, each with its SIL OFL licence beside it: Atkinson Hyperlegible Next for the text, and Guild Street's lettering (Pinboard Eleven and Seven, built from `shared/type/` by `npm run build`; sites/desk/README.md, "The lettering") for "What the sellers publish" and "Try it". Those are real text, at 16 and 10 art pixels to the em and no other size; the oak planks keep their painted words. |
-| `seal.html`, `js/seal-tool.js` | The seal tool (design 5.2). Seals in the browser; sends nothing. |
+| `fonts/` | Self-hosted, each with its SIL OFL licence beside it: Atkinson Hyperlegible Next for the text, Nunito for the figures (its zero is plain, as on Guild Street's board), and Guild Street's lettering (Pinboard Eleven and Seven, built from `shared/type/` by `npm run build`; sites/desk/README.md, "The lettering") for "What the sellers publish" and "Try it". Those are real text, at 16 and 10 art pixels to the em and no other size; the oak planks keep their painted words. |
+| `seal.html`, `js/seal-tool.js` | The seal tool (design 5.2). Seals in the browser; sends nothing. An amount is digits with a dot for cents; one with a comma or a space is refused, never read as another ("68,50" was once 6850). It reads an `offer.json`, or the `member.json` of a Guild Street member or a moved shop (p48, `MemberOffer`): then one lowest hourly rate, at most the public one, and the four terms every member lists, checked by the arbiter's own `private-terms.js` and sealed as a member's `sealed-terms.json`. |
 | `js/seal-steps.js` | Takes the visitor to a step of the seal tool that opens. It was a script inside `seal.html`; no page of this site has one now but the example `examples/buyer.html`, which is one file to copy. |
 | `guild_arbiter.hocon` | The network: one agent, `arbiter_desk`. Source of `guild_arbiter.network.json`. |
 | `agent-manifest.json`, `links.json` | The bundle files. `allowed_peers` is empty and the peer policy closed: this page calls no other site's agents. A seller's site is read by the arbiter's server, never by this page. |
-| `site.js`, `site-actions.js` | The template's mount, and the page's three reads (local-only). |
+| `site.js`, `site-actions.js` | The template's mount, and the page's three reads (local-only). Until the visitor has a key, the AI model settings are folded: the page is not a form. Send without a key opens them, as the runtime does everywhere. |
 | `js/arbiter-actions.js` | The reads: `quote_sellers`, `check_seller` (shared too) and `get_arbiter_facts` (page only). |
 | `js/api.js` | `fetch` wrappers for the API. |
 | `js/registered-origins.js`, `registered-origins.json` | The sites that may open the settle window, read when the bridge loads. |
@@ -71,7 +81,7 @@ the facts it reads, to the LLM provider you choose. It never takes a budget.
 | `bridge/settle-window.js` | The settle window, from the skill's `templates/bridge/write-window.js`. |
 | `examples/buyer.html`, `examples/verify.js` | Generated: the page-code buyer (design 5.4) and the file it imports. |
 | `js/arbiter-config.js` | Generated: the API's and this site's addresses, the pinned keys, the SHA-256 of `verify.js`, the sample sellers, the worked example, the rules' step and limits. |
-| `js/verify.js`, `js/keys.js`, `js/sealed-terms.js`, `js/offer-data.js`, `js/terms.js` | Generated copies of the server's browser-safe files. |
+| `js/verify.js`, `js/keys.js`, `js/sealed-terms.js`, `js/offer-data.js`, `js/private-terms.js`, `js/terms.js` | Generated copies of the server's browser-safe files. |
 | `guild_arbiter.network.json`, `agent-mcp.json`, `.well-known/`, `bridge/action-bridge.html`, `bridge/agent-manifest.json` | Written by the agentify build, but for `.well-known/agent-phonebook.json`. |
 | `.well-known/agent-phonebook.json` | Tally House's entry for the Agent Phonebook, and nothing else. Written by `tools/gen-directory.mjs` (`tools/site-listings.mjs`). |
 | `runtime/` | Copy of `tools/agentify/runtime/` with the shared runtime fixes laid on (`shared/runtime-fixes/`), written by the generator. See "What differs from the design and the skill". |

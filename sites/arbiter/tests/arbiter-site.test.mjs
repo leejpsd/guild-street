@@ -16,16 +16,17 @@ import { MemoryAttemptCounter } from "../../../services/arbiter/src/attempts.js"
 import { deal } from "../../../services/arbiter/src/deal.js";
 import { publicKeySet, sealingKeyOf } from "../../../services/arbiter/src/keys.js";
 import { checkOffer, sealablePart } from "../../../services/arbiter/src/offer-data.js";
+import { checkPrivateTerms } from "../../../services/arbiter/src/private-terms.js";
 import { openTerms, publicDigest } from "../../../services/arbiter/src/sealed-terms.js";
 import { TERMS } from "../../../services/arbiter/src/terms.js";
 import { OfferSealer } from "../../../tools/seal-offer-terms.mjs";
-import { FakeArbiter, Harness, NOW, PAGE_HTML, RegisteredOrigins, ROOT, SITE, TermSheet, config } from "./site_harness.mjs";
+import { DEVELOPERS_HTML, FakeArbiter, Harness, NOW, PAGE_HTML, RegisteredOrigins, ROOT, SITE, TermSheet, config } from "./site_harness.mjs";
 import { StubDocument } from "./stub_document.mjs";
 import { StubElement } from "./stub_element.mjs";
 
 const { SettleWindow } = await import("../bridge/settle-window.js");
 const { SealPage, SealTool } = await import("../js/seal-tool.js");
-const { Landing } = await import("../js/landing.js");
+const { Developers } = await import("../js/developers.js");
 const { FirstScreen } = await import("../js/pixel-scale.js");
 const { CountingBoard } = await import("../js/counting-board.js");
 
@@ -529,6 +530,12 @@ class ArbiterSiteTest {
       const problems = Harness.text(page.termsProblems);
       assert.match(problems, /The lowest price of "Breakfast for one" must be an amount/);
       assert.ok(!problems.includes("twelve"));
+      // p48: a comma means cents to one seller and thousands to another, so it is not guessed
+      // ("12,50" was sealed as 1250).
+      for (const typed of ["12,50", "1,200", "1 200", "1.200"]) {
+        assert.ok(Number.isNaN(SealTool.amount(typed)), typed);
+      }
+      assert.deepEqual([" 12.50 ", "1200", "12.5", ""].map((typed) => SealTool.amount(typed)), [12.5, 1200, 12.5, null]);
       page.inputs.floor.breakfast.value = "12";
       const refused = SealTool.termsFrom(offer, page.values());
       // Named as the form names it, not by its JSON field (QA T40b, defect 9).
@@ -547,6 +554,114 @@ class ArbiterSiteTest {
       globalThis.fetch = saved.fetch;
       globalThis.XMLHttpRequest = saved.xhr;
       globalThis.WebSocket = saved.socket;
+      SealTool.recipient = saved.recipient;
+      globalThis.document = saved.document;
+    }
+  }
+
+  /**
+   * The seal tool takes a Guild Street member's or a moved shop's member.json too (p48): one
+   * lowest hourly rate and the four terms a member always lists, checked with the arbiter's own
+   * rules for members, sealed to what the arbiter opens for them, and nothing is sent.
+   */
+  static async testSealToolSealsAMember() {
+    const keys = await FakeArbiter.makeKeys();
+    const saved = {fetch: globalThis.fetch, recipient: SealTool.recipient, document: globalThis.document};
+    const sent = [];
+    globalThis.fetch = async (url) => {
+      sent.push(String(url));
+      throw new Error("The seal tool sent a request.");
+    };
+    SealTool.recipient = sealingKeyOf(keys.keySet);
+    try {
+      const memberText = await readFile(new URL("sites/members/mina/member.json", ROOT), "utf8");
+      const member = JSON.parse(memberText);
+      const html = await readFile(new URL("seal.html", SITE), "utf8");
+      assert.match(html, /<label for="offer-file">Choose offer\.json or member\.json<\/label>/);
+      globalThis.document = StubDocument.fromHtml(html, "http://localhost:8091/seal.html");
+      document.provide("[data-sealing-kid]", [new StubElement("code")]);
+      const page = new SealPage();
+      page.text.value = memberText;
+      await page.readOffer();
+      assert.equal(page.termsSection.hidden, false, Harness.text(page.offerProblems));
+      assert.match(Harness.text(page.offerProblems), new RegExp(`Read ${member.name} \\(${member.handle}\\): public rate ${member.rate.amount} USD an hour\\.`));
+      assert.match(Harness.text(page.termsFields), new RegExp(`An hour of your work: public price ${member.rate.amount} USD\\.`));
+      assert.deepEqual(Object.keys(page.inputs.floor), ["hour"]);
+      assert.deepEqual(Object.keys(page.inputs.concessions), ["deadline", "upfront", "revisions", "portfolio"]);
+      // Neither a lowest rate nor a discount: there is nothing to seal, and no file is the same.
+      await page.seal();
+      assert.equal(page.resultSection.hidden, true);
+      assert.match(Harness.text(page.termsProblems), /Type a lowest price or choose a discount\. With neither there is nothing to seal: without sealed-terms\.json you settle at your public rate\./);
+      // Nothing is guessed, and no value typed is repeated.
+      for (const [typed, problem] of [
+        ["50,25", /The lowest price of "An hour of your work" must be an amount in digits/],
+        [String(member.rate.amount + 1), /The lowest price of "An hour of your work" is above your public rate\./],
+      ]) {
+        page.inputs.floor.hour.value = typed;
+        await page.seal();
+        assert.equal(page.resultSection.hidden, true, typed);
+        assert.match(Harness.text(page.termsProblems), problem);
+        assert.ok(!Harness.text(page.termsProblems).includes(typed), typed);
+      }
+      page.inputs.floor.hour.value = "50.25";
+      page.inputs.concessions.upfront.on.checked = true;
+      page.inputs.concessions.upfront.discountPct.value = "64";
+      page.inputs.concessions.upfront.minPct.value = "50";
+      page.inputs.concessions.deadline.on.checked = true;
+      page.inputs.concessions.deadline.discountPct.value = "10";
+      page.inputs.concessions.deadline.minDays.value = "0";
+      await page.seal();
+      assert.equal(page.resultSection.hidden, true);
+      const problems = Harness.text(page.termsProblems);
+      assert.match(problems, /The discount for a share paid upfront must be a whole number from 1 to 50\./);
+      assert.match(problems, /The spare days that earn the discount must be a whole number from 1 to 90\./);
+      page.inputs.concessions.upfront.discountPct.value = "5";
+      page.inputs.concessions.deadline.minDays.value = "7";
+      await page.seal();
+      assert.equal(page.resultSection.hidden, false, Harness.text(page.termsProblems));
+      assert.match(page.summary.textContent, /^Sealed for "mina" with the arbiter's key .*, bound to this member\.json \(SHA-256 .*\)\. Save it as sealed-terms\.json next to member\.json\. After any change to member\.json, seal again\.$/);
+      const envelope = JSON.parse(page.output.value);
+      assert.equal(envelope.handle, member.handle);
+      assert.equal(envelope.publicSha256, await publicDigest(member));
+      assert.ok(!/floor|discountPct|50\.25/.test(page.output.value), "The sealed file shows a term.");
+      // What the arbiter opens for a member (services/arbiter/src/sellers/member.js).
+      const opened = await openTerms(envelope, {publicData: member, sealing: keys.sealing});
+      const options = {handle: member.handle, currency: member.rate.currency};
+      options.sealSecret = "forbidden";
+      assert.deepEqual(checkPrivateTerms(opened, options), []);
+      // Read field by field: a private term's field written as a key is looked for under sites/.
+      const {floorRate, concessions} = opened;
+      assert.deepEqual([floorRate.amount, floorRate.currency, floorRate.per], [50.25, "USD", "hour"]);
+      assert.deepEqual(Object.keys(concessions).sort(), ["deadlineSlack", "upfrontPayment"]);
+      assert.deepEqual([concessions.deadlineSlack.discountPct, concessions.deadlineSlack.minDays], [10, 7]);
+      assert.deepEqual([concessions.upfrontPayment.discountPct, concessions.upfrontPayment.minPct], [5, 50]);
+      // An amount with cents has two digits of them, as the shop's own page writes it.
+      assert.deepEqual([68.5, 70, 0.29, 1200.05].map((amount) => SealTool.price(amount)), ["68.50", "70", "0.29", "1200.05"]);
+      page.text.value = JSON.stringify({...member, rate: {...member.rate, amount: 68.5}});
+      page.file.files = [];
+      await page.readOffer();
+      assert.match(Harness.text(page.offerProblems), /public rate 68\.50 USD an hour\./);
+      assert.match(Harness.text(page.termsFields), /public price 68\.50 USD\./);
+      page.text.value = memberText;
+      await page.readOffer();
+      page.inputs.concessions.upfront.on.checked = true;
+      page.inputs.concessions.upfront.discountPct.value = "5";
+      page.inputs.concessions.upfront.minPct.value = "50";
+      // Only discounts: the lowest rate is then the public one.
+      page.inputs.floor.hour.value = "";
+      const only = SealTool.termsFrom(page.offer, page.values());
+      assert.deepEqual(only.problems, []);
+      assert.equal(only.terms.floorRate.amount, member.rate.amount);
+      // A file that is neither, or a member.json that lacks what the terms are bound to.
+      assert.match(SealTool.parseOffer("[]").problems[0], /must hold one JSON object/);
+      for (const change of [{handle: "Mina!"}, {name: ""}, {rate: {amount: "72", currency: "USD", per: "hour"}}, {rate: null}]) {
+        const {problems: found} = SealTool.parseOffer(JSON.stringify({...member, ...change}));
+        assert.equal(found.length, 1, JSON.stringify(change));
+        assert.match(found[0], /^"(handle|name|rate)" /);
+      }
+      assert.deepEqual(sent, [], "The seal tool sent a request while it sealed.");
+    } finally {
+      globalThis.fetch = saved.fetch;
       SealTool.recipient = saved.recipient;
       globalThis.document = saved.document;
     }
@@ -751,36 +866,41 @@ class ArbiterSiteTest {
   }
 
   /**
-   * The landing page fills in every address, key and limit from js/arbiter-config.js, and
+   * The developers' page fills in every address, key and limit from js/arbiter-config.js, and
    * its snippets name this arbiter's network, origin and key.
    */
-  static async testLandingPage() {
-    const values = Landing.configValues();
-    for (const match of PAGE_HTML.matchAll(/data-config="([^"]+)"/g)) {
-      assert.ok(values[match[1]], `index.html asks for config value ${match[1]}, which landing.js does not have.`);
+  static async testDevelopersPage() {
+    const values = Developers.configValues();
+    for (const match of DEVELOPERS_HTML.matchAll(/data-config="([^"]+)"/g)) {
+      assert.ok(values[match[1]], `developers.html asks for config value ${match[1]}, which developers.js does not have.`);
     }
-    for (const match of PAGE_HTML.matchAll(/data-rule="([^"]+)"/g)) {
-      assert.equal(typeof config.RULES[match[1]], "number", `index.html asks for rule ${match[1]}.`);
+    for (const match of DEVELOPERS_HTML.matchAll(/data-rule="([^"]+)"/g)) {
+      assert.equal(typeof config.RULES[match[1]], "number", `developers.html asks for rule ${match[1]}.`);
     }
-    const snippets = Landing.snippets();
+    const snippets = Developers.snippets();
     for (const name of Object.keys(snippets)) {
-      assert.ok(PAGE_HTML.includes(`id="snippet-${name}"`), `index.html has no place for the ${name} snippet.`);
+      assert.ok(DEVELOPERS_HTML.includes(`id="snippet-${name}"`), `developers.html has no place for the ${name} snippet.`);
     }
-    assert.equal(Landing.toolName(config.NETWORK_URL), "guild_arbiter");
+    assert.equal(Developers.toolName(config.NETWORK_URL), "guild_arbiter");
     assert.ok(snippets.hocon.includes(JSON.stringify(config.NETWORK_URL)));
     assert.ok(snippets.manifest.includes(JSON.stringify(new URL(config.SITE_URL).origin)));
     assert.ok(snippets.line.includes("Never put a budget or limit in the request"));
     assert.ok(snippets.page.includes(JSON.stringify(config.ARBITER_SIGNING_KEYS)));
     assert.ok(snippets.check.includes(`check_partner.mjs ${config.NETWORK_URL}`));
-    // The page says once, at its foot, that the sellers are samples, and shows no usage
-    // count or testimonial.
-    assert.equal((PAGE_HTML.match(/class="sample-notice"/g) || []).length, 1);
-    assert.doesNotMatch(PAGE_HTML, /trusted by|testimonial|teams use|users/i);
-    for (const id of ["try", "how", "learn", "sell", "agent", "page", "receipts", "compare", "trust", "assistant"]) {
-      assert.ok(PAGE_HTML.includes(`<section id="${id}"`), `index.html has no #${id} section.`);
+    // Each page says once, at its foot, that the sellers are samples, and shows no usage count
+    // or testimonial. "Try it" and the assistant are on the visitor's page, the rest on the other.
+    const sections = {
+      "index.html": [PAGE_HTML, ["try", "assistant"]],
+      "developers.html": [DEVELOPERS_HTML, ["how", "learn", "sell", "agent", "page", "receipts", "compare", "trust"]],
+    };
+    for (const [file, [html, ids]] of Object.entries(sections)) {
+      assert.equal((html.match(/class="sample-notice"/g) || []).length, 1, file);
+      assert.doesNotMatch(html, /trusted by|testimonial|teams use|users/i, file);
+      assert.deepEqual([...html.matchAll(/<section id="([^"]+)"/g)].map((match) => match[1]), ids, file);
     }
+    assert.ok(PAGE_HTML.includes('href="developers.html"'));
     // A folder check shows the arbiter's own words.
-    const shown = Landing.checkResult({ok: true, ready: false, text: "Not ready: offer.json has 2 problems.", publicFile: {ok: false, problems: ["\"name\" must be text.", "\"items\" must list items."]}, sealedTerms: {state: "not-checked", text: "Not checked."}});
+    const shown = Developers.checkResult({ok: true, ready: false, text: "Not ready: offer.json has 2 problems.", publicFile: {ok: false, problems: ["\"name\" must be text.", "\"items\" must list items."]}, sealedTerms: {state: "not-checked", text: "Not checked."}});
     assert.deepEqual(shown.map((element) => Harness.text(element)), ["Not ready: offer.json has 2 problems.", "\"name\" must be text.\n\"items\" must list items."]);
   }
 
@@ -933,11 +1053,12 @@ test("a seller whose site is down is told in plain words; the low-level error go
 test("an answer that does not check is never sent as a result", ArbiterSiteTest.testUncheckedAnswerIsNeverSent);
 test("the window's 2 minutes 30 seconds end before the caller's 3 minutes: Time is up, then timed-out", ArbiterSiteTest.testTimeUp);
 test("the seal tool seals what the arbiter opens, refuses bad terms by field, and sends nothing", ArbiterSiteTest.testSealToolSendsNothing);
+test("the seal tool seals a member's or a moved shop's lowest rate from member.json (p48)", ArbiterSiteTest.testSealToolSealsAMember);
 test("the buyer example is one fetch and one check, and refuses a receipt it cannot check", ArbiterSiteTest.testBuyerExample);
 test("the sample sellers' offers are valid and their sealed terms bound to them", ArbiterSiteTest.testSampleSellers);
 test("with the development keys, the worked example settles from the generated files", ArbiterSiteTest.testWorkedExampleFromTheGeneratedFiles);
 test("only the window and the try-it form read what a visitor types as a limit", ArbiterSiteTest.testPrivateFormIsNotTheAssistants);
-test("the landing page fills in this arbiter's addresses, keys and limits", ArbiterSiteTest.testLandingPage);
+test("the developers' page fills in this arbiter's addresses, keys and limits", ArbiterSiteTest.testDevelopersPage);
 test("F2: \"Try it\" stays in the first screen: which windows get the short one, and what it keeps of the hall", ArbiterSiteTest.testFirstScreen);
 test("the counting board is laid out again when the window changes width, both ways", ArbiterSiteTest.testBoardRefits);
 test("F3: a sealed file's kid and digest wrap inside the seal tool's sheet", ArbiterSiteTest.testSealToolWraps);

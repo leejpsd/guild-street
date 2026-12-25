@@ -93,7 +93,8 @@ export class Letters {
         sum.textContent = letter.sum;
         Letters.long(sum, letter.sum);
       }
-      add(node, "p", letter.who, "post-who");
+      // a letter that says it holds the price itself says so only once the price is there (deal-moment.js)
+      add(node, "p", letter.who, letter.tells ? "post-who tells-price" : "post-who");
       return node;
     };
     if (words.theirs) {
@@ -152,6 +153,12 @@ export class Letters {
     say("--w", width);
     say("--post", post);
     say("--slip", beside ? between : Math.min(width - 8, wide(Letters.UNDER)));
+    // the line over the letters goes between the two envelopes, on the string, where it leaves that free
+    const line = beside && half !== scene ? half.querySelector(":scope > .letters-say") : null;
+    half.classList.toggle("is-over", Boolean(line));
+    if (line && !Letters.over(line, scene, unit)) {
+      half.classList.remove("is-over");
+    }
     const from = scene.getBoundingClientRect();
     const box = (node) => {
       if (!node || !node.getClientRects().length) {
@@ -183,6 +190,7 @@ export class Letters {
       theirs: theirs,
       yours: yours,
       slip: box(scene.querySelector(".price-slip")),
+      sum: box(scene.querySelector(".price-sum")),
       kind: [...scene.classList].map((name) => /^is-(between|above|shared|apart|none|open|plain)$/.exec(name)).filter(Boolean).map((found) => found[1])[0] || "plain",
     };
     // Two envelopes with no slip end where the longer one's words end, plus its foot. Their boxes are
@@ -194,6 +202,22 @@ export class Letters {
     }
     plan.string = Letters.string(plan);
     return plan;
+  }
+
+  /**
+   * Say whether the line between the two envelopes ends over the string: it is one line or two, and
+   * more where a reader's text is larger.
+   *
+   * :param line: The line's element, with is-over on the half it is in.
+   */
+  static over(line, scene, unit) {
+    const [post, what] = [".post.is-theirs", ".post.is-theirs .post-what"].map((selector) => scene.querySelector(selector));
+    if (!post || !scene.querySelector(".post.is-yours")) {
+      return false;
+    }
+    const [box, text] = [post, what].map((node) => node.getBoundingClientRect());
+    const at = Letters.fold({y: 0, w: Math.round(box.width / unit), text: {y: Math.round((text.top - box.top) / unit)}});
+    return line.getBoundingClientRect().bottom <= box.top + at * unit;
   }
 
   /**
@@ -236,12 +260,14 @@ export class Letters {
    *
    * :param pen: A canvas context at least as large as the plan, its origin the scene's corner.
    * :param plan: From plan().
-   * :param now: What of it is there: {strung: how much of the string, 0 to 1 from your letter; sag:
-   *   how far the string has come down to its knot, 0 to 1; slip: how many art pixels the slip is
-   *   above its place, or null when it has not come}. All of it when left out.
+   * :param now: What of it is there: {laid: the string on its way, {end, slack}, from your letter to a
+   *   point and how many art pixels it hangs between them, or null when none of it is there; sag: how far
+   *   the string has come down to its knot, 0 to 1; slip: how many art pixels the slip is above its
+   *   place, or null when it has not come; open: the slip still folded up at -1, edge on at 0, open at 1;
+   *   ends: how many of the two loose ends are tied, yours first}. All of it when left out.
    */
   static paint(pen, plan, now = {}) {
-    const {strung = 1, sag = 1, slip = 0} = now;
+    const {laid, sag = 1, slip = 0, open = 1, ends = 2} = now;
     for (const letter of [plan.theirs, plan.yours]) {
       if (letter) {
         (letter.open ? Letters.sheet : Letters.envelope)(pen, letter);
@@ -254,14 +280,18 @@ export class Letters {
       }
     }
     if (plan.kind === "apart") {
-      Letters.ends(pen, plan.string, plan.stacked);
+      Letters.ends(pen, plan.string, plan.stacked, ends);
       return;
     }
     if (plan.slip && slip !== null) {
-      Letters.slip(pen, {...plan.slip, y: plan.slip.y - slip}, Boolean(plan.string));
+      Letters.slip(pen, {...plan.slip, y: plan.slip.y - slip}, Boolean(plan.string), open, Letters.crease(plan));
     }
-    if (plan.string && strung > 0) {
-      Letters.twine(pen, plan.string, strung, sag);
+    if (plan.string && laid !== null) {
+      if (laid) {
+        Letters.hang(pen, plan.string.from, laid.end, laid.slack);
+      } else {
+        Letters.twine(pen, plan.string, sag);
+      }
       for (const end of plan.string.nails) {
         Letters.pixels(pen, Letters.NAIL, Letters.C.wax, end.x - 2, end.y - 2);
       }
@@ -269,6 +299,13 @@ export class Letters {
         Letters.pixels(pen, Letters.KNOT, Letters.C.twine, plan.string.knot.x - 5, Letters.low(plan.string, sag) - 3);
       }
     }
+  }
+
+  /**
+   * How far down the slip its fold is, in art pixels: half way, or lower, just under the sum.
+   */
+  static crease({slip, sum}) {
+    return Math.min(slip.h - 2, Math.max(Math.ceil(slip.h / 2), sum ? sum.y + sum.h - slip.y + 1 : 0));
   }
 
   /**
@@ -418,11 +455,16 @@ export class Letters {
 
   /**
    * A slip of fresh paper, its top edge torn (after assets/qb/tab.png), a thin line of shade on the
-   * paper it lies on. Hung, it has a hole for its string.
+   * paper it lies on. Hung, it has a hole for its string. It can be drawn folded up across its middle,
+   * its back to the reader, and falling open.
+   *
+   * :param open: -1 folded, 0 its lower half edge on, 1 open.
+   * :param crease: How far down its fold is.
    */
-  static slip(pen, {x, y, w, h}, hung) {
+  static slip(pen, {x, y, w, h: tall}, hung, open = 1, crease = tall) {
     const C = Letters.C;
     const torn = "0011110001110000111001111000".split("").map(Number);
+    const h = open < 1 ? crease + Math.max(0, Math.round((tall - crease) * open)) : tall;
     Letters.rect(pen, C.shade, x + 1, y + h, w, 1);
     Letters.rect(pen, C.shade, x + w, y + 2, 1, h - 1);
     for (let c = 0; c < w; c += 1) {
@@ -436,6 +478,15 @@ export class Letters {
     if (hung) {
       const mid = x + Math.floor(w / 2);
       Letters.rect(pen, C.ink, mid - 1, y + 4, 3, 2);
+    }
+    const flap = open < 0 ? Math.round((tall - crease) * -open) : 0;
+    if (flap > 0) {
+      // the back of its lower half, up over the front
+      Letters.rect(pen, C.paper, x, y + h - flap, w, flap);
+      Letters.rect(pen, C.lit, x, y + h - flap, w, 1);
+      Letters.rect(pen, C.line, x, y + h - flap - 1, w, 1);
+      Letters.rect(pen, C.shade, x + w - 1, y + h - flap, 1, flap);
+      Letters.rect(pen, C.line, x, y + h - 1, w, 1);
     }
   }
 
@@ -452,12 +503,26 @@ export class Letters {
   /**
    * The string, from your letter by the slip's knot to theirs, hanging a little between.
    */
-  static twine(pen, string, strung, sag) {
+  static twine(pen, string, sag) {
     const {from, to, knot} = string;
     const low = Letters.low(string, sag);
     const points = Letters.path(from, {x: knot.x, y: low}, to);
     const steep = Math.abs(low - from.y) > Math.abs(knot.x - from.x);
-    points.slice(0, Math.round(points.length * strung)).forEach(({x, y}, i) => Letters.strand(pen, x, y, i, steep));
+    points.forEach(({x, y}, i) => Letters.strand(pen, x, y, i, steep));
+  }
+
+  /**
+   * The string with nothing on it yet, from one point to another, hanging in one curve between them.
+   *
+   * :param slack: How far down its middle hangs, in art pixels; a little under 0 as it is pulled tight.
+   */
+  static hang(pen, from, to, slack) {
+    const far = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y), 1);
+    const steep = Math.abs(to.y - from.y) > Math.abs(to.x - from.x);
+    for (let i = 0; i <= far; i += 1) {
+      const part = i / far;
+      Letters.strand(pen, Math.round(from.x + (to.x - from.x) * part), Math.round(from.y + (to.y - from.y) * part + 4 * slack * part * (1 - part)), i, steep);
+    }
   }
 
   /**
@@ -479,22 +544,22 @@ export class Letters {
   }
 
   /**
-   * No price: a short loose end at each letter, and nothing between them.
+   * No price: a short loose end at each letter, and nothing between them. Both are as long, whatever
+   * the two limits were.
+   *
+   * :param tied: How many of them are there: yours, then the team's.
    */
-  static ends(pen, {from, to}, under) {
-    if (under) {
-      const lean = [0, 0, 1, 1, 1, 2, 2, 2, 2, 1, 1];
-      lean.forEach((x, i) => {
-        Letters.strand(pen, to.x - x, to.y + i, i, true);
-        Letters.strand(pen, from.x + x, from.y + i, i, true);
-      });
-      return;
-    }
+  static ends(pen, {from, to}, under, tied = 2) {
+    const lean = [0, 0, 1, 1, 1, 2, 2, 2, 2, 1, 1];
     const drop = [0, 0, 1, 1, 2, 3, 4, 5, 7, 8, 10, 11, 13];
-    drop.forEach((y, i) => {
-      Letters.strand(pen, to.x + 1 + i, to.y + y, i, i > 6);
-      Letters.strand(pen, from.x - 1 - i, from.y + y, i, i > 6);
-    });
+    // yours goes off to the left of its letter, the team's to the right
+    for (const [end, way] of [[from, -1], [to, 1]].slice(0, tied)) {
+      if (under) {
+        lean.forEach((x, i) => Letters.strand(pen, end.x - way * x, end.y + i, i, true));
+      } else {
+        drop.forEach((y, i) => Letters.strand(pen, end.x + way * (1 + i), end.y + y, i, i > 6));
+      }
+    }
   }
 
   // ------------------------------------------------------------------ keeping it so

@@ -308,7 +308,7 @@ test("while members answer, only the number changes in what stands over the answ
   // one with the visitor's shop, are as long before as after too.
   const state = {status: "asking", asked: 3, answered: 1, noAnswer: ["Pia Lund"], answers: [{status: "stands", name: "Mina Park"}]};
   assert.equal(App.answersStatus(state, 90), "1 of 3 answered. Each has 90 seconds.");
-  assert.equal(App.answersStatus(state, 90, true), "1 of 3 answered. Each is checked against its own site now.");
+  assert.equal(App.answersStatus(state, 90, true), "1 of 3 answered. Replayed faster; each is checked against its own site now.");
   assert.equal(App.answersStatus({...state, answers: [{status: "stands", name: "Demo Shop", yours: true}]}, 90), "1 of 3 answered. Members answer from their own sites, your shop from this browser.");
   // A slip that is torn off has the sides and the foot of one that hangs, so its words have the
   // same lines: 5 + 6 art pixels of frame over and under, 4 and 6 at its sides with 2 of padding.

@@ -490,3 +490,19 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+
+/* "Open a shop": what code filled in, once more above the download (js/shop-view.js, p48). The
+   grid is "Filled in for you"'s own (.filled-grid, skin.css), closer together. */
+.shop-move .move-facts-note { margin: 0 0 10px; max-width: 34rem; font-size: 0.9375rem; }
+.shop-move .move-facts { gap: 4px 16px; }
+.shop-move .move-facts dt, .shop-move .move-facts dd { font-size: 0.875rem; overflow-wrap: anywhere; }
+.shop-move #move-change { display: block; margin: 10px 0 16px; }
+@media (max-width: 640px) {
+  .shop-move .move-facts { gap: 0; }
+  .shop-move .move-facts dd { margin-bottom: 6px; }
+}
+
+/* "Open a shop": a piece of work the person has done, a title and a link in one row (p48). */
+.shop-form .shown-row input + label { margin-top: 10px; }
+.shop-form .shown-row + .shown-row { padding-top: 14px; border-top: 1px dashed var(--gs-line); }
+.shop-form .shown-row .row-remove { justify-self: start; }

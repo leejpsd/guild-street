@@ -84,7 +84,7 @@ const MEMBER_DATA = new MemberData(MemberRules);
  * layout of a wide window, layout.js), read here and never changed: the same house, the same
  * neighbours, the same pixels. Only what is not the street is left out (the notice board, the
  * guildmaster, the other shops' boards and the lot's stake); the windows and lamps of every
- * shop are lit, as on the street. Tally House's name is cut in its frieze as the street cuts
+ * shop are lit, as on the street, and this house's door is ajar, as when a pointer wakes it there. Tally House's name is cut in its frieze as the street cuts
  * it (letters.js). One image pixel is one art pixel; the page shows it at its own art pixel.
  *
  * The picture is placed so the house's sign mount (the corner post the iron bracket is
@@ -106,16 +106,16 @@ export class StreetView {
   /**
    * Load the street's code once.
    *
-   * :return: {world, layout, pix, letters, panel}.
+   * :return: {world, layout, pix, letters, walk, folk, panel}.
    */
   static async street() {
     if (StreetView.modules === null) {
       const at = (relative) => import(pathToFileURL(path.join(ROOT, relative)).href);
-      const [world, layout, pix, letters, panel] = await Promise.all([
+      const [world, layout, pix, letters, walk, folk, panel] = await Promise.all([
         at("sites/desk/street/world.js"), at("sites/desk/street/layout.js"), at("sites/desk/street/pix.js"),
-        at("sites/desk/street/letters.js"), at("sites/desk/js/street-panel.js"),
+        at("sites/desk/street/letters.js"), at("sites/desk/street/walk.js"), at("sites/desk/street/folk.js"), at("sites/desk/js/street-panel.js"),
       ]);
-      StreetView.modules = { world: world, layout: layout, pix: pix, letters: letters, panel: panel.StreetPanel };
+      StreetView.modules = { world: world, layout: layout, pix: pix, letters: letters, walk: walk, folk: folk, panel: panel.StreetPanel };
     }
     return StreetView.modules;
   }
@@ -126,16 +126,18 @@ export class StreetView {
    * :param handle: The member's handle.
    * :param members: Every member's validated public data, by handle (the street needs its
    *   four shops' kinds of work to draw their houses).
-   * :return: The PNG, as a Buffer, or null.
+   * :param mode: Which street: "wide", or "tall", a phone's, where every house stands the other
+   *   way round (layout.js).
+   * :return: {png, door}: the PNG, as a Buffer, and the column the house's door is in; or null.
    */
-  static async png(handle, members) {
-    const { world, layout, pix, letters, panel } = await StreetView.street();
+  static async of(handle, members, mode = "wide") {
+    const { world, layout, pix, letters, walk, folk, panel } = await StreetView.street();
     if (!panel.ON_STREET.includes(handle)) {
       return null;
     }
     const shops = panel.ON_STREET.filter((id) => members.has(id)).sort()
       .map((id) => ({ handle: id, kind: panel.kindOf({ kinds: members.get(id).packages.map((item) => item.id) }) }));
-    const L = layout.layoutFor("wide", shops);
+    const L = layout.layoutFor(mode, shops);
     const home = L.houses.find((house) => house.id === handle);
     const sign = L.signs.find((entry) => entry.handle === handle);
     if (!home || !sign) {
@@ -165,6 +167,16 @@ export class StreetView {
         }
       }
     }
+    // this house is the open one: its lamps lit and its door ajar, as on the street under a pointer
+    const open = world.wakeOf(info, handle, 1, folk.person);
+    for (let y = 0; open && y < open.buf.h; y++) {
+      for (let x = 0; x < open.buf.w; x++) {
+        const c = open.buf.get(x, y);
+        if (c) {
+          buf.set(open.x + x, open.y + y, c);
+        }
+      }
+    }
     // Tally House's name in its frieze, as street.js letterFrieze() cuts it
     const frieze = info.signs.arbiter;
     if (frieze) {
@@ -175,7 +187,38 @@ export class StreetView {
         buf.set(frieze.x + pad + x, frieze.y + y, pix.hex(colour));
       }
     }
-    return StreetView.encode(buf);
+    const door = StreetView.MOUNT.x + walk.doorstep(world.projector(0, 0).P, home, sign).x - Math.round(sx);
+    return { png: StreetView.encode(buf), door: door };
+  }
+
+  /**
+   * The two pictures of a member's house, or null for a member who has none: street.png, the
+   * wide street, and street-phone.png, a phone's (under 900 CSS pixels, as styles.css), so each
+   * window opens on the house as its own street shows it.
+   *
+   * :param handle: The member's handle.
+   * :param members: Every member's validated public data, by handle.
+   * :return: {wide, tall}, each what of() gives, or null.
+   */
+  static async both(handle, members) {
+    const wide = await StreetView.of(handle, members);
+    return wide && { wide: wide, tall: await StreetView.of(handle, members, "tall") };
+  }
+
+  /**
+   * What the page's <head> has when the member has a house on the street: the picture, asked for
+   * at once, and the script that knows a visitor who walked in from the street.
+   *
+   * :param view: What both() gave.
+   * :return: The tags, each on its own line.
+   */
+  static headHtml(view) {
+    return [
+      '<link rel="preload" as="image" href="street.png" media="(min-width: 900px)">',
+      '<link rel="preload" as="image" href="street-phone.png" media="(max-width: 899px)">',
+      `<script src="walk-in.js" data-door="${view.wide.door}" data-door-phone="${view.tall.door}"></script>`,
+      "",
+    ].join("\n    ");
   }
 
   /**
@@ -244,6 +287,11 @@ export class MemberGenerator {
    * The site template.
    */
   static TEMPLATE_DIR = path.join(ROOT, "members/template");
+
+  /**
+   * The script a page has only when its member has a house on the street (StreetView.headHtml()).
+   */
+  static WALK_IN = path.join(ROOT, "members/street/walk-in.js");
 
   /**
    * Where the generated sites go.
@@ -607,17 +655,21 @@ export const MEMBER_STYLES = ${JSON.stringify(await read("styles.css"))};
     }
     const sealed = await TermsSealer.sealedFile(data);
     const values = MemberGenerator.values(data, sealed !== null);
+    // The street seen from this member's door, when the member has a house on it (StreetView), and
+    // the script that lets a visitor walk in from there.
+    const street = await StreetView.both(data.handle, await MemberGenerator.streetMembers(data));
+    if (street !== null) {
+      files.set("street.png", street.wide.png);
+      files.set("street-phone.png", street.tall.png);
+      files.set("walk-in.js", `// Copied from members/street/walk-in.js by tools/gen-member.mjs. Edit that file, not this copy.\n${await readFile(MemberGenerator.WALK_IN, "utf8")}`);
+      values.streetHeadHtml = StreetView.headHtml(street);
+    }
     for (const relative of await MemberGenerator.templateFiles(MemberGenerator.TEMPLATE_DIR)) {
       const text = await readFile(path.join(MemberGenerator.TEMPLATE_DIR, relative), "utf8");
       files.set(MemberGenerator.outputName(relative, values.networkName), MemberGenerator.fillFile(text, values, relative));
     }
     files.set("member-data.js", MemberGenerator.dataModule(data));
     files.set("member.json", `${JSON.stringify(data, null, 2)}\n`);
-    // The street seen from this member's door, when the member has a house on it (StreetView).
-    const street = await StreetView.png(data.handle, await MemberGenerator.streetMembers(data));
-    if (street !== null) {
-      files.set("street.png", street);
-    }
     if (sealed !== null) {
       files.set("sealed-terms.json", sealed);
     }
@@ -766,16 +818,6 @@ export const MEMBER_STYLES = ${JSON.stringify(await read("styles.css"))};
    */
   static lowerFirst(text) {
     return MemberRules.lowerFirst(text);
-  }
-
-  /**
-   * Work out the initials for the avatar, such as "MP" for "Mina Park".
-   *
-   * :param name: The full name.
-   * :return: One or two capital letters.
-   */
-  static initials(name) {
-    return MemberData.initials(name);
   }
 
   /**

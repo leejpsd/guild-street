@@ -30,21 +30,16 @@ test("Settle: the team, its one confirmation, the terms and the button are three
   assert.ok(settle.includes('aria-describedby="settle-terms-note"'));
 });
 
-test("a sample member's page says so first on its wall, once, before the window and the terms", () => {
+test("a sample member's page says so once, right under what the member does, before the rate and the rest", () => {
   const sentence = "This is a sample profile made up to show how Guild Street works. The name, rates, rules and portfolio are invented, and no one has hired this person.";
   for (const [handle, sample] of [["mina", true], ["tomas", true], ["aiko", true], ["jp", false]]) {
     const html = read(`../members/${handle}/index.html`);
     assert.equal(html.replace(/\s+/g, " ").split(sentence).length, sample ? 2 : 1, handle);
     if (sample) {
-      const at = ['class="front-wall"', "This is a sample profile", 'class="house-front"', 'class="terms"'].map((text) => html.indexOf(text));
+      const at = ['class="eave"', 'class="headline"', "This is a sample profile", 'class="terms"'].map((text) => html.indexOf(text));
       assert.ok(at[0] > 0 && at.every((value, index) => index === 0 || value > at[index - 1]), handle);
     }
   }
-  // on a wide wall the notes start under the eave, in the row of what the member does
-  const css = read("../members/mina/styles.css");
-  const wide = css.slice(css.indexOf("@media (min-width: 900px) {"));
-  assert.match(wide, /\.front-wall \{[^}]*grid-column: 1; grid-row: 3 \/ 7;/);
-  assert.match(wide, /\.profile-id \{ grid-column: 2; grid-row: 3;/);
 });
 
 /**

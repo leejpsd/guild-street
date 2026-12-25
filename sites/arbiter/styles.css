@@ -23,6 +23,24 @@
   src: url("fonts/atkinson-hyperlegible-next-wght.woff2") format("woff2");
   font-weight: 200 800;
   font-display: swap;
+  unicode-range: U+0000-0023, U+0026-002B, U+002D, U+002F, U+003A-10FFFF;
+}
+/* Figures as Guild Street's board prints them: Atkinson's zero is slashed, so digits and $ % , . are
+   Nunito's (sites/desk/skin.css, "Atkinson Figures"). A price reads the same on the signed sheet and
+   on the receipt of the house that worked it out. */
+@font-face {
+  font-family: "Atkinson Figures";
+  src: url("fonts/nunito.woff2") format("woff2");
+  font-weight: 200 500;
+  font-display: swap;
+  unicode-range: U+0024-0025, U+002C, U+002E, U+0030-0039;
+}
+@font-face {
+  font-family: "Atkinson Figures";
+  src: url("fonts/nunito.woff2") format("woff2");
+  font-weight: 700 800;
+  font-display: swap;
+  unicode-range: U+0024-0025, U+002C, U+002E, U+0030-0039;
 }
 /* Guild Street's lettering (shared/type/, built by tools/gen-shared.mjs): letters drawn on a grid, so
    their only sizes are whole art pixels, 16 to the em and 10. The declared weights say "never thicken
@@ -60,7 +78,7 @@
   --flame: #ffd36b;
   --focus: #ffd36b;
   --cast: rgb(14 8 14 / 0.5);
-  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Atkinson Hyperlegible Next", "Atkinson Figures", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --frame: calc(384 * var(--u));
   /* how much of the street's and the cornice's pictures show, in art pixels: how many rows, and
@@ -90,6 +108,9 @@
 
 * { box-sizing: border-box; }
 html { background: var(--oak-dark); image-rendering: pixelated; }
+/* The first script in <body> is read before anything under it, and meanwhile this colour is the
+   whole window: the street's grass, so walking in from the street is not a cut to black. */
+html:has(> body.hall:not(.back-room)):not(:has(main)) { background: #677e20; }
 body {
   margin: 0;
   color: var(--cream);
@@ -375,6 +396,9 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
   font-size: 15px;
   font-weight: 600;
 }
+/* its words grow with a settlement ("Budget needs 14.3%"): room for all three on one line, so what
+   is under it stays where it was */
+@media (min-width: 600px) { .board-key { margin-inline: calc(-1 * min(40 * var(--u), (100vw - 100%) / 2 - 8 * var(--u))); } }
 .board-key li { display: flex; align-items: center; gap: calc(3 * var(--u)); }
 .board-key li::before {
   content: "";
@@ -427,9 +451,9 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 }
 .chirograph { scroll-margin-top: calc(6 * var(--u)); }
 .chiro-note { margin: 0 0 calc(3 * var(--u)); color: var(--ink-soft); font-size: 15px; font-style: italic; }
-/* The sheet's heading says the total; "Deal" above it would only repeat it. A sheet that is
-   no deal, or not verified, keeps its word. */
-.chirograph .sheet.is-deal > .seal { display: none; }
+/* The sheet's heading says the total or "No deal"; the same word above it would only repeat it.
+   A sheet that is not verified keeps its word. */
+.chirograph .sheet:not(.is-unverified) > .seal { display: none; }
 .sheet-total:focus { outline: none; }
 .sheet-total:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus); }
 .chirograph .sheet {
@@ -461,18 +485,25 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 .chirograph .sheet { overflow-wrap: anywhere; min-width: 0; }
 .sheet-meta, .sheet-note { color: var(--ink-soft); font-size: 14px; overflow-wrap: anywhere; }
 .sheet-meta a { color: var(--ink); }
+.sheet-details { font-size: 14px; }
+.sheet-details summary { width: fit-content; min-height: 24px; cursor: pointer; font-weight: 600; }
+.sheet-details .sheet-check { margin-top: calc(3 * var(--u)); }
 .badge { font-style: italic; font-weight: 400; color: var(--ink-soft); font-size: 0.85em; }
 
 /* ---- what goes in: the sellers' bills (public, pinned) and the buyer's letter (sealed) ---- */
 .try-inputs {
   display: grid;
-  grid-template-columns: calc(220 * var(--u)) calc(154 * var(--u));
+  /* p42: the letter first, the thing to change; the bills it answers beside it, or under it */
+  grid-template-columns: calc(154 * var(--u)) calc(220 * var(--u));
   gap: calc(10 * var(--u));
   align-items: start;
-  margin-top: calc(40 * var(--u));
+  margin-top: calc(20 * var(--u));
   text-align: left;
 }
+.try-inputs[hidden] { display: none; }
 .try-inputs:has(#try-form[hidden]) { grid-template-columns: minmax(0, 1fr); }
+/* one line on the receipt, and the way to check one */
+.check-line { margin: calc(12 * var(--u)) auto 0; max-width: 62ch; font-weight: 600; }
 .bills .quote { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(8 * var(--u)) calc(10 * var(--u)); align-items: start; }
 .try-inputs:has(#try-form[hidden]) .bills .quote { grid-template-columns: calc(187 * var(--u)) calc(187 * var(--u)); }
 .bills .quote > :not(.seller) { grid-column: 1 / -1; }
@@ -572,7 +603,7 @@ fieldset.limits > legend { font-weight: 800; color: var(--private); padding: 0; 
 fieldset.give { border: 0; border-top: var(--u) solid var(--paper-old); margin: calc(4 * var(--u)) 0 0; padding: calc(3 * var(--u)) 0 0; min-width: 0; }
 fieldset.give > legend { font-weight: 700; padding: 0; }
 
-/* ---- the agents' and developers' book ---- */
+/* ---- the agents' and developers' book (developers.html) ---- */
 .assistant, .book { color: var(--ink); text-align: left; }
 .book {
   margin: calc(16 * var(--u)) auto calc(12 * var(--u));
@@ -582,10 +613,16 @@ fieldset.give > legend { font-weight: 700; padding: 0; }
   border-image: url("art/parch.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
 }
 .book-head { max-width: 70ch; }
-.book-head h2 { font-size: 30px; font-weight: 800; }
+.book-head h1 { font-size: 30px; font-weight: 800; }
 .book-nav { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)) calc(6 * var(--u)); margin: calc(3 * var(--u)) 0 0; font-weight: 600; font-size: 15px; }
 .book section { max-width: 76ch; margin: calc(14 * var(--u)) 0 0; padding-top: calc(8 * var(--u)); border-top: var(--u) solid var(--paper-old); }
 .book h2 { font-size: 24px; font-weight: 800; }
+/* p42: each heading is a link to itself, to copy or to keep */
+.book h2 a { text-decoration: none; }
+.book h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+/* the developers' page (developers.html): straight into the hall, under its cornice */
+.back-room { --street-rows: 0; }
+.back-room .book { margin-top: calc(10 * var(--u)); }
 .book h3 { font-size: 19px; }
 .section-lead { color: var(--ink-soft); max-width: 70ch; }
 .steps { padding-left: 1.4em; }
@@ -619,7 +656,7 @@ pre {
 /* The runtime reads these variables for its chat, settings and agent panels.
    White text sits on --ns-primary and --ns-accent. */
 #agent-app {
-  --ns-font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ns-font: "Atkinson Hyperlegible Next", "Atkinson Figures", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ns-bg: #f7ecd0;
   --ns-fg: #1e1419;
   /* The same oak as agent-manifest.json's theme.primary, which the runtime sets inline: the
@@ -640,7 +677,8 @@ pre {
 #agent-app .ns-chat { background: var(--ns-bg); border: var(--u) solid var(--ns-border); }
 #agent-app .ns-inputbar { background: var(--paper); border-top: var(--u) solid var(--ns-border); }
 #agent-app .ns-inputbar input, #agent-app .ns-inputbar textarea {
-  font-size: 16px;
+  flex: 1 1 calc(80 * var(--u));
+  font: 400 16px var(--font-sans);
   border: calc(2 * var(--u)) solid transparent;
   border-image: url("art/field.png") 2 fill / calc(2 * var(--u)) repeat;
   background: transparent;
@@ -667,7 +705,6 @@ pre {
 #agent-app .ns-llmbadge.real { color: #1b3d37; }
 #agent-app .ns-llmbadge.mock { color: #6e5a1c; }
 #agent-app .ns-llmbadge.error { color: #943537; }
-#agent-app .ns-devtoggle.on { background: #3a2023; border-color: #3a2023; color: #f7ecd0; }
 #agent-app .ns-agents, #agent-app .ns-anode { background: #ecdcb4; border-color: #c2a986; }
 #agent-app .ns-agents h3 { text-transform: none; letter-spacing: 0; font-size: 14px; color: #3e2a2f; }
 #agent-app .ns-msg.bot { border: var(--u) solid #dcc59c; }
@@ -676,10 +713,33 @@ pre {
 #agent-app .ns-msg.ns-stop { align-self: stretch; max-width: 100%; border: solid #943537; border-width: var(--u) 0; background: #f7ecd0; }
 #agent-app .ns-msg.ns-stop:empty { border-color: transparent; background: none; }
 #agent-app .ns-stop-title { color: #943537; }
-#agent-app .ns-title { font-size: 17px; }
 #agent-app input[type="checkbox"],
 #agent-app input[type="radio"] { width: auto; }
-#agent-app .ns-header { flex-wrap: wrap; }
+/* What a visitor uses and no more, as in the shops (members/template/assistant.css): the talk, then
+   the settings and the developer switch on one line. The heading names the assistant and the line
+   under it says whether it needs a key, so the runtime's own title, badge and mark are off; its
+   list of agents, one here, comes with the developer's view, which puts the trace in its place. */
+#agent-app { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: calc(4 * var(--u)); }
+#agent-app > .assistant-panels { flex: 1 1 100%; }
+#agent-app > [data-ns-slot="settings"] { flex: 1 1 max-content; min-width: 0; }
+#agent-app:has(.ns-settings[open]) > [data-ns-slot="settings"] { flex-basis: 100%; }
+#agent-app .ns-settings-body :is(input, select, button) { font-family: inherit; }
+#agent-app .ns-settings-body .ns-hint { color: var(--ink-soft); }
+#agent-app > [data-ns-slot="header"] { flex: 0 0 auto; }
+#agent-app:not([data-dev="true"]) [data-ns-slot="agents"], #agent-app .ns-action-status,
+#agent-app .ns-header :is(.ns-title, .ns-llmbadge, .ns-logo) { display: none; }
+#agent-app .ns-chat:not(:has(.ns-msg.user)) #ns-newchat { display: none; }
+#agent-app .ns-inputbar #ns-newchat { border: 0 !important; background: none !important; color: var(--ink-soft) !important; font: 600 15px var(--font-sans); text-decoration: underline; text-underline-offset: 0.18em; }
+#agent-app .ns-inputbar input::placeholder { color: var(--ink-faint, #6b4f4c); }
+#agent-app .ns-header { display: flex; flex-wrap: wrap; padding: 0; border: 0; background: none; }
+#agent-app .ns-settings { border-top: 0; }
+#agent-app .ns-settings-body { padding: calc(2 * var(--u)) 0; }
+#agent-app .ns-settings > summary, #agent-app .ns-devtoggle { min-height: 44px; padding: 12px 0; font: 600 15px/20px var(--font-sans); color: var(--ink-soft); }
+#agent-app .ns-devtoggle { padding: 12px calc(2 * var(--u)); border: 0; background: none; }
+#agent-app .ns-devtoggle:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+#agent-app .ns-devtoggle.on { background: #3a2023; color: #f7ecd0; text-decoration: none; }
+/* their gears are type symbols, not pictures of the house: the letter is hidden */
+#agent-app :is(.ns-settings > summary, .ns-devtoggle)::first-letter { font-size: 0; }
 #agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
 #agent-app .ns-w-label { font-family: inherit; }
 #agent-app .ns-widget label { margin: 0; }
@@ -709,6 +769,7 @@ body > dialog button { margin-right: 8px; }
 .assistant-review .assistant-decline { background: transparent; color: inherit; border: 1px solid currentColor; }
 
 /* ---- the foot of the hall ---- */
+.way-back { margin: calc(14 * var(--u)) 0 0; text-align: center; }
 .site-footer {
   margin-top: calc(10 * var(--u));
   padding: calc(48 * var(--u)) calc(6 * var(--u)) calc(10 * var(--u));
@@ -832,7 +893,7 @@ main.window h2 { font-size: 1.25rem; }
 .board-steps.is-sparse li:nth-child(even) { visibility: hidden; }
 /* On a wide window the way back and the developers' book sit level with the hall's sign. */
 @media (min-width: 900px) {
-  body:has(main.page) .hall-top { position: relative; z-index: 1; margin-bottom: calc(-28 * var(--u)); }
+  body:where(:not(.back-room)):has(main.page) .hall-top { position: relative; z-index: 1; margin-bottom: calc(-28 * var(--u)); }
   .stage { padding-top: calc(8 * var(--u)); }
 }
 

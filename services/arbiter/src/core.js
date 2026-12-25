@@ -282,7 +282,9 @@ function readTarget(url) {
  *   arbiter has read that host too often in the last minute, 502 when the file cannot be
  *   read: "Could not reach <host>.", "<host> has no <file>." (the error's missing is true),
  *   "<host> answered with something other than JSON for <file>." or "Could not read
- *   <file> from <host>."
+ *   <file> from <host>." Three of these carry what the host answered, for readSealedFile():
+ *   the error's answer is "page" (a 2xx answer that is an HTML page), "forbidden" (403) or
+ *   "gone" (410).
  */
 export async function readJsonFile(url, deps, options = {}) {
   const unreachable = options.unreachable || "member-unreachable";
@@ -306,10 +308,13 @@ export async function readJsonFile(url, deps, options = {}) {
     if (kind === "unreachable") {
       throw new ArbiterError(502, unreachable, `Could not reach ${host}.`);
     }
-    if (kind === "not-json") {
-      throw new ArbiterError(502, unreachable, `${host} answered with something other than JSON for ${file}.`);
+    const failure = new ArbiterError(502, unreachable, kind === "not-json"
+      ? `${host} answered with something other than JSON for ${file}.`
+      : `Could not read ${file} from ${host}.`);
+    if (/^text\/html\b/i.test((error && error.contentType) || "")) {
+      failure.answer = "page";
     }
-    throw new ArbiterError(502, unreachable, `Could not read ${file} from ${host}.`);
+    throw failure;
   }
   if (response.status === 404 && options.missingOk) {
     return null;
@@ -321,9 +326,90 @@ export async function readJsonFile(url, deps, options = {}) {
   }
   if (response.status < 200 || response.status > 299) {
     log(`read of ${url} answered HTTP ${response.status}`);
-    throw new ArbiterError(502, unreachable, `Could not read ${file} from ${host}.`);
+    const failure = new ArbiterError(502, unreachable, `Could not read ${file} from ${host}.`);
+    if (response.status === 403 || response.status === 410) {
+      failure.answer = response.status === 403 ? "forbidden" : "gone";
+    }
+    throw failure;
   }
   return response.json;
+}
+
+/**
+ * Read a seller's sealed-terms.json, which a seller need not have.
+ *
+ * Hosts say "there is no such file" in different ways, so these answers mean the seller has
+ * no sealed terms:
+ * - 404 or 410: the host says so.
+ * - A page (a 2xx answer that is text/html) or 403, when the same host answers a name nobody
+ *   has published, in the same folder, in the same way, and the seller's public file still
+ *   reads as it did. Hosts of single-page apps send index.html with 200 for any name they do
+ *   not have (Cloudflare Pages does, for a site with no 404.html); object storage sends 403 so
+ *   as not to say what it lacks. The made-up name tells that habit from a sealed file that is
+ *   there and is kept from the arbiter, and the second look at the public file tells it from a
+ *   sign-in page or a bot check that came up between the reads and hides every file.
+ *
+ * Every other answer stays an error, and nothing is settled: 401, 429, any other 4xx, 5xx, no
+ * answer in time, no connection, a redirect to another host, a file over the size limit, and
+ * an answer that is not a page and not JSON. JSON that is not a sealed file is returned as it
+ * is, and openTerms() refuses it.
+ *
+ * Who could gain by turning sealed terms into "none"? With none, the seller is paid their
+ * public price as it is and nothing comes off, for them or for the team they are in. So the
+ * seller never gets less than they published, and the buyer pays more or gets no deal: the
+ * only ones who could want it are the seller, who can delete the file anyway, and someone who
+ * wishes the buyer or the team ill. The arbiter reads the file itself, over its own
+ * connection, so nothing a buyer or a rival sends can answer in the host's place. What an
+ * outsider can bring about is trouble at the host: too many requests (429, 503), an outage,
+ * or a check for bots in front of the whole site. The first two are never "none". The last one
+ * hides the public file as well, so it is an error too. A receipt names every seller without
+ * sealed terms, so the buyer sees that the public price was used as it is.
+ *
+ * :param url: The address of sealed-terms.json.
+ * :param publicFile: {url, data}: the seller's public file (member.json or offer.json) next to
+ *   it, and what it held when it was read, or a promise of it. It stays strict: a public file
+ *   that is a page or a 403 is an error, wherever it is read.
+ * :param deps: The dependencies, as readJsonFile().
+ * :param options: {unreachable}, as readJsonFile().
+ * :return: The parsed envelope, or null when the seller has none.
+ * :raises ArbiterError: As readJsonFile(), with the message of the first read.
+ */
+export async function readSealedFile(url, publicFile, deps, options = {}) {
+  const strict = {unreachable: options.unreachable};
+  const answered = async (address) => {
+    try {
+      await readJsonFile(address, deps, strict);
+      return null;
+    } catch (error) {
+      return (error instanceof ArbiterError && error.answer) || null;
+    }
+  };
+  let refusal;
+  try {
+    return await readJsonFile(url, deps, {missingOk: true, unreachable: options.unreachable});
+  } catch (error) {
+    refusal = error;
+  }
+  if (!(refusal instanceof ArbiterError) || !refusal.answer) {
+    throw refusal;
+  }
+  if (refusal.answer === "gone") {
+    return null;
+  }
+  const before = await publicFile.data;
+  if (await answered(new URL(`sealed-terms-${globalThis.crypto.randomUUID()}.json`, url).href) !== refusal.answer) {
+    throw refusal;
+  }
+  let after;
+  try {
+    after = await readJsonFile(publicFile.url, deps, strict);
+  } catch (error) {
+    throw refusal;
+  }
+  if (JSON.stringify(after) !== JSON.stringify(before)) {
+    throw refusal;
+  }
+  return null;
 }
 
 /**

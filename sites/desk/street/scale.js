@@ -39,10 +39,20 @@ const GM_BOX = [-12, -44, 14, 2];
 
 /**
  * The sky's height in CSS pixels for a window: a band of 17% of its height, 124 to 176px, on a
- * wide screen; 128px on a phone.
+ * wide screen. On a phone's street the title and its line stand in it, and both the title's
+ * letters and the hedge at its foot grow with the art pixel: 128px holds them on a phone, and a
+ * tablet, whose art pixel is 2.5 to 3.5 CSS pixels, has a taller sky (p44: at 768 and 820 the line
+ * ran into the hedge). Under 600 the line takes two rows, a row (20px) more.
+ *
+ * :param mode: "wide" or "tall".
+ * :param vh: The window's height in CSS pixels.
+ * :param vw: The window's width in CSS pixels (the tall street only).
+ * :param k: The art pixel in CSS pixels (the tall street only).
+ * :return: The height.
  */
-export function skyFor(mode, vh) {
-  return mode === 'wide' ? Math.round(Math.min(176, Math.max(124, vh * 0.17))) : 128;
+export function skyFor(mode, vh, vw, k) {
+  if (mode === 'wide') return Math.round(Math.min(176, Math.max(124, vh * 0.17)));
+  return Math.max(128, Math.round(60 + 32 * k + (vw < 600 ? 20 : 0)));
 }
 
 /**
@@ -205,8 +215,7 @@ export function chooseScale(o) {
   const focus = o.focus || [0, 0], keep = o.keep || null, head = o.head || null;
   const wide = mode === 'wide';
   const sign = wide ? o.sign || null : null;   // R3
-  const skyCss = skyFor(mode, vh);
-  const fitCore = wide ? Math.min(vw / core[0], (vh - skyCss) / core[1]) : vw / core[0];
+  const fitCore = wide ? Math.min(vw / core[0], (vh - skyFor(mode, vh)) / core[1]) : vw / core[0];
   const nCore = Math.max(1, Math.floor(fitCore * dpr + 1e-6));
   const nMin = Math.max(1, Math.ceil(MIN_K[wide ? 'wide' : 'tall'] * dpr - 1e-6));
   const m = MARGIN[wide ? 'wide' : 'tall'];
@@ -226,7 +235,7 @@ export function chooseScale(o) {
   // must-see thing inside the window takes.
   const place = (n) => {
     const k = n / dpr, Wv = vw / k, Hv = vh / k;
-    const skyH = Math.round(skyCss / k);
+    const skyCss = skyFor(mode, vh, vw, k), skyH = Math.round(skyCss / k);
     const W = Math.ceil(Wv) + 1;
     let H = wide ? Math.ceil(Hv) + 1 : core[1] + skyH;
     let cx = Math.round(Wv / 2 - focus[0]);

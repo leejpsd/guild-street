@@ -1,11 +1,13 @@
 // The sellers' seal tool (seal.html; planning/arbiter-service-design.md, section 5.2).
 //
-// It runs only in the seller's browser. The offer comes from a file the seller chooses or
-// pastes; the private terms come from the form. Both are checked with the same code the
-// arbiter runs (js/offer-data.js, a generated copy of its offer-data.js), and the terms are
-// sealed with Web Crypto (js/sealed-terms.js, the arbiter's own) to the arbiter's sealing
-// key pinned into this site when it was built (js/arbiter-config.js). The result is a file
-// the seller saves and uploads next to offer.json.
+// It runs only in the seller's browser. The public file comes from what the seller chooses or
+// pastes: an offer.json, or the member.json of a Guild Street member or of a shop moved with
+// "Move to my own address" (p48). The private terms come from the form. An offer and all terms
+// are checked with the same code the arbiter runs (js/offer-data.js and js/private-terms.js,
+// generated copies of its files), and the terms are sealed with Web Crypto (js/sealed-terms.js,
+// the arbiter's own) to the arbiter's sealing key pinned into this site when it was built
+// (js/arbiter-config.js). The result is a file the seller saves and uploads next to the
+// public one.
 //
 // IT SENDS NOTHING. No request carries an offer or a term (tests/arbiter-site.test.mjs
 // spies on fetch). The one request this page can make is GET /keys on the arbiter, and
@@ -16,8 +18,111 @@
 import { ARBITER_SEALING_KEY, ARBITER_URL } from "./arbiter-config.js";
 import { Dom } from "./dom.js";
 import { checkOffer, checkOfferTerms, OFFER_CONCESSIONS, sealablePart } from "./offer-data.js";
+import { checkPrivateTerms, isMoneyAmount, sealablePart as sealableMemberPart } from "./private-terms.js";
 import { publicDigest, sealTerms } from "./sealed-terms.js";
-import { TERMS } from "./terms.js";
+import { MEMBER_CONCESSION_TERMS, MEMBER_TERMS, TERMS } from "./terms.js";
+
+/**
+ * A member.json as the form shows it, in an offer's shape: one item, an hour of their work at
+ * their public rate, and the four terms the arbiter reads for every member. A class of its own,
+ * so that no field in a chosen file can pass for one.
+ */
+export class MemberOffer {
+  /**
+   * Wrap a member's data that has no problems (problems()).
+   *
+   * :param member: The parsed member.json.
+   */
+  constructor(member) {
+    this.member = member;
+    this.id = member.handle;
+    this.name = member.name;
+    this.currency = member.rate.currency;
+    this.items = [{id: "hour", label: "An hour of your work", price: member.rate.amount}];
+    this.terms = MEMBER_TERMS;
+  }
+
+  /**
+   * Say whether a parsed file is a member.json rather than an offer.json.
+   *
+   * :param value: The parsed JSON.
+   * :return: True when it is.
+   */
+  static looksLike(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      && Object.hasOwn(value, "handle") && Object.hasOwn(value, "packages") && !Object.hasOwn(value, "items");
+  }
+
+  /**
+   * Check the fields the private terms are bound to or compared with. The rest of the file is
+   * the arbiter's to check when it reads it.
+   *
+   * :param member: The parsed member.json.
+   * :return: The problems, each naming a field.
+   */
+  static problems(member) {
+    const problems = [];
+    const rate = member.rate;
+    if (typeof member.handle !== "string" || !/^[a-z][a-z0-9]{1,29}$/.test(member.handle)) {
+      problems.push("\"handle\" must be 2 to 30 lowercase letters and digits, starting with a letter.");
+    }
+    if (typeof member.name !== "string" || member.name.trim() === "") {
+      problems.push("\"name\" must be the name the page shows.");
+    }
+    if (rate === null || typeof rate !== "object" || !isMoneyAmount(rate.amount, 100000) || !/^[A-Z]{3}$/.test(rate.currency) || rate.per !== "hour") {
+      problems.push("\"rate\" must be the public rate: {amount, currency, per: \"hour\"}.");
+    }
+    return problems;
+  }
+
+  /**
+   * Turn the form's terms into a member's private terms, and check them with the arbiter's
+   * rules for members. The fields are assigned one by one: the member sites' tests look for a
+   * private term's field written as a key anywhere under sites/.
+   *
+   * :param floor: The lowest price per item, as numbers: hour, or nothing.
+   * :param discounts: The form's discounts, by term id.
+   * :return: {terms, problems}. Each problem names the arbiter's field.
+   */
+  privateTerms(floor, discounts) {
+    const handle = this.id;
+    const floorRate = Object.assign({}, this.member.rate);
+    if (floor.hour !== undefined) {
+      floorRate.amount = floor.hour;
+    }
+    const given = {};
+    for (const [field, id] of Object.entries(MEMBER_CONCESSION_TERMS)) {
+      if (discounts[id]) {
+        given[field] = discounts[id];
+      }
+    }
+    const terms = {handle, floorRate};
+    terms.concessions = given;
+    if (floor.hour === undefined && !Object.keys(given).length) {
+      return {terms: terms, problems: ["Type a lowest price or choose a discount. With neither there is nothing to seal: without sealed-terms.json you settle at your public rate."]};
+    }
+    const options = {handle: handle, currency: this.currency};
+    options.sealSecret = "forbidden";
+    const problems = checkPrivateTerms(terms, options);
+    if (floorRate.amount > this.member.rate.amount) {
+      problems.push("\"floorRate.amount\" is above your public rate.");
+    }
+    return {terms: terms, problems: problems.map(MemberOffer.formField)};
+  }
+
+  /**
+   * Name a member's private field as an offer's, so that SealTool.readable() says it in the
+   * form's words.
+   *
+   * :param problem: A problem from checkPrivateTerms().
+   * :return: The problem.
+   */
+  static formField(problem) {
+    return problem
+      .replace("\"floorRate.amount\"", "\"floor.hour\"")
+      .replace(/"concessions\.([A-Za-z]+)/g, (whole, field) => (Object.hasOwn(MEMBER_CONCESSION_TERMS, field) ? `"concessions.${MEMBER_CONCESSION_TERMS[field]}` : whole));
+  }
+}
 
 /**
  * Checks and seals a seller's terms, as plain data.
@@ -29,34 +134,50 @@ export class SealTool {
   static recipient = ARBITER_SEALING_KEY;
 
   /**
-   * Read offer.json's text.
+   * Read the text of an offer.json or a member.json.
    *
    * :param text: The file's or the pasted text.
-   * :return: {offer, problems}: the offer, null when it is not JSON, and the arbiter's
-   *   problems with it, each naming a field.
+   * :return: {offer, problems}: the offer, a MemberOffer for a member.json, null when it can't
+   *   be read; and the problems with it, each naming a field.
    */
   static parseOffer(text) {
     let offer;
     try {
       offer = JSON.parse(String(text));
     } catch (error) {
-      return {offer: null, problems: ["offer.json is not JSON. Check for a missing comma or quote."]};
+      return {offer: null, problems: ["This is not JSON. Check for a missing comma or quote."]};
+    }
+    if (MemberOffer.looksLike(offer)) {
+      const problems = MemberOffer.problems(offer);
+      return {offer: problems.length ? null : new MemberOffer(offer), problems: problems};
     }
     return {offer: offer, problems: checkOffer(offer)};
   }
 
   /**
-   * Read an amount as a seller types it.
+   * Read an amount as a seller types it: digits, with a dot before one or two digits of cents.
+   * A comma, a space or a dot before three digits means cents to one reader and thousands to
+   * another ("68,50" was sealed as 6850 while commas were dropped), so none is taken.
    *
    * :param text: The field's text.
    * :return: The number, or NaN when it is not one; null for an empty field.
    */
   static amount(text) {
-    const value = String(text).trim().replace(/[\s,]/g, "");
+    const value = String(text).trim();
     if (value === "") {
       return null;
     }
     return /^\d{1,9}(\.\d{1,2})?$/.test(value) ? Number(value) : Number.NaN;
+  }
+
+  /**
+   * Write a public price for the form: whole, or with two digits of cents.
+   *
+   * :param amount: The amount.
+   * :return: Such as "68.50" or "70".
+   */
+  static price(amount) {
+    return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
   }
 
   /**
@@ -88,7 +209,7 @@ export class SealTool {
         continue;
       }
       if (Number.isNaN(amount)) {
-        problems.push(`The lowest price of "${item.label}" must be an amount with at most two decimals.`);
+        problems.push(`The lowest price of "${item.label}" must be an amount in digits, with a dot for cents and no commas, such as 68.50 or 1200.`);
         continue;
       }
       floor[item.id] = amount;
@@ -110,6 +231,10 @@ export class SealTool {
     const terms = {handle, floor, concessions};
     if (problems.length) {
       return {terms: terms, problems: problems};
+    }
+    if (offer instanceof MemberOffer) {
+      const own = offer.privateTerms(floor, concessions);
+      return {terms: own.terms, problems: own.problems.map((problem) => SealTool.readable(problem, offer))};
     }
     return {terms: terms, problems: checkOfferTerms(terms, offer).map((problem) => SealTool.readable(problem, offer))};
   }
@@ -150,19 +275,31 @@ export class SealTool {
   }
 
   /**
-   * Seal checked terms for an offer, to the arbiter's key.
+   * Seal checked terms for an offer or a member, to the arbiter's key, bound to the public
+   * file exactly as it is.
    *
-   * :param offer: The offer, exactly as offer.json holds it.
+   * :param offer: The offer (parseOffer()).
    * :param terms: Terms with no problems (termsFrom()).
    * :return: {text, envelope}: the text of sealed-terms.json and the envelope.
    */
   static async seal(offer, terms) {
-    const envelope = await sealTerms(sealablePart(terms), {
-      publicData: offer,
+    const isMember = offer instanceof MemberOffer;
+    const envelope = await sealTerms(isMember ? sealableMemberPart(terms) : sealablePart(terms), {
+      publicData: SealTool.publicFile(offer).data,
       handle: offer.id,
       recipient: SealTool.recipient,
     });
     return {text: `${JSON.stringify(envelope, null, 2)}\n`, envelope: envelope};
+  }
+
+  /**
+   * Return the public file an offer was read from.
+   *
+   * :param offer: The offer (parseOffer()).
+   * :return: {name, data}: the file's name and its parsed content.
+   */
+  static publicFile(offer) {
+    return offer instanceof MemberOffer ? {name: "member.json", data: offer.member} : {name: "offer.json", data: offer};
   }
 
   /**
@@ -233,12 +370,15 @@ export class SealPage {
     if (parsed.problems.length) {
       this.offer = null;
       this.termsSection.hidden = true;
-      SealPage.showProblems(this.offerProblems, parsed.problems, "offer.json is not ready to seal:");
+      SealPage.showProblems(this.offerProblems, parsed.problems, "This file is not ready to seal:");
       return;
     }
     this.offer = parsed.offer;
     SealPage.showProblems(this.offerProblems, [], "");
-    this.offerProblems.append(Dom.element("p", `Read ${this.offer.name} (${this.offer.id}): ${this.offer.items.length} ${this.offer.items.length === 1 ? "item" : "items"}, prices in ${this.offer.currency}.`, "sheet-check"));
+    const what = this.offer instanceof MemberOffer
+      ? `public rate ${SealTool.price(this.offer.items[0].price)} ${this.offer.currency} an hour`
+      : `${this.offer.items.length} ${this.offer.items.length === 1 ? "item" : "items"}, prices in ${this.offer.currency}`;
+    this.offerProblems.append(Dom.element("p", `Read ${this.offer.name} (${this.offer.id}): ${what}.`, "sheet-check"));
     this.buildTerms();
     this.termsSection.hidden = false;
   }
@@ -259,7 +399,7 @@ export class SealPage {
       input.id = `floor-${item.id}`;
       this.inputs.floor[item.id] = input;
       const row = Dom.element("div", "", "item-row");
-      row.append(Dom.element("p", `${item.label}: public price ${item.price} ${offer.currency}.`), Dom.field(input, `Lowest price (${offer.currency})`));
+      row.append(Dom.element("p", `${item.label}: public price ${SealTool.price(item.price)} ${offer.currency}.`), Dom.field(input, `Lowest price (${offer.currency})`));
       fields.push(row);
     }
     fields.push(Dom.element("p", "Leave a price empty to accept nothing below the public price.", "field-note"));
@@ -359,7 +499,8 @@ export class SealPage {
     }
     this.download.href = URL.createObjectURL(new Blob([sealed.text], {type: "application/json"}));
     this.download.download = "sealed-terms.json";
-    this.summary.textContent = `Sealed for offer "${this.offer.id}" with the arbiter's key ${sealed.envelope.kid}, bound to this offer.json (SHA-256 ${await publicDigest(this.offer)}). Save it as sealed-terms.json next to offer.json.`;
+    const file = SealTool.publicFile(this.offer);
+    this.summary.textContent = `Sealed for "${this.offer.id}" with the arbiter's key ${sealed.envelope.kid}, bound to this ${file.name} (SHA-256 ${await publicDigest(file.data)}). Save it as sealed-terms.json next to ${file.name}. After any change to ${file.name}, seal again.`;
     this.resultSection.hidden = false;
   }
 

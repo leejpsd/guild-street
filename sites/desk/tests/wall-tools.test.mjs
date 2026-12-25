@@ -46,7 +46,7 @@ test("the wall's pictures are the size they are laid on, and the plank is held w
     assert.deepEqual(size(name), size("stone.png"), name);
   }
   assert.match(read("../skin.css"), new RegExp(`#assistant \\{[^}]*position: sticky; top: ${WallTools.TOP}px;`));
-  assert.ok(BLOCK.includes(`top: calc(${WallTools.TOP}px + var(--rack-y))`));
+  assert.ok(BLOCK.includes(`top: calc(${WallTools.TOP}px + var(--qb-hold, 0px) + var(--rack-y))`));
 });
 
 test("the wall adds no words, no motion, and nothing to the one-column layout", () => {

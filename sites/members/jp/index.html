@@ -9,6 +9,9 @@
     <meta name="description" content="Eddy Lee: Front-end developer who builds finished designs into fast, accessible websites. Ask Eddy Lee&#39;s agent what Eddy takes on, when Eddy can start and what a piece of work would cost.">
     <title>Eddy Lee: Front-end developer who builds finished designs into fast, accessible websites</title>
     <link rel="icon" href="data:,">
+    <link rel="preload" as="image" href="street.png" media="(min-width: 900px)">
+    <link rel="preload" as="image" href="street-phone.png" media="(max-width: 899px)">
+    <script src="walk-in.js" data-door="504" data-door-phone="456"></script>
     <link rel="stylesheet" href="fonts/pinboard-eleven.css">
     <link rel="stylesheet" href="fonts/pinboard-seven.css">
     <link rel="stylesheet" href="styles.css">
@@ -18,7 +21,7 @@
   </head>
   <body>
     <script src="early-press.js"></script>
-    <main class="member-page" data-handle="jp">
+    <main class="member-page" data-handle="jp" data-room="workshop">
       <div class="house">
       <header class="profile-head">
         <div class="street-front">
@@ -34,97 +37,99 @@
           </div>
         </div>
         <div class="eave" aria-hidden="true"></div>
-        <div class="profile-id">
-          <p class="headline">Front-end developer who builds finished designs into fast, accessible websites</p>
-        </div>
-        <div class="front-wall">
-        <div class="front-notes">
-          
-        </div>
-        <div class="house-front" aria-hidden="true">
-          <div class="lamp"></div>
-          <div class="window"><svg class="avatar" viewBox="0 0 72 72" aria-hidden="true" focusable="false"><circle class="avatar-bg" cx="36" cy="36" r="36"/><text class="avatar-initials" x="36" y="36" text-anchor="middle" dominant-baseline="central">EL</text></svg></div>
-        </div>
-        <div class="terms">
-          <section class="term-rate" aria-labelledby="rate-heading">
-            <h2 id="rate-heading">Public rate</h2>
-            <p class="term-main">$72/hour</p>
-          </section>
-          <section class="term-when" aria-labelledby="availability-heading">
-            <h2 id="availability-heading">Availability</h2>
-            <p id="availability-start" class="term-main">Available from Mon, Dec 7, 2026</p>
-            <p class="term-note">35 hours a week, Mon–Fri</p>
-          </section>
-        </div>
-        </div>
       </header>
 
-      <aside class="side">
-        <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-          <h2 id="assistant-heading">Ask Eddy's agent</h2>
-          <p id="assistant-status" role="status">Connecting the agent… If this message stays, the agent could not load. You can still use this page directly.</p>
-          <div id="agent-app">
-            <div class="assistant-panels">
-              <div data-ns-slot="chat"></div>
-              <div data-ns-slot="agents"></div>
+      <!-- The room behind the front, by the kinds of work taken here. The pieces stand in the order
+           they are seen, so what is read out and what Tab visits follow the picture. The agent comes
+           second, straight after who is here: asking it is the first thing to do on the page. -->
+      <div class="room">
+        <div class="forge">
+          <div class="chimney" aria-hidden="true"></div>
+          <div class="breast">
+            <div class="irons irons-l" aria-hidden="true"><div class="prop tongs"></div><div class="prop hammer"></div></div>
+            <div class="tablet">
+              <div class="profile-id">
+                <p class="headline"><span class="whole-word">Front-end</span> developer who builds finished designs into fast, accessible websites</p>
+                <div class="front-notes">
+                  
+                </div>
+              </div>
             </div>
-            <div data-ns-slot="settings"></div>
-            <div data-ns-slot="header"></div>
+            <div class="irons irons-r" aria-hidden="true"><div class="prop keys"></div></div>
           </div>
-          <details class="chat-about">
-            <summary>How this chat works</summary>
-            <p class="assistant-scope">It answers from this page: what Eddy takes on, the working rules, availability and prices from the public rates. It cannot book Eddy or take payments.</p>
-            <p id="ai-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
-          </details>
-        </section>
+          <div class="under">
+            <aside class="side">
+              <div class="owner" aria-hidden="true"></div>
+              <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+                <h2 id="assistant-heading">Ask Eddy's agent</h2>
+                <p id="assistant-status" role="status">Connecting the agent… If this message stays, the agent could not load. You can still use this page directly.</p>
+                <div id="agent-app">
+                  <div class="assistant-panels">
+                    <div data-ns-slot="chat"></div>
+                    <div data-ns-slot="agents"></div>
+                  </div>
+                  <div data-ns-slot="settings"></div>
+                  <div data-ns-slot="header"></div>
+                </div>
+                <details class="chat-about">
+                  <summary>How this chat works</summary>
+                  <p class="assistant-scope">It answers from this page: what Eddy takes on, the working rules, availability and prices from the public rates. It cannot book Eddy or take payments.</p>
+                  <p id="ai-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
+                </details>
+              </section>
 
-        <details class="agent-files">
-          <summary><span id="files-heading">This agent's files</span></summary>
-          <p class="card-note">Anyone can read them. Other agent sites run Eddy's agent from these files, in their own visitor's browser.</p>
-          <ul class="file-list">
-            <li><a href="agent-manifest.json">agent-manifest.json</a>: the network, its model router and the actions it can use</li>
-            <li><a href="jp_agent.network.json">jp_agent.network.json</a>: the agent and its instructions</li>
-            <li><a href="member.json">member.json</a>: Eddy's public data, which the arbiter reads to work out quotes</li>
-          </ul>
-          <p class="card-note">Network address: <code id="network-url">jp_agent</code></p>
-        </details>
-      </aside>
-
-      <div class="layout">
-        <div class="profile">
-            <section class="card card-about" aria-labelledby="about-heading">
-              <h2 id="about-heading">About</h2>
-              <p class="facts">Seoul, South Korea · Korean, English · Asia/Seoul time</p>
-              <ul class="chips" aria-label="Roles">
-                <li class="chip chip-role">Front-end developer</li>
+              <details class="agent-files">
+                <summary><span id="files-heading">This agent's files</span></summary>
+                <p class="card-note">Anyone can read them. Other agent sites run Eddy's agent from these files, in their own visitor's browser.</p>
+                <ul class="file-list">
+                  <li><a href="agent-manifest.json">agent-manifest.json</a>: the network, its model router and the actions it can use</li>
+                  <li><a href="jp_agent.network.json">jp_agent.network.json</a>: the agent and its instructions</li>
+                  <li><a href="member.json">member.json</a>: Eddy's public data, which the arbiter reads to work out quotes</li>
+                </ul>
+                <p class="card-note">Network address: <code id="network-url">jp_agent</code></p>
+              </details>
+            </aside>
+            <div class="terms">
+              <section class="term-rate" aria-labelledby="rate-heading">
+                <h2 id="rate-heading">Public rate</h2>
+                <p class="term-main">$72/hour</p>
+              </section>
+              <section class="term-when" aria-labelledby="availability-heading">
+                <h2 id="availability-heading">Availability</h2>
+                <p id="availability-start" class="term-main">Available from Mon, Dec 7, 2026</p>
+                <p class="term-note">35 hours a week, Mon–Fri</p>
+              </section>
+            </div>
+            <div class="fireplace">
+              <div class="mantel" aria-hidden="true"></div>
+              <div class="hearth">
+                <div class="prop fire" aria-hidden="true"></div>
+                <section class="card card-portfolio" aria-labelledby="portfolio-heading">
+                  <h2 id="portfolio-heading">Portfolio</h2>
+                  <ul class="portfolio">
+                    <li><a href="https://www.eddy-dev.xyz/">Blog</a> <span class="portfolio-host">www.eddy-dev.xyz</span></li>
+                  </ul>
+                </section>
+                <div class="prop anvil" aria-hidden="true"></div>
+              </div>
+            </div>
+            <section class="card card-work" aria-labelledby="packages-heading">
+              <h2 id="packages-heading">Work Eddy takes</h2>
+              <ul class="packages">
+                <li>Front-end development <span class="package-hours"><span>Small: 14 hours ·</span> <span>Standard: 34 hours ·</span> <span>Large: 60 hours</span></span> <span class="package-after">Starts after: Design</span></li>
               </ul>
-              <ul class="chips" aria-label="Skills">
-                <li class="chip">HTML and CSS</li>
-            <li class="chip">JavaScript</li>
-            <li class="chip">Accessibility</li>
-              </ul>
+              <p class="term-note">Takes work of 8 hours or more. Rush: +20% when the deadline is less than 7 days away.</p>
             </section>
-
-          <section class="card card-work" aria-labelledby="packages-heading">
-            <h2 id="packages-heading">Work Eddy takes</h2>
-            <ul class="packages">
-              <li>Front-end development <span class="package-hours">Small: 14 hours · Standard: 34 hours · Large: 60 hours</span> <span class="package-after">Starts after: Design</span></li>
-            </ul>
-            <p class="term-note">Takes work of 8 hours or more. Rush: +20% when the deadline is less than 7 days away.</p>
-          </section>
-
-          <section class="card card-rules" aria-labelledby="rules-heading">
-            <h2 id="rules-heading">Working rules</h2>
-            <p class="card-note">In Eddy's own words. Eddy's agent applies these rules when it answers.</p>
-            <ul class="rules">
-              <li>I start once the design is final.</li>
-              <li>One round of fixes after launch is included.</li>
-            </ul>
-          </section>
-
+          </div>
+          <div class="prop barrel" aria-hidden="true"></div>
+          <div class="prop bellows" aria-hidden="true"></div>
+        </div>
+        <div class="floor" aria-hidden="true"></div>
+        <div class="beam" aria-hidden="true"></div>
+        <div class="plates">
           <section id="quote" class="card card-quote" aria-labelledby="quote-heading">
             <h2 id="quote-heading">Get a quote</h2>
-            <p class="card-note">Worked out from Eddy's public rate, Eddy's own hours for each size and availability. Eddy's agent uses the same calculation.</p>
+            <p class="card-note">The same calculation Eddy's agent uses.</p>
             <form id="quote-form" class="quote-form" method="dialog" data-early="quote-result" novalidate>
               <label for="quote-package">Kind of work</label>
               <select id="quote-package" name="packageId">
@@ -150,15 +155,29 @@
             </form>
             <div id="quote-result" class="quote-result" role="status" aria-live="polite"></div>
           </section>
-
-          <section class="card card-portfolio" aria-labelledby="portfolio-heading">
-            <h2 id="portfolio-heading">Portfolio</h2>
-            <ul class="portfolio">
-              <li><a href="https://www.eddy-dev.xyz/">Blog</a> <span class="portfolio-host">www.eddy-dev.xyz</span></li>
+          <section class="card card-rules" aria-labelledby="rules-heading">
+            <h2 id="rules-heading">Working rules</h2>
+            <p class="card-note">In Eddy's own words. Eddy's agent applies them.</p>
+            <ul class="rules">
+              <li>I start once the design is final.</li>
+              <li>One round of fixes after launch is included.</li>
+            </ul>
+          </section>
+          <section class="card card-about" aria-labelledby="about-heading">
+            <h2 id="about-heading">About</h2>
+            <p class="facts">Seoul, South Korea · Korean, English · Asia/Seoul time</p>
+            <ul class="chips" aria-label="Roles">
+              <li class="chip chip-role">Front-end developer</li>
+            </ul>
+            <ul class="chips" aria-label="Skills">
+              <li class="chip">HTML and CSS</li>
+            <li class="chip">JavaScript</li>
+            <li class="chip">Accessibility</li>
             </ul>
           </section>
         </div>
       </div>
+
       </div>
 
       <footer class="page-footer">

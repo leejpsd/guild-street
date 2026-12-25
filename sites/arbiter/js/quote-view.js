@@ -1,5 +1,5 @@
 // What the sellers publish, as the arbiter quoted it (POST /quote): each seller's name,
-// whether it is a sample, its host, its items with public prices, its subtotal, the public
+// whether it is a sample, its address, its items with public prices, its subtotal, the public
 // total and the deadline. Every amount is the arbiter's own display text; nothing here
 // works out a price. Public facts only.
 import { Dom } from "./dom.js";
@@ -111,14 +111,17 @@ export class QuoteView {
   }
 
   /**
-   * Give an address's host, for people to read.
+   * Give a site's address for people to read: the host and, for a site in a folder, the folder.
+   * The host alone would be another site's (name.github.io, not name.github.io/shop).
    *
    * :param site: The address.
-   * :return: Its host, or the address itself when it is not a URL.
+   * :return: Such as "mina.guildstreet.site" or "name.github.io/shop"; the address itself when
+   *   it is not a URL.
    */
   static host(site) {
     try {
-      return new URL(site).host;
+      const url = new URL(site);
+      return `${url.host}${url.pathname.replace(/\/$/, "")}`;
     } catch (error) {
       return String(site);
     }

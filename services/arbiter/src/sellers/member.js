@@ -11,7 +11,7 @@
 //
 // settle.js (a Guild team) and deal.js (any sellers) both use it, so a member is quoted,
 // dated and refused the same way on both endpoints.
-import { ArbiterError, minimumOf, money, readJsonFile } from "../core.js";
+import { ArbiterError, minimumOf, money, readJsonFile, readSealedFile } from "../core.js";
 import { checkPrivateTerms } from "../private-terms.js";
 import { checkPublicData } from "../public-data.js";
 import { MemberRules, PACKAGE_KINDS } from "../rules.js";
@@ -53,9 +53,10 @@ export async function loadMember(entry, deps, options = {}) {
   const publicUrl = new URL("member.json", entry.site).href;
   const sealedUrl = new URL("sealed-terms.json", entry.site).href;
   const read = {unreachable: options.unreachable};
+  const published = options.data !== undefined ? options.data : readJsonFile(publicUrl, deps, read);
   const [data, envelope] = await Promise.all([
-    options.data !== undefined ? options.data : readJsonFile(publicUrl, deps, read),
-    readJsonFile(sealedUrl, deps, Object.assign({missingOk: true}, read)),
+    published,
+    readSealedFile(sealedUrl, {url: publicUrl, data: published}, deps, read),
   ]);
   const problems = checkPublicData(data);
   if (problems.length) {

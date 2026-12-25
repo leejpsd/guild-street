@@ -107,6 +107,18 @@ export class MemberPage {
   }
 
   /**
+   * The site's address as its sign gives it: the host and, for a site in a folder, the folder.
+   * The host alone would be another site's (name.github.io, not name.github.io/shop).
+   *
+   * :param page: The page's address.
+   * :return: Such as "mina.guildstreet.site" or "name.github.io/shop".
+   */
+  static siteAddress(page) {
+    const url = new URL("./", page);
+    return `${url.host}${url.pathname.replace(/\/$/, "")}`;
+  }
+
+  /**
    * Show the address the page is served from, and this agent's network address.
    * Under Node there is no location, so both keep the page's own text.
    */
@@ -115,7 +127,7 @@ export class MemberPage {
       return;
     }
     const address = this.doc.getElementById("site-address");
-    address.textContent = location.host;
+    address.textContent = MemberPage.siteAddress(location.href);
     address.hidden = false;
     const network = new URL(`./${MEMBER.handle}_agent`, import.meta.url).href;
     this.doc.getElementById("network-url").textContent = network;
@@ -740,7 +752,7 @@ export class HouseFront {
     }
     if (laid.name === null || (address && laid.address === null)) {
       // plain words are not a whole number of art pixels wide: the board around them still is
-      const across = Math.ceil(board.getBoundingClientRect().width / unit - 1e-2);
+      const across = Math.ceil(parseFloat(getComputedStyle(board).width) / unit - 1e-2);
       board.style.minWidth = `${Math.min(room, across) * unit}px`;
     }
   }
@@ -762,12 +774,30 @@ export class FrameSnap {
    * bottom, tile width, tile height], and true for a frame painted whole (paint()).
    */
   static FRAMES = [
-    [".profile-id, .sample-note, .maker-note, .card-about, .card-portfolio", "fit", 9, 11, 9, 12, 54, 54, true],
-    [".card-work", "fill", 9, 11, 9, 12, 54, 54, true],
-    [".card-rules", "fill", 6, 8, 9, 12, 24, 22, true],
+    ['[data-room="studio"] .canvas', "fill", 8, 10, 8, 10, 48, 48, true],
+    ['[data-room="studio"] .ledge', "fill", 10, 12, 0, 0, 62, 14, true],
+    ['[data-room="studio"] .portfolio li', "fit", 3, 5, 3, 5, 22, 22, true],
+    ['[data-room="studio"] :is(.card-rules, .card-about, .card-work)', "fill", 3, 5, 3, 5, 22, 22, true],
+    ['[data-room="studio"] .term-when', "fill", 3, 5, 12, 7, 32, 21, true],
+    ['[data-room="studio"] .drawers', "fill", 44, 46, 6, 14, 46, 46, true],
+    ['[data-room="build"] :is(.painted, .portfolio li)', "fill", 8, 10, 9, 11, 24, 24, true],
+    ['[data-room="build"] .term-when', "fill", 6, 8, 6, 9, 18, 18, true],
+    ['[data-room="build"] .bench .card', "fill", 8, 10, 16, 10, 48, 32, true],
+    ['[data-room="build"] .card-about', "fill", 4, 6, 4, 6, 28, 28, true],
+    ['[data-room="words"] .book', "fill", 14, 16, 10, 18, 24, 24, true],
+    ['[data-room="words"] .term-when', "fill", 6, 8, 16, 10, 22, 16, true],
+    ['[data-room="words"] .card-work', "fill", 18, 12, 9, 13, 45, 54, true],
+    ['[data-room="words"] .portfolio li', "fill", 14, 16, 34, 20, 24, 24, true],
+    ['[data-room="words"] .card-rules', "fill", 6, 8, 9, 12, 24, 22, true],
+    ['[data-room="words"] .card-about', "fill", 20, 8, 12, 8, 8, 24, true],
+    ['[data-room="workshop"] .tablet', "fill", 10, 12, 10, 12, 32, 32, true],
+    ['[data-room="workshop"] .mantel', "fill", 14, 16, 0, 0, 64, 22, true],
+    ['[data-room="workshop"] :is(.term-when, .card-work, .card-rules)', "fill", 11, 13, 11, 13, 28, 28, true],
+    ['[data-room="workshop"] .hearth', "fill", 24, 24, 28, 4, 12, 16, true],
+    ['[data-room="workshop"] .portfolio li', "fill", 22, 16, 5, 8, 24, 14, true],
+    ['[data-room="workshop"] .card-about', "fill", 9, 11, 9, 11, 24, 24, true],
     [".card-quote", "fill", 7, 9, 11, 10, 26, 22, true],
     [".term-rate", "fit", 12, 4, 9, 8, 16, 5, true],
-    [".term-when", "fit", 6, 8, 6, 9, 18, 18, true],
     [".assistant", "fill", 18, 12, 9, 13, 45, 54, true],
     [".street-link, .quote-form button, #agent-app #ns-send", "fit", 5, 7, 5, 7, 8, 8],
   ];
@@ -894,6 +924,10 @@ export class FrameSnap {
       const pad = (side, slice) => `${parseFloat(style[`padding${side}`]) + slice * unit}px`;
       element.style.padding = `${pad("Top", top)} ${pad("Right", right)} ${pad("Bottom", bottom)} ${pad("Left", left)}`;
       element.style.borderWidth = "0";
+      for (const side of ["t", "r", "b", "l"]) {
+        // what hangs on the frame is placed from its border's edge (styles.css, --edge-t)
+        element.style.setProperty(`--edge-${side}`, "0");
+      }
     }
   }
 
@@ -949,6 +983,7 @@ export class FrameSnap {
           for (const property of ["minHeight", "minWidth", "maxWidth", "padding", "borderWidth", "background", "borderImage"]) {
             element.style[property] = "";
           }
+          delete element.dataset.frameSource;   // a wider window may give it another frame, or none
           delete element.dataset.framePadded;
           delete element.dataset.frameKey;
         }
@@ -1242,8 +1277,12 @@ export class PlankLetters {
  * ledger's heading as its name ("Ask Mina's agent") once it appears. Display only.
  */
 export class AskField {
+  static WORDS = "Ask about a job";
+
   /**
-   * Name the field after the heading, and say what it takes.
+   * Name the field after the heading, and say what it takes. The runtime puts its own words
+   * back after every answer ("Type a request…"): they are swapped for this page's again, so
+   * the field asks for the same thing before and after. Its words during an answer stay.
    *
    * :param doc: The page's document.
    */
@@ -1255,7 +1294,15 @@ export class AskField {
       }
       field.dataset.named = "yes";
       field.setAttribute("aria-labelledby", "assistant-heading");
-      field.setAttribute("placeholder", "Ask about a job");
+      const idle = field.getAttribute("placeholder");
+      field.setAttribute("placeholder", AskField.WORDS);
+      if (idle && idle !== AskField.WORDS) {
+        new MutationObserver(() => {
+          if (field.getAttribute("placeholder") === idle) {
+            field.setAttribute("placeholder", AskField.WORDS);
+          }
+        }).observe(field, { attributes: true, attributeFilter: ["placeholder"] });
+      }
       return true;
     };
     if (name()) {

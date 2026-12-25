@@ -262,8 +262,8 @@ see "Sealed terms"), bound to the offer's `id` (as `handle`) and the digest of `
 - The seller's minimum is the sum of floor times quantity, less the discounts its concessions
   give for the agreed terms, rounded up to the cent.
 
-With no `sealed-terms.json`, or one sealed to another arbiter's key, nothing comes off a
-seller's public prices.
+With no `sealed-terms.json` (which answers mean that: "Errors" below), or one sealed to another
+arbiter's key, nothing comes off a seller's public prices.
 
 **A Guild Street member** is a seller whose folder has `member.json` and no `offer.json`:
 
@@ -384,6 +384,22 @@ error text, a code or an IP address:
 | The server answered 404 | `<host> has no <file>.` |
 | The answer is not JSON | `<host> answered with something other than JSON for <file>.` |
 | Anything else (a file over 64 KB, too many redirects, another HTTP status) | `Could not read <file> from <host>.` |
+
+`sealed-terms.json` is optional, and hosts say that a file is missing in different ways, so for
+that file alone some answers mean "this seller has no sealed terms" (`readSealedFile` in
+`src/core.js`; the reasons are in its comment):
+
+| The host's answer for `sealed-terms.json` | What it means |
+|---|---|
+| 404 or 410 | None: the public prices as they are. |
+| 2xx with an HTML page (`text/html`), or 403 | None, when the host answers a made-up name in the same folder in the same way and the seller's public file still reads the same right after. Otherwise an error. |
+| Anything else: 401, 429, another 4xx, 5xx, no answer, a redirect to another host, over 64 KB, not JSON and not a page | An error; nothing is settled. |
+| JSON | Opened as sealed terms, or `422 sealed-terms-refused`. |
+
+"None" can only leave a seller at the public prices they published, never below, and the receipt
+and its sheet name them (`sealedTerms: "none"`, "... no terms sealed for Tally House"). What an
+outsider can bring about at someone's host (too many requests, an outage, a bot check in front of
+every file) is never "none". `member.json` and `offer.json` are read strictly.
 
 The original text goes to the server's log (`console.error`) and nowhere else.
 `/check-seller` shows the same sentence after "Not ready:", except that a folder with
@@ -1319,10 +1335,17 @@ three times in all. The rules:
   of December 2026: of 277 calls, 273 were over, whole, within 5 seconds (median about 2.5), and
   the others took 20, 29, 61 and 66 seconds.
 - **An error inside a 200** is no answer. A router in front of a model may send status 200 and
-  only then find that the model does not answer; it says so in the first event, or in a JSON
+  only then find that the model does not answer; it says so in an event, or in a JSON
   body, or sends a web page. The relay reads that far (`firstEvent()`), and treats it as a failed
-  try. Comments that a router sends to keep the line open are no answer either: with nothing
-  else in 25 seconds, the provider is silent.
+  try.
+- **When an answer begins.** With its first event that says something: text, reasoning, a
+  refusal, a tool call or a `finish_reason`. Comments that a router sends to keep the line open
+  are no answer, nor is an event with only a role, an empty delta or usage, such as the one that
+  opens most chat streams: with nothing else in 25 seconds (8 with a second provider), the
+  provider is silent. A stream that ends with only such events is empty. Once the answer begins,
+  the visitor gets everything read so far, unchanged and in order. (On 25 December one call to the
+  first provider took 14.6 s for 94 tokens without a switch. A role event followed by silence is
+  the likely cause; the log of that run does not prove it.)
 - **A redirect** is not followed. Guild Street's key and the visitor's words go to the address the
   relay is set to and nowhere else. It is the provider's fault, answered 502 at once.
 - It stays one call of the visitor's for the limits on calls (10 minutes, 24 hours, at once).
@@ -1375,8 +1398,8 @@ On 25 December the first provider gave no byte to any call for 48 seconds: three
 waited out 25 seconds, then a second try there was as silent. So with a second provider the relay
 does not use up its tries at the first:
 
-- **It turns to the other early**: at once after an error, and after 8 seconds without a first event
-  (`RELAY_SWITCH_MS`; 98 in 100 whole calls are over within 5). Not when the first refused the
+- **It turns to the other early**: at once after an error, and after 8 seconds without an answer that
+  says something (below; `RELAY_SWITCH_MS`; 98 in 100 whole calls are over within 5). Not when the first refused the
   request itself (400, 413, 422): the other would too. Never after a byte of an answer.
 - **When the other fails as well**, the one asked first gets one more try after 2 seconds, unless what
   was wrong there will not pass (a 4xx, a redirect). So three tries at most, in 55 seconds:

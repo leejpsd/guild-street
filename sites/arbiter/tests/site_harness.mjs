@@ -52,6 +52,11 @@ export const NETWORK_NAME = "guild_arbiter";
  */
 export const PAGE_HTML = await readFile(new URL("index.html", SITE), "utf8");
 
+/**
+ * The developers' page's HTML.
+ */
+export const DEVELOPERS_HTML = await readFile(new URL("developers.html", SITE), "utf8");
+
 // Page scripts touch the DOM when they load, so give them a stand-in first.
 globalThis.document = StubDocument.fromHtml(PAGE_HTML, "http://localhost:8091/");
 globalThis.Option = StubOption;

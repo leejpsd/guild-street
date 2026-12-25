@@ -25,6 +25,8 @@
 import { AskDate } from "./ask-date.js";
 import { AskedLanguage } from "./asked-language.js";
 import { AskedWork } from "./asked-work.js";
+import { AnswerLetters } from "./answer-letters.js";
+import { BlankSlips } from "./blank-slips.js";
 import { ChatPlace } from "./chat-place.js";
 import { DeadlineWords } from "./deadline-words.js";
 import { Directory } from "./directory.js";
@@ -35,6 +37,7 @@ import { MemberSearch } from "./member-search.js";
 import { Packages } from "./packages.js";
 import { RequestText } from "./request-text.js";
 import { StillList } from "./still-list.js";
+import { StreetStrip } from "./street-strip.js";
 import { TeamOptions } from "./team-options.js";
 import { VisitorWords } from "./visitor-words.js";
 
@@ -105,6 +108,15 @@ export class App {
   static TABS_GAP = 8;
 
   /**
+   * Have the page's two columns measured again (js/board-grid.js): the chat's opened or folded.
+   */
+  static layOut() {
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new Event("boardgrid"));
+    }
+  }
+
+  /**
    * How far the recorded run's banner covers the top of the window: its height while it
    * sticks there (desktop widths, once folded; skin.css), else 0. The scrolls that put the step
    * tabs, the Settle step or what is sent in view leave this much room above them, so none
@@ -117,12 +129,14 @@ export class App {
     if (typeof document === "undefined" || typeof document.querySelector !== "function" || typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
       return 0;
     }
+    // The street's houses hold to the top while members are asked (js/street-strip.js), over the band.
+    const strip = StreetStrip.covers;
     const banner = document.querySelector("#replay");
     if (!banner || banner.hidden || typeof banner.getBoundingClientRect !== "function") {
-      return 0;
+      return strip;
     }
     const style = window.getComputedStyle(banner);
-    return style && style.position === "sticky" ? Math.ceil(banner.getBoundingClientRect().height) : 0;
+    return strip + (style && style.position === "sticky" ? Math.ceil(banner.getBoundingClientRect().height) : 0);
   }
 
   /**
@@ -143,13 +157,13 @@ export class App {
    * where it sticks), with the step tabs' gap (design/quest-board/p2b2). It moves no focus.
    *
    * :param node: The element.
+   * :param goal: Where it ends instead, as travel() takes it, or nothing for the element's top.
    * :return: True when the page was asked to scroll.
    */
-  static scrollToTop(node) {
+  static scrollToTop(node, goal = () => App.placeUnderBand(node)) {
     if (!node || typeof node.getBoundingClientRect !== "function" || typeof window === "undefined" || typeof window.scrollTo !== "function") {
       return false;
     }
-    const goal = () => App.placeUnderBand(node);
     const top = goal();
     if (top === null || Math.abs(top - window.scrollY) < 1) {
       return false;
@@ -186,8 +200,11 @@ export class App {
    * :param goal: Function that returns where the scroll should end now, in document pixels, or
    *     null when there is no such place.
    * :param changing: Optional function that says whether what is above can still change.
+   * :param ms: How long it takes, quick first and slow at the end, in time with something else that
+   *     moves (js/paper-moves.js, drawings()); 0 to be there at once and only hold the place. Without
+   *     it, as long as travelMs() says.
    */
-  static travel(goal, changing = () => false) {
+  static travel(goal, changing = () => false, ms = null) {
     const trip = App.trip = {};
     if (typeof window.requestAnimationFrame !== "function" || typeof window.addEventListener !== "function") {
       window.scrollTo({top: goal(), left: 0, behavior: App.scrollBehavior()});
@@ -209,7 +226,7 @@ export class App {
       left = window.scrollY;
     };
     const from = put;
-    let there = App.scrollBehavior() === "instant";
+    let there = ms === 0 || App.scrollBehavior() === "instant";
     if (there) {
       place(goal());
     }
@@ -278,8 +295,8 @@ export class App {
         // Between whole pixels the same place can round to its neighbour, and one pixel less
         // leaves a line of the step tabs at a phone's top: a pixel is no new place.
         aim = aim === null || Math.abs(now - aim) >= 2 ? now : aim;
-        const part = Math.min(1, (time - began) / App.travelMs(aim - from));
-        const eased = (1 - Math.cos(Math.PI * part)) / 2;
+        const part = Math.min(1, (time - began) / (ms || App.travelMs(aim - from)));
+        const eased = ms ? 1 - (1 - part) ** 2 : (1 - Math.cos(Math.PI * part)) / 2;
         there = part >= 1;
         // of the way still to go, what this frame's share is, so a place that moves on the way
         // is turned to without a jump
@@ -660,7 +677,7 @@ export class App {
     members: "Add work packages and find members for them first.",
     teams: "Team options come from the members' answers: ask members first, and wait for their answers.",
     settle: "Choose a team first.",
-    agreement: "Settle the terms first: the agreement is the arbiter's answer.",
+    agreement: "Settle the terms first: the agreement is Tally House's answer.",
   };
 
   /**
@@ -686,7 +703,7 @@ export class App {
     // The sheet's letterhead and title say what this is, so the step has no line under
     // its heading (and the heading is read out, not shown: skin.css).
     agreement: {
-      title: "5. The arbiter's answer",
+      title: "5. Tally House's answer",
       lede: "",
     },
   };
@@ -737,7 +754,21 @@ export class App {
   /**
    * Why boxes are ticked, while the ticks are the default ones, as index.html has it.
    */
-  static ASK_WHY = "Ticked for you: one member per package, a different one where possible, at the lowest total public price. Change any tick above.";
+  static ASK_WHY = "Pinned for you: one member per package, a different one where possible, at the lowest total public price.";
+
+  /**
+   * What the Ask button does, always in sight beside it, as index.html has it: what goes, to
+   * whom, and that nothing has gone yet. In a recorded run nothing goes to an agent.
+   */
+  static ASK_LINE = "each get one question: can you take this, by this date?";
+  static ASK_ONE = "gets one question: can you take this, by this date?";
+  static ASK_UNTIL = "Nothing goes to any member's site until you press the button.";
+  static REPLAY_ASK_LINE = "This replays the answer each one gave, then reads their sites now to check it. Nothing goes to their agents.";
+
+  /**
+   * The line that opens the exact words.
+   */
+  static ASK_WORDS = {will: "Read what will be sent", was: "Read what was sent"};
 
   /**
    * Under the answers, as index.html has it.
@@ -748,7 +779,7 @@ export class App {
    * T28 part C: the board's words for the visitor's shop (design/t28/README.md, 4.3 to 4.7).
    */
   static YOURS_WORDS = {
-    why: "Ticked for you: your shop, and one member per package, a different one where possible, at the lowest total public price. Change any tick above.",
+    why: "Pinned for you: your shop, and one member per package, a different one where possible, at the lowest total public price.",
     askNote: "Your shop's agent works the same way, from your shop's page in this browser.",
     askAddress: "your shop, in this browser",
     cardLine: "Your shop · only in this browser",
@@ -910,6 +941,9 @@ export class App {
     this.labelField = document.querySelector("#package-label");
     this.followsField = document.querySelector("#package-follows");
     this.packageList = document.querySelector("#package-list");
+    // Whose answers have just arrived on their cards (bringAnswer()).
+    this.landed = [];
+    this.blankSlips = new BlankSlips(document.querySelector("#blank-slips"), this.packageList);
     this.candidateList = document.querySelector("#candidate-list");
     this.findButton = document.querySelector("#find-members");
     this.askList = document.querySelector("#ask-list");
@@ -1885,10 +1919,12 @@ export class App {
     }
     this.due = next.due;
     this.renderDeadlineWords();
+    const before = this.packages;
     this.hearLanguage();
     result.version = this.version;
     const note = [told, this.deadlineNote() || ""].filter(Boolean).join(" ");
-    return note ? {...result, note: note} : result;
+    const renamed = App.renamedWords(before, this.packages);
+    return {...result, ...(note ? {note: note} : {}), ...(renamed ? {renamed: renamed} : {})};
   }
 
   /**
@@ -1975,6 +2011,7 @@ export class App {
     // A part of the page named among the work with no package needs no second line in the tip.
     const tip = found === null ? [] : found.missing.filter((kind) => !lacks.includes(kind));
     const recorded = this.setWorkPackages(this.replay ? list : this.language.take(list));
+    const renamed = recorded.ok ? App.renamedWords(list, recorded.packages) : "";
     this.packagesCame();
     const result = this.noted(recorded, [
       tip.length ? App.splitNoteText(tip, full, unasked) : "",
@@ -1984,7 +2021,27 @@ export class App {
     if (!result.ok || this.replay) {
       return result;
     }
-    return {...result, summary: this.summary(), ...(gave ? {final: App.COPY_GAVE_WAY} : {})};
+    // The new names come last, so they are the last thing the assistant reads before it answers.
+    return {...result, summary: this.summary(), ...(gave ? {final: App.COPY_GAVE_WAY} : {}), ...(renamed ? {renamed: renamed} : {})};
+  }
+
+  /**
+   * What the assistant is told when the board holds a package under another name than the one
+   * the assistant knows it by (AskedLanguage.take() and carry() move the words' language): which
+   * packages, by the names they have now. The older names are not repeated, so they are not passed on.
+   *
+   * :param before: The packages under the names the assistant knows, each {kind, label}.
+   * :param after: The board's packages.
+   * :return: The sentences, or "" when every name is as it was.
+   */
+  static renamedWords(before, after) {
+    const changed = after.filter((item) => before.some((old) => old.kind === item.kind && String(old.label).trim() !== item.label));
+    if (!changed.length) {
+      return "";
+    }
+    const one = changed.length === 1;
+    const said = TeamOptions.listText(changed.map((item) => `the ${Packages.kind(item.kind).label.toLowerCase()} package is “${item.label}”`));
+    return `The board worded ${one ? "one name" : "some names"} its own way: ${said}. Use the board's ${one ? "name" : "names"}, not the earlier ${one ? "one" : "ones"}.`;
   }
 
   /**
@@ -2777,7 +2834,7 @@ export class App {
     this.step = "members";
     this.askedAt = Date.now();
     this.showMessage("#ask-message", "");
-    this.finished = round.run(this.calls, this.onRoundChange.bind(this, round));
+    this.finished = round.run(this.calls, this.onRoundChange.bind(this, round), this.bringAnswer.bind(this, round));
     this.renderAsk();
     this.renderRound();
     this.announce(members.length === 1 ? "Asking 1 member's agent." : `Asking ${members.length} members' agents.`);
@@ -2786,6 +2843,20 @@ export class App {
       asked: members.length,
       round: round.id,
     };
+  }
+
+  /**
+   * Take a member's answer, once it has passed its checks, from their house to their card; the card
+   * shows it when it is there (onRoundChange()).
+   *
+   * :param round: The round it belongs to.
+   * :param member: The member.
+   */
+  async bringAnswer(round, member) {
+    if (this.round === round && this.currentStep() === "members") {
+      await AnswerLetters.carry(member.handle);
+      this.landed.push(member.handle);
+    }
   }
 
   /**
@@ -2799,6 +2870,7 @@ export class App {
     }
     this.version += 1;
     this.renderRound();
+    this.landed.splice(0).forEach((handle) => AnswerLetters.land(handle, Boolean(this.replay)));
     if (round.status === "done") {
       this.renderAsk();
       const teams = round.teamsState();
@@ -3091,10 +3163,11 @@ export class App {
 
   /**
    * Say that there are no packages and how to get some, unless there are, or the guildmaster
-   * is making them now.
+   * is making them now: then blank slips hang in their place (js/blank-slips.js).
    */
   renderEmpty() {
     document.querySelector("#packages-empty").hidden = this.packages.length > 0 || this.working();
+    this.blankSlips.show(this.packages.length === 0 && this.working());
   }
 
   /**
@@ -3131,38 +3204,61 @@ export class App {
   }
 
   /**
-   * Show the members found for each package, each with the address of the member's own
-   * site, the sentence the desk would send them and a box to tick them.
+   * Show the people who could take the packages, each once (jury 12/25: a member who takes two
+   * packages had two cards, and the Ask button stood three windows under the first): the
+   * visitor's shop, the members they added, then the street's in its own order, each bill with
+   * the address of their own site and the packages on the board they could be asked about. A
+   * package no member takes has its note under them.
    */
   renderCandidates() {
     this.askBoxes = [];
-    const groups = [];
+    const people = new Map();
+    const notes = [];
     for (const group of this.candidatesState(true)) {
-      const item = App.element("li", undefined, "candidate-group");
-      item.append(App.element("h4", group.label, "candidate-package"));
+      for (const member of group.members) {
+        if (!people.has(member.handle)) {
+          people.set(member.handle, {member: member, works: []});
+        }
+        people.get(member.handle).works.push({kind: group.kind, label: group.label, takes: member.takesThisSize !== false, reason: member.reason});
+      }
       // The notes are about members, who have their own sites: the visitor's shop, listed
       // first when it takes the package, cannot make a team Tally House can settle.
       const members = group.members.filter((member) => !member.yours);
-      if (group.members.length) {
-        const list = App.element("ul", undefined, "member-list");
-        for (const member of group.members) {
-          list.append(this.memberCard(member, group));
-        }
-        item.append(list);
+      const why = !members.length ? "kind" : (members.some((member) => member.takesThisSize) ? null : "size");
+      if (why !== null) {
+        const item = App.element("li", undefined, "candidate-none");
+        item.append(App.element("h4", group.label, "candidate-package"), this.noTakerNote(group, why));
+        notes.push(item);
       }
-      if (!members.length) {
-        item.append(this.noTakerNote(group, "kind"));
-      } else if (!members.some((member) => member.takesThisSize)) {
-        item.append(this.noTakerNote(group, "size"));
-      }
-      groups.push(item);
     }
-    this.candidateList.replaceChildren(...groups);
+    const bills = [...people.values()]
+      .sort((one, other) => App.streetPlace(one.member) - App.streetPlace(other.member))
+      .map((person) => this.memberCard(person));
+    this.candidateList.replaceChildren(...bills, ...notes);
     const empty = document.querySelector("#candidates-empty");
     empty.hidden = this.candidates.length > 0;
     empty.textContent = this.packages.length
       ? "Press “Find members for each package” to see who takes each one."
       : "Add packages, then find members for them.";
+  }
+
+  /**
+   * Where a person stands in a row of bills: the visitor's shop, the members they added, then the
+   * street's members in the order of their houses over the board (castState()).
+   *
+   * :param member: Anything with a handle, and yours or added where they are.
+   * :return: A number to sort by.
+   */
+  static streetPlace(member) {
+    if (member.yours) {
+      return -2;
+    }
+    const house = App.CAST_HOUSES.indexOf(member.handle);
+    if (house >= 0) {
+      return house;
+    }
+    const listed = Directory.MEMBERS.findIndex((entry) => entry.handle === member.handle);
+    return listed < 0 ? -1 : App.CAST_HOUSES.length + listed;
   }
 
   /**
@@ -3245,113 +3341,118 @@ export class App {
   }
 
   /**
-   * Build one member's card: name, roles, the link to their own site and a box to tick
-   * them for asking. The exact sentence their agent would get is in the approval under
-   * the cards, for the members ticked (renderAsk()), so the card does not repeat it. A
-   * member whose own site would refuse the package at its size gets the reason instead,
-   * and no box.
+   * Build one person's bill: portrait, name, the link to their own site, and each package they
+   * could take with a box to be asked about it. The exact sentence their agent would get is in
+   * the approval under the bills (drawAsk()). A package their own site would refuse at its size
+   * has the reason instead, and no box. The visitor's shop's bill (README 4.3) is in pine, with
+   * "Edit" to the shop view, and in place of a site's address, a plain line that says it is only
+   * in this browser.
    *
-   * :param member: A member from candidatesState(), with requestText and takesThisSize.
-   * :param group: The package group the card is in.
-   * :return: The card.
+   * :param person: {member, works}: a member from candidatesState(true), and the packages they are
+   *   listed for, each {kind, label, takes, reason}.
+   * :return: The bill.
    */
-  memberCard(member, group) {
-    if (member.yours) {
-      return this.yoursCard(member, group);
-    }
-    const added = member.added === true;
-    let className = member.takesThisSize === false ? "member-card not-this-size" : "member-card";
-    if (added) {
-      className = `${className} is-added`;
-    }
-    const card = App.element("li", undefined, className);
+  memberCard(person) {
+    const {member, works} = person;
+    const W = App.YOURS_WORDS;
+    const asks = works.some((work) => work.takes);
+    const card = App.element("li", undefined, ["member-card", member.yours ? "is-yours" : (member.added ? "is-added" : ""), asks ? "" : "not-this-size"].filter(Boolean).join(" "));
     // Step 4b: the member's bill, with their drawn portrait (board-world.css, by handle).
     card.setAttribute("data-handle", member.handle);
-    card.append(App.bust());
     const head = App.element("div", undefined, "member-head");
     head.append(App.element("strong", member.name, "member-name"));
-    const site = App.element("a", member.siteAddress, "site-address");
-    site.setAttribute("href", member.siteUrl);
-    if (added) {
-      // A site the visitor added: its address is shown in full, and the link tells it nothing.
-      site.setAttribute("rel", "noopener noreferrer");
+    const bill = App.element("div", undefined, "member-bill");
+    bill.append(App.bust(), head);
+    if (member.yours) {
+      const edit = App.element("a", "Edit", "edit-yours");
+      edit.setAttribute("href", "#shop");
+      edit.setAttribute("aria-label", "Edit your shop");
+      edit.addEventListener("click", (event) => {
+        if (typeof App.onEditShop === "function") {
+          event.preventDefault();
+          App.onEditShop();
+        }
+      });
+      head.append(edit);
+      const local = App.element("p", undefined, "site-local");
+      const key = App.element("span", undefined, "pine-key");
+      key.setAttribute("aria-hidden", "true");
+      local.append(key, W.cardLine);
+      bill.append(local);
+    } else {
+      const site = App.element("a", member.siteAddress, "site-address");
+      site.setAttribute("href", member.siteUrl);
+      if (member.added) {
+        // A site the visitor added: its address is shown in full, and the link tells it nothing.
+        site.setAttribute("rel", "noopener noreferrer");
+      }
+      bill.append(site);
+      if (member.added) {
+        bill.append(App.element("p", App.ADDED_WORDS.card, "member-added"));
+      }
     }
-    card.append(head, App.element("p", member.roles.join(" · "), "member-roles"), site);
-    if (added) {
-      card.append(App.element("p", App.ADDED_WORDS.card, "member-added"));
-    }
-    if (member.takesThisSize === false) {
-      const refused = App.element("div", undefined, "member-request");
-      refused.append(App.element("h5", "Not at this size", "member-request-heading"), App.element("p", member.reason, "member-size-reason"));
-      card.append(refused);
-      return card;
-    }
-    // A recorded run has no answer from a member added by address: their box is off.
-    const recorded = added && Boolean(this.replay);
-    const noteId = `added-recorded-${member.handle}-${group.kind}`;
-    if (recorded) {
-      const note = App.element("p", App.ADDED_WORDS.recorded, "added-recorded");
-      note.setAttribute("id", noteId);
+    card.append(bill);
+    // A recorded run has no answer from the visitor's shop, nor from a member added by address:
+    // their boxes are off, and their bill says why once.
+    const note = this.replay && asks ? this.notRecorded(member) : null;
+    if (note !== null) {
       card.append(note);
     }
-    const pick = App.element("label", undefined, "ask-pick");
-    const box = App.element("input");
-    box.type = "checkbox";
-    box.setAttribute("type", "checkbox");
-    box.checked = this.isTicked(member.handle, group.kind);
-    box.setAttribute("aria-label", `Ask ${member.name} (${group.label})`);
-    if (recorded) {
-      box.disabled = true;
-      box.setAttribute("disabled", "");
-      box.setAttribute("aria-describedby", noteId);
-    } else {
-      box.addEventListener("change", this.onPickChange.bind(this, member.handle, group.kind, box));
+    const list = App.element("ul", undefined, "ask-works");
+    for (const work of works) {
+      const item = App.element("li", undefined, work.takes ? "ask-work" : "ask-work member-request");
+      if (work.takes) {
+        item.append(this.askPick(member, work, note));
+      } else {
+        item.append(App.element("strong", work.label, "ask-work-label"), App.element("h5", "Not at this size", "member-request-heading"), App.element("p", work.reason, "member-size-reason"));
+      }
+      list.append(item);
     }
-    this.askBoxes.push({handle: member.handle, kind: group.kind, box: box});
-    pick.append(box, App.element("span", `Ask ${member.name}`));
-    card.append(pick);
+    card.append(list);
     return card;
   }
 
   /**
-   * The visitor's shop's card (README 4.3): like a member's, in pine, with "Edit" to the shop
-   * view, and in place of a site's address, a plain line that says it is only in this browser.
-   * In a recorded run its box is off: it was not in the recording.
+   * One package on a person's bill: the box to ask them about it.
    *
-   * :param member: The shop, from candidatesState(true).
-   * :param group: The package group the card is in.
-   * :return: The card.
+   * :param member: The person.
+   * :param work: The package, {kind, label}.
+   * :param note: The line that says why their boxes are off in a recorded run, or null.
+   * :return: The label with its box.
    */
-  yoursCard(member, group) {
-    const W = App.YOURS_WORDS;
-    const card = App.element("li", undefined, member.takesThisSize === false ? "member-card is-yours not-this-size" : "member-card is-yours");
-    const head = App.element("div", undefined, "member-head");
-    const edit = App.element("a", "Edit", "edit-yours");
-    edit.setAttribute("href", "#shop");
-    edit.setAttribute("aria-label", "Edit your shop");
-    edit.addEventListener("click", (event) => {
-      if (typeof App.onEditShop === "function") {
-        event.preventDefault();
-        App.onEditShop();
-      }
-    });
-    head.append(App.element("strong", member.name, "member-name"), edit);
-    const local = App.element("p", undefined, "site-local");
-    const key = App.element("span", undefined, "pine-key");
-    key.setAttribute("aria-hidden", "true");
-    local.append(key, W.cardLine);
-    card.append(head, App.element("p", member.roles.join(" · "), "member-roles"), local);
-    if (member.takesThisSize === false) {
-      const refused = App.element("div", undefined, "member-request");
-      refused.append(App.element("h5", "Not at this size", "member-request-heading"), App.element("p", member.reason, "member-size-reason"));
-      card.append(refused);
-      return card;
+  askPick(member, work, note) {
+    const pick = App.element("label", undefined, "ask-pick");
+    const box = App.element("input");
+    box.type = "checkbox";
+    box.setAttribute("type", "checkbox");
+    box.checked = this.isTicked(member.handle, work.kind);
+    box.setAttribute("aria-label", member.yours ? `Ask ${member.name}, your shop (${work.label})` : `Ask ${member.name} (${work.label})`);
+    if (note !== null) {
+      box.disabled = true;
+      box.setAttribute("disabled", "");
+      box.setAttribute("aria-describedby", note.id);
+    } else {
+      box.addEventListener("change", this.onPickChange.bind(this, member.handle, work.kind, box));
     }
-    const recorded = Boolean(this.replay);
-    const noteId = `yours-recorded-${group.kind}`;
-    if (recorded) {
-      const note = App.element("p", undefined, "yours-recorded");
-      note.setAttribute("id", noteId);
+    this.askBoxes.push({handle: member.handle, kind: work.kind, box: box});
+    pick.append(box, App.element("span", work.label, "ask-work-label"));
+    return pick;
+  }
+
+  /**
+   * Why a person cannot be asked in a recorded run: their shop, or their site, came after it.
+   *
+   * :param member: The person.
+   * :return: The line, with its id for their boxes; null for a member of the street.
+   */
+  notRecorded(member) {
+    const W = App.YOURS_WORDS;
+    if (!member.yours && !member.added) {
+      return null;
+    }
+    const note = App.element("p", member.yours ? undefined : App.ADDED_WORDS.recorded, member.yours ? "yours-recorded" : "added-recorded");
+    note.id = member.yours ? "yours-recorded" : `added-recorded-${member.handle}`;
+    if (member.yours) {
       const own = App.element("button", W.ownAi, "linkish");
       own.setAttribute("type", "button");
       own.addEventListener("click", () => {
@@ -3360,25 +3461,8 @@ export class App {
         }
       });
       note.append(`${W.recorded} `, own, ` ${W.ownAiAfter}`);
-      card.append(note);
     }
-    const pick = App.element("label", undefined, "ask-pick");
-    const box = App.element("input");
-    box.type = "checkbox";
-    box.setAttribute("type", "checkbox");
-    box.checked = this.isTicked(member.handle, group.kind);
-    box.setAttribute("aria-label", `Ask ${member.name}, your shop (${group.label})`);
-    if (recorded) {
-      box.disabled = true;
-      box.setAttribute("disabled", "");
-      box.setAttribute("aria-describedby", noteId);
-    } else {
-      box.addEventListener("change", this.onPickChange.bind(this, member.handle, group.kind, box));
-    }
-    this.askBoxes.push({handle: member.handle, kind: group.kind, box: box});
-    pick.append(box, App.element("span", `Ask ${member.name}`));
-    card.append(pick);
-    return card;
+    return note;
   }
 
   /**
@@ -3459,6 +3543,10 @@ export class App {
     }
     const count = this.selected.length;
     const running = this.round !== null && this.round.status !== "done";
+    // What the button does, in a sentence that is always there: what goes, and to whom.
+    const again = !this.replay && this.changesSinceAsked() !== null;
+    this.sayAsk(again);
+    document.querySelector("#ask-words-summary").textContent = this.replay ? App.ASK_WORDS.was : App.ASK_WORDS.will;
     if (this.replay) {
       // Nothing goes to a member's agent in a recorded run: the button replays the answer
       // each one gave to this exact sentence, and the page then reads their site.
@@ -3480,6 +3568,26 @@ export class App {
     document.querySelector("#ask-panel").hidden = this.candidates.length === 0;
     this.renderAskChanged();
     this.renderSteps();
+  }
+
+  /**
+   * Say beside the Ask button what it does, whether or not the exact words are open: who is
+   * asked, by name, the one question, and that nothing has gone yet. Over the earlier answers the
+   * list of them is open right under it, so it says the last part only.
+   *
+   * :param again: Whether it is "Ask again" (renderAskAgain()).
+   */
+  sayAsk(again) {
+    const line = document.querySelector("#ask-default");
+    const names = this.toAskState().sort((one, other) => App.streetPlace(one) - App.streetPlace(other)).map((entry) => MemberRules.shortName({name: String(entry.name)}));
+    if (this.replay) {
+      line.replaceChildren(App.REPLAY_ASK_LINE);
+      return;
+    }
+    const asks = again || !names.length ? "" : (names.length === 1
+      ? `${names[0]}'s agent ${App.ASK_ONE} `
+      : `The agents of ${TeamOptions.listText(names)} ${App.ASK_LINE} `);
+    line.replaceChildren(asks, App.element("span", App.ASK_UNTIL, "ask-until"));
   }
 
   /**
@@ -3544,7 +3652,8 @@ export class App {
     const status = document.querySelector("#answers-status");
     status.textContent = App.answersStatus(state, limit, Boolean(this.replay)) + (changes === null ? "" : ` ${App.EARLIER.status}`);
     const cards = [];
-    for (const answer of state.answers) {
+    // In the street's order, as they hung before they were asked and as their houses stand.
+    for (const answer of [...state.answers].sort((one, other) => App.streetPlace(one) - App.streetPlace(other))) {
       const earlier = changes !== null && (answer.askedAbout || []).some((kind) => changes.kinds.includes(kind) || !this.packageOf(kind));
       cards.push([`${this.round.id} ${answer.handle || answer.siteAddress}`, App.answerCard(answer, this.trackElapsed.bind(this, this.askedAt), earlier)]);
     }
@@ -3704,6 +3813,8 @@ export class App {
       return;
     }
     this.askingAgain = again;
+    // Over the answers the bills are folded away: who is asked, and what, is the list, open.
+    document.querySelector("#ask-words").open = again;
     const panel = document.querySelector("#ask-panel");
     // The tests' stand-in page has no tree to move things in.
     if (typeof panel.contains !== "function" || typeof panel.after !== "function") {
@@ -3713,7 +3824,7 @@ export class App {
     if (again) {
       document.querySelector("#members-heading").after(panel);
     } else {
-      this.whoAsked.append(panel);
+      this.candidateList.after(panel);
     }
     // Moving it takes the focus out of it.
     if (held !== null) {
@@ -3848,7 +3959,7 @@ export class App {
     // afterwards, so the cards under it stay where they are.
     if (state.status === "asking") {
       const wait = limitSeconds === null ? "" : ` Each has ${Figures.count(limitSeconds, "second", "seconds")}.`;
-      return `${count}.${replaying ? " Each is checked against its own site now." : (yours ? " Members answer from their own sites, your shop from this browser." : wait)}`;
+      return `${count}.${replaying ? " Replayed faster; each is checked against its own site now." : (yours ? " Members answer from their own sites, your shop from this browser." : wait)}`;
     }
     const all = state.answered > 0 && state.answered === state.asked;
     if (yours && all) {
@@ -4306,9 +4417,14 @@ export class App {
       }
       if (answer.agentNote) {
         const short = App.trimWords(answer.agentNote);
-        const note = App.element("p", undefined, "agent-note");
-        note.append(App.element("span", `${agent} wrote: `, "agent-label"), short);
-        body.append(note);
+        // Too long to show whole, and each refusal has its reason on its own slip: a beginning that
+        // stops half way adds nothing under it, so the words are only in the fold below.
+        const told = answer.declines.length > 0 && answer.declines.every((decline) => decline.decidedBy === "agent");
+        if (short === answer.agentNote || !told) {
+          const note = App.element("p", undefined, "agent-note");
+          note.append(App.element("span", `${agent} wrote: `, "agent-label"), short);
+          body.append(note);
+        }
         cut = cut || short !== answer.agentNote;
         words.push(["Their agent also wrote", answer.agentNote]);
       }
@@ -4652,7 +4768,7 @@ export class App {
       ways.push("change your request");
     }
     const none = onlyYours.map((item) => this.nobodyOnTheStreet(item)).filter(Boolean);
-    const text = `${none.map((line) => `${line} `).join("")}Next: ${ways.slice(0, -1).join(", ")} or ${ways[ways.length - 1]}.`;
+    const text = `${none.map((line) => `${line} `).join("")}Next: ${ways.slice(0, -1).join(", ")}${hasTeams ? "," : ""} or ${ways[ways.length - 1]}.`;
     const actions = App.element("div", undefined, "next-steps-actions");
     if (others) {
       actions.append(App.button("Ask other members", "Ask other members", this.onAskOthersClick.bind(this)));
@@ -4909,6 +5025,35 @@ export class App {
   }
 
   /**
+   * Bring the first team's Choose button into the window as the Teams step opens: "See teams" can
+   * be pressed from the window's foot with the page still high (board-world.css, "The way on"), and
+   * Choose was then cut by that foot. The page is there at once, lower by what is missing while the
+   * step tabs stay in the window, and is held there while the sheets above take their whole pixels
+   * (travel()). Where that is not enough (a phone, a low window) it stays where it is.
+   *
+   * :return: True when the page was asked to keep Choose in view.
+   */
+  keepChooseInView() {
+    const tabs = document.querySelector("#board-steps");
+    const button = () => document.querySelector("#team-options .option-foot > button");
+    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function" || !button() || !tabs
+      || typeof button().getClientRects !== "function" || !button().getClientRects().length || this.currentStep() !== "teams") {
+      return false;
+    }
+    const start = window.scrollY;
+    const furthest = () => window.scrollY + tabs.getBoundingClientRect().top - App.stickyInset() - App.TABS_GAP;
+    if (furthest() <= start) {
+      return false;
+    }
+    App.travel(() => {
+      const choose = button();
+      const whole = choose ? Math.ceil(window.scrollY + choose.getBoundingClientRect().bottom - window.innerHeight + App.TABS_GAP) : start;
+      return whole > start && whole <= furthest() ? whole : start;
+    }, () => false, 0);
+    return true;
+  }
+
+  /**
    * Put focus on a step's heading after the step changed, with the step tabs in view
    * (revealSteps()): once the page has scrolled back to them, focus does not scroll it again.
    *
@@ -4917,9 +5062,14 @@ export class App {
   focusStep(selector) {
     const scrolled = this.revealSteps();
     const node = document.querySelector(selector);
+    if (selector === "#members-heading" && this.round === null && this.revealPeople()) {
+      node.focus({preventScroll: true});
+      return;
+    }
+    const kept = selector === "#teams-heading" && this.keepChooseInView();
     // revealSteps() has put the page where it should be, also when it left it (Settle, under a
     // sticking banner, may have the heading partly behind it): the focus must not scroll it again.
-    if (scrolled || App.stickyInset() > 0) {
+    if (scrolled || kept || App.stickyInset() > 0) {
       node.focus({preventScroll: true});
     } else {
       node.focus();
@@ -5105,6 +5255,29 @@ export class App {
   }
 
   /**
+   * On the Scope step the line stands beside the step's name, where "Find members for each package"
+   * hangs once there are packages: that button can do nothing yet, and nothing under it moves when
+   * the packages come (p41). Anywhere else, and for what it says when the split is over, the line is
+   * over the steps' panels.
+   *
+   * :param current: The step shown now.
+   */
+  placeSplitLine(current) {
+    const line = document.querySelector("#split-line");
+    const actions = document.querySelector("#find-members").parentElement;
+    const inStep = current === "scope" && this.working() && this.splitSince !== null;
+    if (!actions || inStep === (line.parentElement === actions)) {
+      return;
+    }
+    if (inStep) {
+      actions.append(line);
+    } else {
+      document.querySelector("#board-steps").after(line);
+    }
+    App.setClass(actions, "is-splitting", inStep);
+  }
+
+  /**
    * A short summary of a step in the step list: what it holds now, from the board.
    *
    * :param id: A step's id.
@@ -5160,6 +5333,8 @@ export class App {
       this.foldHow();
     }
     this.desk.setAttribute("data-step", current);
+    this.placeSplitLine(current);
+    StreetStrip.show(current, this.round !== null && this.round.members.some((member) => !MemberRound.FINAL.includes(member.status)), this.followStrip);
     App.STEPS.forEach((step, index) => {
       const link = document.querySelector(`#step-${step.id}`);
       // A step not open yet stays a button that can be pressed and says why (onStepClick).
@@ -5185,13 +5360,25 @@ export class App {
     document.querySelector("#teams-forward").hidden = !this.stepOpen("settle");
     const teamsOpen = this.stepOpen("teams");
     this.seeTeamsButton.disabled = !teamsOpen;
+    // Before anyone is asked the step has one button, Ask.
+    this.seeTeamsButton.hidden = this.round === null;
     let why = "";
     if (!teamsOpen) {
       why = this.round === null
-        ? "Team options come from the members' answers: tick members and ask them first."
+        ? ""
         : `Team options appear when every member asked has answered or run out of time: ${this.round.members.filter((member) => MemberRound.FINAL.includes(member.status)).length} of ${this.round.members.length} so far.`;
     }
     document.querySelector("#see-teams-note").textContent = why;
+  }
+
+  /**
+   * Say whether a member's house still waits for its answer: until the answer has passed its checks and
+   * leaves for the board, when the light goes on in it (js/answer-letters.js).
+   *
+   * :param member: A member of the round.
+   */
+  static stillAsked(member) {
+    return member.status === "waiting" || (member.status === "reading" && member.sent !== true);
   }
 
   /**
@@ -5231,7 +5418,7 @@ export class App {
         const asked = round.members.find((member) => member.handle === handle);
         if (!asked) {
           state = "not-asked";
-        } else if (asked.status === "waiting" || asked.status === "reading") {
+        } else if (App.stillAsked(asked)) {
           state = "asking";
         } else if (asked.status === "no_answer") {
           state = "no-answer";
@@ -5253,7 +5440,7 @@ export class App {
     for (const asked of round !== null ? round.members.filter((member) => member.added === true) : []) {
       let state = null;
       if (!settling) {
-        state = asked.status === "waiting" || asked.status === "reading" ? "asking" : (asked.status === "no_answer" ? "no-answer" : "answered");
+        state = App.stillAsked(asked) ? "asking" : (asked.status === "no_answer" ? "no-answer" : "answered");
       }
       const first = typeof asked.name === "string" ? asked.name.trim().split(/\s+/)[0] : "";
       cast.push({
@@ -5274,7 +5461,7 @@ export class App {
       let word = "in this browser";
       const asked = round !== null && !settling ? round.members.find((member) => member.handle === Directory.YOURS) : undefined;
       if (asked) {
-        state = asked.status === "waiting" || asked.status === "reading" ? "asking" : (asked.status === "no_answer" ? "no-answer" : "answered");
+        state = App.stillAsked(asked) ? "asking" : (asked.status === "no_answer" ? "no-answer" : "answered");
         word = App.CAST_WORDS[state];
       }
       cast.push({handle: Directory.YOURS, name: "Your shop", house: "yours", state: state, word: word});
@@ -5963,6 +6150,27 @@ export class App {
   }
 
   /**
+   * Put the people of the Members step in the window, "2. Members" at its top, unless all of it,
+   * down to the Ask button, is in the window where the page is. At a laptop's size the request and
+   * the step notes held the first window, and the people were under its foot.
+   *
+   * :return: True when the page was asked to scroll.
+   */
+  revealPeople() {
+    const [heading, list, panel] = [document.querySelector("#members-heading"), this.candidateList, document.querySelector("#ask-panel")];
+    if (typeof window === "undefined" || typeof window.scrollTo !== "function" || [heading, list, panel].some((node) => !node || typeof node.getClientRects !== "function" || !node.getClientRects().length)) {
+      return false;
+    }
+    // The panel holds to the window's foot (board-world.css): where it lies is under the list.
+    const foot = list.getBoundingClientRect().bottom + panel.getBoundingClientRect().height;
+    if (heading.getBoundingClientRect().top >= App.stickyInset() && foot <= window.innerHeight) {
+      return false;
+    }
+    App.travel(() => App.placeUnderBand(heading));
+    return true;
+  }
+
+  /**
    * Open the request form, folded once the board has started, and put focus on the
    * request field, for "Change your request".
    */
@@ -6000,9 +6208,12 @@ export class App {
   /**
    * Handle the Ask button: the visitor's approval for the members listed above it. The
    * button is disabled while the round runs, so focus moves to the answers, which go to the
-   * top of the window (revealAnswers()).
+   * top of the window (revealAnswers()), under the street's houses. In one movement: the strip of
+   * houses comes down (js/street-strip.js) and everybody's bill goes from where it hung before to
+   * its place under it.
    */
   onAskClick() {
+    const hung = App.billsAt(this.candidateList);
     const result = this.askSelected();
     if (!result.ok) {
       this.showMessage("#ask-message", result.reason);
@@ -6010,6 +6221,47 @@ export class App {
     }
     const placed = this.revealAnswers();
     document.querySelector("#answers-heading").focus(placed ? {preventScroll: true} : undefined);
+    const now = App.billsAt(this.answerList);
+    const same = placed ? [...now.keys()].find((handle) => hung.has(handle)) : undefined;
+    // Bills that hung on the board already do not come in as new papers do (board-world.css, qb-settle).
+    App.setClass(document.querySelector("#answers"), "is-carried", same !== undefined);
+    if (same !== undefined) {
+      const most = window.innerHeight / 2;
+      // not the whole board: the page finds its place by the heading over them (App.travel())
+      StreetStrip.move(document.querySelector("#answers .answers-board"), Math.max(-most, Math.min(most, hung.get(same) - now.get(same))));
+    }
+  }
+
+  /**
+   * The strip of houses goes back up over the window's top once everybody has answered, where the
+   * answers do not fit under it: the page goes up with it, so what came last (a refusal, most often)
+   * is in the window as it is pinned. Not where the answers hang one under another, as on a phone:
+   * nothing more would come into the window, and what is being read would move. Nor when the visitor
+   * has moved the page meanwhile.
+   *
+   * :param ms: How long the strip takes.
+   * :param inset: How much of the window's top was covered with the strip.
+   */
+  followStrip(ms, inset) {
+    const heading = document.querySelector("#answers-heading");
+    const columns = new Set([...document.querySelectorAll("#answer-list > *")].map((bill) => Math.round(bill.getBoundingClientRect().left)));
+    if (columns.size > 1 && Math.abs(heading.getBoundingClientRect().top - inset - App.TABS_GAP) < 24) {
+      App.travel(() => App.placeUnderBand(heading), () => false, ms);
+    } else {
+      App.trip = null;   // the page stays where it is, not a strip's height under the window's top
+    }
+  }
+
+  /**
+   * Where each person's bill hangs in the window now.
+   *
+   * :param list: The people to ask, or their answers.
+   * :return: A Map from each member's handle to their bill's top; empty where there is no layout.
+   */
+  static billsAt(list) {
+    const bills = typeof list.querySelectorAll === "function" && typeof window !== "undefined" && typeof window.scrollTo === "function" ? [...list.querySelectorAll("[data-handle]")] : [];
+    return new Map(bills.filter((bill) => typeof bill.getClientRects === "function" && bill.getClientRects().length)
+      .map((bill) => [bill.getAttribute("data-handle"), bill.getBoundingClientRect().top]));
   }
 
   /**
@@ -6022,12 +6274,12 @@ export class App {
   }
 
   /**
-   * D3 (pre-deploy QA 12/17): after Ask, the answers go to the top of the window, with "2.
-   * Members" right above them once "Change who is asked" has folded the members found, under
-   * the recorded run's band where it sticks; smoothly, or at once with reduced motion. At the
-   * video's size (1536x864 at 125%) the live path left the amounts under the fold (y 826 to
-   * 897), where focus alone had scrolled the heading into view; the recorded run already placed
-   * them so (js/recorded-run.js revealResult(), "ask"), and this is the same placement.
+   * D3 (pre-deploy QA 12/17): after Ask, the answers go to the top of the window, under the
+   * street's houses and the recorded run's band where they hold to it. At the video's size
+   * (1536x864 at 125%) the live path left the amounts under the fold (y 826 to 897), where focus
+   * alone had scrolled the heading into view. The page is there at once: the bills are moved to
+   * their new places by themselves (onAskClick()). "2. Members" stays over the window's top: the
+   * step's note says it, and its room is for the answers (p41).
    *
    * :return: True when the page was asked to scroll.
    */
@@ -6037,8 +6289,7 @@ export class App {
       || (typeof node.getClientRects === "function" && !node.getClientRects().length)) {
       return false;
     }
-    const members = document.querySelector("#members-heading");
-    App.travel(() => App.placeUnderBand(node, members), () => this.answersComing());
+    App.travel(() => App.placeUnderBand(node), () => this.answersComing(), 0);
     return true;
   }
 

@@ -18,23 +18,20 @@
 //   checks the signed sheet with the pinned key.
 // Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import http from "node:http";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { App, AssistantMount, BASE, DeskHarness, Directory, SettleStep, SettleTerms } from "./site_harness.mjs";
 import { DeskEngine } from "./member_fixtures.mjs";
 import { MemberHost } from "./member_host.mjs";
+import { movedShop } from "./moved_shop.mjs";
 import { LlmClient } from "../runtime/llm.js";
 import { AddedMembers } from "../js/added-members.js";
 import { MemberAddress } from "../js/member-address.js";
-import { ShopMove } from "../js/shop-move.js";
-import { MOVE_TEMPLATE } from "../js/shop-move-template.js";
-import { SHOP_TEMPLATE } from "../js/shop-site-template.js";
+import { ShopData } from "../js/shop-data.js";
 // The arbiter itself: Node tests may import across folders; the pages do not.
 import { createArbiterHandler } from "../../../services/arbiter/server.mjs";
 import { MemoryAttemptCounter } from "../../../services/arbiter/src/attempts.js";
@@ -44,9 +41,10 @@ import { makeKeys } from "../../../services/arbiter/tests/helpers.mjs";
 
 // The step's view imports the board, which the harness loads once its stand-in page is in place.
 const { AddMember } = await import("../js/add-member.js");
+const { KeepSheet } = await import("../js/keep-sheet.js");
+const { MemberCalls } = await import("../js/member-calls.js");
 
 const ROOT = new URL("../../../", import.meta.url);
-const DESK = new URL("../", import.meta.url);
 
 /**
  * This page's address in these tests (on this computer), and Guild Street's public one.
@@ -58,51 +56,6 @@ const PUBLIC_PAGE = "https://guildstreet.site/";
  * The design's shop (design/t28/create/lib/sample-shop.json): QA data, not a person.
  */
 const SHOP = JSON.parse(await readFile(new URL("design/t28/create/lib/sample-shop.json", ROOT), "utf8")).shop;
-
-/**
- * Read a store-only zip, as js/zip.js writes one.
- *
- * :param bytes: The archive.
- * :return: A Map of name to bytes.
- */
-function unzip(bytes) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = bytes.length - 22;
-  const count = view.getUint16(end + 10, true);
-  let at = view.getUint32(end + 16, true);
-  const files = new Map();
-  for (let i = 0; i < count; i += 1) {
-    const size = view.getUint32(at + 20, true);
-    const nameLength = view.getUint16(at + 28, true);
-    const offset = view.getUint32(at + 42, true);
-    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
-    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
-    const data = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
-    files.set(name, bytes.subarray(data, data + size));
-  }
-  return files;
-}
-
-/**
- * Download a shop as the page does ("Move to my own address") and unzip it into a new folder.
- *
- * :param data: The shop's data.
- * :return: {root, folder}: the new folder, and the shop's site in it.
- */
-async function movedShop(data) {
-  const fetchFile = async (where) => new Uint8Array(await readFile(new URL(where, DESK)));
-  const sha256 = async (bytes) => createHash("sha256").update(bytes).digest("hex");
-  const zip = await ShopMove.build(data, {shopTemplate: SHOP_TEMPLATE, moveTemplate: MOVE_TEMPLATE, fetchFile, sha256, now: new Date(2027, 0, 5)});
-  const root = await mkdtemp(path.join(tmpdir(), "guild-add-member-"));
-  // The hosted copy's scripts are ES modules: Node reads them as such under this folder.
-  await writeFile(path.join(root, "package.json"), "{\"type\": \"module\"}\n");
-  for (const [name, bytes] of unzip(zip.bytes)) {
-    const file = path.join(root, name);
-    await mkdir(path.dirname(file), {recursive: true});
-    await writeFile(file, bytes);
-  }
-  return {root: root, folder: path.join(root, `${data.handle}-shop`)};
-}
 
 const MOVED = await movedShop(SHOP);
 const MANIFEST = JSON.parse(await readFile(path.join(MOVED.folder, "agent-manifest.json"), "utf8"));
@@ -292,10 +245,10 @@ test("each failure says which it is and what to do next", async () => {
   await check("unreachable", {[`${site}agent-manifest.json`]: down}, "unreachable", "Could not reach noor-shop.example: the site is down, or the address is wrong. Check it and try again.");
   // Blocked by the browser: the site answers a read that does not see the answer.
   const blocked = await check("blocked", {[`${site}agent-manifest.json`]: (init) => (init.mode === "no-cors" ? new Response(null, {status: 200}) : down())},
-    "blocked", "Your browser could not read agent-manifest.json from noor-shop.example: there is no agent-manifest.json at that address, or the site does not let other sites read it. A member's host must send \"Access-Control-Allow-Origin: *\" on agent-manifest.json and member.json, as a moved shop's vercel.json does on Vercel.");
+    "blocked", "Your browser could not read agent-manifest.json from noor-shop.example: it is not at that address, the site asks visitors to sign in, or the host keeps its files from other sites. For a moved shop, put its _headers file (Netlify, Cloudflare Pages) or vercel.json (Vercel) next to index.html at the top of the site, and open the address in a private window to check that no one has to sign in.");
   assert.deepEqual(blocked.web.calls.map((call) => [call.init.mode || "cors", call.init.credentials, call.init.method]), [["cors", "omit", "GET"], ["no-cors", "omit", "GET"]]);
   await check("member.json blocked", {...shopFiles(site), [`${site}member.json`]: (init) => (init.mode === "no-cors" ? new Response(null, {status: 200}) : down())},
-    "blocked", /^Your browser could not read member\.json from noor-shop\.example: there is no member\.json at that address, or/);
+    "blocked", /^Your browser could not read member\.json from noor-shop\.example: it is not at that address, the site asks visitors to sign in, or/);
   // D6 (pre-deploy QA 12/17): a wrong path on a member's site. Its 404 has no header that lets
   // other sites read it, so the browser hides it as it hides a blocked file; the site's own root
   // has a member's agent-manifest.json, so the visitor is told to paste the root instead.
@@ -305,7 +258,7 @@ test("each failure says which it is and what to do next", async () => {
     [`${site}missing/agent-manifest.json`, "cors"], [`${site}missing/agent-manifest.json`, "no-cors"], [`${site}agent-manifest.json`, "cors"]]);
   // the root has no member's manifest either: the plain words, one read more
   const bare = await check("wrong path, no member at the root", {[`${site}missing/agent-manifest.json`]: (init) => (init.mode === "no-cors" ? new Response("Not found", {status: 404}) : down())},
-    "blocked", /^Your browser could not read agent-manifest\.json from noor-shop\.example: there is no agent-manifest\.json at that address, or the site does not let other sites read it\./, {typed: `${site}missing/`});
+    "blocked", /^Your browser could not read agent-manifest\.json from noor-shop\.example: it is not at that address, the site asks visitors to sign in, or the host keeps its files from other sites\./, {typed: `${site}missing/`});
   assert.equal(bare.web.calls.length, 3);
   // the root's member is on the street already: said so, not offered
   const minaSite = Directory.MEMBERS.find((member) => member.handle === "mina").siteUrl;
@@ -350,14 +303,14 @@ test("each failure says which it is and what to do next", async () => {
   assert.equal(before.web.calls.length, 0, "Nothing is read for a site already on the board.");
   const minaManifest = {...MANIFEST, networks: [{...MANIFEST.networks[0], name: "mina_agent"}]};
   await check("Mina's handle elsewhere", shopFiles(site, {manifest: minaManifest, member: {...MEMBER, handle: "mina"}}), "clash",
-    `This site's member has the handle "mina", the same as Mina Park (${new URL(mina.siteUrl).host}). Two members on one board can't share a handle: Tally House tells them apart by it.`);
+    `This site's member has the handle "mina", the same as Mina Park (${new URL(mina.siteUrl).host}). Two members on one board can't share a handle: Tally House tells them apart by it. Its owner can open the shop on Guild Street again and download it again: a new shop gets a handle of its own.`);
   const yoursManifest = {...MANIFEST, networks: [{...MANIFEST.networks[0], name: "yours_agent"}]};
   await check("the board's own handle", shopFiles(site, {manifest: yoursManifest, member: {...MEMBER, handle: "yours"}}), "clash",
     "This site's member has the handle \"yours\", which Guild Street keeps for its own use, so this board can't list them.");
   // Added already, at this address; and a full list.
   Directory.setAdded([Directory.addedFrom(MEMBER, site)]);
   await check("added already", shopFiles(site), "duplicate", "You already added Noor Haddad from this address. To read their site again, remove them first.");
-  await check("same handle, another address", shopFiles("https://noor-two.example/"), "clash", /the same as Noor Haddad \(noor-shop\.example\)/, {typed: "https://noor-two.example/"});
+  await check("same handle, another address", shopFiles("https://noor-two.example/"), "clash", /the same as Noor Haddad \(noor-shop\.example\)\. Two members .* apart by it\. If this is the same shop at a new address, remove the other one first\. If not, its owner can open the shop on Guild Street again/, {typed: "https://noor-two.example/"});
   Directory.setAdded(["a", "b", "c", "d"].map((letter) => Directory.addedFrom({...MEMBER, handle: `shop${letter}`}, `https://${letter}.example/`)));
   const full = await check("full", shopFiles("https://e.example/"), "full", "You can add up to 4 members by address. Remove one first.", {typed: "https://e.example/"});
   assert.equal(full.web.calls.length, 0);
@@ -430,6 +383,24 @@ function storage(options = {}) {
   };
 }
 
+test("two shops with one name, or with no Latin letter in either, are both added to one board (p48)", async () => {
+  Directory.setAdded([]);
+  const store = new AddedMembers({}, LOCAL_PAGE);
+  for (const [index, name] of ["김민아", "이수진", "Alex Kim", "Alex Kim"].entries()) {
+    const handle = ShopData.handleFrom(name, Directory.MEMBERS.map((member) => member.handle), ShopData.newTail());
+    const site = `https://shop-${index}.example/`;
+    const manifest = {...MANIFEST, networks: [{...MANIFEST.networks[0], name: `${handle}_agent`}]};
+    const web = fakeWeb(shopFiles(site, {manifest: manifest, member: {...MEMBER, handle: handle, name: name}}));
+    const read = await MemberAddress.read(site, {pageUrl: PUBLIC_PAGE, fetch: web.fetch});
+    assert.equal(read.ok, true, read.reason);
+    assert.equal(store.add({site: read.site, data: read.data}), true);
+    Directory.setAdded(store.entries());
+  }
+  assert.deepEqual(Directory.added.map((member) => member.name), ["김민아", "이수진", "Alex Kim", "Alex Kim"]);
+  assert.equal(new Set(Directory.added.map((member) => member.networkUrl)).size, 4);
+  Directory.setAdded([]);
+});
+
 test("added members are kept in this browser like the shop, and read back only while they still pass", () => {
   const local = storage();
   const store = new AddedMembers({local: local, session: storage()}, LOCAL_PAGE);
@@ -488,16 +459,16 @@ test("on the board: listed under the packages they take with their address, tick
     assert.deepEqual(ticked, ["design"]);
     assert.deepEqual(App.page.selected[0], {handle: "noorhaddad", kinds: ["design"]});
     assert.deepEqual(App.page.selected.slice(1).map((entry) => [entry.handle, entry.kinds]), defaults);
-    // The card: first under its package, with its address and the line that says it was added.
-    const design = document.getElementById("candidate-list").children[0];
-    const card = design.children[1].children[0];
+    // The bill: first in the row, with its address and the line that says it was added.
+    const card = document.getElementById("candidate-list").children[0];
     assert.equal(card.className, "member-card is-added");
     assert.ok(text(card).includes("Noor Haddad"));
     assert.ok(text(card).includes("noor-shop.vercel.app"));
     assert.ok(text(card).includes("Added by you · kept in this browser"));
-    const link = card.children.find((child) => child.className === "site-address");
+    const link = card.children[0].children.find((child) => child.className === "site-address");
     assert.deepEqual([link.getAttribute("href"), link.getAttribute("rel")], [site, "noopener noreferrer"]);
-    // Not under a package they do not take.
+    // One bill, with a box for the package they take and none for one they do not.
+    assert.deepEqual(App.page.askBoxes.filter((entry) => entry.handle === "noorhaddad").map((entry) => entry.kind), ["design"]);
     assert.ok(!text(document.getElementById("candidate-list").children[1]).includes("Noor Haddad"));
     // Who will be asked: their address and their exact sentence.
     const row = document.getElementById("ask-list").children[0];
@@ -514,10 +485,10 @@ test("on the board: listed under the packages they take with their address, tick
     App.page.replay = {recordedOn: "2026-12-10", deadline: "2027-01-07"};
     App.page.render();
     assert.equal(App.page.canAsk("noorhaddad", "design"), false);
-    const off = document.getElementById("candidate-list").children[0].children[1].children[0];
+    const off = document.getElementById("candidate-list").children[0];
     const box = App.page.askBoxes.find((entry) => entry.handle === "noorhaddad").box;
     assert.equal(box.disabled, true);
-    assert.equal(box.getAttribute("aria-describedby"), "added-recorded-noorhaddad-design");
+    assert.equal(box.getAttribute("aria-describedby"), "added-recorded-noorhaddad");
     assert.ok(text(off).includes("Not in the recording: added after it was made."));
     assert.ok(!App.page.selected.some((entry) => entry.handle === "noorhaddad"), "A recorded run keeps no tick it cannot ask.");
     App.page.replay = null;
@@ -639,11 +610,19 @@ async function startArbiter() {
   return {base: base, keys: keys, server: server};
 }
 
-test("end to end: a moved shop on another origin is added by address, asked, teamed and settled, and the sheet checks", async (t) => {
-  // The moved shop, served as Vercel would serve it, on another origin of this computer.
-  const host = new MemberHost(MOVED.folder);
+for (const [where, sub] of [["at the top of another origin", ""], ["in a folder of another origin, as GitHub Pages puts it", "shops/noor/"]]) {
+test(`end to end: a moved shop ${where} is added by address, asked, teamed and settled, and the sheet checks`, async (t) => {
+  // The moved shop, served as Vercel would serve it, or in a folder as GitHub Pages would.
+  let published = MOVED.folder;
+  if (sub) {
+    published = path.join(MOVED.root, "published");
+    await cp(MOVED.folder, path.join(published, sub), {recursive: true});
+  }
+  const host = new MemberHost(published, sub ? {like: "github"} : {});
   const port = await host.listen(0, "127.0.0.1");
-  const site = `http://127.0.0.1:${port}/`;
+  const site = `http://127.0.0.1:${port}/${sub}`;
+  // The address as every line a person reads gives it: whole, with the folder (p48).
+  const shown = `127.0.0.1:${port}${sub ? "/shops/noor" : ""}`;
   const arbiter = await startArbiter();
   const log = console.log;
   console.log = () => {};
@@ -678,7 +657,7 @@ test("end to end: a moved shop on another origin is added by address, asked, tea
   // The shop's bridge runs in a frame on its own origin in a browser. Node has no frames: the
   // same reads, from the hosted copy's own bridge-actions.js, are registered for its origin, so
   // the connector's read (MemberCalls.readBridge) runs the shop's own code on the shop's data.
-  const scope = {base: `http://127.0.0.1:${port}`, network: "noorhaddad_agent"};
+  const scope = {base: site.replace(/\/$/, ""), network: "noorhaddad_agent"};
   const {registerActions} = await import(pathToFileURL(path.join(MOVED.folder, "bridge", "bridge-actions.js")).href);
   registerActions({register: (definition) => engine.actions.register(scope, definition)});
   engine.actions.remoteLoads = new Map([[`${scope.base}::${scope.network}`, Promise.resolve()]]);
@@ -691,15 +670,19 @@ test("end to end: a moved shop on another origin is added by address, asked, tea
   }
   const view = new AddMember(App.page, new AddedMembers({}, LOCAL_PAGE), {pageUrl: LOCAL_PAGE});
   view.start();
-  t.after(() => view.stop());
+  t.after(() => {
+    view.stop();
+    // The next run's view gets a form of its own: this one still has this view's listener.
+    document.elements.delete("add-member-form");
+  });
   document.getElementById("add-member-address").value = site;
   document.getElementById("add-member-form").dispatch("submit");
   const added = await view.finished;
   assert.equal(added.ok, true, added.reason);
-  assert.equal(document.getElementById("add-member-message").textContent, `Found Noor Haddad (Web designer) at 127.0.0.1:${port}. Ticked for Landing page design.`);
+  assert.equal(document.getElementById("add-member-message").textContent, `Found Noor Haddad (Web designer) at ${shown}. Ticked for Landing page design.`);
   assert.deepEqual(App.page.selected, [{handle: "noorhaddad", kinds: ["design"]}]);
   // What the step read: two files, GET, no cookies or credentials, the Referer left out.
-  assert.deepEqual(host.requests.map((request) => [request.method, request.path]), [["GET", "/agent-manifest.json"], ["GET", "/member.json"]]);
+  assert.deepEqual(host.requests.map((request) => [request.method, request.path]), [["GET", `/${sub}agent-manifest.json`], ["GET", `/${sub}member.json`]]);
   assert.ok(host.requests.every((request) => !request.cookie && !request.authorization && request.referer === null));
 
   // 2. Asked through the same approval, connector and consent path as a member.
@@ -709,23 +692,23 @@ test("end to end: a moved shop on another origin is added by address, asked, tea
   const answer = App.page.roundState().answers[0];
   assert.equal(answer.status, "stands", `${answer.problem} ${JSON.stringify(answer.mismatches)}`);
   assert.equal(answer.added, true);
-  assert.equal(answer.siteAddress, `127.0.0.1:${port}`);
+  assert.equal(answer.siteAddress, shown);
   assert.deepEqual(answer.takes.map((take) => [take.label, take.quote.hours, take.quote.price]), [["Landing page design", 18, "$990"]]);
   assert.deepEqual(answer.rulesQuoted, ["I need a written brief before I start."]);
   assert.equal(prompts.length, 1);
   assert.deepEqual(DeskEngine.cards, [], "The approval on the board is the only consent: no second card.");
   // The runtime read the shop's agent files from its own site.
   const paths = host.requests.map((request) => request.path);
-  for (const file of ["/agent-manifest.json", "/noorhaddad_agent.network.json"]) {
-    assert.ok(paths.includes(file), file);
+  for (const file of ["agent-manifest.json", "noorhaddad_agent.network.json"]) {
+    assert.ok(paths.includes(`/${sub}${file}`), file);
   }
   // What left this browser: the sentence to the shop's agent, and the reads of its site.
   const sent = AssistantMount.calls.sent;
   assert.deepEqual(sent.filter((entry) => entry.kind === "sentence").map((entry) => [entry.handle, entry.host, entry.text]),
-    [["noorhaddad", `127.0.0.1:${port}`, `Can you take a standard design package (Landing page design) due ${App.page.deadline}?`]]);
+    [["noorhaddad", shown, `Can you take a standard design package (Landing page design) due ${App.page.deadline}?`]]);
   assert.ok(sent.filter((entry) => entry.kind === "read").every((entry) => entry.handle === "noorhaddad" && !entry.yours));
   // The answer card shows the site's address; the cast shows the sign.
-  assert.ok(text(document.getElementById("answer-list")).includes(`127.0.0.1:${port}`));
+  assert.ok(text(document.getElementById("answer-list")).includes(shown));
   assert.ok(App.castState(App.page.round, "teams").some((entry) => entry.handle === "noorhaddad" && entry.house === "sign" && entry.state === "answered"));
 
   // 3. One team, which can be settled: Tally House reads the shop's terms from its own site.
@@ -751,9 +734,27 @@ test("end to end: a moved shop on another origin is added by address, asked, tea
   assert.equal(receipt.basis, "public-quotes");
   assert.deepEqual(receipt.total, {cents: 99000, currency: "USD", display: "$990"});
   // Tally House read the shop's own files over HTTP, as it reads every member's.
-  assert.deepEqual(host.requests.map((request) => request.path).sort(), ["/member.json", "/sealed-terms.json"]);
+  assert.deepEqual(host.requests.map((request) => request.path).sort(), [`/${sub}member.json`, `/${sub}sealed-terms.json`]);
   // 4. The page checked the sheet with the pinned key, and so does Tally House's own check.
   assert.equal(settled.check.ok, true, settled.check.text);
   assert.equal((await verifyReceipt(settled.answer.signed, arbiter.keys.keySet)).ok, true);
   assert.equal(SettleTerms.matchesRequest(receipt, settled.body), true);
+  // 5. The sheet on the page, the kept page and the list of what was sent name the shop's whole
+  // address: the host alone would be another site's (name.github.io, not name.github.io/shop).
+  const sheet = SettleTerms.sheet(receipt);
+  assert.deepEqual([sheet.work[0].host, sheet.amounts[0].host], [shown, shown]);
+  assert.equal(text(KeepSheet.amounts(sheet)).split(shown).length, 2);
+  assert.ok(text(KeepSheet.amounts(sheet)).includes(shown));
+  SettleStep.step.renderSent();
+  const went = text(document.querySelector("#activity-log"));
+  assert.ok(went.includes(`Noor's agent (${shown}), run in this browser`) || went.includes(`Noor Haddad's agent (${shown}), run in this browser`), went);
+  assert.ok(went.includes(`site (${shown}), through its bridge`), went);
+});
+}
+
+test("a member who can't be reached is named by the whole address (p48)", () => {
+  const shop = "https://name.github.io/shop/noorhaddad_agent";
+  assert.equal(MemberCalls.address(shop), "name.github.io/shop");
+  assert.equal(MemberCalls.address("https://mina.guildstreet.site/mina_agent"), "mina.guildstreet.site");
+  assert.equal(MemberCalls.failure(MemberCalls.address(shop), new TypeError("Failed to fetch")).problem, "Could not reach name.github.io/shop: the site is down or does not let other sites read its files.");
 });

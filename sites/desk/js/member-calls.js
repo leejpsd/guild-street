@@ -41,6 +41,7 @@
 //   own (runtime/remote.js, isKept), so its call comes to verdict() like a member's. Its notes
 //   are marked yours, so the panel lists them apart from members' sites. forget() drops the
 //   runtime's copy of its network after the shop is saved, so the next round reads it again.
+import { Directory } from "./directory.js";
 import { Figures } from "./figures.js";
 import { ModelAccess } from "./model-access.js";
 import { validateData } from "../runtime/actions.js";
@@ -187,6 +188,18 @@ export class MemberCalls {
   }
 
   /**
+   * A member's site as the page's words give it: the host and, for a site in a folder, the
+   * folder. The host alone would be another site's (name.github.io, not name.github.io/shop).
+   * What is compared with the runtime's own notes (peerOrigin) stays the host.
+   *
+   * :param networkUrl: The member's network URL.
+   * :return: Such as "mina.guildstreet.site" or "name.github.io/shop".
+   */
+  static address(networkUrl) {
+    return Directory.addressText(new URL("./", networkUrl).href);
+  }
+
+  /**
    * Note one thing this connector sends, as it sends it.
    *
    * :param kind: "sentence" or "read".
@@ -201,7 +214,7 @@ export class MemberCalls {
       at: Date.now(),
       kind: kind,
       handle: handle,
-      host: new URL(networkUrl).host,
+      host: MemberCalls.address(networkUrl),
       name: name,
       text: text,
       models: this.modelRoute(),
@@ -226,7 +239,7 @@ export class MemberCalls {
       // verdict() declines a late call of a round that ended; any other decline is the visitor's.
       reason = this.round === round && this.approved.size ? "You declined it." : "The round had ended.";
     }
-    const entry = {at: Date.now(), handle: call.handle, host: new URL(call.networkUrl).host, text: call.requestText, reason: reason};
+    const entry = {at: Date.now(), handle: call.handle, host: MemberCalls.address(call.networkUrl), text: call.requestText, reason: reason};
     if (call.yours === true) {
       entry.yours = true;
     }
@@ -505,12 +518,13 @@ export class MemberCalls {
    */
   async askOne(ctx, place, call, span, chain, ends, round) {
     const host = new URL(call.networkUrl).host;
+    const address = MemberCalls.address(call.networkUrl);
     let timer;
     const limit = new Promise((resolve) => {
-      timer = setTimeout(resolve, Math.max(0, ends - Date.now()), {ok: false, problem: `No answer from ${host} within ${Math.round(this.timeLimitMs / 1000)} seconds.`});
+      timer = setTimeout(resolve, Math.max(0, ends - Date.now()), {ok: false, problem: `No answer from ${address} within ${Math.round(this.timeLimitMs / 1000)} seconds.`});
     });
     const ask = (context) => dispatchToolCall(context, {kind: "remote", url: call.networkUrl, label: place}, {request: call.requestText}, span, chain)
-      .then((result) => MemberCalls.outcome(result, () => this.silence(host, span), call.yours === true), MemberCalls.failure.bind(null, host));
+      .then((result) => MemberCalls.outcome(result, () => this.silence(host, span), call.yours === true), MemberCalls.failure.bind(null, address));
     const work = ask(ctx)
       .then((outcome) => (this.secondAsk(outcome, place, call, span, ends, round) ? ask({...ctx, composition: MemberCalls.composition(ends)}) : outcome))
       .then((outcome) => {
@@ -682,7 +696,7 @@ export class MemberCalls {
   /**
    * Turn an error from one call into an outcome.
    *
-   * :param host: The member's site, such as "localhost:8081".
+   * :param host: The member's site, as address() gives it, such as "localhost:8081".
    * :param error: The error.
    * :return: {ok: false, problem}.
    */
@@ -762,7 +776,7 @@ export class MemberCalls {
       entry = MemberCalls.findAction(actions, scope, name);
     }
     if (!entry) {
-      return {ok: false, reason: `${target.host} does not share ${name}.`};
+      return {ok: false, reason: `${MemberCalls.address(member.networkUrl)} does not share ${name}.`};
     }
     const shared = this.labelledReads.get(entry.ref) || entry;
     validateData(shared.inputSchema, args);

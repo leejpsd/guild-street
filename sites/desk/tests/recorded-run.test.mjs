@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { App, Directory, SettleStep, SettleTerms, StubElement } from "./site_harness.mjs";
+import { App, Directory, PAGE_HTML, SettleStep, SettleTerms, StubElement } from "./site_harness.mjs";
 // The arbiter itself, on fake member sites with the sample members' data (its own tests'
 // helpers), as tests/demo.test.mjs uses it.
 import { MemoryAttemptCounter } from "../../../services/arbiter/src/attempts.js";
@@ -408,7 +408,7 @@ async function testWholeRun() {
   assert.equal(input.getAttribute("placeholder"), "Chat is off");
   assert.equal($("#chat-off").hidden, false);
   // The guildmaster's column is one line during the run (skin.css, .assistant.is-recorded).
-  assert.equal($("#chat-off-text").textContent, "Chat is off during the recorded run.");
+  assert.equal($("#chat-off-text").textContent, "Chat is off in this run.");
   assert.match($("#assistant").className, /\bis-recorded\b/);
   assert.equal($("#model-in-use").textContent, "Recorded run: no AI model runs now. The replayed words came from anthropic/claude-haiku-5.5.");
   assert.equal(App.page.modelInUse, null);
@@ -420,7 +420,13 @@ async function testWholeRun() {
   assert.equal($("#replay-next-what").textContent, "Replay the packages the AI made from this request.");
   assert.equal($("#replay-next").textContent, "Next step");
   // With no packages yet, Scope's line names what brings them, not the assistant, which is off.
-  assert.equal($("#packages-empty").textContent, "No work packages yet. “Next step” replays the ones the AI made from this request.");
+  assert.equal($("#packages-empty").textContent, "No work packages yet.");
+  // The band says that this is a recorded run, once and whole; beside it nothing repeats it.
+  assert.match(PAGE_HTML, /id="replay-title"[^>]*>Recorded run</);
+  assert.match($("#replay-what").textContent, /^The AI's words were recorded on /);
+  for (const id of ["#chat-off-text", "#packages-empty", "#replay-next-what", "#activity-facts"]) {
+    assert.ok([$(id), ...$(id).children].every((node) => !/record/i.test(node.textContent)), id);
+  }
   // The folded banner keeps one height (v3b): the next step's words fit beside its button, whole
   // (board-world.css); only a long refusal makes it taller (.is-long).
   assert.equal($("#replay-next-what").getAttribute("title"), "Replay the packages the AI made from this request.");
@@ -545,7 +551,7 @@ async function testWholeRun() {
   // The recorded terms keep a note: the recorded visitor's inputs, which can be changed
   // (QA D2, defect 9).
   assert.equal($("#settle-recorded-terms").hidden, false);
-  assert.equal($("#settle-recorded-terms").textContent, "Filled in from the recording: the recorded visitor's own inputs, a $3,800 cap and up to 50% upfront. You can change them.");
+  assert.equal($("#settle-recorded-terms").textContent, "The recorded client's own terms: a $3,800 cap and up to 50% upfront. You can change them.");
 
   // Tally House cannot be reached: Next step says Settle did not go through, and never fills
   // the terms in again over the visitor's (QA D2, defect 7).
@@ -581,7 +587,7 @@ async function testWholeRun() {
   RecordedRun.tick("#settle-without", true);
   RecordedRun.fill("#settle-cap", "3800", ["input", "change"]);
   run.render();
-  assert.equal($("#settle-recorded-terms").textContent, "Filled in from the recording: the recorded visitor's own inputs, a $3,800 cap and up to 50% upfront. You can change them.");
+  assert.equal($("#settle-recorded-terms").textContent, "The recorded client's own terms: a $3,800 cap and up to 50% upfront. You can change them.");
   assert.equal(run.nextStep().id, "settle");
   const arbiter = await serveArbiter();
   try {
@@ -648,7 +654,7 @@ async function testWholeRun() {
   }
   const facts = $("#activity-facts").children.map((item) => item.textContent);
   assert.ok(facts.includes("0 sentences to members' agents"));
-  assert.ok(facts.includes("5 items replayed from the recording"));
+  assert.ok(facts.includes("5 items replayed, not sent"));
   assert.ok(!facts.some((fact) => fact.startsWith("Model:")), "The record names a model as in use.");
   assert.equal($("#replayed-note").textContent, "No AI model was called on this visit; these came from the run under How it was recorded, at the top of the board. Everything in the table below was live: this page's reads of each member's site and its requests to Tally House.");
 }

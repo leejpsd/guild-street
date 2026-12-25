@@ -95,7 +95,7 @@ test("lettering has one size: whole art pixels to the em and to the line, no spa
   // nothing sizes a lettered element again behind that rule's back
   for (const [site, sheets] of Object.entries(SHEETS)) {
     for (const name of sheets) {
-      const again = [...plain(read(`${site}/${name}`)).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector, body]) => /(#street \.title|\.pinboard \.q\b|\.pin-it|\.pin-q|\.pin \.wood|\.site-header \.brand|\.result-title|#shop-title|#settle-button|\.replay-next(?!-)|#find-members|#shop-submit|#try-go|\.plank-red|\.quote-form button)(?![\w-])/.test(selector) && /(?:^|[;\s])(font-size|letter-spacing|zoom): (?!0)/.test(body));
+      const again = [...plain(read(`${site}/${name}`)).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector, body]) => /(#street \.title|\.pinboard \.q\b|\.pin-it|\.site-header \.brand|\.result-title|#shop-title|#settle-button|\.replay-next(?!-)|#find-members|#shop-submit|#try-go|\.plank-red|\.quote-form button)(?![\w-])/.test(selector) && /(?:^|[;\s])(font-size|letter-spacing|zoom): (?!0)/.test(body));
       for (const [, selector, body] of again) assert.ok(name === "skin.css" && !/font-size/.test(body), `${site}/${name}: ${selector.trim()} {${body.trim()}}`);
     }
   }
@@ -124,14 +124,6 @@ test("beside words at 600 the figures are as heavy as the words, and never the s
   assert.equal(faces.filter((body) => /"Atkinson"/.test(body)).length, 1);
   for (const [sheet, token] of [["skin.css", "--gs-font"], ["street/street.css", "--font"]]) {
     assert.match(plain(read(`sites/desk/${sheet}`)), new RegExp(`${token}: "Atkinson", "Atkinson Figures", `));
-  }
-});
-
-test("the panel asks its question in the letters of the sheet it came from", () => {
-  const css = plain(read("sites/desk/street/street.css"));
-  for (const selector of ["#street .pin-q", "#street .pin .wood"]) {
-    const body = css.split(`${selector} {`)[1].split("}")[0];
-    assert.match(body, /font: 700 calc\(16 \* var\(--px\)\)\/calc\(1[46] \* var\(--px\)\) var\(--lettering\);/, selector);
   }
 });
 

@@ -82,13 +82,13 @@ When the visitor asks for something this site cannot do, say so plainly. Then gi
 """,
 
             # The runtime already adds guidance on when to use render_cruse and forms.
-            # This text adds the component shapes, a short-Markdown default and the
-            # rule for irreversible actions.
+            # This text adds the component shapes, short replies and the rule for
+            # irreversible actions. The chat is a narrow column beside a board that shows
+            # everything: a table the model wrote repeated it, cut off at the paper's edge.
             "cruse_rules": """
-PRESENTATION: Reply in short Markdown; a Markdown table needs no tool call. Use render_cruse with {"version":1,"components":[...]} only when a choice, a form or a chart helps. Give each component a stable id.
+PRESENTATION: Reply in at most two short sentences beside the board's summary, with no table or list: the board shows them. Use render_cruse with {"version":1,"components":[...]} only when a choice, a form or a chart helps. Give each component a stable id.
 Ask one question per reply: one choice, or one form that holds every field you need. Two choices in one reply send only the first one the visitor picks.
 Component kinds and their fields:
-- table: columns (list of strings) and rows (lists of scalars, one value per column).
 - choice: options, each with title, value and optional subtitle and meta.
 - form: schema with type "object", properties (each with a title) and required, plus submitLabel. Field types: string, integer, number, boolean, string with enum, string with format "date" or "time", array with items.enum. An enum field may add "x-ui" with "enumLabels" (readable names, in enum order) or "widget": "radio". Use default only for values you already know.
 - info: fields, an object of label to value.

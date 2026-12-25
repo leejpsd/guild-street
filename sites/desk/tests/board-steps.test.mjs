@@ -199,7 +199,9 @@ class BoardStepsTest {
     assert.deepEqual(DeskHarness.focusedIds(), ["members-heading"]);
     assert.deepEqual(BoardStepsTest.steps(), {current: "members", where: "Step 2 of 5: Members", open: ["scope", "members"], marked: ["members"]});
     assert.equal(document.getElementById("see-teams").disabled, true);
-    assert.equal(document.getElementById("see-teams-note").textContent, "Team options come from the members' answers: tick members and ask them first.");
+    // Nobody asked yet: the step has one button, Ask, and nothing to say about teams.
+    assert.equal(document.getElementById("see-teams").hidden, true);
+    assert.equal(document.getElementById("see-teams-note").textContent, "");
     // Finding members ticked one per package by default; this visitor ticks Mina only.
     assert.notEqual(document.getElementById("step-members-summary").textContent, "");
     BoardStepsTest.untickAll();
@@ -521,7 +523,9 @@ class BoardStepsTest {
       {kind: "backend", size: "standard", label: "App backend"},
     ]);
     App.page.findCandidates();
-    const group = document.getElementById("candidate-list").children[1];
+    // the people first, then each package nobody takes
+    const group = document.getElementById("candidate-list").children.at(-1);
+    assert.equal(group.className, "candidate-none");
     const note = group.children[1];
     assert.equal(note.className, "no-taker");
     assert.deepEqual(DeskHarness.allTexts(note).slice(0, 3), [
@@ -572,7 +576,7 @@ class BoardStepsTest {
     try {
       BoardStepsTest.fillBoard([{kind: "design", size: "small", label: "Landing page design"}]);
       App.page.findCandidates();
-      const sized = document.getElementById("candidate-list").children[0];
+      const sized = document.getElementById("candidate-list").children.at(-1);
       const sizeNote = sized.children.at(-1);
       assert.equal(sizeNote.className, "no-taker");
       assert.deepEqual(DeskHarness.allTexts(sizeNote).slice(0, 2), [
@@ -606,7 +610,7 @@ class BoardStepsTest {
     assert.equal(document.getElementById("teams-summary").textContent, "Nobody was asked about Back-end development (App backend), so settling any team leaves it out. 1 team covers the other packages.");
     const next = document.getElementById("teams-next");
     assert.equal(next.hidden, false);
-    assert.equal(next.children[0].textContent, "Next: choose a team below and settle without App backend or change the packages.");
+    assert.equal(next.children[0].textContent, "Next: choose a team below and settle without App backend, or change the packages.");
     assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Change packages"]);
     // Choosing the team opens Settle, which asks to confirm leaving it out, and says so
     // next to the button.
@@ -642,7 +646,7 @@ class BoardStepsTest {
     document.getElementById("ask-button").dispatch("click");
     await App.page.finished;
     assert.equal(document.getElementById("teams-summary").textContent.split(". ")[0], "Nobody took Front-end development (Landing page build), so settling any team leaves it out");
-    assert.equal(next.children[0].textContent, "Next: choose a team below and settle without Landing page build, change the packages or ask other members.");
+    assert.equal(next.children[0].textContent, "Next: choose a team below and settle without Landing page build, change the packages, or ask other members.");
     assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Ask other members", "Change packages"]);
     assert.deepEqual(App.page.otherTakers({kind: "frontend", label: "Landing page build"}), ["tomas", "pia", "ren"]);
     App.page.goToStep("teams");
@@ -755,18 +759,18 @@ class BoardStepsTest {
       // QA step 1, defect 1: the button went off under the focus, so focus moves to the
       // message line, a polite live region that says the page waits.
       assert.deepEqual(DeskHarness.focusedIds(), ["settle-message"]);
-      assert.equal(document.getElementById("settle-message").textContent, "Waiting for the arbiter's answer.");
+      assert.equal(document.getElementById("settle-message").textContent, "Waiting for Tally House's answer.");
       assert.match(PAGE_HTML, /<p id="settle-message"[^>]*aria-live="polite"[^>]*tabindex="-1"/);
       // A change to the board while waiting does not wipe the line.
       SettleStep.step.render();
-      assert.equal(document.getElementById("settle-message").textContent, "Waiting for the arbiter's answer.");
+      assert.equal(document.getElementById("settle-message").textContent, "Waiting for Tally House's answer.");
       answer(new Response(JSON.stringify({error: {code: "member-data-invalid", message: "A test arbiter that settles nothing."}}), {status: 422}));
       await SettleStep.step.finished;
     } finally {
       globalThis.fetch = members;
     }
-    assert.equal(document.getElementById("settle-message").textContent, "The arbiter did not settle: A test arbiter that settles nothing.");
-    assert.equal(needs.textContent, "The arbiter has already answered exactly this request. Change your terms, or choose another team, to settle again.");
+    assert.equal(document.getElementById("settle-message").textContent, "Tally House did not settle: A test arbiter that settles nothing.");
+    assert.equal(needs.textContent, "Tally House has already answered exactly this request. Change your terms, or choose another team, to settle again.");
     // A refusal is not a sheet: Agreement stays closed.
     assert.deepEqual(BoardStepsTest.steps().open, ["scope", "members", "teams", "settle"]);
     // A sheet shown opens Agreement; its Back returns to the terms.
@@ -844,7 +848,7 @@ class BoardStepsTest {
     assert.equal(document.getElementById("settle-heading").textContent, "4. Settle the terms");
     App.page.setAgreementShown(true);
     assert.equal(App.page.goToStep("agreement").ok, true);
-    assert.equal(document.getElementById("settle-heading").textContent, "5. The arbiter's answer");
+    assert.equal(document.getElementById("settle-heading").textContent, "5. Tally House's answer");
     assert.doesNotMatch(document.getElementById("settle-lede").textContent, /^Code settles/);
     assert.equal(BoardStepsTest.steps().where, "Step 5 of 5: Agreement");
     App.page.setAgreementShown(true, "no-deal");

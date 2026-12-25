@@ -1,6 +1,7 @@
 // Changed for Guild Street (desk): a website_* write shows a notice in the chat before it runs. See sites/desk/README.md, "Runtime changes".
 // Changed for Guild Street: a turn that ends without an answer shows a notice that says so and why, not a chat bubble that looks like an answer. See shared/runtime-fixes/README.md.
 // Changed for Guild Street: a finished turn's log rests where the answer starts, and the working line names the agent as the page does. See shared/runtime-fixes/README.md.
+// Changed for Guild Street: the chat box's hint while the agents work is short, so it is not cut off in a narrow box. See shared/runtime-fixes/README.md.
 // ui.js — the themeable chat + execution-trace inspector.
 // Changed by agentic-web. See README.md in this folder for what changed.
 //
@@ -640,7 +641,7 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
     sendBtn.classList.toggle("ns-send-steering", active);
     sendBtn.textContent = active ? "Update" : "Send";
     sendBtn.title = active ? "Add guidance to the running turn" : "Send a new request";
-    input.placeholder = active ? "Add guidance while the agents work…" : idlePlaceholder;
+    input.placeholder = active ? "Add a note…" : idlePlaceholder;
     newChatBtn.disabled = active;
   }
 

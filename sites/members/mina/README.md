@@ -35,7 +35,7 @@ first does not answer, and stores neither, and the first line of
 needs the arbiter running (`npm run serve:arbiter`) with a provider key; without one it
 answers that it is not set up. The note above the chat (`#ai-note`) says which it is now:
 the page reads the relay's `GET /models` as Guild Street's desk does, and says "Guild Street
-pays for this demo's AI during judging, up to a daily limit. …" while it is on, and "No AI
+pays for this demo's AI, up to a daily limit. …" while it is on, and "No AI
 model is available from Guild Street right now: its free AI is off. …" while it is off, the
 same first sentences as the desk (`RELAY_NOTES` in `site.js`). To use your own account
 instead, open **⚙ AI model
@@ -104,13 +104,14 @@ first working day on or after it.
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `styles.css`, `assistant.css` | The page and its styles |
+| `index.html`, `styles.css`, `assistant.css` | The page and its styles. The room (`<main data-room>`) goes with the kinds of work: `studio`, `build`, `words` or `workshop`. In each, the place to ask the agent comes straight after the headline, inside a phone's first window |
 | `fonts/` | Guild Street's lettering, on the quote form's button: two pixel fonts, each inside a style sheet, with its SIL OFL licence beside it. Built from `shared/type/` by `npm run build` |
 | `page.js` | The page's script: start date, addresses and the quote form, and the sign over the door, which shows the whole address this site is served from, on more than one line where a phone has no room for it on one |
 | `early-press.js` | A plain script, first in the page: "Get a quote" pressed before `page.js` has loaded is never sent by the browser (which would reload the page with the form in its address); the page says it is still loading and answers once it can. The form is `method="dialog"`, so without scripts it does nothing |
 | `member-data.js` | `mina`'s public data, copied from `members/data/mina.json` |
 | `member.json` | The same public data as plain JSON, for servers such as Guild Street's arbiter, which reads it to work out quotes |
-| `street.png` | Only for a member with a house on Guild Street: the street seen from this member's door, drawn by the street's own code when the site was made (the page opens with it) |
+| `street.png`, `street-phone.png` | Only for a member with a house on Guild Street: the street seen from this member's door, on the wide street and on a phone's, drawn by the street's own code when the site was made (the page opens with it) |
+| `walk-in.js` | Only for a member with a house on Guild Street: a visitor who pressed the house there gets the page at its door, up close, and it settles from there. It reads the mark the street puts on the address, takes it off, and keeps nothing |
 | `sealed-terms.json` | Only when the member has private terms: those terms, sealed to the arbiter's public key and bound to this member and this `member.json`. Only the arbiter that holds the matching private key can open it. The format is in `services/arbiter/README.md` |
 | `member-rules.js` | The rules: profile, availability and quotes by size or hours, with `notBefore`. No DOM |
 | `package-kinds.js` | Guild Street's package kinds and sizes, generated from `shared/package-kinds.json` |
@@ -123,7 +124,7 @@ first working day on or after it.
 | `agent-mcp.json`, `.well-known/` | Discovery files the build writes |
 | `bridge/` | The action bridge other agent sites load; `bridge-actions.js` lists the shared reads |
 | `vercel.json` | The headers below, for Vercel (`deploy/vercel.md`); other hosts ignore it |
-| `runtime/` | The agentify skill's browser runtime, with Guild Street's shared runtime fixes laid on (`shared/runtime-fixes/`): `llm.js` and `provider-http-error.js` carry upstream PR #213, so a provider that repeats the visitor's key in an error reply does not put it in the chat or the trace; `llm.js` also takes a chat reply with a `Guild-Relay-Limit` header from the relay as the refusal it is, never as the agent's answer; `engine.js` carries upstream PRs #293 and #175, so an unknown answer from the consent hook is a decline, and an address supplied for a link must pass the published peer policy before that site is contacted; `runner.js` ends a visitor's message whose agent used up its steps, or whose model sent back an empty answer, with a sentence that says which, instead of nothing; `ui.js` shows that sentence, and the reason of any other failed turn, in a notice of its own shape, not in the bubble answers come in, and rests the log where a finished answer starts, not at its end; `turn-status.js` says who is working by the name `site.js` gives (`AGENT_NAMES`), not by the agent's id. Each fixed file is marked on its first line |
+| `runtime/` | The agentify skill's browser runtime, with Guild Street's shared runtime fixes laid on (`shared/runtime-fixes/`): `llm.js` and `provider-http-error.js` carry upstream PR #213, so a provider that repeats the visitor's key in an error reply does not put it in the chat or the trace; `llm.js` also takes a chat reply with a `Guild-Relay-Limit` header from the relay as the refusal it is, never as the agent's answer; `engine.js` carries upstream PRs #293 and #175, so an unknown answer from the consent hook is a decline, and an address supplied for a link must pass the published peer policy before that site is contacted; `runner.js` ends a visitor's message whose agent used up its steps, or whose model sent back an empty answer, with a sentence that says which, instead of nothing; `ui.js` shows that sentence, and the reason of any other failed turn, in a notice of its own shape, not in the bubble answers come in, rests the log where a finished answer starts, not at its end, and keeps the chat box's hint while an agent works short enough for a narrow box; `turn-status.js` says who is working by the name `site.js` gives (`AGENT_NAMES`), not by the agent's id. Each fixed file is marked on its first line |
 | `tests/` | Node tests |
 
 ## Test

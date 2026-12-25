@@ -532,15 +532,18 @@ export class MemberData {
     const description = `Ask ${data.name}'s agent what ${name} takes on, when ${name} can start and what a piece of work would cost.`;
     return {
       handle: data.handle,
+      room: MemberData.roomOf(data.packages),
+      // What only a house on Guild Street has in <head>: tools/gen-member.mjs fills it.
+      streetHeadHtml: "",
       name: data.name,
       shortName: name,
       headline: data.headline,
+      headlineHtml: MemberData.headlineHtml(data.headline),
       networkName: networkName,
       networkFile: `${networkName}.network.json`,
       frontAgent: data.handle,
       metaDescription: `${data.name}: ${data.headline}. ${description}`,
       factsLine: `${data.location} · ${data.languages.join(", ")} · ${data.timezone} time`,
-      avatarHtml: MemberData.avatarHtml(data.name),
       // The one place the page says a sample profile is made up: a plain sentence under
       // the name, where a visitor reads it first. No badge, and no second copy.
       sampleNoteHtml: data.sample ? `<p class="sample-note">${MemberData.SAMPLE_NOTE}</p>` : "",
@@ -682,7 +685,9 @@ export class MemberData {
    * :return: The markup.
    */
   packageItemHtml(item) {
-    const sizes = MemberData.escapeHtml(this.rules.sizesText(item));
+    // each size stays whole on its line, with the dot after it
+    const sizes = this.rules.sizesText(item).split(" · ").map((size, index, all) =>
+      `<span>${MemberData.escapeHtml(size)}${index < all.length - 1 ? " ·" : ""}</span>`).join(" ");
     const after = this.rules.startsAfterText(item);
     const afterHtml = after ? ` <span class="package-after">${MemberData.escapeHtml(after)}</span>` : "";
     return `<li>${MemberData.escapeHtml(item.label)} <span class="package-hours">${sizes}</span>${afterHtml}</li>`;
@@ -720,17 +725,29 @@ export class MemberData {
   }
 
   /**
+   * The headline as the page sets it: the member's own words, escaped, with every hyphenated
+   * word held together, so a narrow window never ends a line on "front-". Display only: the
+   * text, the page's title and the data stay as they are written.
+   *
+   * :param headline: The headline.
+   * :return: The markup.
+   */
+  static headlineHtml(headline) {
+    return headline.split(/(\s+)/).map((word) => {
+      const text = MemberData.escapeHtml(word);
+      return /[^\s-]-[^\s-]/.test(word) ? `<span class="whole-word">${text}</span>` : text;
+    }).join("");
+  }
+
+  /**
    * List the portfolio items. An item with a url is a link with its host; an item with
    * none is plain text, so a sample profile never points at an address that is not its
    * own work.
    *
    * :param data: The member's public data.
-   * :return: The markup.
+   * :return: The markup, or "" without items: the page then has no portfolio (furnish()).
    */
   static portfolioHtml(data) {
-    if (!data.portfolio.length) {
-      return "<li>No portfolio items yet.</li>";
-    }
     const items = [];
     for (const item of data.portfolio) {
       if (item.url === undefined) {
@@ -757,33 +774,6 @@ export class MemberData {
       .replaceAll(">", "&gt;")
       .replaceAll("\"", "&quot;")
       .replaceAll("'", "&#39;");
-  }
-
-  /**
-   * Work out the initials for the avatar, such as "MP" for "Mina Park".
-   *
-   * :param name: The full name.
-   * :return: One or two capital letters.
-   */
-  static initials(name) {
-    const words = name.trim().split(/\s+/);
-    let initials = Array.from(words[0])[0];
-    if (words.length > 1) {
-      initials += Array.from(words[words.length - 1])[0];
-    }
-    return initials.toLocaleUpperCase("en-US");
-  }
-
-  /**
-   * Draw the initials avatar as inline SVG. It sits next to the name, so screen readers
-   * skip it.
-   *
-   * :param name: The full name, or "" for an avatar with no initials yet.
-   * :return: The SVG markup.
-   */
-  static avatarHtml(name) {
-    const initials = name.trim() ? MemberData.escapeHtml(MemberData.initials(name)) : "";
-    return `<svg class="avatar" viewBox="0 0 72 72" aria-hidden="true" focusable="false"><circle class="avatar-bg" cx="36" cy="36" r="36"/><text class="avatar-initials" x="36" y="36" text-anchor="middle" dominant-baseline="central">${initials}</text></svg>`;
   }
 
   /**
@@ -831,6 +821,64 @@ export const MEMBER = ${JSON.stringify(data, null, 2)};
   }
 
   /**
+   * The room a member's page opens on, from the kinds of work they take. It is the street's own
+   * rule for a shop's house (sites/desk/js/street-panel.js kindOf()): words, then someone who both
+   * draws and builds, then someone who draws, and a workshop for the rest. The street's rule names
+   * design alone; a logo and an illustration are drawn too, and their shops hang the same
+   * compass, so they open on the studio.
+   *
+   * :param packages: The member's packages, each with its kind as id.
+   * :return: "words", "build", "studio" or "workshop".
+   */
+  static roomOf(packages) {
+    const kinds = new Set(packages.map((item) => item.id));
+    if (kinds.has("translation") || kinds.has("copy")) {
+      return "words";
+    }
+    const draws = ["design", "logo", "illustration"].some((kind) => kinds.has(kind));
+    if (draws && kinds.has("frontend")) {
+      return "build";
+    }
+    return draws ? "studio" : "workshop";
+  }
+
+  /**
+   * Furnish the page: keep the plan of one room and put the pieces where it says. The template
+   * holds the plans ("<!-- room: studio -->" to "<!-- end room -->") and the pieces ("<!-- piece:
+   * rules -->" to "<!-- end piece -->"); a plan names each piece once ("<!-- put: rules -->"), so
+   * the order in the HTML is the order in that room. A page without portfolio items has no
+   * portfolio piece: an empty frame would only say what is not there.
+   *
+   * :param html: The template's page, before its placeholders are filled.
+   * :param room: The room, from roomOf(). A name with no plan gets the last plan.
+   * :param bare: True for a member without portfolio items.
+   * :return: The page with one room and its pieces.
+   */
+  static furnish(html, room, bare = false) {
+    const pieces = new Map();
+    const plans = new Map();
+    let page = html.replace(/ *<!-- piece: (\w+) -->\n([\s\S]*?) *<!-- end piece -->\n/g, (match, name, text) => {
+      pieces.set(name, text);
+      return "";
+    });
+    if (!pieces.size) {
+      return html;
+    }
+    page = page.replace(/ *<!-- room: (\w+) -->\n([\s\S]*?) *<!-- end room -->\n/g, (match, name, text) => {
+      plans.set(name, text);
+      return plans.size === 1 ? "<!-- the room -->" : "";
+    });
+    const plan = plans.get(room) || [...plans.values()].pop();
+    const furnished = plan.replace(/( *)<!-- put: (\w+) -->\n/g, (match, indent, name) => {
+      if (!pieces.has(name)) {
+        throw new Error(`members/template/index.html has no piece "${name}".`);
+      }
+      return bare && name === "portfolio" ? "" : pieces.get(name).replace(/^ {6}(?=\S| )/gm, indent);
+    });
+    return page.replace("<!-- the room -->", () => furnished);
+  }
+
+  /**
    * Fill one template file.
    *
    * A placeholder is {{key}}. A key ending in "Json" becomes a JSON literal, one ending in
@@ -858,7 +906,8 @@ export const MEMBER = ${JSON.stringify(data, null, 2)};
         : `Copied from members/template/${relative} by tools/gen-member.mjs. Edit the template, not this copy.`;
       return extension === ".css" ? `/* ${note} */\n${text}` : `// ${note}\n${text}`;
     }
-    const filled = text.replace(/\{\{([A-Za-z]+)\}\}/g, (match, key) => {
+    const source = extension === ".html" ? MemberData.furnish(text, values.room, values.portfolioHtml === "") : text;
+    const filled = source.replace(/\{\{([A-Za-z]+)\}\}/g, (match, key) => {
       if (!Object.hasOwn(values, key)) {
         throw new Error(`members/template/${relative} uses {{${key}}}, which the generator does not fill.`);
       }

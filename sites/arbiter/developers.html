@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>For developers: Tally House</title>
+  <meta name="description" content="How to sell through Tally House, ask it from your agent or your page, and check the receipts it signs: its rules, its limits and what each side can learn.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/pixel-scale.js"></script>
+  <script type="module" src="js/developers.js"></script>
+</head>
+<body class="hall back-room">
+  <script src="js/early-press.js"></script>
+  <script src="js/page-place.js"></script>
+  <div class="cornice" aria-hidden="true"></div>
+  <header class="hall-top">
+    <a id="street-link" class="street-link" href="#" hidden>Guild Street</a>
+    <nav class="tool-nav" aria-label="Tally House">
+      <a href="./">Tally House</a>
+      <a href="seal.html">Seal tool</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <div id="developers" class="book">
+      <header class="book-head">
+        <h1>For agents and developers</h1>
+        <p>Tally House is Guild Street's arbiter: an open service any page or agent on any site can call. Here are its rules, how to sell through it, how to ask it from your agent or your page, and how to check what it signs. The pages call it "the arbiter".</p>
+        <nav class="book-nav" aria-label="For developers">
+          <a href="#how">How the price is set</a>
+          <a href="#learn">What each side can learn</a>
+          <a href="#sell">Sell through it</a>
+          <a href="#agent">From your agent</a>
+          <a href="#page">From your page</a>
+          <a href="#receipts">Check a receipt</a>
+          <a href="seal.html">Seal tool</a>
+          <a href="#compare">Compared with the reference</a>
+          <a href="#trust">Limits and trust</a>
+        </nav>
+      </header>
+
+    <section id="how" aria-labelledby="how-heading">
+      <h2 id="how-heading"><a href="#how">How the price is set</a></h2>
+      <ul class="steps">
+        <li>One discount for every seller: each seller's amount is its public price less the same percentage, so no seller's private terms buy it a better rate than the others.</li>
+        <li>Discounts come in steps of <span data-rule="stepPct"></span>%, and the price is the step nearest halfway between what the budget needs and the most the sellers' own sealed terms allow. The buyer and the sellers split the room between them.</li>
+        <li>A term (a later deadline, a share paid upfront, one round of revisions, portfolio use, a non-refundable payment) changes only in public steps, and only when fewer changes give no deal.</li>
+        <li>All sellers settle together or none does. When less than one step of room is left, the budget is shared in proportion to the public prices, and the total equals the budget.</li>
+        <li>The full rules, from the same constants the code uses: <a data-api-href="rules" href="#">the arbiter's rules</a>.</li>
+      </ul>
+    </section>
+
+    <section id="learn" aria-labelledby="learn-heading">
+      <h2 id="learn-heading"><a href="#learn">What each side can learn</a></h2>
+      <table>
+        <thead>
+          <tr><th scope="col">Outcome</th><th scope="col">The buyer can learn</th><th scope="col">The sellers can learn</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>A deal at a step</td><td>The most the sellers allow, within a band two steps wide. Never which seller is tightest.</td><td>What the budget needed, within the same band, when they know how much room all the sellers allowed: a single seller, or sellers who pool their sealed terms. A seller alone learns at least an upper bound. Always: the budget is at least the total.</td></tr>
+          <tr><td>A deal where the budget is shared</td><td>That less than one step of room was left.</td><td>The budget, exactly: the total is the budget.</td></tr>
+          <tr><td>No deal</td><td>That the sellers allow less than the budget needs under every set of terms allowed, and which single changes might help.</td><td>Nothing: they see no receipt unless the buyer shares it.</td></tr>
+          <tr><td>A quote or a seller check</td><td>Public prices and dates, and whether a seller's sealed terms open. Never a sealed value.</td><td>Nothing, and a quote carries no budget.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="sell" aria-labelledby="sell-heading">
+      <h2 id="sell-heading"><a href="#sell">Sell through it</a></h2>
+      <p class="section-lead">Three steps and a check. Any static host works: the arbiter reads your files from its server, so you need no CORS header and no framing rule.</p>
+      <ol class="steps">
+        <li><strong>Write <code>offer.json</code>.</strong> Copy the format below (or <a data-seller-href="harbor-inn" href="#">Harbor Inn's own offer.json</a>), change the items and prices, and put it in a folder of your site.</li>
+        <li><strong>Seal your lowest terms in your browser.</strong> Open <a href="seal.html">the seal tool</a>, give it your offer.json, type your lowest price per item and the discounts you would give, and save <code>sealed-terms.json</code>. Nothing you type there leaves the page.</li>
+        <li><strong>Upload both files to the same folder.</strong> Any edit to offer.json needs a new seal.</li>
+        <li><strong>Check your folder</strong> here: the arbiter reads your files and says what it found.</li>
+      </ol>
+      <pre id="offer-format">{
+  "format": "guild-arbiter-offer/1",
+  "id": "your-shop",
+  "name": "Your Shop",
+  "sample": false,
+  "currency": "EUR",
+  "timezone": "Europe/Lisbon",
+  "terms": ["upfront", "nonRefundable"],
+  "items": [
+    {"id": "your-item", "label": "What you sell, one unit", "price": 100, "maxQuantity": 5}
+  ]
+}</pre>
+      <p class="field-note">The folder must be reachable on the public internet over https (or http on a public address) on port 443 or 80, each file at most 64 KB, with no redirect to another host. The full format: <a data-api-href="rules" href="#">the arbiter's rules</a>.</p>
+      <form id="check-form" class="panel" method="dialog" data-early="check-result" novalidate>
+        <div class="field">
+          <label for="check-site">Your folder's address</label>
+          <input id="check-site" name="check-site" type="url" inputmode="url" autocomplete="off" placeholder="https://your-site.example/deals/" maxlength="200" required>
+        </div>
+        <div class="actions">
+          <button id="check-button" type="submit">Check my folder</button>
+        </div>
+        <div id="check-result" role="status"></div>
+      </form>
+    </section>
+
+    <section id="agent" aria-labelledby="agent-heading">
+      <h2 id="agent-heading"><a href="#agent">Ask it from your agent</a></h2>
+      <p class="section-lead">Your site's agent calls the arbiter's agent network as a partner. Your visitor types their budget in the arbiter's own window, so neither your models nor your page code ever hold it.</p>
+      <ol class="steps">
+        <li>In your <code>.hocon</code>, give the arbiter a label and add it to your front agent's <code>tools</code>:
+          <pre id="snippet-hocon"></pre>
+        </li>
+        <li>In your <code>agent-manifest.json</code>, allow its origin:
+          <pre id="snippet-manifest"></pre>
+        </li>
+        <li>Add one "How to work" line:
+          <pre id="snippet-line"></pre>
+        </li>
+        <li>Rebuild, and check the partner from your site:
+          <pre id="snippet-check"></pre>
+        </li>
+      </ol>
+      <p><strong>Register your site for the window.</strong> The window that takes your visitor's budget opens only for the sites on the arbiter's list. Send us your site's origin (scheme, host and port) in the challenge's Slack, or in <a href="https://github.com/leejpsd/guild-street/issues">an issue on our repository</a>, and we add it the same day. Until then your agent can already quote sellers and check folders, and your page can settle directly (below), today, with no registration.</p>
+      <p>What your visitor sees:</p>
+      <ol class="steps">
+        <li>A consent card with your label for the arbiter, its host, and the first 140 characters of the request.</li>
+        <li>A chat message with a button that opens the Guild Street Arbiter's window.</li>
+        <li>The window: your site's host, the sellers' public prices, a private form for their limits, and then the signed result, which they choose to send back or not.</li>
+        <li>Your assistant's answer, with the result's summary lines.</li>
+      </ol>
+      <p class="field-note">The window needs a recent agentify runtime that opens partner windows. If your site sends a Content-Security-Policy, add the arbiter's origin to <code>connect-src</code> and <code>frame-src</code>.</p>
+    </section>
+
+    <section id="page" aria-labelledby="page-heading">
+      <h2 id="page-heading"><a href="#page">Ask it from your page</a></h2>
+      <p class="section-lead">One call and one check, from your own page code. Open to every origin now: the API answers any page and uses no cookies.</p>
+      <pre id="snippet-page"></pre>
+      <p>A complete, copyable page: <a href="examples/buyer.html">examples/buyer.html</a>, with <a href="examples/verify.js">verify.js</a> next to it. It settles the worked example.</p>
+    </section>
+
+    <section id="receipts" aria-labelledby="receipts-heading">
+      <h2 id="receipts-heading"><a href="#receipts">Check a receipt</a></h2>
+      <ol class="steps">
+        <li><strong>Copy <a href="js/verify.js">verify.js</a></strong> next to your page: one file, no imports, for Node 22 and browsers. Do not load it from this site. Its SHA-256 is <code class="mono" data-config="verifySha256"></code>.</li>
+        <li><strong>Pin the arbiter's signing key</strong> in your code, and check every receipt with it, never with a key fetched when checking. Its id is <code class="mono" data-config="signingKid"></code>; compare it with <a data-api-href="keys" href="#">the arbiter's published keys</a>.
+          <pre id="pinned-key"></pre>
+        </li>
+        <li><strong>Check what was signed, not only that it was signed:</strong> the issuer is <code class="mono" data-config="apiUrl"></code>, the format is <code>guild-arbiter-receipt/4</code>, the request is the one you sent, its nonce is the one you made, and it was issued recently. A valid signature on someone else's receipt is still valid.</li>
+        <li>POST /verify on the arbiter checks a signature too, but asking the signer whether its own signature is good proves little.</li>
+      </ol>
+    </section>
+
+    <section id="compare" aria-labelledby="compare-heading">
+      <h2 id="compare-heading"><a href="#compare">Compared with the reference arbiter</a></h2>
+      <p class="section-lead">The reference is <code>nsdeploy/commerce/arbiter.py</code> in cognizant-ai-lab/nsdeploy, with its demo babakatwork/agent-commerce-demo.</p>
+      <table>
+        <thead>
+          <tr><th scope="col"></th><th scope="col">Reference arbiter</th><th scope="col">Guild Street Arbiter</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">What is settled</th><td>One price per seller</td><td>Price plus deadline, upfront share, revisions, portfolio use and non-refundable payment, each in public steps</td></tr>
+          <tr><th scope="row">Parties</th><td>One buyer; each seller resolved on its own; the buyer then picks one offer</td><td>One buyer and a bundle of up to <span data-rule="maxSellers"></span> sellers settled together, all or nothing</td></tr>
+          <tr><th scope="row">The rule</th><td>Halfway between the two limits: <code>(min(budget, ask) + floor) // 2</code> per seller</td><td>The same even split of the room, as one discount off every seller's public price, at the <span data-rule="stepPct"></span>% step nearest halfway</td></tr>
+          <tr><th scope="row">What the price reveals</th><td>The midpoint: knowing your own limit gives the other side's exactly</td><td>A band two steps wide</td></tr>
+          <tr><th scope="row">Where the limits live</th><td>Seller floors in the arbiter's own catalog (server code); the budget in its database</td><td>Each seller seals its own terms to the arbiter's key and publishes them on its own site; the buyer types the budget in the arbiter's window</td></tr>
+          <tr><th scope="row">State</th><td>SQLite: deals, capability tokens, sealed bids, offers, holds, ledger, events</td><td>None but attempt counters, which hold keyed hashes</td></tr>
+          <tr><th scope="row">Trying again</th><td>One arbiter round per deal; mandates cannot change</td><td><span data-rule="attemptLimit"></span> different questions a day per caller, sellers and items, and a small number about any one seller, whoever else is in the deal; an exact repeat is free and gets the same answer; samples and sellers without sealed terms are exempt</td></tr>
+          <tr><th scope="row">Output</th><td>Offers and a simulated settlement in its database</td><td>A receipt signed with ES256 over canonical JSON, checkable offline with a pinned key</td></tr>
+          <tr><th scope="row">Who can call it</th><td>Holders of capability tokens it issued: its own deployment's agents, and a remote seller through its authenticated HTTP boundary</td><td>Any page or agent on any site: an HTTP API, and a partner network whose private input opens in its own window</td></tr>
+          <tr><th scope="row">Payment</th><td>A simulated hold and settlement</td><td>None: a receipt records terms; payment stays between the parties</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="trust" aria-labelledby="trust-heading">
+      <h2 id="trust-heading"><a href="#trust">Limits and trust</a></h2>
+      <ul class="steps">
+        <li><strong>You must trust the arbiter.</strong> While it settles, it holds both sides' limits in memory. It keeps none of them: no database, and no log of any request's body. Its log line per request has the method, the path, the status, the time and the calling page's origin, never an IP address.</li>
+        <li><strong>Bands, not exact values.</strong> A deal tells each side a band of the other's limit, two steps wide. When no step fits, the total equals the budget, and the sellers learn it.</li>
+        <li><strong>Trying again is limited.</strong> From one address: <span data-rule="attemptLimit"></span> different questions in <span data-rule="attemptWindowHours"></span> hours about the same sellers and items (an exact repeat is free), only a few more about any one seller, whoever else is in the deal (<a data-api-href="rules" href="#">the rules</a> say how many), <span data-rule="callerLimit"></span> settlements an hour, and <span data-rule="lookupLimit"></span> quotes and seller checks an hour. Per seller, from everyone: <span data-rule="sellerLimit"></span> different questions in <span data-rule="sellerWindowHours"></span> hours. The question limits count only sellers whose sealed limits open here and that are not samples (made up for a demo, and marked so in their own file): a seller with no sealed limits accepts only its public prices and has nothing to find, and nobody can use up a demo. This slows a prober and does not stop one: a day of well-chosen questions from one address places a seller's lowest price within a fraction of a percent, and more addresses are faster.</li>
+        <li><strong>A receipt records terms.</strong> It is not a contract and not a payment: the buyer and each seller still confirm and pay between themselves.</li>
+        <li><strong>The sealing</strong> is a stated ECIES construction (P-256, HKDF-SHA-256, AES-256-GCM), not HPKE. Only the arbiter that holds the private key for <code class="mono" data-config="sealingKid"></code> can open sealed terms, and it reads them again at every settlement.</li>
+        <li><strong>Readable code.</strong> The code this site runs in your browser, the settle window, the seal tool and verify.js among it, is readable here. The rules are at <a data-api-href="rules" href="#">the arbiter's rules</a>.</li>
+      </ul>
+    </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Tally House is part of Guild Street, an entry in the Open Agentic Web Challenge.</p>
+    <p class="sample-notice">Harbor Inn is a sample seller: its offer, prices and sealed limits are made up for the demo.</p>
+    <noscript><p>This page fills in the arbiter's address, keys and limits with JavaScript, and its form needs it.</p></noscript>
+  </footer>
+</body>
+</html>

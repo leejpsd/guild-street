@@ -428,7 +428,7 @@ export class Lot {
       if (back) this.backToSign();
     });
     this.el.close.addEventListener('click', () => { c.closeCard(); this.changed(); this.backToSign(); });
-    // the pressed one goes along: Escape in the job panel gives focus back to it
+    // the pressed one goes along: Escape on the street's sheet gives focus back to it
     this.el.jobBtn.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(this.el.jobBtn); });
     this.el.next?.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(this.el.next); });
     this.el.editLink.addEventListener('click', (ev) => { if (!ownTab(ev)) return; ev.preventDefault(); c.closeCard(); this.changed(); this.edit?.(); });
@@ -609,7 +609,7 @@ export class Lot {
     const over = el.parentElement, o = over.getBoundingClientRect();
     if (el !== this.el.card) this.R?.fit?.(el);   // grid: the tag and the button grown to whole art pixels
     const W = over.clientWidth, Hh = over.clientHeight, w = el.offsetWidth, h = el.offsetHeight;
-    const keep = [...document.querySelectorAll('.sign:not([hidden]) .plank, #pinboard .q, #say:not([hidden]), #lot-next:not([hidden])')]
+    const keep = [...document.querySelectorAll('.sign:not([hidden]) .plank, #pinboard .q, #lot-next:not([hidden])')]
       .filter((n) => n !== el).map((n) => { const r = n.getBoundingClientRect(), m = el === this.el.next && n === this.sign ? 0 : 6; return [r.left - o.left - m, r.top - o.top - m, r.right - o.left + m, r.bottom - o.top + m]; });   // 6px clear of each; the plank hangs close under its own sign
     // the card never covers the house it is about: its whole body, with a margin (blind review
     // 12/15: "Your shop is open in this browser" covered the new house's lower part)
@@ -719,8 +719,6 @@ export class Lot {
   leave() {
     const how = this.control.startLeave(this.now());
     if (!how) return;
-    // the job panel is fixed inside the street: closed at once, or the camera would carry it along
-    this.street?.closePanel();
     this.mark('press');
     this.sync();
     if (how === 'now') { this.mark('go'); this.go?.(); return; }

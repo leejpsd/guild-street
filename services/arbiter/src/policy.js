@@ -533,6 +533,7 @@ the same amounts, terms, dates, basis and discount.
 
 TRUST
 This arbiter sees both sides' limits, so it must be trusted not to keep or share them. Its
-code will be published with the entry, it keeps no seller data, and a seller can seal to a different arbiter's key.
+code is public (https://github.com/leejpsd/guild-street), it keeps no seller data, and a
+seller can seal to a different arbiter's key.
 `;
 }

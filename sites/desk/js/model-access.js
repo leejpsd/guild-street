@@ -265,7 +265,7 @@ export class ModelAccess {
    * members/template/site.js; a test checks), so the desk and the members' pages say the
    * same thing about the relay, and it is true in both states.
    */
-  static RELAY_ON = "Guild Street pays for this demo's AI during judging, up to a daily limit.";
+  static RELAY_ON = "Guild Street pays for this demo's AI, up to a daily limit.";
   static RELAY_OFF = "No AI model is available from Guild Street right now: its free AI is off.";
 
   /**

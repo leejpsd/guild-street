@@ -11,8 +11,10 @@
 // conversation, a name for the chat input, and each change the assistant makes to the page
 // said in one plain line and what it sent in words, with the exact call folded under them.
 import { App } from "./js/board.js";
+import { AskedWork } from "./js/asked-work.js";
 import { Figures } from "./js/figures.js";
 import { MemberCalls } from "./js/member-calls.js";
+import { Packages } from "./js/packages.js";
 import { RelayCalls } from "./js/relay-calls.js";
 import { VisitorWords } from "./js/visitor-words.js";
 
@@ -376,7 +378,7 @@ export class AssistantMount {
       return `Model: ${model}, for the guildmaster and every member's agent, once you add your AI provider key.`;
     }
     return route.paidBySite
-      ? `Model: ${model}, for the guildmaster and every member's agent; Guild Street pays for it during judging.`
+      ? `Model: ${model}, for the guildmaster and every member's agent; Guild Street pays for it, up to a daily limit.`
       : `Model: ${model}, for the guildmaster and every member's agent, on your own AI account.`;
   }
 
@@ -388,7 +390,7 @@ export class AssistantMount {
    * that the destination and the arguments be shown before a write: both are, without opening
    * anything, in words a visitor reads (callWords(), and the site on the fold's own line). The exact
    * call as it is sent is folded under them, as the skill's confirmation dialog keeps it
-   * under "Technical details". A change this has no words for keeps its exact call open.
+   * under "Technical details". A change this cannot say whole in words keeps its exact call open.
    *
    * :param engine: The runtime's engine.
    */
@@ -492,30 +494,155 @@ export class AssistantMount {
   }
 
   /**
-   * What a change sends, in words: every package by its name and size, the request as it is written
-   * with its date, or whose team is chosen.
+   * The arguments of each of the page's writes that callWords() has words for, by action, and
+   * those of each package and each piece left out (site-actions.js, inputSchema).
+   */
+  static SAID = {
+    set_request: ["request", "deadline"],
+    set_work_packages: ["packages", "leftOut"],
+    choose_team_option: ["option"],
+  };
+
+  static SAID_PACKAGE = ["kind", "size", "label", "follows"];
+
+  static SAID_LEFT_OUT = ["words", "kind"];
+
+  /**
+   * What a change sends, in words: the request as it is written with its date; every package by
+   * its name, its kind, its size and what it comes after, and what is left out; or the team
+   * chosen. All of it or none: an argument with no words here, or a value the words cannot say,
+   * gives "", and the notice then keeps the exact call open, so nothing sent is hidden.
    *
    * :param item: The write: {action, origin, effect, arguments}.
-   * :return: The words, or "" for a change this has none for.
+   * :return: The words, one sentence a line, or "" for a change these cannot say whole.
    */
   static callWords(item) {
-    const args = item.arguments || {};
+    const args = item.arguments;
+    if (!Object.hasOwn(AssistantMount.SAID, item.action) || !AssistantMount.holdsOnly(args, AssistantMount.SAID[item.action])) {
+      return "";
+    }
     if (item.action === "set_request") {
-      const due = /^\d{4}-\d{2}-\d{2}$/.test(args.deadline || "") ? `Due ${Figures.dayText(args.deadline)}.` : (args.deadline ? `Due ${args.deadline}.` : "");
-      return [args.request ? `“${args.request}”` : "", due].filter(Boolean).join(" ");
+      return AssistantMount.requestWords(args);
     }
-    if (item.action === "set_work_packages" && Array.isArray(args.packages)) {
-      const sizes = new Set(args.packages.map((entry) => entry.size));
-      const one = sizes.size === 1 && args.packages.length > 1;
-      const names = args.packages.map((entry) => (one ? entry.label : `${entry.label} (${entry.size})`)).join(", ") || "No packages";
-      const left = (args.leftOut || []).map((entry) => entry.words).join(", ");
-      return `${names}.${one ? ` All ${[...sizes][0]} size.` : ""}${left ? ` Left out: ${left}.` : ""}`;
+    if (item.action === "set_work_packages") {
+      return AssistantMount.packageWords(args);
     }
-    if (item.action === "choose_team_option" && App.page && App.page.round) {
-      const option = App.page.round.teams ? App.page.round.option(args.option) : null;
-      return option ? `${[...new Set(App.page.round.optionState(option).work.map((entry) => entry.member))].join(" + ")}.` : "";
+    return AssistantMount.teamWords(args);
+  }
+
+  /**
+   * Say whether a value is a plain object with no name outside a list.
+   */
+  static holdsOnly(value, names) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every((name) => names.includes(name));
+  }
+
+  /**
+   * A text that was sent, on one line, so it cannot pass for another line of the notice; "" for
+   * anything that is not a text.
+   */
+  static oneLine(value) {
+    return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  }
+
+  /**
+   * The words for set_request. A date is said as a day only when it is a day of the calendar:
+   * "2027-02-30" stays as it was sent, not read as the second of March.
+   */
+  static requestWords(args) {
+    const said = [];
+    if (args.request !== undefined) {
+      const request = AssistantMount.oneLine(args.request);
+      if (!request) {
+        return "";
+      }
+      said.push(`“${request}”`);
     }
-    return "";
+    if (args.deadline !== undefined) {
+      const deadline = AssistantMount.oneLine(args.deadline);
+      if (!deadline) {
+        return "";
+      }
+      said.push(`Due ${Figures.isDate(args.deadline) ? Figures.dayText(args.deadline) : deadline}.`);
+    }
+    return said.join(" ");
+  }
+
+  /**
+   * The board's name for a kind of work, in lower case, or "" when the text before it already
+   * says it: "Landing page design" needs no "(design)".
+   */
+  static kindUnsaid(text, kind) {
+    const name = Packages.kind(kind).label.toLowerCase();
+    return ` ${text.toLowerCase().replace(/[^\p{L}\p{N}-]+/gu, " ")} `.includes(` ${name} `) ? "" : name;
+  }
+
+  /**
+   * The words for set_work_packages: a line for each package, then the size they all share,
+   * then what is left out.
+   */
+  static packageWords(args) {
+    const list = args.packages;
+    const left = args.leftOut === undefined ? [] : args.leftOut;
+    const known = (entry) => AssistantMount.holdsOnly(entry, AssistantMount.SAID_PACKAGE)
+      && Packages.kind(entry.kind) !== null && Packages.size(entry.size) !== null && AssistantMount.oneLine(entry.label) !== "";
+    if (!Array.isArray(list) || !Array.isArray(left) || !list.every(known)) {
+      return "";
+    }
+    const shared = list.length > 1 && list.every((entry) => entry.size === list[0].size);
+    const said = [];
+    for (const entry of list) {
+      const label = AssistantMount.oneLine(entry.label);
+      const details = [AssistantMount.kindUnsaid(label, entry.kind), shared ? "" : entry.size].filter(Boolean).join(", ");
+      let after = "";
+      if (entry.follows !== undefined && entry.follows !== null && entry.follows !== "") {
+        const first = list.find((other) => other.kind === entry.follows);
+        if (!first) {
+          return "";
+        }
+        // Two packages can have one name: the kind then says which is meant.
+        const name = AssistantMount.oneLine(first.label);
+        const twice = list.filter((other) => AssistantMount.oneLine(other.label).toLowerCase() === name.toLowerCase()).length > 1;
+        after = twice ? ` after ${name} (${Packages.kind(first.kind).label.toLowerCase()})` : ` after ${name}`;
+      }
+      said.push(`${label}${details ? ` (${details})` : ""}${after}.`);
+    }
+    if (!list.length) {
+      said.push("Removes every work package from your board.");
+    } else if (shared) {
+      said.push(`All ${list[0].size} size.`);
+    }
+    const out = [];
+    for (const entry of left) {
+      const words = AssistantMount.holdsOnly(entry, AssistantMount.SAID_LEFT_OUT) ? AssistantMount.oneLine(entry.words) : "";
+      const other = entry?.kind === AskedWork.OTHER;
+      if (!words || (!other && Packages.kind(entry.kind) === null)) {
+        return "";
+      }
+      const kind = other ? "other work" : AssistantMount.kindUnsaid(words, entry.kind);
+      out.push(kind ? `${words} (${kind})` : words);
+    }
+    if (out.length) {
+      said.push(`Left out: ${out.join("; ")}.`);
+    }
+    return said.join("\n");
+  }
+
+  /**
+   * The words for choose_team_option: the team's name on the board, which tells two teams of
+   * the same members apart, and who is in it.
+   */
+  static teamWords(args) {
+    const round = App.page && App.page.round;
+    const option = round && round.teams && typeof args.option === "string" ? round.option(args.option) : null;
+    if (!option) {
+      return "";
+    }
+    const team = round.optionState(option);
+    const name = team.withYours
+      ? App.optionName(team, round.teams.combinations.filter((combination) => combination.withYours).length, true)
+      : App.chosenName(team, round.teams);
+    return `${name}: ${[...new Set(team.work.map((entry) => entry.member))].join(" + ")}.`;
   }
 
   /**
@@ -558,7 +685,43 @@ export class AssistantMount {
         exact.open = false;
       }
     }
+    const board = finished ? AssistantMount.boardWords(item, receipt) : "";
+    const said = element.querySelector(".ns-action-notice-said");
+    if (board && said) {
+      said.textContent = board;
+    }
     line.textContent = AssistantMount.noteText(item, finished, receipt);
+  }
+
+  /**
+   * The words of set_work_packages once it has run, when the board holds a package under
+   * another name than the one sent, or did not take one: the chat then names the packages as
+   * the board does, and says that the names as sent are in the exact call, folded under them.
+   *
+   * :param item: The write: {action, origin, effect, arguments}.
+   * :param receipt: The runtime's receipt, or null when nothing ran.
+   * :return: The words, or "" to leave what was said before the change ran.
+   */
+  static boardWords(item, receipt) {
+    const result = receipt && receipt.status === "succeeded" ? receipt.result : null;
+    // With no words for the call as it was sent, the exact call stays open and nothing changes.
+    if (item.action !== "set_work_packages" || !result || result.ok === false || !Array.isArray(result.packages) || !AssistantMount.callWords(item)) {
+      return "";
+    }
+    const sent = item.arguments.packages;
+    const board = result.packages.map(({kind, size, label, follows}) => ({kind: kind, size: size, label: label, follows: follows}));
+    const renamed = board.filter((entry) => sent.some((old) => old.kind === entry.kind && AssistantMount.oneLine(old.label) !== entry.label)).length;
+    const dropped = sent.filter((old) => !board.some((entry) => entry.kind === old.kind));
+    if (!renamed && !dropped.length) {
+      return "";
+    }
+    const words = AssistantMount.packageWords({...item.arguments, packages: board});
+    if (!words) {
+      return "";
+    }
+    const left = dropped.map((old) => `The board did not take the ${Packages.kind(old.kind).label.toLowerCase()} package.`);
+    const note = renamed ? [`The board reworded ${renamed === 1 ? "one name" : `${renamed} names`}. The call below has ${renamed === 1 ? "it" : "them"} as sent.`] : [];
+    return [words, ...left, ...note].join("\n");
   }
 
   /**
@@ -586,6 +749,9 @@ export class AssistantMount {
     }
     if (status === "succeeded") {
       if (item.action === "set_work_packages" && result && Array.isArray(result.packages)) {
+        if (!result.packages.length) {
+          return "The guildmaster cleared the work packages from your board.";
+        }
         return `The guildmaster put ${Figures.count(result.packages.length, "work package", "work packages")} on your board.`;
       }
       return Object.hasOwn(AssistantMount.DONE, item.action) ? AssistantMount.DONE[item.action] : AssistantMount.DONE_OTHER;

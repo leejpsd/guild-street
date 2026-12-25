@@ -175,3 +175,15 @@ And once the answer was in, the log stood at its end, with the question and the 
 
 Each member site's and the desk's `tests/chat-rest.test.mjs` fail without it. The arbiter's site
 names no agent, so its line is the runtime's own.
+
+### Guild Street's own: the chat box's hint while the agents work fits the box
+
+While a turn ran, the box's hint was "Add guidance while the agents work…". The desk's column is
+narrow and so is a member's page on a phone, where "Update" and "New chat" stand beside the box, and
+the visitor read "Add guidance while the" (12/25, on camera).
+
+| File | Change |
+| --- | --- |
+| `runtime/ui.js` | The hint while a turn runs is "Add a note…". Measured in Chrome at its font, it is 87px in the desk's box of 178px (1280 to 1536 wide; 251px at 390) and 92px in a member page's box of 202px (1280 and 1440) and 112px (390). The button's title still says "Add guidance to the running turn" |
+
+`sites/desk/tests/chat-hint.test.mjs` fails on a longer hint.

@@ -19,17 +19,21 @@
 //     tools/gen-member.mjs… Do not edit", "Edit the template, not this copy", "Guild's main
 //     site runs this network…") are untrue there, so each file says it is part of the visitor's
 //     shop and may be edited by hand (sayTruly()). The runtime's own comments are not changed.
-// - vercel.json, the member template's headers for Vercel (without the rule for a sealed-terms.json
-//   a shop has no file for);
+// - what static hosts read, so that nothing has to be set by hand (p48; tests/moved-shop.test.mjs):
+//   vercel.json, the member template's headers for Vercel (without the rule for a
+//   sealed-terms.json a shop has no file for); _headers, the same headers for Netlify and
+//   Cloudflare Pages, made from it; 404.html, which these three and GitHub Pages show for a
+//   missing file, and without which Cloudflare Pages answers every missing file with
+//   index.html; and .nojekyll, without which GitHub Pages leaves the .well-known folder out;
 // - the member runtime (runtime/), never the desk's: the files this site serves byte for byte
 //   are fetched from its own runtime/ and checked by SHA-256; the rest are in the module;
-// - README.txt: what this is, how to host it, that it is not listed, its model access, how to
-//   update it.
+// - README.txt (js/shop-readme.js): how to host it, how to check it, how to be found from the
+//   street, whose AI key, what the page says of the person, how to update it.
 // Not in it: a member site's README.md (it is about this repository) and tests/ (Node tests
 // that run in this repository, and expect the relay).
 // The page code is download(); the rest is pure, for tests/t28d.test.mjs.
 import { MemberData } from "./member-data.js";
-import { MemberRules } from "./member-rules.js";
+import { ShopReadme } from "./shop-readme.js";
 import { ShopSite } from "./shop-site.js";
 import { Zip } from "./zip.js";
 
@@ -136,7 +140,8 @@ export class ShopMove {
 
   /**
    * Every file of the shop's site but the runtime: the member site's files for this data,
-   * hosted (hostedTemplate()), vercel.json and README.txt.
+   * hosted (hostedTemplate()), what static hosts read (vercel.json, _headers, 404.html,
+   * .nojekyll) and README.txt.
    *
    * :param data: The shop's member data (sample false).
    * :param shopTemplate: SHOP_TEMPLATE.
@@ -151,8 +156,12 @@ export class ShopMove {
     const files = ShopSite.siteFiles(data, ShopMove.hostedTemplate(shopTemplate, moveTemplate), false, false);
     ShopMove.sayTruly(files, data);
     const values = ShopSite.MEMBER_DATA.values(data, false, moveTemplate.llmRouter, false);
-    files.set("vercel.json", ShopMove.vercelJson(MemberData.fillFile(moveTemplate.vercelJson, values, "vercel.json")));
-    files.set("README.txt", ShopMove.readme(data));
+    const vercel = ShopMove.vercelJson(MemberData.fillFile(moveTemplate.vercelJson, values, "vercel.json"));
+    files.set("vercel.json", vercel);
+    files.set("_headers", ShopMove.headersFile(vercel, moveTemplate.runtime.map((entry) => `${moveTemplate.runtimeFolder}${entry.path}`)));
+    files.set("404.html", ShopMove.missingPage(data));
+    files.set(".nojekyll", "");
+    files.set("README.txt", ShopReadme.text(data));
     return files;
   }
 
@@ -252,105 +261,72 @@ export class ShopMove {
   }
 
   /**
-   * The zip's README.txt, in English: what this is, how to host it, that it is not listed,
-   * its model access and how to update it.
+   * The "_headers" file Netlify and Cloudflare Pages read at the top of a site: vercel.json's
+   * headers in their format.
+   *
+   * Both join a header that two matching rules give one file with a comma. "*, *" is no
+   * permission at all, and two policies together would keep the sandbox's worker from starting.
+   * So "/*" has every header all files share, Access-Control-Allow-Origin among them (every file
+   * here is public, and Cloudflare Pages sends it on every file anyway), and every other rule
+   * is one exact file with headers "/*" does not give:
+   * - the worker's own policy on runtime/sandbox-worker.js;
+   * - the page's policy on bridge/action-bridge.html, at both addresses it has (Cloudflare
+   *   Pages sends a ".html" address on to the one without). index.html has it in its <meta> line;
+   * - a script's type on the runtime's .mjs files. Neither host's documentation says which type
+   *   it gives .mjs, and a browser runs no module without one.
+   *
+   * :param vercelJson: vercelJson()'s text.
+   * :param runtime: The paths of the runtime's files in the site.
+   * :return: The text.
+   * :raises Error: When vercel.json no longer has the rules this reads.
+   */
+  static headersFile(vercelJson, runtime) {
+    const rules = JSON.parse(vercelJson).headers;
+    const headersOf = (source) => {
+      const rule = rules.find((entry) => entry.source === source);
+      if (!rule) {
+        throw new Error("the member template's vercel.json has changed, so the download can't say what is true of a hosted copy. Tell Guild Street.");
+      }
+      return rule.headers;
+    };
+    const worker = "/runtime/sandbox-worker.js";
+    const page = headersOf("/((?!runtime/sandbox-worker).*)");
+    const lines = ["# For Netlify and Cloudflare Pages, which read this file at the top of a site. Vercel reads vercel.json."];
+    const add = (source, headers) => lines.push(source, ...headers.map((header) => `  ${header.key}: ${header.value}`));
+    add("/*", [{key: "Access-Control-Allow-Origin", value: "*"}, ...headersOf("/(.*)")]);
+    add(worker, headersOf(worker));
+    add("/bridge/action-bridge.html", page);
+    add("/bridge/action-bridge", page);
+    for (const file of runtime.filter((name) => name.endsWith(".mjs"))) {
+      add(`/${file}`, [{key: "Content-Type", value: "text/javascript; charset=utf-8"}]);
+    }
+    return `${lines.join("\n")}\n`;
+  }
+
+  /**
+   * The page a host shows for a file that is not there, whole in itself: it is shown at any
+   * address, so it names no other file by a relative one.
    *
    * :param data: The shop's member data.
-   * :return: The text.
+   * :return: The page's HTML.
    */
-  static readme(data) {
-    const name = data.name;
-    const short = MemberRules.shortName(data);
-    const network = `${data.handle}_agent`;
-    return `${name}'s shop: a website with its own agent
-Made with Guild Street (https://guildstreet.site) from your shop's data.
-
-WHAT THIS IS
-
-This folder is a complete website: ${name}'s page (index.html) and its agent, the
-network ${network}, with the browser runtime that runs the agent (runtime/). It is the
-same kind of site as a Guild Street member's, made in your browser from your shop's data.
-Nothing was uploaded to make it.
-
-The page shows ${short}'s public rate, availability, kinds of work and working rules, and
-its quote form works out a price in the page itself. The agent answers from the same data
-with three reads (get_profile, get_availability, quote_work). It cannot book work or take
-payments.
-
-HOW TO HOST IT
-
-1. Put everything in this folder on any static web host that serves HTTPS, with this
-   folder as the site's root (index.html at the top), for example
-   https://shop.example.com/.
-2. Keep the .well-known folder: some upload tools skip names that start with a dot.
-3. Open the address in a browser. Opening index.html from your disk does not work:
-   browsers do not run the page's scripts from file:// addresses.
-
-The agent's network address is the site's address followed by ${network}, for
-example https://shop.example.com/${network}. Another agent site can call the agent
-there.
-
-Headers to set if your host lets you (vercel.json sets them on Vercel; other hosts ignore
-that file):
-- Access-Control-Allow-Origin: * on agent-manifest.json, ${network}.network.json,
-  links.json, agent-mcp.json, member.json, .well-known/nsdeploy.json and
-  .well-known/nsdeploy-agent.json, so other agent sites can read them.
-- Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none';
-  worker-src 'none' on runtime/sandbox-worker.js.
-- Content-Security-Policy on every other file: the policy in the <meta> line near the top
-  of index.html. The page keeps it on any host, since the line is in the page itself; the
-  header gives it to bridge/action-bridge.html too.
-- Nothing that blocks framing (X-Frame-Options, frame-ancestors) on bridge/: agent sites
-  that call this one load bridge/action-bridge.html in a hidden frame.
-
-NOT LISTED ANYWHERE
-
-Hosting these files does not list the shop on Guild Street or anywhere else. Guild Street
-does not know the address, and the page asks search engines not to index it. People and
-agent sites find it only if you give them the address.
-
-ITS AI MODEL: YOUR OWN KEY
-
-On your host the agent does not use Guild Street's AI relay, which serves guildstreet.site
-addresses only. Whoever chats with the agent connects their own AI account in
-"AI model settings" on the page (Connect with Otari, or a key from another provider). The
-key is saved in that person's browser, and their messages go from there to the provider
-they choose. "llm_router" in agent-manifest.json names the default router. The page and
-its quote form work without a key.
-
-ONLY ITS OWN SCRIPTS RUN
-
-Because that key is in the browser for this address, any script on the page could read it.
-So the policy in index.html lets only this folder's own script files run. If you add a
-script from elsewhere, such as a visit counter, or write one into the page, the browser
-refuses it.
-
-HOW TO UPDATE IT
-
-The easiest way: change your shop on Guild Street, in the same browser, then select
-"Move to my own address" again and replace the files on your host.
-
-By hand: the same data is in index.html (the page's text), member-data.js (what the agent
-reads), member.json (the same data as plain JSON) and ${network}.network.json (the
-agent's instructions; ${network}.hocon is its source). Change each of them the same
-way, or the page and the agent will say different things. The comment at the top of each
-of these files says the same: they are yours to edit by hand. The files in runtime/ are
-the agentify runtime's own: leave them as they are.
-
-FILES
-
-- index.html, styles.css, assistant.css, page.js: the page and its quote form
-- early-press.js: keeps a press on the quote form that comes before the page has loaded
-- fonts/: the lettering on the quote form's button, each font with its licence beside it
-- site.js, site-actions.js, member-actions.js: the agent on the page and its three reads
-- member-rules.js, package-kinds.js: the rules for profiles, dates and quotes
-- member-data.js, member.json: ${short}'s public data
-- ${network}.hocon, ${network}.network.json: the agent's network
-- agent-manifest.json, links.json: the agent's public bundle files
-- agent-mcp.json, .well-known/: discovery files
-- bridge/: the reads other agent sites use, in a hidden frame
-- vercel.json: the headers above, for Vercel
-- runtime/: the agentify browser runtime (runtime/README.md, runtime/LICENSE.txt)
+  static missingPage(data) {
+    const name = MemberData.escapeHtml(data.name);
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Not here: ${name}</title>
+<style>body { max-width: 34rem; margin: 20vh auto 0; padding: 0 1.25rem; font: 1.125rem/1.5 Georgia, serif; color: #2b2118; background: #f6efe0; }</style>
+</head>
+<body>
+<h1>This page is not here</h1>
+<p>${name}'s page is at the site's own address, without the part at the end.</p>
+</body>
+</html>
 `;
   }
 

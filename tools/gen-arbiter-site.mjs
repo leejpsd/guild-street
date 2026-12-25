@@ -8,7 +8,7 @@
 // each a static folder of its own under sites/arbiter-sellers/. Most of the arbiter's site
 // is written by hand; this script writes the rest:
 //
-//   services/arbiter/src/{verify,keys,sealed-terms,offer-data,terms}.js
+//   services/arbiter/src/{verify,keys,sealed-terms,offer-data,private-terms,terms}.js
 //       -> sites/arbiter/js/<same name>   copies with a generated header, so the pages run
 //          the server's own checks and sealing. Each source may import only the others.
 //   services/arbiter/src/verify.js -> sites/arbiter/examples/verify.js   the same copy,
@@ -110,6 +110,7 @@ export class ArbiterSiteGenerator {
     {name: "keys.js", why: "The arbiter's key helpers, which sealed-terms.js needs to seal in the browser."},
     {name: "sealed-terms.js", why: "The arbiter opens sealed terms with the same file, so the seal tool seals in the seller's browser exactly as the arbiter expects."},
     {name: "offer-data.js", why: "The arbiter checks offer.json and the private terms with the same file, so the seal tool refuses what the arbiter would refuse, before anything is sealed."},
+    {name: "private-terms.js", why: "The arbiter checks a member's private terms with the same file, so the seal tool refuses what the arbiter would refuse for a member's or a moved shop's member.json."},
     {name: "terms.js", why: "The arbiter's public terms and their steps, so the pages offer the same steps the arbiter applies."},
   ];
 

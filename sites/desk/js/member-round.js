@@ -134,6 +134,8 @@ export class MemberRound {
       ...member,
       packages: [...member.packages],
       status: "waiting",
+      // Their answer has passed its checks and is on its way to their card (run(), bring).
+      sent: false,
       takes: [],
       declines: [],
       // Of the declined kinds, those the agent took and only the site's word list refused.
@@ -200,9 +202,12 @@ export class MemberRound {
    *
    * :param calls: The connector, with ask(list) and read(member, action, args).
    * :param changed: Called after each change, so the page can show it.
+   * :param bring: Optional: called with a member whose answer has passed its checks, before it
+   *   counts as answered; the page takes the answer from their house to their card meanwhile
+   *   (js/answer-letters.js). Until its promise resolves the member is still "reading", marked sent.
    * :return: A promise that resolves when the team options are ready.
    */
-  async run(calls, changed) {
+  async run(calls, changed, bring = null) {
     let pending;
     try {
       pending = calls.ask(this.members.map((member) => ({
@@ -216,7 +221,7 @@ export class MemberRound {
     } catch (error) {
       pending = this.members.map(() => Promise.resolve({ok: false, problem: String(error.message || error)}));
     }
-    await Promise.all(this.members.map((member, index) => this.follow(member, pending[index], calls, changed)));
+    await Promise.all(this.members.map((member, index) => this.follow(member, pending[index], calls, changed, bring)));
     this.status = "pricing";
     changed();
     this.teams = await this.teamsFor(calls, this.members);
@@ -290,7 +295,7 @@ export class MemberRound {
    * :param calls: The connector.
    * :param changed: Called after each change.
    */
-  async follow(member, pending, calls, changed) {
+  async follow(member, pending, calls, changed, bring = null) {
     let outcome;
     try {
       outcome = await pending;
@@ -314,6 +319,17 @@ export class MemberRound {
     // read, or changed since the recording), so the board says exactly that.
     if (member.replayed && calls && typeof calls.siteCheck === "function") {
       member.siteCheck = calls.siteCheck(member.handle);
+    }
+    if (bring !== null && member.status === "stands") {
+      member.status = "reading";
+      member.sent = true;
+      changed();
+      try {
+        await bring(member);
+      } catch {
+        // A letter that could not be shown changes nothing about the answer.
+      }
+      member.status = "stands";
     }
     changed();
   }

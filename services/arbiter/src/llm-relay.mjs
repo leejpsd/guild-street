@@ -153,8 +153,8 @@ const REQUEST_REFUSALS = [400, 413, 422];
 const ACCOUNT_REFUSALS = [401, 402, 403, 429];
 
 /**
- * The most characters of an answer the relay reads for itself: in search of its first event
- * (firstEvent()), or of an error reply for the log.
+ * The most characters of an answer the relay reads for itself: in search of where it
+ * begins (firstEvent()), or of an error reply for the log.
  */
 const READ_LIMIT = 65536;
 
@@ -342,39 +342,88 @@ function hangUp(body) {
 }
 
 /**
+ * Say whether an event of a chat stream says something: words, reasoning, a refusal, a tool call
+ * or a finish_reason. A role, an empty delta, usage or an empty choices list says nothing.
+ *
+ * :param event: The event's parsed JSON.
+ * :return: True when it does.
+ */
+function saysSomething(event) {
+  const choices = event && Array.isArray(event.choices) ? event.choices : [];
+  return choices.some((choice) => {
+    const delta = (choice && choice.delta) || {};
+    return Boolean(choice && choice.finish_reason) || Boolean(delta.function_call)
+      || ["content", "reasoning_content", "reasoning", "reasoning_details", "thinking", "refusal", "tool_calls"]
+        .some((field) => delta[field] && delta[field].length !== 0);
+  });
+}
+
+/**
  * Read what a 200 answer begins with. A router in front of a model may answer 200 before the
- * model does, and then say in the first event, or in a JSON body, that the call failed; or it
- * sends a page that is no chat at all. Passed on, that is an outage that looks like an answer.
- * Comments (":"), which some routers send to keep the line open, are not an answer either: a
- * model that does not begin is silent, whatever its router sends meanwhile. "data: [DONE]" with
- * nothing before it ends an answer that never began: it is an empty one.
+ * model does, and then say in an event, or in a JSON body, that the call failed; or it sends a
+ * page that is no chat at all. Passed on, that is an outage that looks like an answer.
+ *
+ * The answer begins with its first event that says something (saysSomething()). Comments (":"),
+ * which some routers send to keep the line open, are not an answer: a model that does not begin
+ * is silent, whatever its router sends meanwhile. Nor is an event that says nothing, such as the
+ * role with empty content that opens most chat streams: a provider that sends it and then goes
+ * quiet must still be left for the next. In a run of 25 December a first provider took 14.6 s
+ * for 94 tokens and the relay did not switch: this is the likely cause, which the run's log does
+ * not prove. "data: [DONE]" with nothing said before it ends an answer that never began: it is
+ * an empty one.
  *
  * :param text: The answer so far.
  * :param whole: True when nothing follows.
- * :return: undefined while there is no first event; null when the answer begins; else {status}: an
- *     error's own HTTP status, or 0 when it names none, with empty true for [DONE] alone.
+ * :return: undefined while the answer has not begun; null when it begins, or when READ_LIMIT
+ *     characters came without either; else {status}: an error's own HTTP status, or 0 when it
+ *     names none, with empty true for [DONE].
  */
 export function firstEvent(text, whole) {
   // The last line may not be all there yet.
-  const lines = whole ? text.split("\n") : text.split("\n").slice(0, -1);
-  const line = lines.map((each) => each.trim()).find((each) => each !== "" && !/^(:|event:|id:|retry:)/.test(each));
-  const event = line !== undefined && line.startsWith("data:");
-  if (!event && (line === undefined || !whole)) {
-    return text.length > READ_LIMIT ? null : undefined;
+  const lines = (whole ? text.split("\n") : text.split("\n").slice(0, -1))
+    .map((each) => each.trim()).filter((each) => each !== "" && !/^(:|event:|id:|retry:)/.test(each));
+  const unbegun = text.length > READ_LIMIT ? null : undefined;
+  // No stream at all: one JSON body, or a page. It is read once it is whole.
+  if (lines.length && !lines[0].startsWith("data:")) {
+    return whole ? failureIn(text, {status: 0}) : unbegun;
   }
-  if (event && line.slice(5).trim() === "[DONE]") {
-    return {status: 0, empty: true};
-  }
-  try {
-    const parsed = JSON.parse(event ? line.slice(5) : text);
-    if (!parsed || (!parsed.error && parsed.type !== "error")) {
-      return null;
+  for (const line of lines.filter((each) => each.startsWith("data:"))) {
+    const data = line.slice(5).trim();
+    if (data === "[DONE]") {
+      return {status: 0, empty: true};
     }
+    if (data !== "") {
+      const failure = failureIn(data, null);
+      if (failure !== undefined) {
+        return failure;
+      }
+    }
+  }
+  return unbegun;
+}
+
+/**
+ * Read one event's data, or a whole JSON body.
+ *
+ * :param json: The text.
+ * :param unreadable: What to return when it is no JSON.
+ * :return: {status} for an error; null for an answer; undefined for an event of a stream that
+ *     says nothing; unreadable when it is no JSON.
+ */
+function failureIn(json, unreadable) {
+  let parsed;
+  try {
+    parsed = JSON.parse(json);
+  } catch (error) {
+    return unreadable;
+  }
+  if (parsed && (parsed.error || parsed.type === "error")) {
     const code = Number((parsed.error || parsed).code);
     return {status: Number.isInteger(code) && code >= 400 && code <= 599 ? code : 0};
-  } catch (error) {
-    return event ? null : {status: 0};
   }
+  // A body that is not streamed has no delta to wait for.
+  const body = unreadable !== null;
+  return body || saysSomething(parsed) ? null : undefined;
 }
 
 /**

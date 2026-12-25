@@ -160,7 +160,13 @@ test("the shop's site is every member's generated site, byte for byte, made from
     const files = ShopSite.siteFiles(data, SHOP_TEMPLATE, sealed);
     assert.ok(files.has(`${handle}_agent.network.json`) && files.has("bridge/action-bridge.html") && files.has(".well-known/nsdeploy.json"));
     for (const [relative, content] of files) {
-      const generated = await readFile(new URL(`sites/members/${handle}/${relative}`, ROOT), "utf8");
+      let generated = await readFile(new URL(`sites/members/${handle}/${relative}`, ROOT), "utf8");
+      if (relative === "index.html") {
+        // p44: what only a house on the street has: its two pictures asked for at once, and walk-in.js
+        const head = /    <link rel="preload" as="image" href="street\.png"[^\n]*\n    <link rel="preload" as="image" href="street-phone\.png"[^\n]*\n    <script src="walk-in\.js"[^\n]*\n/;
+        assert.match(generated, head, `${handle}: the page of a house on the street`);
+        generated = generated.replace(head, "");
+      }
       assert.equal(content, generated, `${handle}: ${relative} differs from the generated site`);
     }
   }
@@ -627,9 +633,8 @@ test("Put your shop on a job ticks it with the default set; a normal visit lists
     assert.equal(document.getElementById("ask-why").hidden, false);
     assert.equal(document.getElementById("ask-why").textContent, App.YOURS_WORDS.why);
     assert.equal(document.getElementById("ask-note").textContent, `${App.ASK_NOTE} Your shop's agent works the same way, from your shop's page in this browser.`);
-    // The card: first in its package, pine, "Edit", no address, its own box.
-    const design = document.getElementById("candidate-list").children[0];
-    const card = design.children[1].children[0];
+    // The bill: first in the row, pine, "Edit", no address, its own box.
+    const card = document.getElementById("candidate-list").children[0];
     assert.equal(card.className, "member-card is-yours");
     assert.ok(text(card).includes("Your shop · only in this browser"));
     assert.ok(text(card).includes("Edit your shop"));
@@ -733,7 +738,7 @@ test("the round asks the shop through the same connector; its team never hides a
     // What left this browser: the shop's sentence apart, its reads not counted as members'.
     SettleStep.step.renderSent();
     const facts = document.getElementById("activity-facts").children.map((li) => li.textContent);
-    assert.deepEqual(facts.slice(0, 4), ["3 sentences to members' agents", "1 to your shop's agent, in this browser", `${calls.sent.filter((entry) => entry.kind === "read" && !entry.yours).length} reads of members' sites`, "0 requests to the arbiter"]);
+    assert.deepEqual(facts.slice(0, 4), ["3 sentences to members' agents", "1 to your shop's agent, in this browser", `${calls.sent.filter((entry) => entry.kind === "read" && !entry.yours).length} reads of members' sites`, "0 requests to Tally House"]);
     assert.ok(calls.sent.some((entry) => entry.kind === "read" && entry.yours));
     assert.ok(document.getElementById("activity-not-listed").textContent.endsWith(SettleStep.NOT_LISTED_YOURS));
     const log = text(document.getElementById("activity-log"));
@@ -803,7 +808,7 @@ test("a package only the shop takes is no dead end: the members' teams leave it 
     assert.deepEqual(settleable[0].notCovered, [{kind: "translation", label: "Privacy notice in Japanese"}]);
     assert.deepEqual(settleable[0].work.map((entry) => entry.member), ["Mina Park", "Tomás Rivera", "Aiko Tanaka"]);
     assert.ok(round.teams.options.some((option) => option.withYours && !option.notCovered.length));
-    assert.equal(next().startsWith("Nobody on the street takes Privacy notice in Japanese: Aiko Tanaka declined it. Next: choose a team below and settle without Privacy notice in Japanese or change the packages."), true, next());
+    assert.equal(next().startsWith("Nobody on the street takes Privacy notice in Japanese: Aiko Tanaka declined it. Next: choose a team below and settle without Privacy notice in Japanese, or change the packages."), true, next());
     assert.ok(!/ask a member with their own site|Ask other members|Change who is asked/.test(next()), next());
     const summary = document.getElementById("teams-summary").textContent;
     assert.ok(summary.startsWith("Only your shop took Translation (Privacy notice in Japanese), so the teams you can settle leave it out. 1 team with your shop, 1 without."), summary);
@@ -892,8 +897,8 @@ test("in the recorded run your shop is shown, its box off with the note; the rec
     const entry = App.page.askBoxes.find((box) => box.handle === "yours");
     assert.ok(entry, "The shop is shown.");
     assert.equal(entry.box.disabled, true);
-    assert.equal(entry.box.getAttribute("aria-describedby"), "yours-recorded-design");
-    const card = document.getElementById("candidate-list").children[0].children[1].children[0];
+    assert.equal(entry.box.getAttribute("aria-describedby"), "yours-recorded");
+    const card = document.getElementById("candidate-list").children[0];
     assert.ok(text(card).includes("Not in the recording: your shop opened after it was made."));
     assert.ok(text(card).includes("Use your own AI"));
     assert.equal(App.page.selectMember("yours", true, "design").ok, false);
@@ -927,7 +932,7 @@ test("a package no member takes offers Open a shop, unless a shop is open; then 
     App.hasShop = () => true;
     Directory.setYours(Directory.yoursFrom(illustration, SHOP_URL));
     App.page.render();
-    const listed = document.getElementById("candidate-list").children[0];
+    const listed = document.getElementById("candidate-list");
     assert.ok(text(listed).includes("Your shop · only in this browser"));
     assert.ok(text(listed).includes("No member takes this yet"));
     assert.ok(!text(listed).includes("Open a shop"));

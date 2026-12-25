@@ -44,6 +44,11 @@
   font-weight: 600;
   cursor: pointer;
 }
+@media (max-width: 899px) {
+  /* room for a thumb: 44 CSS pixels with the line of text */
+  .chat-about > summary,
+  #agent-app .ns-settings > summary { padding-top: round(up, 11.5px, var(--px)); padding-bottom: round(up, 11.5px, var(--px)); }
+}
 .chat-about[open] > summary,
 #agent-app .ns-settings[open] > summary { background-image: var(--art-caret); background-size: calc(5 * var(--px)) calc(3 * var(--px)); padding-left: calc(7 * var(--px)); }
 .chat-about > summary::-webkit-details-marker,
@@ -106,6 +111,8 @@
 /* The switch's gear is a type symbol, not one of the page's pictures: its letter is hidden. */
 #agent-app .ns-devtoggle::first-letter,
 #agent-app .ns-settings > summary::first-letter { font-size: 0; }
+/* and the space after it, so its words stand under those of "How this chat works" */
+#agent-app .ns-settings > summary { text-indent: -0.25em; }
 #agent-app .ns-devtoggle.on { background: #3a2023; color: #f7ecd0; text-decoration: none; }
 /* The runtime's list of website actions is for developers: "This agent's files" says it. */
 #agent-app .ns-action-status { display: none; }
@@ -120,6 +127,12 @@
   padding: calc(2 * var(--px)) 0 calc(3 * var(--px));
   background: var(--art-rule) 0 0 / calc(4 * var(--px)) calc(12 * var(--px)) repeat;
 }
+/* On a phone and in a short window the first page starts at its field, so the place to write is in
+   the first window: the ruled lines come with the first question. */
+@media (max-width: 899px), (max-height: 820px) {
+  #agent-app .ns-msgs:not(:has(> :nth-child(2))) { min-height: 0; padding: 0; }
+}
+@media (max-width: 899px) { .assistant { padding-top: calc(1 * var(--px)); } }
 #agent-app .ns-msg { max-width: 92%; }
 /* Before the first question the page is blank and ruled: the agent's greeting (or the
    runtime's setup note, which the status line above says in one sentence) waits, and shows
@@ -134,7 +147,7 @@
 #agent-app .ns-inputbar { padding: calc(2 * var(--px)) 0 0; background: none; border-top: 0; align-items: stretch; }
 #agent-app .ns-inputbar input,
 #agent-app .ns-inputbar textarea {
-  flex: 1 1 calc(80 * var(--px));
+  flex: 1 1 min(80 * var(--px), 130px);   /* never so wide that Send falls under it */
   min-height: 48px;
   font-size: 17px;
   border: calc(2 * var(--px)) solid transparent;

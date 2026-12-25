@@ -14,7 +14,7 @@
 //   lists (offer-data.js checks that).
 // - With no sealed terms, or terms sealed to another arbiter, nothing comes off a seller's
 //   public prices.
-import { ArbiterError, readJsonFile } from "../core.js";
+import { ArbiterError, readSealedFile } from "../core.js";
 import { checkOffer, checkOfferTerms } from "../offer-data.js";
 import { MemberRules } from "../rules.js";
 import { openTerms, SealedTermsError } from "../sealed-terms.js";
@@ -75,7 +75,7 @@ export async function openOfferTerms(envelope, offer, deps) {
  */
 export async function loadOffer(entry, deps, offer) {
   const sealedUrl = new URL("sealed-terms.json", entry.site).href;
-  const envelope = await readJsonFile(sealedUrl, deps, {missingOk: true, unreachable: "seller-unreachable"});
+  const envelope = await readSealedFile(sealedUrl, {url: new URL("offer.json", entry.site).href, data: offer}, deps, {unreachable: "seller-unreachable"});
   const seller = {kind: "offer", site: entry.site, items: entry.items, data: offer, terms: null, sealed: "none"};
   if (envelope === null) {
     return seller;

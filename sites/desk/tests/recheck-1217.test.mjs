@@ -20,7 +20,7 @@ const $ = (selector) => document.querySelector(selector);
 // ------------------------------------------------------------------ R1: the sheet after a resize
 test("R1: the sheet's question, its line and \"Pin it\" are cleared together before any is measured", () => {
   const street = read("../street/street.js");
-  assert.ok(street.includes("fitGrids([...$$('.q, .sheet-note', boardBtn), $('.pin-it', boardBtn)]);"));
+  assert.ok(street.includes("fitGrids([...$$('.q, .sheet-note, .yours-asked, .example', boardBtn), $('.pin-it', boardBtn)]);"));
   const fit = street.slice(street.indexOf("function fitGrids("), street.indexOf("// grid: a CSS length from whole art pixels, and"));
   assert.ok(fit.indexOf("el.style.minWidth = ''") < fit.indexOf("getComputedStyle(el)"), "cleared first, then measured");
   assert.ok(fit.indexOf("getComputedStyle(el)") < fit.indexOf("ceilCss("), "all measured, then all set");

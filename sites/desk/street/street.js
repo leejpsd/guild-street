@@ -1,20 +1,18 @@
 // Guild Street's first screen on the desk (design/v2/first/street.js, ported in D2): the
-// street, its notice board, and the panel that drops from the top when the board (or the
-// guildmaster beside it) is pressed.
+// street, its notice board, and the visitor's sheet on it, which unfolds in their hand.
 //
 // Ported as designed: the picture (world.js, layout.js, folk.js, pix.js are the design's
-// files, unchanged), its small life, and the paper-into-panel motion. Changed for the desk:
+// files, unchanged) and its small life. Changed for the desk:
 // - the shops, their address boards and Tally House's link come from the desk's generated
 //   files (js/directory-data.js and js/arbiter-config.js), so local and production builds
 //   point at the right sites;
 // - Tally House's sign reads "Tally House · splits the difference" (v3, A4);
 // - T28, part B: the empty lot (lot.js) is a place to build. The changes for it are
 //   design/t28/street/engine.patch, marked "T28" (world.js: the pine shingle roof, the lot's
-//   stakes gone once your house stands; here: the lot's hooks), plus two more, marked "T28":
-//   closePanel(), which the lot needs before its camera moves, and paintAhead(), the picture
-//   with your house in it painted while the colour still covers the street, so the house joins
-//   the street at the end of the build without a pause;
-// - the panel's state and words are js/street-panel.js; this file gives it the motion;
+//   stakes gone once your house stands; here: the lot's hooks), plus one more, marked "T28":
+//   paintAhead(), the picture with your house in it painted while the colour still covers the
+//   street, so the house joins the street at the end of the build without a pause;
+// - the sheet's state and words are js/street-panel.js; this file gives it the motion;
 // - --px is set on the street, not on the page's root, so the board's skin is untouched;
 // - the street sleeps while the board is shown, and is drawn again when it comes back;
 // - blind review 12/15: the birds fly under the title, never across it (birdBand()), and the
@@ -31,19 +29,20 @@
 //   "phase 3": the signs hang on the houses (a shop's board and brass address plate from an iron
 //   bracket on its corner post, Tally House's name cut in its frieze, the lot's board on a stake),
 //   each house is a link for a pointer, and the board is the guild's quest board, full of paper,
-//   with three notes that have words: the example request (press it and it goes into the field),
-//   how it works, and Tally House. The guildmaster's speech bubble went (its words are on the
-//   board); #say stays, empty and never shown, because js/street-panel.js shows and hides it. The
-//   panel's motion no longer turns or scales the paper: whole art pixels at a time.
+//   with one note that has words: the example request. The guildmaster's speech bubble went. Paper
+//   never turns or scales: whole art pixels at a time.
 //
 // What moves, and why:
 //   - The street lives: a few people pass, chimneys smoke, now and then birds cross the sky, the
 //     clock on Tally House shows the visitor's own time. None of it acts out a request; the board
 //     is where the visitor acts, and the real run happens on the board.
 //   - The guildmaster beside the board blinks, his lantern flickers, and until the visitor first
-//     opens the panel he raises a hand every few seconds. His one line is fixed site copy.
-//   - While the panel is open the street calms (everything slows to a quarter) and the bubble hides.
-// Under prefers-reduced-motion nothing moves: one still picture, and the panel appears at once.
+//     writes on the sheet he raises a hand every few seconds.
+//   - p42: one note, one question. The sheet unfolds where it hangs, over the planks and the example
+//     note beside it, when the visitor uses it; the example writes itself on it, line by line; left
+//     empty it folds back (opening(), closing(), writing()). A panel used to drop from the top with
+//     the same question and a second "Pin it" beside the sheet's own.
+// Under prefers-reduced-motion nothing moves: one still picture, and the sheet is unfolded at once.
 // Canvas 2D and the Web Animations API only.
 //
 // - first screen 2 (design/quest-board/p2street2/README.md), marked "p2street2": the visitor's sheet
@@ -53,13 +52,14 @@
 //   old sheet's corner lifts an art pixel now and then. Nothing turns or scales; all of it stops
 //   under reduced motion.
 
-import { paintMarket, smoothPath, COLORS } from './world.js';
+import { paintMarket, wakeOf, smoothPath, COLORS } from './world.js';
 import { layoutFor } from './layout.js';
 import { person, footShadow, cat, bird, puff, pennant, guildmasterBig } from './folk.js';
 import { at } from './pix.js';
 import { chooseScale, keepBox, boardBox, signBox, modeFor, outgrown, WIDE_FROM, artToCss, snapCss, ceilCss } from './scale.js';   // grid; D1: boardBox, modeFor
 import { letterCanvas, spell } from './letters.js';   // p2street2
 import { readingOrder } from './order.js';   // N9
+import { MARK, TIME, BACK, doorstep, camera } from './walk.js';   // p44
 import { MEMBERS } from '../js/directory-data.js';
 import { ARBITER_URL } from '../js/arbiter-config.js';
 import { StreetPanel } from '../js/street-panel.js';
@@ -77,9 +77,9 @@ const DATA = {
 const streetEl = $('#street');
 const stage = $('#stage'), worldEl = $('#world'), over = $('#over'), sky = $('#sky');
 const groundEl = $('#ground'), actorsEl = $('#actors');
-const boardBtn = $('#pinboard'), pin = $('#pin'), form = $('#pin-form');   // p2street2: #pinboard is the visitor's sheet, a form
+const boardBtn = $('#pinboard');   // p2street2: #pinboard is the visitor's sheet, a form
 const notes = { example: $('#note-example') };   // phase 3; p20: one note has words
-const gmHit = $('#gm-hit'), say = $('#say'), tallyHit = $('#tally-hit');
+const gmHit = $('#gm-hit'), tallyHit = $('#tally-hit');
 const ask = $('#ask-gm');   // Stage 1: "Ask the guildmaster", placed by placeAsk()
 
 // ------------------------------------------------------------ the signs (phase 2)
@@ -167,8 +167,6 @@ const houseHits = Object.fromEntries(DATA.members.map((m) => {
   a.setAttribute('aria-hidden', 'true');
   a.dataset.handle = m.handle;
   tallyHit.after(a);
-  a.addEventListener('pointerenter', () => signs[m.handle]?.classList.add('hover'));
-  a.addEventListener('pointerleave', () => signs[m.handle]?.classList.remove('hover'));
   // the sign has the keyboard's focus: the whole house it leads to shows it too
   const plank = signs[m.handle]?.querySelector('.plank');
   plank?.addEventListener('focus', () => a.classList.toggle('is-focus', plank.matches(':focus-visible')));
@@ -176,8 +174,116 @@ const houseHits = Object.fromEntries(DATA.members.map((m) => {
   return [m.handle, a];
 }));
 
+// ------------------------------------------------------------ a house wakes (p42)
+// The pointer on a house or its sign, or the keyboard's focus on the sign, wakes the house: its lamps
+// are lit and its door goes ajar, and a moment later it is awake (world.js wakeOf(): Mina and Aiko at
+// the door, Tomás at his bench, the forge's fire at Eddy's with sparks from its chimney, every window
+// of Tally House, its tally's two halves closed and its clock's hand once round). Left, it goes back
+// the same way. Under reduced motion it is awake at once, and still.
+const FORGE = DATA.members.find((m) => m.kind === 'workshop')?.handle;
+const AJAR = 130, SHUTTING = 110, ROUND = 1080;
+const awake = new Map();   // handle: {by: what holds it awake, at: since when, left: when it was left}
+function wake(id, by) {
+  const a = awake.get(id);
+  if (a?.by.size) { a.by.add(by); return; }
+  awake.set(id, { by: new Set([by]), at: performance.now(), left: 0 });
+  if (!loop.on) paint();
+}
+function leave(id, by) {
+  const a = awake.get(id);
+  if (!a?.by.delete(by) || a.by.size) return;
+  a.left = performance.now();
+  if (!loop.on) { awake.delete(id); paint(); }
+}
+function wakeStage(id, now = performance.now()) {
+  const a = awake.get(id);
+  if (!a) return 0;
+  if (a.by.size) return still() || now - a.at > AJAR ? 2 : 1;
+  if (now - a.left < SHUTTING) return 1;
+  awake.delete(id);
+  return 0;
+}
+// its picture, drawn when it is first needed, or before, while the page has nothing to do (wakeAhead())
+function wakePicture(id, stage) {
+  const kept = (R.wakes ||= {}), key = `${id}${stage}`;
+  if (!(key in kept)) {
+    const w = wakeOf(R.info, id, stage, person);
+    kept[key] = w && { x: w.x, y: w.y, w: w.buf.w, h: w.buf.h, canvas: w.buf.toCanvas(document.createElement('canvas')) };
+  }
+  return kept[key];
+}
+function wakeAhead() {
+  if (typeof requestIdleCallback !== 'function' || !matchMedia('(hover: hover)').matches) return;
+  const of = R, todo = Object.keys(signs).flatMap((id) => [[id, 1], [id, 2]]);
+  const next = () => { if (R !== of || !todo.length) return; wakePicture(...todo.shift()); requestIdleCallback(next); };
+  requestIdleCallback(next);
+}
+for (const [id, el] of Object.entries(signs)) {
+  const plank = $('.plank', el), hit = id === 'arbiter' ? tallyHit : houseHits[id];
+  if (!hit) continue;   // the lot answers by itself (lot.js)
+  for (const [it, by] of [[hit, 'house'], [plank, 'sign']]) {
+    it.addEventListener('pointerenter', () => { el.classList.add('hover'); wake(id, by); reach(it); });
+    it.addEventListener('pointerleave', () => { el.classList.remove('hover'); leave(id, by); });
+  }
+  plank.addEventListener('focus', () => { if (plank.matches(':focus-visible')) { wake(id, 'focus'); reach(plank); } });
+  plank.addEventListener('blur', () => leave(id, 'focus'));
+}
+
+// ------------------------------------------------------------ walking in (p44)
+// A plain press on a house or its sign, or Enter on the sign: the browser opens the house's site at
+// once, as it always did, and while it does the camera goes to the door (walk.js). The address says
+// so (#walk-in), so the page opens on the same view of the same door and settles from there. A press
+// for a new tab or a new window, and any press under reduced motion, is the browser's alone. The
+// street is whole again before it is left (pagehide), so coming back shows it as it was, and it is
+// if the page never comes.
+const walk = { to: null, moves: [], late: 0 };
+function walkIn(event, link, id) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !R) return;
+  history.replaceState({ ...history.state, streetY: Math.round(scrollY) }, '');   // where the visitor stood (cameBack())
+  if (still()) return;
+  const there = link.href, marked = new URL(there);
+  marked.hash = MARK;
+  link.href = marked.href;   // read by the browser once this press has been heard
+  setTimeout(() => { link.href = there; });
+  if (walk.to || !worldEl.animate) return;
+  const house = R.L.houses.find((h) => h.id === id), hung = R.L.signs.find((s) => s.handle === id);
+  if (!house) return;
+  const box = worldEl.getBoundingClientRect();
+  const to = camera({ vw: document.documentElement.clientWidth, vh: innerHeight, dpr: R.dpr, k: R.k, left: box.left, top: box.top, W: R.W, H: R.H, step: doorstep(R.P, house, hung) });
+  walk.to = id;
+  stage.dataset.walking = id;
+  const at = (transform) => ({ transform, transformOrigin: '0 0' });
+  walk.moves = [worldEl.animate([at('translate(0px, 0px) scale(1)'), at(`translate(${to.x}px, ${to.y}px) scale(${to.scale})`)], { duration: TIME, easing: 'cubic-bezier(.3, .1, .2, 1)', fill: 'forwards' })];
+  walk.late = setTimeout(stepBack, BACK);
+}
+function stepBack() {
+  if (!walk.to) return;
+  clearTimeout(walk.late);
+  for (const move of walk.moves) move.cancel();
+  Object.assign(walk, { to: null, moves: [] });
+  delete stage.dataset.walking;
+}
+addEventListener('pagehide', stepBack);
+// Back on the street in a browser that did not keep the page: the picture is as high as it was only
+// once it is drawn, too late for the browser's own return to the place on a phone.
+function cameBack() {
+  const y = performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward' && history.state?.streetY;
+  if (y && Math.abs(scrollY - y) > 1) scrollTo(0, y);
+}
+for (const { handle } of DATA.members) {
+  for (const link of [houseHits[handle], $('.plank', signs[handle])]) link?.addEventListener('click', (event) => walkIn(event, link, handle));
+}
+// The way to a house's site is opened when a pointer comes to it or the keyboard does: less to wait for at the door.
+const reached = new Set();
+function reach(link) {
+  const { origin } = new URL(link.href);
+  if (reached.has(origin) || origin === location.origin) return;
+  reached.add(origin);
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: origin }));
+}
+
 // ------------------------------------------------------------ state
-const st = { open: false, opened: false, lit: new Set(StreetPanel.ON_STREET), shown: true };
+const st = { opened: false, lit: new Set(StreetPanel.ON_STREET), shown: true };
 let R = null;
 let lot = null;   // T28: the lot (lot.js), given by the page
 const spriteCanvas = (b) => { const c = b.toCanvas(document.createElement('canvas')); c.ax = b.ax; c.ay = b.ay; return c; };
@@ -292,6 +398,7 @@ function build() {
   place();
   lot?.placed(R);   // T28
   paint();
+  wakeAhead();
 }
 
 // grid: each sign's board grown to whole art pixels first, so its bracket (or stake) is painted to
@@ -394,12 +501,7 @@ function place() {
     if (body) Object.assign(a.style, { left: artPx(body.x), top: artPx(body.y), width: artPx(body.w), height: artPx(body.h) });
   }
   const b = info.board;
-  // p2street2: the sheet is a form; its paper is at least the planks left bare for it, and grows (in
-  // whole art pixels) when its words need more, as the recorded run's line can on a small art pixel
-  Object.assign(boardBtn.style, { left: artPx(b.x), top: artPx(b.y), width: artPx(b.w), height: '', minHeight: artPx(b.h) });   // grid
-  boardBtn.style.setProperty('--bw', artPx(b.w));
-  snapSheet();
-  growField();
+  placeSheet();
   // phase 3: the notes with words, each over the paper drawn for it; words that would not fit their
   // paper (a small art pixel, a long word) are set a step smaller
   for (const [name, el] of Object.entries(notes)) {
@@ -414,20 +516,6 @@ function place() {
   // the building as a pointer target: its body, not the empty corners of its picture
   Object.assign(tallyHit.style, { left: `${Math.round((t.x + t.w * 0.16) * k)}px`, top: `${Math.round((t.y + t.h * 0.04) * k)}px`, width: `${Math.round(t.w * 0.7 * k)}px`, height: `${Math.round(t.h * 0.8 * k)}px` });
   placeAsk();
-  // the panel hangs over the board on a wide screen, across the top on a phone
-  if (mode === 'wide') {
-    // beside the title, so the name stays in view, and over the board's side of the street.
-    // v3 (A3): about 42% of the window, 560 to 820px: 605px at 1440, 806px at 1920.
-    // grid: its left edge and its width at whole art pixels
-    const pw = gridPx(Math.min(820, Math.max(560, innerWidth * 0.42), innerWidth - 32));
-    const from = $('.title', sky).getBoundingClientRect().right + 36;   // p20: the name's own right side; the line under it waits while the panel is down (street.css)
-    pin.style.left = `${gridPx(Math.max(24, Math.min(from, innerWidth - pw - 16)))}px`;
-    pin.style.width = `${pw}px`;
-  } else {
-    // grid: across the phone's width in whole art pixels, so the rod's right end is on the grid too
-    pin.style.left = '0px';
-    pin.style.width = `${Math.floor(document.documentElement.clientWidth / R.k) * R.k}px`;
-  }
   orderTabs();
 }
 
@@ -470,10 +558,24 @@ function snapSheet() {
   // grid: the line under the field is type, its height in CSS pixels; grown to whole art pixels, so
   // "Pin it" under it, its frame and notches, stay on the picture's pixels
   // R1: "Pin it" too, in the same pass (it was fitted on its own before, ahead of the others)
-  fitGrids([...$$('.q, .sheet-note', boardBtn), $('.pin-it', boardBtn)]);
-  boardBtn.style.minHeight = artPx(R.info.board.h);
+  fitGrids([...$$('.q, .sheet-note, .yours-asked, .example', boardBtn), $('.pin-it', boardBtn)]);
+  const least = artPx(sheetBox().h);
+  boardBtn.style.minHeight = least;
   const want = `${ceilCss(parseFloat(getComputedStyle(boardBtn).height), R.n, R.dpr)}px`;
   if (boardBtn.style.minHeight !== want) boardBtn.style.minHeight = want;
+}
+// p42: where the sheet hangs, in art pixels: its own place on the board, or, in the visitor's hand,
+// over the planks (layout.js board.spec: front and open, both from the planks' top left)
+function sheetBox(open = stage.dataset.open === 'true') {
+  const b = R.info.board, { front, open: all } = R.L.board.spec;
+  return open ? { x: b.x + all[0] - front[0], y: b.y + all[1] - front[1], w: all[2], h: all[3] } : { x: b.x, y: b.y, w: b.w, h: b.h };
+}
+// p2street2: the sheet is a form; its paper is at least the planks left bare for it, and grows (in
+// whole art pixels) when its words need more, as the recorded run's line can on a small art pixel
+function placeSheet() {
+  const s = sheetBox();
+  Object.assign(boardBtn.style, { left: artPx(s.x), top: artPx(s.y), width: artPx(s.w), height: '', minHeight: artPx(s.h) });   // grid
+  growField();
 }
 if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => snapSheet()); ro.observe(boardBtn); for (const el of $$('.q, .sheet-job, .sheet-note, .pin-it', boardBtn)) ro.observe(el); }   // its words grow or shrink
 // p2street2: the field takes a ruled line at a time as its words need them, to four (then it
@@ -483,9 +585,26 @@ if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => 
 const sheetField = $('#sheet-job');
 function growField() {
   if (!sheetField || !R || !R.info.board) return;
+  const line = parseFloat(getComputedStyle(sheetField).lineHeight) || 1, foot = $('.sheet-foot', boardBtn);
   sheetField.style.height = '';
-  boardBtn.style.minHeight = artPx(R.info.board.h);
-  const line = parseFloat(getComputedStyle(sheetField).lineHeight) || 1;
+  foot.style.marginTop = '';
+  boardBtn.style.minHeight = artPx(sheetBox().h);
+  if (stage.dataset.open === 'true') {
+    // p42: unfolded, the field takes every whole line the paper has room for, whatever is written, so
+    // the paper keeps still under the visitor's words; three lines at the least. "Pin it" stands at
+    // the paper's foot.
+    fitGrids([...$$('.q, .sheet-note, .yours-asked, .example', boardBtn), $('.pin-it', boardBtn)]);
+    boardBtn.style.minHeight = '';
+    const spare = artToCss(sheetBox().h, R.n, R.dpr) - parseFloat(getComputedStyle(boardBtn).height);
+    // on the smallest phones one line more than it has room for, when the words need it: the paper
+    // then hangs over the board's foot beam
+    const short = Math.ceil((sheetField.scrollHeight - 1) / line) - 2;
+    const fits = Math.max(1, Math.floor((spare + 0.5) / line)), more = short > fits ? fits + 1 : fits;
+    sheetField.style.height = `${(2 + more) * line}px`;
+    foot.style.marginTop = artPx(Math.max(0, Math.floor((spare - more * line) / R.k + 0.02)));
+    snapSheet();
+    return;
+  }
   const most = artToCss(Math.round(R.info.board.h) + R.room, R.n, R.dpr) + 0.5;
   let lines = Math.min(4, Math.ceil((sheetField.scrollHeight - 1) / line));
   for (; lines > 2; lines--) {
@@ -533,31 +652,37 @@ function birdBand() {
   const lo = Math.ceil(under + 5), hi = Math.floor(R.skyH - 11);
   return hi >= lo ? [lo, hi] : null;
 }
-const life = { t: 0, puffs: [], sparks: [], birds: null, nextBirds: 3500, nextPuff: {}, blink: 0, wave: 0, flame: 0, nextFlame: 900, nextBlink: 2600, nextWave: 2200,
+const life = { t: 0, puffs: [], embers: [], sparks: [], birds: null, nextBirds: 3500, nextPuff: {}, blink: 0, wave: 0, flame: 0, nextFlame: 900, nextBlink: 2600, nextWave: 2200,
   lamp: 0, nextLamp: 700, flap: 0, nextFlap: 2600 };   // p2street2: the board's lantern (two frames) and its lifting corner
 const loop = { on: false, last: 0, visible: true };
 
 function tick(dt) {
-  const rate = st.open ? 0.25 : 1;
-  life.t += dt * rate;
+  life.t += dt;
   for (const w of R.walkers) {
-    w.s += (w.back ? -1 : 1) * w.v * rate * dt / 1000;
+    w.s += (w.back ? -1 : 1) * w.v * dt / 1000;
     if (w.s > w.len) { w.s = w.len; w.back = true; }
     if (w.s < 0) { w.s = 0; w.back = false; }
   }
   for (const [id, [x, y]] of Object.entries(R.info.chimneys)) {
-    life.nextPuff[id] = (life.nextPuff[id] ?? Math.random() * 900) - dt * rate;
+    life.nextPuff[id] = (life.nextPuff[id] ?? Math.random() * 900) - dt;
     if (life.nextPuff[id] <= 0) { life.puffs.push({ x: x + 0.5, y, age: 0, life: 2600 + Math.random() * 900, drift: 4 + Math.random() * 3 }); life.nextPuff[id] = 900 + Math.random() * 700; }
   }
-  for (const p of life.puffs) p.age += dt * rate;
+  // p42: Eddy's forge, awake: sparks up its chimney
+  if (wakeStage(FORGE) === 2 && R.info.chimneys[FORGE] && Math.random() < dt / 90) {
+    const [x, y] = R.info.chimneys[FORGE];
+    life.embers.push({ x: x - 1 + Math.random() * 3, y: y - 1, age: 0, life: 500 + Math.random() * 500, drift: Math.random() * 9 - 3 });
+  }
+  for (const e of life.embers) e.age += dt;
+  life.embers = life.embers.filter((e) => e.age < e.life);
+  for (const p of life.puffs) p.age += dt;
   life.puffs = life.puffs.filter((p) => p.age < p.life);
-  if (!st.open && R.info.wet.length && Math.random() < dt / 110) {
+  if (R.info.wet.length && Math.random() < dt / 110) {
     const [x, y] = R.info.wet[Math.floor(Math.random() * R.info.wet.length)];
     life.sparks.push({ x, y, age: 0 });
   }
   for (const s of life.sparks) s.age += dt;
   life.sparks = life.sparks.filter((s) => s.age < 520);
-  life.nextBirds -= dt * rate;
+  life.nextBirds -= dt;
   if (!life.birds && life.nextBirds <= 0) {
     const ltr = Math.random() < 0.6;
     const band = birdBand();
@@ -566,7 +691,7 @@ function tick(dt) {
   }
   if (life.birds) {
     life.birds.t += dt;
-    life.birds.x += life.birds.v * dt / 1000 * rate;
+    life.birds.x += life.birds.v * dt / 1000;
     if (life.birds.x < -40 || life.birds.x > R.W + 40) life.birds = null;
   }
   // the guildmaster: a blink now and then, the lantern's flame, a wave until the board is first used
@@ -580,7 +705,7 @@ function tick(dt) {
   if (life.nextLamp <= 0) { life.lamp = 1 - life.lamp; life.nextLamp = life.lamp ? 80 + Math.random() * 160 : 500 + Math.random() * 2200; }
   if (life.nextFlap <= 0) { life.flap = 1 - life.flap; life.nextFlap = life.flap ? 360 + Math.random() * 260 : 3400 + Math.random() * 4600; }
   if (life.wave > 0) life.wave -= dt;
-  if (!st.opened && !st.open) {
+  if (!st.opened) {
     life.nextWave -= dt;
     if (life.nextWave <= 0) { life.wave = 900; life.nextWave = 8000; }
   } else life.wave = 0;
@@ -619,7 +744,13 @@ function paint() {
 
   for (const s of life.sparks) { const a = s.age / 520; if (a < 0.8) px(s.x, s.y, a < 0.4 ? 2 : 1, 1, '#e6f4ea'); }
 
-  // Tally House's clock: the visitor's own hour and minute
+  // p42: the houses awake
+  for (const id of [...awake.keys()]) {
+    const stage = wakeStage(id), w = stage && wakePicture(id, stage);
+    if (w) g.drawImage(w.canvas, w.x * N, w.y * N, w.w * N, w.h * N);
+  }
+
+  // Tally House's clock: the visitor's own hour and minute; p42: woken, its long hand goes once round
   if (info.clock) {
     const now = new Date(), [cx, cy] = info.clock;
     const hand = (ang, len, col) => {
@@ -629,12 +760,13 @@ function paint() {
       }
     };
     const m = now.getMinutes(), h = (now.getHours() % 12) + m / 60;
-    hand((m / 60) * Math.PI * 2, 4.2, '#2b1708');
+    const woke = moving && awake.get('arbiter')?.by.size ? performance.now() - awake.get('arbiter').at : ROUND;
+    hand((m / 60 + (woke < ROUND ? Math.floor((woke / ROUND) * 12) / 12 : 0)) * Math.PI * 2, 4.2, '#2b1708');
     hand((h / 12) * Math.PI * 2, 2.6, '#2b1708');
   }
 
   // phase 3: the chains "Ask the guildmaster" hangs from, under the board's foot beam
-  if (R.askChains && !st.open) for (const [cx, cy, len] of R.askChains) for (let j = 0; j < len; j++) px(cx, cy + j, 1, 1, j % 2 ? '#1f1b18' : '#4d463e');
+  if (R.askChains) for (const [cx, cy, len] of R.askChains) for (let j = 0; j < len; j++) px(cx, cy + j, 1, 1, j % 2 ? '#1f1b18' : '#4d463e');
   // p2street2: the lantern's second frame, and the lifted corner, over the board as drawn
   if (moving && life.lamp && info.board?.lantern) for (const [x, y, c] of info.board.lantern) px(x, y, 1, 1, cssOf(c));
   if (moving && life.flap && info.board?.flap) for (const [x, y, c] of info.board.flap) px(x, y, 1, 1, cssOf(c));
@@ -643,7 +775,7 @@ function paint() {
   const folk = [];
   for (const w of R.walkers) {
     const p = along(w, w.s), dir = w.back ? flip(p.dir) : p.dir;
-    const pose = st.open || !moving ? 0 : [0, 1, 0, 3][Math.floor(w.s / 0.3) % 4];
+    const pose = !moving ? 0 : [0, 1, 0, 3][Math.floor(w.s / 0.3) % 4];
     folk.push({ x: p.x, y: p.y, look: w.look, dir, pose });
   }
   if (L.cat) folk.push({ x: L.cat[0], y: L.cat[1], cat: true });
@@ -673,7 +805,8 @@ function paint() {
     if (a > 0.92 && (Math.floor(p.age / 90) % 2)) continue;
     blit(sprite(`puff${r}`, () => puff(r)), p.x + a * p.drift + Math.sin(p.age / 500) * 1.5, p.y - a * 30);
   }
-  const pf = st.open || !moving ? 0 : Math.floor(t / 300) % 3;
+  if (moving) for (const e of life.embers) { const a = e.age / e.life; px(e.x + a * e.drift, e.y - a * 26, 1, 1, a < 0.4 ? '#ffdc86' : a < 0.75 ? '#f5ba4c' : '#b8631f'); }
+  const pf = !moving ? 0 : Math.floor(t / 300) % 3;
   info.poles.forEach(([x, y], i) => blit(sprite(`pen${(pf + i) % 3}`, () => pennant((pf + i) % 3)), x + 1, y + 1));
   if (life.birds) { const b = life.birds, fr = Math.floor(b.t / 160) % 2; for (const [dx, dy] of [[0, 0], [-9, 4], [-16, -2]]) blit(sprite(`bird${fr}`, () => bird(fr)), b.x + dx * Math.sign(b.v), b.y + dy); }
 }
@@ -691,133 +824,94 @@ function cover(g, f, c, sx, sy) {
   for (const o of front) {
     o.canvas ||= o.buf.toCanvas(document.createElement('canvas'));
     g.drawImage(o.canvas, o.x * N, o.y * N, o.w * N, o.h * N);
+    const stage = o.house && wakeStage(o.house), a = stage && wakePicture(o.house, stage);   // p42: awake, it is redrawn awake
+    if (a) g.drawImage(a.canvas, a.x * N, a.y * N, a.w * N, a.h * N);
   }
   g.restore();
 }
 
-// ------------------------------------------------------------ the panel's motion
-// Phase 3, grid: the visitor's sheet comes off its pins and the same sheet hangs from the top as
-// the panel, and nothing turns or scales on the way (every pixel stays the street's pixel). The
-// sheet lifts two art pixels and is gone (street.css, steps()); the two ropes come down from the top
-// an art pixel at a time; the panel's top edge, its question, shows; then the sheet unrolls down to
-// its rod an art pixel at a time. Closing rolls it back up the same way, the ropes go up, and the
-// sheet is back on its pins. Every step is a whole art pixel (steps() over a length in art pixels).
-// Under prefers-reduced-motion: the two end states, nothing in between.
-const ROPES = 140, UNROLL = 280, ROLL = 160;
-const ropes = $('.ropes', pin), rod = $('.rod', pin);
-
-// The panel's sizes in whole art pixels: its height, how much of it shows first (its top edge,
-// down to just under the question), and the ropes' length.
-function sheetSizes() {
-  const u = R ? R.n / R.dpr : 2;
-  fitGrid(form);   // grid: the sheet's height is a whole number of art pixels, so its rod steps on the grid
-  const F = form.getBoundingClientRect(), qF = $('#pin-q').getBoundingClientRect();
-  const full = Math.round(F.height / u), head = Math.min(full, Math.ceil((qF.bottom - F.top) / u) + 3);
-  const rope = Math.round(ropes.getBoundingClientRect().height / u);
-  return { u, full, head, rope };
-}
-// An animation over whole art pixels: n steps of one art pixel each.
-const stepped = (el, frames, n, duration, delay = 0) => el.animate(frames, { duration, delay, easing: `steps(${Math.max(1, n)}, end)`, fill: 'both' });
+// ------------------------------------------------------------ the sheet's motion (p42)
+// The sheet unfolds from its place over the planks, its left edge and its foot running out an art
+// pixel or a few at a time; its words are where they will be from the first frame. Folding back,
+// the paper runs in to its place, over the note it had covered. Nothing turns or scales. Under
+// prefers-reduced-motion: the two end states, nothing in between.
+const UNFOLD = 200, FOLD = 140, WRITE = 170;
+const paper = $('#paper');
+const edges = () => {
+  const a = sheetBox(false), b = sheetBox(true), u = R.n / R.dpr;
+  return { u, left: (a.x - b.x) * u, right: (b.x + b.w - a.x - a.w) * u, bottom: (b.y + b.h - a.y - a.h) * u, n: Math.ceil(Math.max(a.x - b.x, b.y + b.h - a.y - a.h) / 4) };
+};
+let unfolding = 0;
 function opening() {
-  st.open = true; st.opened = true;
-  place();
-  paint();
-  say.hidden = true;
+  st.opened = true;
+  if (!R) return;
+  placeSheet();
+  orderTabs();
   if (still()) return;
-  const { u, full, head, rope } = sheetSizes();
-  const rest = full - head, total = ROPES + 90 + UNROLL, t1 = ROPES / total, t2 = (ROPES + 90) / total;
-  // 1. the ropes come down
-  stepped(ropes, [{ clipPath: `inset(0 0 ${rope * u}px 0)` }, { clipPath: 'inset(0 0 0 0)' }], rope, ROPES);
-  // 2. the sheet's top edge shows where the ropes end, then 3. it unrolls to its rod: one timeline,
-  // each part in whole art pixels (a keyframe's easing is its own part's)
-  const shown = (v) => `inset(0 0 ${(full - v) * u}px 0)`;
-  form.animate([
-    { clipPath: shown(0), offset: 0 },
-    { clipPath: shown(0), offset: t1, easing: `steps(${Math.max(1, head)}, end)` },
-    { clipPath: shown(head), offset: t2, easing: `steps(${Math.max(1, rest)}, end)` },
-    { clipPath: shown(full), offset: 1 },
-  ], { duration: total, fill: 'both' });
-  rod.animate([
-    { transform: `translateY(${-full * u}px)`, offset: 0 },
-    { transform: `translateY(${-full * u}px)`, offset: t1, easing: `steps(${Math.max(1, head)}, end)` },
-    { transform: `translateY(${-rest * u}px)`, offset: t2, easing: `steps(${Math.max(1, rest)}, end)` },
-    { transform: 'translateY(0px)', offset: 1 },
-  ], { duration: total, fill: 'both' });
-  setTimeout(() => { if (st.open) for (const el of [form, rod, ropes]) el.getAnimations().forEach((x) => x.cancel()); }, total + 20);
+  const { u, left, right, bottom, n } = edges(), shade = -2 * u;   // its shadow on the planks lies outside its box
+  boardBtn.animate([{ clipPath: `inset(0 ${Math.max(shade, right)}px ${Math.max(shade, bottom)}px ${left}px)` }, { clipPath: `inset(0 ${shade}px ${shade}px 0)` }], { duration: UNFOLD, easing: `steps(${Math.max(1, n)}, end)` });
+  unfolding = performance.now() + UNFOLD;
 }
-function closing(done) {
-  st.open = false;
-  paint();
-  if (still()) { done(); return; }
-  for (const el of [form, rod, ropes]) el.getAnimations().forEach((x) => x.cancel());
-  const { u, full, rope } = sheetSizes();
-  // 1. the sheet rolls up to the ropes, 2. the ropes go up, 3. the sheet is back on the board
-  stepped(form, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: `inset(0 0 ${full * u}px 0)` }], full, ROLL);
-  stepped(rod, [{ transform: 'none' }, { transform: `translateY(${-full * u}px)` }], full, ROLL);
-  stepped(ropes, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: `inset(0 0 ${rope * u}px 0)` }], rope, 100, ROLL);
-  setTimeout(() => {
-    for (const el of [form, rod, ropes]) el.getAnimations().forEach((x) => x.cancel());
-    done();
-  }, ROLL + 110);
+function closing() {
+  if (!R) return;
+  placeSheet();
+  orderTabs();
+  if (still()) return;
+  const { left, right, bottom, n } = edges();
+  paper.animate([{ left: `${-left}px`, right: `${-right}px`, bottom: `${-bottom}px` }, { left: '0px', right: '0px', bottom: '0px' }], { duration: FOLD, easing: `steps(${Math.max(1, n)}, end)` });
+}
+// What the page writes on the sheet appears as a hand would put it there, a line at a time from the
+// left. The words are all in the field from the start: only what shows of it grows, so "Pin it" can
+// be pressed at once.
+function writing() {
+  if (!R || still() || !sheetField.animate) return;
+  const line = parseFloat(getComputedStyle(sheetField).lineHeight) || 1, tall = sheetField.style.height;
+  sheetField.style.height = '0px';
+  const lines = Math.max(1, Math.round(sheetField.scrollHeight / line));
+  sheetField.style.height = tall;
+  const upTo = (row, x) => `polygon(0 0, 100% 0, 100% ${row * line}px, ${x} ${row * line}px, ${x} ${(row + 1) * line}px, 0 ${(row + 1) * line}px)`;
+  const frames = [];
+  for (let row = 0; row < lines; row++) frames.push({ clipPath: upTo(row, '0%'), offset: row / lines, easing: 'steps(12, end)' }, { clipPath: upTo(row, '100%'), offset: (row + 1) / lines });
+  for (const old of sheetField.getAnimations()) old.cancel();
+  sheetField.animate(frames, { duration: lines * WRITE, delay: Math.max(0, unfolding - performance.now()), fill: 'backwards' });
 }
 
 // p2street2: "Pin it": the sheet is nailed to the board in four frames of 70ms (street.css
 // .is-pinning: the nail above its place, lower, driven in with the sheet pressed an art pixel down,
-// the sheet back), then the run starts. After the panel, it waits for the panel to roll up first.
+// the sheet back), then the run starts.
 // Under reduced motion the nail is simply there and the run starts at once.
 const NAIL = 280;
-function pinning(done, after) {
-  const nail = () => {
-    if (still()) { done(); return; }
-    boardBtn.classList.remove('is-pinning');
-    void boardBtn.offsetWidth;
-    boardBtn.classList.add('is-pinning');
-    setTimeout(() => { boardBtn.classList.remove('is-pinning'); done(); }, NAIL + 40);
-  };
-  if (after && !still()) setTimeout(nail, ROLL + 120); else nail();
+function pinning(done) {
+  if (still()) { done(); return; }
+  boardBtn.classList.remove('is-pinning');
+  void boardBtn.offsetWidth;
+  boardBtn.classList.add('is-pinning');
+  setTimeout(() => { boardBtn.classList.remove('is-pinning'); done(); }, NAIL + 40);
 }
 
-// pointing at the building or its sign: the sign answers, the building is one link
-tallyHit.addEventListener('pointerenter', () => signs.arbiter?.classList.add('hover'));
-tallyHit.addEventListener('pointerleave', () => signs.arbiter?.classList.remove('hover'));
 gmHit.addEventListener('pointerenter', () => boardBtn.classList.add('hover'));
 gmHit.addEventListener('pointerleave', () => boardBtn.classList.remove('hover'));
 
-// The panel closed at once, with no motion: the street goes, or the lot's camera moves.
-function closeNow(panel) {
-  if (!panel.isOpen) return;
-  panel.isOpen = false;
-  st.open = false;
-  pin.hidden = true;
-  delete stage.dataset.open;
-  say.hidden = false;   // as StreetPanel.close() does; street.css never shows it (phase 3)
-}
-
 /**
- * Start the street: draw it, connect the panel, and give the page what it needs to switch
+ * Start the street: draw it, connect the sheet, and give the page what it needs to switch
  * between the street and the board.
  *
- * :param options: {example, start, ownAi, lot}: the recorded request "Use an example" puts in,
+ * :param options: {example, start, ownAi, lot}: the recorded request "Use an example" writes,
  *   what "Pin it" does with the text and the run's mode, what "Use your own AI" does,
  *   and the empty lot (lot.js), or none.
- * :return: {panel, show(), hide(), closePanel()}, and for the lot paint(), wake(), rebuild(),
+ * :return: {panel, show(), hide()}, and for the lot paint(), wake(), rebuild(),
  *   paintAhead(lotSignWidth), light(handle).
  */
 export function startStreet(options) {
   lot = options.lot || null;   // T28
   const panel = new StreetPanel({
     example: options.example,
-    hooks: { opening, closing, pinning, filled: growField, start: options.start, ownAi: options.ownAi },
+    hooks: { opening, closing, writing, pinning, filled: growField, start: options.start, ownAi: options.ownAi },
   });
-  // phase 3: the example request on the board: pressed (or Enter on it), the panel opens with the
-  // request in the field, as "Use an example" puts it there. p2street2: the note shows the request by
-  // a short name; the whole request is its data-request (index.html), and the panel's own copy of it
-  // comes from the recording once it is read. Close gives focus back to the note.
-  notes.example?.addEventListener('click', () => {
-    if (!panel.exampleText) panel.exampleText = notes.example.dataset.request || '';
-    panel.open(notes.example);
-    panel.useExample();
-  });
+  // phase 3: the example request on the board: pressed (or Enter on it), it writes itself on the
+  // visitor's sheet. p2street2: the note shows the request by a short name; the whole request is its
+  // data-request (index.html).
+  notes.example?.addEventListener('click', () => panel.useExample(notes.example));
   let resizeT = 0;
   exportGrid();   // step 4b: the board view's art pixel, before anything is drawn
   addEventListener('resize', () => { exportGrid(); clearTimeout(resizeT); resizeT = setTimeout(() => { build(); }, 120); });
@@ -834,6 +928,7 @@ export function startStreet(options) {
     exportGrid();
     st.shown = shown();
     build();
+    if (st.shown) cameBack();
     startLoop();
     if (params.has('open') && st.shown) panel.open();
   });
@@ -851,12 +946,8 @@ export function startStreet(options) {
       st.shown = true;
       requestAnimationFrame(() => { build(); startLoop(); });
     },
-    // T28: close the panel at once, with no motion (the lot's camera is about to move, and a
-    // transform on the world would carry the fixed panel along).
-    closePanel() { closeNow(panel); },
-    // The board took its place: close the panel at once and let the street sleep.
+    // The board took its place: let the street sleep.
     hide() {
-      closeNow(panel);
       st.shown = false;
       stopLoop();
     },

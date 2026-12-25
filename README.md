@@ -175,7 +175,7 @@ Node.js 22 or later. There are no dependencies to install.
 npm run keys:arbiter   # first, on a fresh clone: your own development keys for the arbiter
 npm run build          # then: regenerates the sites and seals the sample terms to your key
 npm run check          # fails if a generated file differs from its source
-npm test               # the Node tests of every site and the arbiter (1,301 on 2026-12-25)
+npm test               # the Node tests of every site and the arbiter (1,397 on 2026-12-25)
 ```
 
 The committed generated files are sealed to the maker's development key, whose private half is
@@ -234,9 +234,13 @@ The arbiter reads a seller from a folder on the seller's own site:
 Without the sealed file, a seller accepts only its public prices. The public arbiter reads
 public http and https addresses on ports 80 and 443.
 
-A freelancer's page can also be made on the desk ("Open a shop"), downloaded with **Move to my
-own address** and hosted anywhere; a desk can then ask it through **Add a member by address**
-([`PROTOCOL.md`](PROTOCOL.md), section 8).
+A freelancer's page can also be made on the desk ("Open a shop") and downloaded with **Move to
+my own address**. The folder carries what Vercel, Netlify, Cloudflare Pages and GitHub Pages
+need to serve it as it is, and a `README.txt` that tells the whole way; a desk can then ask the
+shop through **Add a member by address** ([`PROTOCOL.md`](PROTOCOL.md), section 8). The seal
+page takes the folder's `member.json` too, for a private lowest rate. On 2026-12-25 this path
+was walked end to end on stand-ins for those four hosts on one machine, not yet on the hosts
+themselves.
 
 ### What is where
 

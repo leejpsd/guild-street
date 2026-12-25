@@ -15,7 +15,9 @@
 //
 // sealSecret stays in the private file: tools/gen-member.mjs uses it to make sealing
 // repeatable and drops it before sealing, so the sealed plaintext never holds it.
-// The generator checks the file before sealing, and the arbiter checks what it opens.
+// The generator checks the file before sealing, and the arbiter checks what it opens. The seal
+// tool (sites/arbiter/js/seal-tool.js) runs a copy of this file for a moved shop's terms, so it
+// imports nothing.
 
 /**
  * Each kind of concession, the fields it takes besides discountPct, and their ranges.
@@ -151,7 +153,7 @@ export function checkPrivateTerms(terms, options) {
   }
   if (options.sealSecret === "required") {
     if (typeof terms.sealSecret !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(terms.sealSecret)) {
-      problems.push("\"sealSecret\" must be 32 random bytes as base64url (43 characters). Make one with: node -e \"console.log(require('node:crypto').randomBytes(32).toString('base64url'))\"");
+      problems.push("\"sealSecret\" must be 32 random bytes as base64url (43 characters). Make one with: node -e \"console.log(crypto.randomBytes(32).toString('base64url'))\"");
     }
   }
   return problems;

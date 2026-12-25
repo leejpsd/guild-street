@@ -268,6 +268,7 @@ export class ArbiterActions {
       links: {
         page: SITE_URL,
         tryIt: `${SITE_URL}#try`,
+        developers: `${SITE_URL}developers.html`,
         sealTool: `${SITE_URL}seal.html`,
         buyerExample: `${SITE_URL}examples/buyer.html`,
         rules: `${ARBITER_URL}rules`,

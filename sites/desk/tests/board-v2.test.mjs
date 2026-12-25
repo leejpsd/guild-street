@@ -246,7 +246,7 @@ class BoardV2Test {
    */
   static testModelInUse() {
     assert.ok(PAGE_HTML.includes('<p id="model-in-use" class="assistant-note model-line" hidden></p>'));
-    assert.equal(AssistantMount.modelLine({model: "anthropic/claude-haiku-5.5", paidBySite: true}), "Model: anthropic/claude-haiku-5.5, for the guildmaster and every member's agent; Guild Street pays for it during judging.");
+    assert.equal(AssistantMount.modelLine({model: "anthropic/claude-haiku-5.5", paidBySite: true}), "Model: anthropic/claude-haiku-5.5, for the guildmaster and every member's agent; Guild Street pays for it, up to a daily limit.");
     assert.equal(AssistantMount.modelLine({model: "alibaba/qwen3.8-flash", paidBySite: false}), "Model: alibaba/qwen3.8-flash, for the guildmaster and every member's agent, on your own AI account.");
     assert.equal(AssistantMount.modelLine({model: "x/y", needsKey: true}), "Model: x/y, for the guildmaster and every member's agent, once you add your AI provider key.");
     assert.equal(AssistantMount.modelLine({mock: true}), "Model: the demo mock, no real model.");
@@ -260,7 +260,7 @@ class BoardV2Test {
     assert.ok(!facts().some((text) => text.startsWith("Model:")), "The record names a model before the assistant has loaded.");
     App.page.setModelInUse("anthropic/claude-haiku-5.5", AssistantMount.modelLine({model: "anthropic/claude-haiku-5.5", paidBySite: true}));
     assert.equal(document.getElementById("model-in-use").hidden, false);
-    assert.equal(document.getElementById("model-in-use").textContent, "Model: anthropic/claude-haiku-5.5, for the guildmaster and every member's agent; Guild Street pays for it during judging.");
+    assert.equal(document.getElementById("model-in-use").textContent, "Model: anthropic/claude-haiku-5.5, for the guildmaster and every member's agent; Guild Street pays for it, up to a daily limit.");
     assert.equal(facts().at(-1), "Model: anthropic/claude-haiku-5.5");
     App.page.setModelInUse(null, "");
     assert.equal(document.getElementById("model-in-use").hidden, true);
@@ -322,9 +322,9 @@ class BoardV2Test {
     // The words for each change name everything it puts on the board; one without words is left
     // as the runtime made it, its exact call open.
     const packages = (...sizes) => ({packages: ["Landing page design", "Japanese copy"].slice(0, sizes.length).map((label, i) => ({kind: "design", size: sizes[i], label: label}))});
-    assert.equal(AssistantMount.callWords(item("set_work_packages", packages("standard", "standard"))), "Landing page design, Japanese copy. All standard size.");
-    assert.equal(AssistantMount.callWords(item("set_work_packages", packages("large", "small"))), "Landing page design (large), Japanese copy (small).");
-    assert.equal(AssistantMount.callWords(item("set_work_packages", {...packages("large"), leftOut: [{words: "a shoe photo", why: "other"}]})), "Landing page design (large). Left out: a shoe photo.");
+    assert.equal(AssistantMount.callWords(item("set_work_packages", packages("standard", "standard"))), "Landing page design.\nJapanese copy (design).\nAll standard size.");
+    assert.equal(AssistantMount.callWords(item("set_work_packages", packages("large", "small"))), "Landing page design (large).\nJapanese copy (design, small).");
+    assert.equal(AssistantMount.callWords(item("set_work_packages", {...packages("large"), leftOut: [{words: "a shoe photo", kind: "other"}]})), "Landing page design (large).\nLeft out: a shoe photo (other work).");
     const other = engine.onActionNotice(item("something_new", {a: 1})).element.children;
     assert.deepEqual([other[1].textContent, other[2].open, other[2].children[0].textContent], ["", true, "The exact call"]);
     // Before the write runs, the words, the site, the exact call to open and the outcome are shown:

@@ -30,11 +30,11 @@ function drawn(spr, sx, sy) {
 }
 const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
-test("the example note on the board is the recorded run's request, a button for the panel", async () => {
+test("the example note on the board is the recorded run's request, a button that writes it on the sheet", async () => {
   const recording = JSON.parse(await readFile(new URL("../recordings/scene-one.json", import.meta.url), "utf8"));
   // p2street2: the note shows the request by a short name (eight words at most); the whole request,
-  // the one the recorded run replays, is what pressing it puts in the panel's field
-  const note = /<button class="note note-example" id="note-example" type="button" aria-controls="pin" data-request="([^"]+)">([^<]+)<\/button>/.exec(STREET);
+  // the one the recorded run replays, is what pressing it writes on the sheet
+  const note = /<button class="note note-example" id="note-example" type="button" aria-controls="pinboard" data-request="([^"]+)">([^<]+)<\/button>/.exec(STREET);
   assert.ok(note, "no example note on the board");
   assert.equal(note[1], recording.request, "the note does not carry the request the recorded run replays");
   assert.equal(note[2], "Example: a Japanese landing page");
@@ -42,9 +42,8 @@ test("the example note on the board is the recorded run's request, a button for 
   // after the visitor's sheet and before "Ask the guildmaster", so Tab reaches the sheet first
   assert.ok(STREET.indexOf('id="note-example"') > STREET.indexOf('id="pinboard"'));
   assert.ok(STREET.indexOf('id="note-example"') < STREET.indexOf('id="ask-gm"'));
-  // pressed: the panel opens with the request in the field, as "Use an example" does, and Close
-  // gives focus back to the note
-  assert.match(JS, /notes\.example\?\.addEventListener\('click', \(\) => \{[^}]*panel\.open\(notes\.example\);\s*panel\.useExample\(\);/);
+  // pressed: the request is written on the visitor's sheet, as "Use an example" does (p42)
+  assert.ok(JS.includes("notes.example?.addEventListener('click', () => panel.useExample(notes.example));"));
   // no pretend words anywhere on the board. p20: it is the one note with words; how it works is the
   // line under the name
   assert.equal([...STREET.matchAll(/class="note /g)].length, 1);
@@ -144,7 +143,10 @@ test("each shop's sign carries the picture of its trade, drawn for it", async ()
 test("every pixel the same size: nothing on the street turns or scales; motion steps in whole art pixels", () => {
   // the paper's hover and the panel's opening used to tilt and scale the paper
   assert.doesNotMatch(CSS, /rotate\(|scale\(/, "street.css turns or scales something");
-  assert.doesNotMatch(JS, /rotate\(|scale\(\$|scaleY\(/, "street.js turns or scales something");
+  // p44: the one thing that does is the camera on its way to a door the visitor pressed (walk.test.mjs)
+  const walkIn = /\nfunction walkIn\([\s\S]*?\n\}\n/;
+  assert.match(JS, walkIn);
+  assert.doesNotMatch(JS.replace(walkIn, "\n"), /rotate\(|scale\(\$|scaleY\(/, "street.js turns or scales something");
   assert.match(JS, /easing: `steps\(\$\{Math\.max\(1, n\)\}, end\)`/);
   // p2street2: what moves on the board moves in whole art pixels, in steps: "Pin it" lifts an art
   // pixel; the nail's four frames; the marked line's two

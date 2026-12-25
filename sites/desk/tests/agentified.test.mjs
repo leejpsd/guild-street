@@ -1197,12 +1197,13 @@ class DeskSiteTest {
       assert.deepEqual(group.members, (await DeskHarness.call(FIND_ACTION, {kind: group.kind})).result.members);
     }
     const shown = DeskHarness.allTexts(document.getElementById("candidate-list"));
-    // Each card asks about its own package: Tomás, matched for both, has one card under
-    // each, and is asked about both only when both are ticked. The exact sentence is in the
-    // approval, for the members ticked, not repeated on each card (design v2 copy cuts).
-    for (const text of ["Bakery look", "Mina Park", "Brand designer · Web designer", "localhost:8081", "http://localhost:8081/", "Tomás Rivera", "[::1]:8083", "http://[::1]:8083/", "Ask Mina Park", "Ask Tomás Rivera"]) {
+    // Each person has one bill, with a box for each package they could take: Tomás, matched for
+    // both, is asked about both only when both are ticked. The exact sentence is in the
+    // approval, for the members ticked, not repeated on each bill (design v2 copy cuts).
+    for (const text of ["Bakery look", "Mina Park", "localhost:8081", "http://localhost:8081/", "Tomás Rivera", "[::1]:8083", "http://[::1]:8083/", "Ask Mina Park (Bakery look)", "Ask Tomás Rivera (Bakery look)", "Ask Tomás Rivera (Shop pages)"]) {
       assert.ok(shown.includes(text), `The members column does not show "${text}".`);
     }
+    assert.equal(shown.filter((text) => text === "Tomás Rivera").length, 1, "A member who takes two packages is shown twice.");
     assert.ok(!shown.includes("What we will ask"), "A member card repeats the sentence the approval shows.");
     assert.deepEqual(state.candidates.map((group) => group.members[0].requestText), ["Can you take a large design package (Bakery look) with no deadline?", "Can you take a large frontend package (Shop pages) with no deadline?"]);
     assert.ok(!shown.includes("Sample"), "A member card is marked Sample: the page's foot says it once.");
@@ -1553,10 +1554,10 @@ class DeskSiteTest {
     // The board's read and the cards say the same.
     const state = await DeskHarness.readState();
     assert.deepEqual(state.candidates[0].members, found.members);
-    const cards = document.getElementById("candidate-list").children[0].children[1].children;
+    const cards = document.getElementById("candidate-list").children;
     const minaTexts = DeskHarness.allTexts(cards[0]);
     const tomasTexts = DeskHarness.allTexts(cards[1]);
-    assert.ok(minaTexts.includes("Ask Mina Park"));
+    assert.ok(minaTexts.includes("Ask Mina Park (Menu card)"));
     assert.ok(tomasTexts.includes("Not at this size") && tomasTexts.includes(reason), tomasTexts.join(" | "));
     assert.ok(!tomasTexts.some((text) => text.startsWith("Ask ")), "Tomás's card offers to ask him about a size his site would refuse.");
     assert.equal(cards[1].className, "member-card not-this-size");
@@ -1566,7 +1567,7 @@ class DeskSiteTest {
     const standard = (await DeskHarness.readState()).candidates[0].members;
     assert.deepEqual(standard.map((member) => [member.handle, member.takesThisSize]), [["mina", true], ["tomas", true]]);
     assert.equal(standard[1].requestText, "Can you take a standard design package (Menu card) with no deadline?");
-    assert.ok(DeskHarness.allTexts(document.getElementById("candidate-list")).includes("Ask Tomás Rivera"));
+    assert.ok(DeskHarness.allTexts(document.getElementById("candidate-list")).includes("Ask Tomás Rivera (Menu card)"));
     DeskHarness.clearBoard();
   }
 
@@ -1857,9 +1858,11 @@ class DeskSiteTest {
     for (const heading of ["1. Scope", "2. Members", "3. Teams", "Team options appear here after members answer."]) {
       assert.ok(page.includes(heading), `index.html has no "${heading}".`);
     }
-    // No third-party scripts, styles or fonts.
-    for (const match of page.matchAll(/\s(?:src|href)="([^"]+)"/g)) {
-      assert.ok(!/^(?:https?:)?\/\//.test(match[1]), `index.html loads ${match[1]} from another site.`);
+    // No third-party scripts, styles or fonts. A link the visitor may press (<a>) loads nothing.
+    for (const [tag] of page.matchAll(/<(?!a[\s>])[a-z][^>]*>/g)) {
+      for (const match of tag.matchAll(/\s(?:src|href)="([^"]+)"/g)) {
+        assert.ok(!/^(?:https?:)?\/\//.test(match[1]), `index.html loads ${match[1]} from another site.`);
+      }
     }
   }
 

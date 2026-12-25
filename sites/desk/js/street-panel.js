@@ -1,22 +1,24 @@
-// The first screen's quest sheet and its panel (design/quest-board/p2street2).
+// The visitor's sheet on the street's quest board (design/quest-board/p2street2; one note since p42).
 //
-// The visitor's sheet on the quest board is a form: "What needs doing?", a field on its ruled
-// lines, and "Pin it". "Pin it" is the one action on the first screen: it nails the sheet to the
-// board and starts the run, wherever it is pressed (the sheet, or the panel). The panel drops from
-// the top when the example note is pressed (its whole request in a bigger field: the video's way
-// in), or when a request typed on the sheet cannot run (it says why, with the choices).
+// There is one note and one "Pin it". The sheet is a form: "What needs doing?", a field on its
+// ruled lines, and "Pin it", which nails the sheet to the board and starts the run. In the
+// visitor's hand (its field focused, or words on it) the same sheet unfolds over the board's
+// planks, with larger lines, which run answers under them, and "Use an example" while it is
+// empty; left empty it folds back. The example note, pressed, writes its request on this sheet and
+// focus goes to "Pin it". What the visitor typed is never replaced: an example is written on an
+// empty sheet only.
 //
-// With no AI model on (the recorded run), both fields hold the recorded run's request, locked,
-// and right under each the same line says why and what to do instead: "Pin it" replays the
-// recording, or "Use your own AI" to write your own. Typing into a locked field marks that line
-// and says it again to a screen reader; the keys do nothing else (Space no longer scrolls the
-// street behind).
+// With no AI model on (the recorded run), the field holds the recorded run's request, locked, and
+// the line under it says why and what to do instead: "Pin it" replays the recording, or "Use
+// your own AI" to write your own. Typing into the locked field marks that line and says it again
+// to a screen reader; the keys do nothing else (Space no longer scrolls the street behind). Words
+// typed while the page still checked stay; "Use the recorded request" swaps them for the
+// recording's, and "Put my words back" swaps them back.
 //
-// This module is the sheet's and the panel's state and words: open and close, where focus goes,
-// Esc, the example, the empty-field hint, the line under the field, and the locked request. The
-// street's picture and its motion are street/street.js, which passes hooks for the panel's drop,
-// and the sheet's nailing (pinning); without hooks, as in tests and under reduced motion, both
-// show their end states at once.
+// This module is the sheet's state and words. The street's picture and its motion are
+// street/street.js, which passes hooks for the unfolding (opening, closing), the writing and the
+// nailing (pinning); without hooks, as in tests and under reduced motion, all show their end
+// states at once.
 // No canvas and no runtime: tests drive it with the stand-in page.
 import { ModelAccess } from "./model-access.js";
 import { Packages } from "./packages.js";
@@ -32,7 +34,7 @@ export class StreetPanel {
   static EMPTY = "Write the job in a sentence, or use the example.";
 
   /**
-   * The one action, on the sheet and on the panel: pin the job to the board, and the shops answer.
+   * The one action: pin the job to the board, and the shops answer.
    */
   static PIN = "Pin it";
 
@@ -75,28 +77,17 @@ export class StreetPanel {
   };
 
   /**
-   * "Use an example" in a live run; in a recorded run with the visitor's own text kept in
-   * the field, the same button puts the recorded request in its place.
+   * The words on the button beside "Pin it": on an empty sheet; on one that holds words the
+   * recorded run does not cover; and after that press, the way back.
    */
   static EXAMPLE = "Use an example";
   static USE_RECORDED = "Use the recorded request";
+  static PUT_BACK = "Put my words back";
 
   /**
-   * What the panel says when the visitor typed their own request while the page checked
-   * for a model, and none is available: their text stays, and the recorded run covers only
-   * its own request.
+   * Said to a screen reader once the page has written on the sheet (focus is on "Pin it").
    */
-  static KEPT = "No AI model is available now, so this page cannot run your request. The recorded run replays one real run of its own request only. Choose “Use the recorded request” to see it, or “Use your own AI” to run yours live.";
-
-  /**
-   * The same where the address asks for the recorded run.
-   */
-  static KEPT_CHOSEN = "This link replays one real run of its own request only, so it cannot run yours. Choose “Use the recorded request” to see it, or “Try it live” to run yours.";
-
-  /**
-   * The same when the assistant could not load.
-   */
-  static KEPT_NOT_LOADED = "The assistant could not load, so this page cannot run your request. The recorded run replays one real run of its own request only. Choose “Use the recorded request” to see it.";
+  static WRITTEN = "Written on the sheet:";
 
   /**
    * The four sample shops drawn on the street, in a fixed order (rotating signs come after
@@ -143,7 +134,7 @@ export class StreetPanel {
   /**
    * The job "Put your shop on a job" writes: the example request when it needs one of the
    * shop's kinds of work, otherwise the sentence for the shop's first kind that has one; and
-   * the line under the panel's buttons that says where the shop is asked.
+   * the line on the sheet that says where the shop is asked.
    *
    * :param kinds: The shop's kinds of work, in its order.
    * :param example: The example request (the recorded run's), or "".
@@ -217,155 +208,285 @@ export class StreetPanel {
   }
 
   /**
-   * Find the sheet's and the panel's elements and connect them.
+   * Find the sheet's elements and connect them.
    *
-   * :param options: {example, hooks}: the request "Use an example" puts in the field (the
-   *   recorded run's), and the hooks: opening() and closing(done) for the panel's motion,
-   *   pinning(done, after) for the sheet's nailing (after: the panel was open and is rolling up),
-   *   filled() when the page has put words on the sheet (the street gives them their lines),
+   * :param options: {example, hooks}: the request "Use an example" writes (the recorded run's;
+   *   until it is read, the example note's own copy), and the hooks: opening() and closing() for
+   *   the unfolding, writing() when the page has written on the sheet, pinning(done) for the
+   *   nailing, filled() when the sheet's words changed (the street gives them their lines),
    *   start(text, mode) for "Pin it", ownAi() for "Use your own AI".
    */
   constructor(options = {}) {
     this.stage = document.querySelector("#stage");
-    // the visitor's sheet on the board
     this.board = document.querySelector("#pinboard");
-    this.sheetField = document.querySelector("#sheet-job");
-    this.sheetNote = document.querySelector("#sheet-note");
-    this.sheetStatus = document.querySelector("#sheet-status");
+    this.field = document.querySelector("#sheet-job");
+    this.note = document.querySelector("#sheet-note");
+    this.status = document.querySelector("#sheet-status");
     this.pinIt = document.querySelector("#pin-it");
-    // the panel
-    this.panel = document.querySelector("#pin");
-    this.form = document.querySelector("#pin-form");
-    this.field = document.querySelector("#job");
-    this.go = document.querySelector("#go");
-    this.closeButton = document.querySelector("#pin-close");
     this.example = document.querySelector("#example");
-    this.run = document.querySelector("#run");
-    this.message = document.querySelector("#job-msg");
+    this.asked = document.querySelector("#yours-asked");
+    this.askedText = document.querySelector("#yours-asked-text");
     this.guildmaster = document.querySelector("#gm-hit");
-    this.say = document.querySelector("#say");
-    this.exampleText = options.example || "";
+    this.exampleText = options.example || document.querySelector("#note-example").dataset.request || "";
     this.hooks = options.hooks || {};
-    // Whether the panel is open, and whether it has ever been (the guildmaster stops
-    // waving once it has); what had focus before it opened, to give it back.
+    // Whether the sheet is unfolded, and whether it has ever been (the guildmaster stops waving
+    // once it has); what had focus before the page wrote on it, to give it back on Esc.
     this.isOpen = false;
     this.opened = false;
     this.openers = [];
+    // What the page wrote last, and the visitor's words put aside for the recorded request.
+    this.given = "";
+    this.aside = "";
     // The run "Pin it" starts: null while the page checks, else {mode, model}.
     this.decision = null;
-    this.board.addEventListener("submit", this.onSheetSubmit.bind(this));
+    this.board.addEventListener("submit", this.onSubmit.bind(this));
     // the form takes focus only from the page's code (the board's "Guild Street" link back to the
-    // street): it hands it to its field
+    // street): it hands it to its field, and an empty sheet stays folded until the visitor uses it
     this.board.addEventListener("focus", (event) => {
       if (event.target === this.board) {
-        StreetPanel.focus(this.sheetField);
+        this.quietly(this.field);
       }
     });
-    this.guildmaster.addEventListener("click", () => StreetPanel.focus(this.sheetField));
-    this.closeButton.addEventListener("click", () => this.close());
-    this.form.addEventListener("submit", this.onSubmit.bind(this));
-    this.example.addEventListener("click", this.useExample.bind(this));
-    for (const field of [this.field, this.sheetField]) {
-      field.addEventListener("input", () => this.clearHint());
-      field.addEventListener("keydown", this.guard.bind(this));
+    this.guildmaster.addEventListener("click", () => {
+      this.open();
+      StreetPanel.focus(this.field);
+    });
+    this.example.addEventListener("click", this.onExample.bind(this));
+    this.field.addEventListener("input", this.onInput.bind(this));
+    this.field.addEventListener("keydown", this.guard.bind(this));
+    this.field.addEventListener("focus", () => {
       // a locked field is read from its start, whatever put focus in it
-      field.addEventListener("focus", () => {
-        if (field.readOnly && typeof field.setSelectionRange === "function") {
-          field.setSelectionRange(0, 0);
-          field.scrollTop = 0;
-        }
+      if (this.field.readOnly && typeof this.field.setSelectionRange === "function") {
+        this.field.setSelectionRange(0, 0);
+        this.field.scrollTop = 0;
+      }
+      if (!this.quiet) {
+        this.open();
+      }
+    });
+    // left empty, the sheet folds back: once focus has gone somewhere outside it. A press on the
+    // sheet itself takes focus from the field in some browsers and gives it to nothing.
+    this.board.addEventListener("pointerdown", () => {
+      this.pressed = true;
+    });
+    for (const name of ["pointerup", "pointercancel"]) {
+      document.addEventListener(name, () => {
+        this.pressed = false;
       });
     }
+    this.board.addEventListener("focusout", (event) => this.onLeave(event));
     document.addEventListener("keydown", this.onKey.bind(this));
     this.setDecision(null);
+    // typed before this code had loaded: the words are read on the unfolded sheet
+    if (this.words()) {
+      this.open();
+    }
   }
 
   /**
-   * Open the panel: the paper hangs from the top with the field, and focus moves to it.
-   *
-   * :param from: What opened it, to give it focus back on Close (the example note, the sheet,
-   *   the plank under the visitor's shop), and what stands in for one that has gone by then: the
-   *   first that shows takes it, else the sheet's field.
+   * The words on the sheet.
    */
-  open(...from) {
+  words() {
+    return String(this.field.value || "").trim();
+  }
+
+  /**
+   * Whether the sheet holds words of the visitor's own: neither the example nor what the page
+   * wrote last.
+   */
+  hasOwnWords() {
+    const text = this.words();
+    return Boolean(text) && text !== String(this.exampleText || "").trim() && text !== this.given.trim();
+  }
+
+  /**
+   * Unfold the sheet over the board.
+   */
+  open() {
     if (this.isOpen) {
-      StreetPanel.focus(this.field);
       return;
     }
     this.isOpen = true;
     this.opened = true;
-    this.openers = from;
-    this.panel.hidden = false;
     this.stage.dataset.open = "true";
+    this.offer();
     if (typeof this.hooks.opening === "function") {
       this.hooks.opening();
-    } else {
-      this.say.hidden = true;
-    }
-    StreetPanel.focus(this.field);
-    if (this.decision && this.decision.mode === "recorded" && typeof this.field.setSelectionRange === "function") {
-      this.field.setSelectionRange(0, 0);
     }
   }
 
   /**
-   * Close the panel: it rolls up and focus goes back to what opened it. What the panel's field
-   * holds goes back onto the board's sheet, so the visitor's words carry on there.
-   *
-   * :param refocus: False to leave focus where it is (the run starts and the board takes it).
+   * Fold the sheet back to its place on the board. Its words stay on it.
    */
-  close(refocus = true) {
+  close() {
     if (!this.isOpen) {
       return;
     }
     this.isOpen = false;
     delete this.stage.dataset.open;
-    this.say.hidden = false;
-    this.carry(this.field, this.sheetField);
-    this.filled();
-    if (refocus) {
-      StreetPanel.focusInView(this.openers.find(StreetPanel.shows) || this.sheetField);
-    }
-    const hide = () => {
-      if (!this.isOpen) {
-        this.panel.hidden = true;
-      }
-    };
+    this.clearHint();
     if (typeof this.hooks.closing === "function") {
-      this.hooks.closing(hide);
-    } else {
-      hide();
+      this.hooks.closing();
     }
   }
 
   /**
-   * Copy the words from one field to the other, unless the other is locked on other words.
+   * Focus left something on the sheet: an empty sheet folds once focus is outside it.
    *
-   * :param from: The field the words are in.
-   * :param to: The field they go to.
+   * :param event: The focusout event.
    */
-  carry(from, to) {
-    const text = String(from.value || "");
-    if (!to.readOnly || text.trim() === String(this.exampleText || "").trim()) {
-      to.value = text;
+  onLeave(event) {
+    const to = event.relatedTarget;
+    const inside = Boolean(to) && typeof this.board.contains === "function" && this.board.contains(to);
+    const away = typeof document.hasFocus === "function" && !document.hasFocus();
+    if (inside || away || this.pressed || this.words()) {
+      return;
+    }
+    this.close();
+  }
+
+  /**
+   * Put focus on an element of the sheet without unfolding it.
+   *
+   * :param node: The element.
+   */
+  quietly(node) {
+    this.quiet = true;
+    StreetPanel.focus(node);
+    this.quiet = false;
+  }
+
+  /**
+   * The visitor typed: the sheet unfolds under their words, and a hint goes.
+   */
+  onInput() {
+    this.clearHint();
+    if (this.words() !== this.given.trim()) {
+      this.asked.hidden = true;
+    }
+    this.open();
+    this.offer();
+  }
+
+  /**
+   * Write words of the page's on the sheet: the example, or a job for the visitor's shop. It
+   * unfolds, the words are written line by line, and focus goes to "Pin it": the next thing to
+   * do, and on a phone no keyboard comes up over the sheet. Words of the visitor's own are never
+   * replaced: then the sheet unfolds as it is.
+   *
+   * :param text: The words.
+   * :param options: {from, asked}: what was pressed, and what stands in for one that has gone by
+   *   then, to give focus back on Esc; and the line that says where the visitor's shop is asked.
+   * :return: True when the words were written.
+   */
+  write(text, {from = [], asked = ""} = {}) {
+    this.openers = from;
+    const mine = this.hasOwnWords();
+    if (!mine) {
+      this.clearHint();
+      this.field.value = text;
+      this.given = text;
+      this.askedText.textContent = asked;
+      this.asked.hidden = !asked;
+    }
+    this.open();
+    this.offer();
+    this.filled();
+    this.bring(mine ? this.field : this.pinIt);
+    if (!mine) {
+      this.announce(`${StreetPanel.WRITTEN} ${text}`);
+      if (typeof this.hooks.writing === "function") {
+        this.hooks.writing();
+      }
+    }
+    return !mine;
+  }
+
+  /**
+   * The example note on the board, pressed: its request is written on the sheet.
+   *
+   * :param from: The note.
+   */
+  useExample(from = null) {
+    this.write(this.exampleText, {from: from ? [from] : []});
+  }
+
+  /**
+   * The button beside "Pin it" (EXAMPLE, USE_RECORDED or PUT_BACK).
+   */
+  onExample() {
+    if (this.board.dataset.typed === "kept") {
+      this.aside = this.field.value;
+      delete this.board.dataset.typed;
+      this.field.value = this.exampleText;
+      this.showLocked(StreetPanel.LOCKED);
+    } else if (this.aside) {
+      this.field.value = this.aside;
+      this.aside = "";
+      this.board.dataset.typed = "kept";
+      this.showLocked(StreetPanel.LOCKED_KEPT);
+    } else {
+      this.useExample();
+      return;
+    }
+    this.offer();
+    this.filled();
+    if (this.aside) {
+      StreetPanel.focus(this.pinIt);
     }
   }
 
   /**
-   * Esc closes the panel and gives focus back.
+   * What the button beside "Pin it" offers now, if anything.
+   */
+  offer() {
+    let words = "";
+    if (this.board.dataset.typed === "kept") {
+      words = StreetPanel.USE_RECORDED;
+    } else if (this.aside) {
+      words = StreetPanel.PUT_BACK;
+    } else if (!this.field.readOnly && !this.words()) {
+      words = StreetPanel.EXAMPLE;
+    }
+    this.example.hidden = !words;
+    if (words) {
+      this.example.textContent = words;
+    }
+  }
+
+  /**
+   * Esc: what the page wrote is taken off again, an empty or a locked sheet folds back, and focus
+   * goes back to what was pressed. A sheet with the visitor's own words stays as it is.
    *
    * :param event: The keydown event.
    */
   onKey(event) {
-    if (event.key === "Escape" && this.isOpen) {
-      event.preventDefault();
-      this.close();
+    if (event.key !== "Escape" || !this.isOpen) {
+      return;
     }
+    if (!this.field.readOnly) {
+      if (this.words() && this.words() !== this.given.trim()) {
+        return;
+      }
+      this.field.value = "";
+      this.given = "";
+      this.asked.hidden = true;
+    } else if (this.board.dataset.typed === "kept") {
+      return;
+    }
+    event.preventDefault();
+    this.close();
+    this.filled();
+    const back = this.openers.find(StreetPanel.shows);
+    this.openers = [];
+    this.quiet = true;
+    StreetPanel.focusInView(back || this.field);
+    this.quiet = false;
   }
 
   /**
-   * A key pressed in a field. N8 (pre-deploy QA 12/17): Enter pins the job, as "Pin it" under the
-   * field does (the field's own form is sent, with its checks), and Shift+Enter starts a new line.
+   * A key pressed in the field. N8 (pre-deploy QA 12/17): Enter pins the job, as "Pin it" under the
+   * field does (the form is sent, with its checks), and Shift+Enter starts a new line.
    * Enter while an input method is still composing a word (Japanese, Korean) is the input
    * method's, and Enter with Ctrl, Cmd or Alt is left to the browser.
    * In a locked field the keys that would type (Shift+Enter too, and Space, which would scroll
@@ -376,140 +497,126 @@ export class StreetPanel {
    * :param event: The keydown event.
    */
   guard(event) {
-    const field = event.currentTarget || event.target;
-    if (!field) {
-      return;
-    }
     const key = String(event.key || "");
     if (key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
       && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
-      const form = field === this.field ? this.form : this.board;
-      if (typeof form.requestSubmit === "function") {
-        form.requestSubmit();
-      } else if (field === this.field) {
-        this.onSubmit(event);
+      if (typeof this.board.requestSubmit === "function") {
+        this.board.requestSubmit();
       } else {
-        this.onSheetSubmit(event);
+        this.onSubmit(event);
       }
       return;
     }
-    if (!field.readOnly || event.ctrlKey || event.metaKey || event.altKey) {
+    if (!this.field.readOnly || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
     if (key.length === 1 || key === "Backspace" || key === "Delete" || key === "Enter") {
       event.preventDefault();
-      this.flag(field === this.field ? this.run : this.sheetNote);
+      this.flag();
     }
   }
 
   /**
-   * Mark the line under a locked field (street.css: a marker stroke, two steps), and say it
+   * Mark the line under the locked field (street.css: a marker stroke, two steps), and say it
    * again in the sheet's status for a screen reader.
+   */
+  flag() {
+    delete this.note.dataset.flag;
+    void this.note.offsetWidth;
+    this.note.dataset.flag = "on";
+    this.announce(String(this.note.textContent || "").trim());
+  }
+
+  /**
+   * Say words in the sheet's status, again too when they are the same.
    *
-   * :param line: The line (the sheet's note or the panel's run line).
+   * :param words: The words.
    */
-  flag(line) {
-    if (!line) {
-      return;
-    }
-    delete line.dataset.flag;
-    void line.offsetWidth;
-    line.dataset.flag = "on";
-    if (this.sheetStatus) {
-      this.sheetStatus.textContent = "";
-      const words = String(line.textContent || "").trim();
-      setTimeout(() => {
-        this.sheetStatus.textContent = words;
-      }, 60);
-    }
+  announce(words) {
+    this.status.textContent = "";
+    setTimeout(() => {
+      this.status.textContent = words;
+    }, 60);
   }
 
   /**
-   * "Pin it" on the board's sheet: an empty field gets the hint; words that cannot run (typed
-   * while the page checked, and no AI model is on) go to the panel, which says why and offers the
-   * recorded request or the visitor's own AI; otherwise the sheet is nailed and the run starts.
-   *
-   * :param event: The submit event.
-   */
-  onSheetSubmit(event) {
-    event.preventDefault();
-    // Pressed again while the first press waits for the page (js/early-press.js): it still waits.
-    if (this.board.dataset.held && this.decision === null) {
-      return;
-    }
-    this.sendSheet();
-  }
-
-  /**
-   * What "Pin it" on the board's sheet does (onSheetSubmit()).
-   */
-  sendSheet() {
-    const text = String(this.sheetField.value || "").trim();
-    if (!text) {
-      this.hint(this.sheetNote, this.sheetField);
-      return;
-    }
-    if (this.decision && this.decision.mode === "recorded" && text !== String(this.exampleText || "").trim()) {
-      this.field.value = text;
-      this.open(this.sheetField);
-      this.showKept();
-      return;
-    }
-    this.pin(text, false);
-  }
-
-  /**
-   * "Pin it" on the panel: the same checks, then the panel rolls up, its words go onto the
-   * board's sheet, the sheet is nailed and the run starts.
+   * "Pin it": an empty field gets the hint; words that cannot run (typed while the page checked,
+   * and no AI model is on) stay, and the line that says why is marked; otherwise the sheet is
+   * nailed and the run starts.
    *
    * :param event: The submit event.
    */
   onSubmit(event) {
     event.preventDefault();
-    const text = String(this.field.value || "").trim();
+    // Pressed again while the first press waits for the page (js/early-press.js): it still waits.
+    if (this.board.dataset.held && this.decision === null) {
+      return;
+    }
+    this.send();
+  }
+
+  /**
+   * What "Pin it" does (onSubmit()).
+   */
+  send() {
+    const text = this.words();
     if (!text) {
-      this.hint(this.message, this.field);
+      this.open();
+      this.hint();
       return;
     }
     // A recorded run replays its own request only: another request is never started as
     // if it were the recording's.
     if (this.decision && this.decision.mode === "recorded" && text !== String(this.exampleText || "").trim()) {
-      this.showKept();
-      StreetPanel.focus(this.field);
+      this.open();
+      this.flag();
       return;
     }
-    const wasOpen = this.isOpen;
-    this.close(false);
-    this.pin(text, wasOpen);
+    this.pin(text);
   }
 
   /**
    * The empty-field hint, under the field, in the sheet's ink.
-   *
-   * :param line: Where it goes.
-   * :param field: The field it is about.
    */
-  hint(line, field) {
-    this.hinted = line;
-    line.dataset.was = line.hidden ? "hidden" : "shown";
-    line.dataset.hint = "on";
-    if (line === this.sheetNote) {
-      this.noteWords = [...(line.childNodes || line.children || [])];
+  hint() {
+    if (!this.hinted) {
+      this.hinted = {hidden: this.note.hidden, model: this.note.dataset.model, words: [...(this.note.childNodes || this.note.children || [])]};
     }
-    line.textContent = StreetPanel.EMPTY;
-    line.hidden = false;
-    field.setAttribute("aria-invalid", "true");
-    StreetPanel.focus(field);
+    delete this.note.dataset.model;
+    this.note.dataset.hint = "on";
+    this.note.textContent = StreetPanel.EMPTY;
+    this.note.hidden = false;
+    this.field.setAttribute("aria-invalid", "true");
+    this.filled();
+    StreetPanel.focus(this.field);
+  }
+
+  /**
+   * Take the empty-field hint away: the line goes back to what it said.
+   */
+  clearHint() {
+    const was = this.hinted;
+    if (!was) {
+      return;
+    }
+    this.hinted = null;
+    delete this.note.dataset.hint;
+    if (was.model) {
+      this.note.dataset.model = was.model;
+    }
+    this.note.replaceChildren(...was.words);
+    this.note.hidden = was.hidden;
+    this.field.removeAttribute("aria-invalid");
+    this.filled();
   }
 
   /**
    * Pin the job: the sheet is nailed (street.js), and the run starts.
    *
    * :param text: The job.
-   * :param after: True when the panel was open and is rolling up first.
    */
-  pin(text, after) {
+  pin(text) {
     this.board.dataset.pinned = "true";
     const go = () => {
       if (typeof this.hooks.start === "function") {
@@ -517,62 +624,10 @@ export class StreetPanel {
       }
     };
     if (typeof this.hooks.pinning === "function") {
-      this.hooks.pinning(go, after);
+      this.hooks.pinning(go);
     } else {
       go();
     }
-  }
-
-  /**
-   * Keep the visitor's own text in the field during a recorded run, and say why it cannot
-   * run, with "Use the recorded request" in place of "Use an example".
-   */
-  showKept() {
-    this.panel.dataset.typed = "kept";
-    this.example.textContent = StreetPanel.USE_RECORDED;
-    const kept = {"no-runtime": StreetPanel.KEPT_NOT_LOADED, "forced": StreetPanel.KEPT_CHOSEN};
-    this.message.textContent = (this.decision && kept[this.decision.reason]) || StreetPanel.KEPT;
-    this.message.hidden = false;
-  }
-
-  /**
-   * "Use an example": put the recorded run's request in the field, ready to send or change.
-   */
-  useExample() {
-    this.field.value = this.exampleText;
-    if (this.panel.dataset.typed) {
-      delete this.panel.dataset.typed;
-      this.example.textContent = StreetPanel.EXAMPLE;
-      this.message.hidden = true;
-      this.message.textContent = "";
-    }
-    this.clearHint();
-    StreetPanel.focus(this.field);
-    if (typeof this.field.setSelectionRange === "function") {
-      this.field.setSelectionRange(this.field.value.length, this.field.value.length);
-    }
-  }
-
-  /**
-   * Take the empty-field hint away once the visitor types: the line goes back to what it said.
-   */
-  clearHint() {
-    const line = this.hinted;
-    if (!line) {
-      return;
-    }
-    this.hinted = null;
-    delete line.dataset.hint;
-    if (line === this.sheetNote && this.noteWords) {
-      line.replaceChildren(...this.noteWords);
-      line.hidden = line.dataset.was === "hidden";
-    } else {
-      line.hidden = true;
-      line.textContent = "";
-    }
-    this.noteWords = null;
-    this.field.removeAttribute("aria-invalid");
-    this.sheetField.removeAttribute("aria-invalid");
   }
 
   /**
@@ -607,72 +662,53 @@ export class StreetPanel {
   }
 
   /**
-   * Show which run "Pin it" starts. While the page checks, and in a live run, the fields are
-   * open; the panel names the model. In the recorded run both fields hold the recorded request,
-   * locked, with the line under each that says why and offers "Use your own AI".
+   * Put a locked field's line under it.
+   *
+   * :param words: LOCKED or LOCKED_KEPT.
+   */
+  showLocked(words) {
+    delete this.note.dataset.model;
+    this.note.replaceChildren(...this.lockedLine(words));
+    this.note.hidden = false;
+  }
+
+  /**
+   * Show which run "Pin it" starts. While the page checks, and in a live run, the field is open,
+   * and the unfolded sheet names the model (street.css shows a [data-model] line there only). In
+   * the recorded run it holds the recorded request, locked, with the line under it that says why
+   * and offers "Use your own AI".
    *
    * :param decision: {mode, model} from ModelAccess.decide(), or null while unknown.
-   * :param recorded: The recorded run's request, for the locked fields.
+   * :param recorded: The recorded run's request, for the locked field.
    */
   setDecision(decision, recorded = this.exampleText) {
     this.decision = decision;
-    if (this.hinted) {
-      this.clearHint();
-    }
-    if (decision !== null && decision.mode === "recorded") {
-      this.panel.dataset.run = "recorded";
-      this.board.dataset.run = "recorded";
+    this.clearHint();
+    this.aside = "";
+    delete this.board.dataset.typed;
+    const mode = decision === null ? "checking" : decision.mode;
+    this.board.dataset.run = mode;
+    this.field.readOnly = mode === "recorded";
+    if (mode === "recorded") {
       if (recorded) {
         this.exampleText = recorded;
       }
       // What the visitor typed while the page checked stays in the field, never replaced
       // without a word: the line says the recording covers its own request only.
-      const typed = String(this.field.value || "").trim();
-      if (typed && typed !== String(recorded || "").trim()) {
-        this.showKept();
-      } else {
-        this.field.value = recorded;
-      }
-      const own = String(this.sheetField.value || "").trim();
-      const kept = Boolean(own) && own !== String(recorded || "").trim();
+      const text = this.words();
+      const kept = Boolean(text) && text !== String(recorded || "").trim();
       if (kept) {
         this.board.dataset.typed = "kept";
       } else {
-        delete this.board.dataset.typed;
-        this.sheetField.value = recorded;
+        this.field.value = recorded;
       }
-      for (const field of [this.field, this.sheetField]) {
-        field.readOnly = true;
-      }
-      this.field.setAttribute("aria-describedby", "run job-msg");
-      this.run.replaceChildren(...this.lockedLine(StreetPanel.LOCKED));
-      this.sheetNote.replaceChildren(...this.lockedLine(kept ? StreetPanel.LOCKED_KEPT : StreetPanel.LOCKED));
-      this.sheetNote.hidden = false;
-      this.filled();
-      this.actOnHeld();
-      return;
+      this.showLocked(kept ? StreetPanel.LOCKED_KEPT : StreetPanel.LOCKED);
+    } else if (decision !== null || !this.board.dataset.held) {
+      this.note.dataset.model = "on";
+      this.note.replaceChildren(ModelAccess.statusText(decision));
+      this.note.hidden = false;
     }
-    const mode = decision === null ? "checking" : "live";
-    this.panel.dataset.run = mode;
-    this.board.dataset.run = mode;
-    delete this.board.dataset.typed;
-    if (this.panel.dataset.typed) {
-      delete this.panel.dataset.typed;
-      this.example.textContent = StreetPanel.EXAMPLE;
-      this.message.hidden = true;
-      this.message.textContent = "";
-    }
-    for (const field of [this.field, this.sheetField]) {
-      field.readOnly = false;
-    }
-    this.field.setAttribute("aria-describedby", "run job-msg");
-    this.run.replaceChildren(ModelAccess.statusText(decision));
-    // the sheet says nothing while the page checks or when a model is on: the panel and the board
-    // name the model
-    if (decision !== null || !this.board.dataset.held) {
-      this.sheetNote.replaceChildren();
-      this.sheetNote.hidden = true;
-    }
+    this.offer();
     this.filled();
     if (decision !== null) {
       this.actOnHeld();
@@ -689,11 +725,11 @@ export class StreetPanel {
       return;
     }
     delete this.board.dataset.held;
-    this.sheetStatus.textContent = "";
-    if (this.isOpen || document.body.dataset.view !== "street") {
+    this.status.textContent = "";
+    if (document.body.dataset.view !== "street") {
       return;
     }
-    this.sendSheet();
+    this.send();
   }
 
   /** The page changed what the sheet holds: the street gives its words their lines. */
@@ -701,6 +737,17 @@ export class StreetPanel {
     if (typeof this.hooks.filled === "function") {
       this.hooks.filled();
     }
+  }
+
+  /**
+   * Focus something on the sheet, with the sheet in the window: it may have been written on from
+   * the street's far end (the visitor's shop, on a phone).
+   *
+   * :param node: What takes focus.
+   */
+  bring(node) {
+    StreetPanel.focus(node);
+    StreetPanel.inView(this.board);
   }
 
   /**
@@ -723,6 +770,15 @@ export class StreetPanel {
    */
   static focusInView(node) {
     StreetPanel.focus(node);
+    StreetPanel.inView(node);
+  }
+
+  /**
+   * Bring an element into the window when any of it is outside; in view, nothing scrolls.
+   *
+   * :param node: The element.
+   */
+  static inView(node) {
     if (!node || typeof node.getBoundingClientRect !== "function" || typeof node.scrollIntoView !== "function" || typeof window === "undefined") {
       return;
     }

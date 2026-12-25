@@ -1071,6 +1071,9 @@ class TeamTest {
     // Choosing: an unknown id is refused; a real one is kept in the state.
     const refused = await DeskHarness.call("choose_team_option", {option: "team-9"});
     assert.deepEqual(refused.result, {ok: false, reason: "There is no option \"team-9\". Choose one of: team-1, team-2.", field: "option"});
+    // The chat's notice before the write names each team as its row does (p39).
+    const said = (option) => AssistantMount.callWords({action: "choose_team_option", arguments: {option: option}});
+    assert.deepEqual(["team-1", "team-2", "team-9"].map(said), ["Cheapest, fewest conditions: Tomás Rivera + Kenji Ito.", "Fastest: Mina Park + Tomás Rivera + Kenji Ito.", ""]);
     const chosen = await DeskHarness.call("choose_team_option", {option: "team-2"});
     assert.equal(chosen.status, "succeeded");
     assert.equal(chosen.result.ok, true);

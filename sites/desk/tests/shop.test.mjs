@@ -18,6 +18,7 @@
 // Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import { App, PAGE_HTML } from "./site_harness.mjs";
 import { MemberData } from "../js/member-data.js";
@@ -200,7 +201,7 @@ test("the six fields and the defaults make valid member data, sample false", () 
   // Whatever the form says, a shop is never a sample.
   assert.equal(ShopData.toData({...form(), sample: true}, handle).sample, false);
   // A line break typed in a rule becomes a space; empty rules and empty list items go.
-  const typed = ShopData.toData(form({...NOOR, rules: ["Brief first,\nthen work.", "  "], languages: "English, , Portuguese, English", rate: "$1,200.50"}), handle);
+  const typed = ShopData.toData(form({...NOOR, rules: ["Brief first,\nthen work.", "  "], languages: "English, , Portuguese, English", rate: "$1200.50"}), handle);
   assert.deepEqual(typed.workingRules, ["Brief first, then work."]);
   assert.deepEqual(typed.languages, ["English", "Portuguese"]);
   assert.equal(typed.rate.amount, 1200.5);
@@ -219,6 +220,76 @@ test("the six fields and the defaults make valid member data, sample false", () 
   assert.deepEqual(ShopData.toData(ShopData.formFrom(rush), handle), rush);
 });
 
+test("a number is published as it was written, or refused: never read as another one (p48)", () => {
+  const rate = "Write your rate in digits, with a dot for cents and no commas: 68.50 or 1200.";
+  // What is taken, and what the page then says.
+  for (const [typed, amount, shown] of [["55", 55, "$55/hour"], ["68.50", 68.5, "$68.50/hour"], ["68.5", 68.5, "$68.50/hour"], [" $68.50 ", 68.5, "$68.50/hour"], ["$ 1200", 1200, "$1,200/hour"]]) {
+    const {data, problems} = ShopData.check(form({...NOOR, rate: typed}), "noorhaddad");
+    assert.deepEqual([problems, data.rate.amount, ShopData.rateShown(form({...NOOR, rate: typed}))], [[], amount, shown], typed);
+  }
+  // A comma, a space or a dot before three digits means cents to one reader and thousands to
+  // another ("68,50" was published as $6,850), so none is guessed.
+  for (const typed of ["68,50", "1,200", "1,200.50", "1.200,50", "1.200", "1 200", "1'200", "55.555", ".5", "55.", "-55", "1e3", "0x10", "fifty", "55 USD", "55/h", "６８"]) {
+    const {data, problems} = ShopData.check(form({...NOOR, rate: typed}), "noorhaddad");
+    assert.deepEqual(problems, [{id: "shop-rate", msg: "shop-rate-msg", text: rate}], typed);
+    assert.equal(data.rate.amount, null, typed);
+    assert.equal(ShopData.rateShown(form({...NOOR, rate: typed})), "", typed);
+  }
+  assert.equal(ShopData.rateShown(form({...NOOR, rate: ""})), "");
+  assert.equal(ShopData.rateShown(form({...NOOR, rate: "0"})), "", "what can't be published is not shown as published");
+  // The whole numbers: the same.
+  const whole = "Write whole hours in digits, such as 8, with no dot or comma.";
+  for (const typed of ["8,5", "8.0", "1,000", "1 000", "8h", "eight", "-8"]) {
+    for (const [patch, id, text] of [
+      [{works: [{kind: "design", small: "1", standard: typed, large: "40"}]}, "work-0-standard", whole],
+      [{weeklyHours: typed}, "shop-week", "Write the hours you work a week as a whole number in digits, such as 30."],
+      [{minHours: typed}, "f-min", whole],
+      [{rush: true, rushPct: typed, rushDays: "7"}, "f-rush-pct", "Write the percent as a whole number in digits, such as 20."],
+      [{rush: true, rushPct: "20", rushDays: typed}, "f-rush-days", "Write the days as a whole number in digits, such as 7."],
+    ]) {
+      const {problems} = ShopData.check(form({...NOOR, ...patch}), "noorhaddad");
+      assert.deepEqual(problems.map((problem) => [problem.id, problem.text]), [[id, text]], `${id}: ${typed}`);
+      // The same words come from the form alone, for the field the visitor has just left.
+      assert.deepEqual(ShopData.unread(form({...NOOR, ...patch})).map((problem) => [problem.id, problem.text]), [[id, text]]);
+    }
+  }
+  assert.deepEqual(ShopData.unread(form()), []);
+  assert.deepEqual(ShopData.unread(form({...NOOR, rate: "", weeklyHours: " "})), [], "an empty field is not a mistake yet");
+  // No field cuts a number off as it is typed ("1000" in a box of 3 was "100"): each takes more
+  // digits than any number it accepts has, and says so when it is too many.
+  for (const id of ["shop-rate", "shop-week", "f-rush-pct", "f-rush-days", "f-min"]) {
+    assert.match(PAGE_HTML, new RegExp(`<input id="${id}"[^>]* maxlength="20"`), id);
+  }
+  assert.match(PAGE_HTML, /<p class="field-note" id="shop-rate-shown" hidden><\/p>/);
+  assert.match(PAGE_HTML, /<input id="shop-rate"[^>]* aria-describedby="shop-rate-unit shop-rate-shown shop-rate-msg"/);
+});
+
+test("the view shows the rate as it will be published, and a number it can't read once its field is left (p48)", async () => {
+  const { ShopView } = await import("../js/shop-view.js");
+  document.provide("#f-days button", []);
+  const view = new ShopView(document, new MyShop({local: new StubStorage()}), {timeZone: "UTC", languages: []});
+  view.preview = () => {};
+  document.getElementById("shop-form").provide("[aria-invalid]", []);
+  document.getElementById("shop-form").provide(".field-message", ["shop-rate-msg", "shop-week-msg"].map((id) => document.getElementById(id)));
+  const values = form({...NOOR, rate: "68,50"});
+  view.readForm = () => values;
+  view.timezone = "UTC";
+  const [rate, shown, message] = ["shop-rate", "shop-rate-shown", "shop-rate-msg"].map((id) => document.getElementById(id));
+  // While it is being typed, nothing is said, and no amount is shown as published.
+  rate.id = "shop-rate";
+  document.activeElement = rate;
+  view.render();
+  assert.deepEqual([shown.hidden, message.textContent], [true, ""]);
+  // Left: the message is beside the field, before "Open my shop" is ever selected.
+  document.activeElement = null;
+  view.render();
+  assert.deepEqual([shown.hidden, message.textContent, rate.getAttribute("aria-invalid")], [true, ShopData.UNREAD.rate, "true"]);
+  assert.equal(document.getElementById("form-problems").hidden, true, "the box at the top is for a submit");
+  values.rate = "68.50";
+  view.render();
+  assert.deepEqual([shown.hidden, shown.textContent, message.textContent], [false, "On your page: $68.50/hour", ""]);
+});
+
 test("what code fills in comes from the browser, and says so", () => {
   const empty = ShopData.defaults({timeZone: "Europe/Lisbon", languages: ["en-GB", "pt-PT", "en"]});
   assert.deepEqual({from: empty.availableFrom, days: empty.workDays, zone: empty.timezone, where: empty.location, languages: empty.languages, min: empty.minHours, rush: empty.rush},
@@ -233,20 +304,138 @@ test("what code fills in comes from the browser, and says so", () => {
   assert.deepEqual(ShopData.languagesFrom(["zz-ZZ"]), []);
   // A time zone this browser does not know is not used.
   assert.equal(ShopData.defaults({timeZone: "Mars/Olympus", languages: []}).timezone, "UTC");
-  assert.equal(ShopData.summary(ShopData.toData(form(), "noorhaddad"), TODAY), "Available today, Mon to Fri, English and Portuguese, no rush fee, smallest job 1 hour");
+  assert.equal(ShopData.summary(ShopData.toData(form(), "noorhaddad"), TODAY), "Available today; Mon to Fri; time zone Europe/Lisbon; English and Portuguese; role Web designer; skills Web design and Mobile layouts; no rush fee; smallest job 1 hour");
   const later = ShopData.toData(form({...NOOR, availableFrom: "2027-01-04", workDays: ["Mon", "Wed", "Fri"], rush: true, rushPct: "20", rushDays: "1", minHours: "6"}), "noorhaddad");
-  assert.equal(ShopData.summary(later, TODAY), "Available from Mon, Jan 4, 2027, Mon, Wed and Fri, English and Portuguese, rush fee 20% within 1 day, smallest job 6 hours");
+  assert.equal(ShopData.summary(later, TODAY), "Available from Mon, Jan 4, 2027; Mon, Wed and Fri; time zone Europe/Lisbon; English and Portuguese; role Web designer; skills Web design and Mobile layouts; rush fee 20% within 1 day; smallest job 6 hours");
+  assert.match(ShopData.summary(ShopData.toData(form({...NOOR, works: [], roles: "", skills: ""}), "noorhaddad"), TODAY), /; no role yet; no skill yet; /);
   assert.doesNotMatch(ShopData.summary(later, TODAY), /[–—]/);
   assert.equal(ShopData.sinceText("2026-12-15T09:00:00Z", "Europe/Lisbon", TODAY), "Tue, Dec 15");
   assert.equal(ShopData.sinceText("2025-12-30T09:00:00Z", "Europe/Lisbon", TODAY), "Tue, Dec 30, 2025");
+});
+
+test("every fact code fills in is named in the folded line, and once more above the download, with a way back (p48)", async () => {
+  // Each field under "Filled in for you" is a fact, and each fact is in the line.
+  const data = ShopData.toData(form(), "noorhaddad");
+  const part = PAGE_HTML.slice(PAGE_HTML.indexOf('id="filled-in"'), PAGE_HTML.indexOf('class="shop-go"'));
+  const facts = ShopData.facts(data);
+  assert.deepEqual(facts.map((fact) => fact.label), [...part.matchAll(/<dt[^>]*>(?:<label[^>]*>)?([^<]+)/g)].map((match) => match[1]));
+  for (const fact of facts) {
+    assert.ok(part.includes(`id="${fact.id}"`), fact.id);
+  }
+  // Above "Move to my own address", so it is read before one press downloads the page.
+  const box = PAGE_HTML.slice(PAGE_HTML.indexOf('id="shop-move"'), PAGE_HTML.indexOf('id="shop-remove"'));
+  const order = ['id="move-facts-note"', 'id="move-facts"', 'id="move-change"', 'id="move-button"'].map((mark) => box.indexOf(mark));
+  assert.ok(order.every((at, index) => at > (index ? order[index - 1] : -1)), String(order));
+  assert.match(box, /<button type="button" id="move-button" aria-describedby="move-facts-note move-note">/);
+  // The view fills it from the shop as it is saved: that is what downloads.
+  const { ShopView } = await import("../js/shop-view.js");
+  for (const id of ["shop-job", "shop-submit"]) {
+    document.getElementById(id).classList = {toggle: () => {}};
+  }
+  document.provide("#f-days button", []);
+  const shop = new MyShop({local: new StubStorage()});
+  const view = new ShopView(document, shop, {timeZone: "UTC", languages: []});
+  shop.open(data);
+  view.renderState();
+  const list = document.getElementById("move-facts");
+  const said = list.children.map((child) => child.textContent);
+  assert.deepEqual(said, facts.flatMap((fact) => [fact.label, fact.value]));
+  assert.deepEqual(said.slice(0, 6), ["Available from", "Tue, Dec 15, 2026", "Work days", "Mon to Fri", "Time zone", "Europe/Lisbon"]);
+  // The way back opens the folded part at its first field.
+  const field = document.getElementById("f-from");
+  field.scrollIntoView = () => {};
+  view.el["filled-in"].contains = (node) => node === field;
+  view.el["filled-in"].open = false;
+  view.changeFacts();
+  assert.equal(view.el["filled-in"].open, true);
+  assert.equal(field.focused, true);
+});
+
+test("work the person has done: a title and an https link, as written or refused, and shown on the page (p48)", async () => {
+  const shown = [
+    {title: " My entry ", url: "https://example.com/entry"},
+    {title: "A poster", url: ""},
+    {title: "", url: " "},
+  ];
+  const {data, problems} = ShopData.check(form({...NOOR, shown: shown}), "noorhaddad");
+  assert.deepEqual(problems, []);
+  assert.deepEqual(data.portfolio, [{title: "My entry", url: "https://example.com/entry"}, {title: "A poster"}]);
+  assert.deepEqual(MemberGenerator.validate(data, "noorhaddad"), []);
+  // Back into the form, the same; a shop opened before this field has none.
+  assert.deepEqual(ShopData.formFrom(data).shown, [{title: "My entry", url: "https://example.com/entry"}, {title: "A poster", url: ""}]);
+  assert.deepEqual(ShopData.formFrom({...data, portfolio: []}).shown, []);
+  assert.deepEqual(ShopData.defaults({timeZone: "UTC", languages: []}).shown, []);
+  // Only a whole https address: nothing is added to what was typed, and no other scheme runs.
+  assert.equal(ShopData.link("https://example.com/a b"), "https://example.com/a%20b");
+  for (const typed of ["example.com", "http://example.com/", "https:example.com", "https://", "javascript:alert(1)", "https://user:pass@example.com/", "https://localhost/x y z\"><script>", "//example.com"]) {
+    const link = ShopData.link(typed);
+    assert.ok(link === null || (link.startsWith("https://localhost/") && !/[<>"]/.test(link)), typed);
+  }
+  const bad = (rows) => ShopData.check(form({...NOOR, shown: rows}), "noorhaddad");
+  const place = (row, part) => [`shown-${row}-${part}`, `shown-${row}-msg`];
+  for (const [rows, id, text] of [
+    [[{title: "A", url: "example.com"}], place(0, "url"), "Write the link's whole address, starting with https://, or leave it empty."],
+    [[{title: "A", url: ""}, {title: "", url: ""}, {title: "", url: "https://example.com/"}], place(2, "title"), "Add a title for this work, or remove it."],
+    [[{title: "x".repeat(101), url: ""}], place(0, "title"), "Keep each title to 100 characters."],
+    [[{title: "<b>", url: ""}], place(0, "title"), ShopData.UNSAFE],
+  ]) {
+    const found = bad(rows);
+    assert.deepEqual(found.problems, [{id: id[0], msg: id[1], text: text}]);
+  }
+  assert.ok(!("url" in bad([{title: "A", url: "example.com"}]).data.portfolio[0]), "a link that can't be read is never in the data");
+  // The preview shows it as the page will, but its link goes nowhere: a press there would load
+  // that site in the preview's frame. Half-typed rows show nothing.
+  const page = ShopPreview.profileHtml(data, TODAY);
+  assert.match(page, /<li><a>My entry<\/a> <span class="portfolio-host">example\.com<\/span><\/li>\s*<li>A poster<\/li>/);
+  assert.ok(!page.includes("https://example.com"));
+  assert.ok(!ShopPreview.profileHtml(ShopData.toData(form({...NOOR, shown: [{title: "", url: "https://example.com/"}]}), "x"), TODAY).includes("portfolio-host"));
+  // The form: a button and no fields until it is asked for, four at most.
+  assert.match(PAGE_HTML, /<legend>Work you have done <span class="optional">\(optional\)<\/span><\/legend>\s*<div class="rule-rows" id="shown-rows"><\/div>\s*<button type="button" class="add-more" id="add-shown">Add work you have done<\/button>/);
+  assert.equal(ShopData.MAX_SHOWN, 4);
+});
+
+test("the time zone is a choice, and today follows it until the date is the person's own (p48)", async (t) => {
+  MemberRules.fixedToday = null;
+  t.after(() => {
+    MemberRules.fixedToday = TODAY;
+  });
+  assert.match(PAGE_HTML, /<dt><label for="f-zone">Time zone<\/label><\/dt>\s*<dd><select id="f-zone" aria-describedby="f-zone-from"><\/select><span class="from" id="f-zone-from">From this browser<\/span><\/dd>/);
+  const zones = ShopData.zones(["Asia/Seoul", "Mars/Olympus"]);
+  assert.ok(zones.includes("Asia/Seoul") && zones.includes("Europe/Lisbon") && zones.includes("UTC"));
+  assert.ok(!zones.includes("Mars/Olympus"));
+  assert.equal(new Set(zones).size, zones.length);
+  assert.ok(zones.every((zone) => ShopData.knownZone(zone)));
+  const { ShopView } = await import("../js/shop-view.js");
+  document.provide("#f-days button", []);
+  const view = new ShopView(document, new MyShop({local: new StubStorage()}), {timeZone: "Asia/Seoul", languages: []});
+  const zone = document.getElementById("f-zone");
+  const from = document.getElementById("f-from");
+  const today = (name) => MemberRules.today(name);
+  view.timezone = "Pacific/Kiritimati";
+  view.showZones();
+  assert.equal(zone.value, "Pacific/Kiritimati");
+  view.auto.from = today("Pacific/Kiritimati");
+  from.value = view.auto.from;
+  zone.value = "Pacific/Pago_Pago";
+  view.setZone(zone.value);
+  // Those two are 25 hours apart, so today is another day there.
+  assert.equal(view.timezone, "Pacific/Pago_Pago");
+  assert.equal(from.value, today("Pacific/Pago_Pago"));
+  assert.notEqual(from.value, today("Pacific/Kiritimati"));
+  from.value = "2027-03-01";
+  view.setZone("Asia/Seoul");
+  assert.equal(from.value, "2027-03-01", "a date the person chose stays");
 });
 
 test("the handle comes from the name and never takes another building's", () => {
   assert.equal(ShopData.handleFrom("Noor Haddad"), "noorhaddad");
   assert.equal(ShopData.handleFrom("Tomás Silva"), "tomassilva");
   assert.equal(ShopData.handleFrom("9 Lives Studio"), "livesstudio");
-  assert.equal(ShopData.handleFrom("김민아"), "myshop");
-  assert.equal(ShopData.handleFrom("J"), "myshop");
+  assert.equal(ShopData.handleFrom("김민아"), "shop");
+  assert.equal(ShopData.handleFrom("J"), "shop");
+  // Latin letters with no plain letter inside them (NFKD takes only the accents apart).
+  assert.equal(ShopData.handleFrom("Łukasz Ørsted"), "lukaszorsted");
+  assert.equal(ShopData.handleFrom("Straße & Æther, Þór Đặng"), "strasseaetherthordang");
   assert.equal(ShopData.handleFrom("A".repeat(40)).length, 30);
   assert.equal(ShopData.handleFrom("Mina", ["mina", "jp"]), "mina2");
   assert.equal(ShopData.handleFrom("Arbiter"), "arbiter2");
@@ -255,6 +444,36 @@ test("the handle comes from the name and never takes another building's", () => 
   for (const name of ["Noor Haddad", "김민아", "Mina", "9 Lives Studio"]) {
     assert.match(ShopData.handleFrom(name, ["mina"]), /^[a-z][a-z0-9]{1,29}$/);
   }
+});
+
+test("every new shop's handle ends in letters and digits of its own, so two shops of one name fit on one board (p48)", async () => {
+  const tail = ShopData.newTail();
+  assert.match(tail, /^[bcdfghjkmnpqrstvwxz2-9]{4}$/);
+  const tails = new Set(Array.from({length: 200}, () => ShopData.newTail()));
+  assert.ok(tails.size > 195, `${tails.size} of 200 differ`);
+  assert.equal(ShopData.handleFrom("Noor Haddad", ["mina"], "k4x7"), "noorhaddadk4x7");
+  assert.equal(ShopData.handleFrom("김민아", [], "k4x7"), "shopk4x7");
+  assert.equal(ShopData.handleFrom("Mina", ["mina"], "k4x7"), "minak4x7");
+  assert.equal(ShopData.handleFrom("x".repeat(40), [], "k4x7"), `${"x".repeat(26)}k4x7`);
+  assert.equal(ShopData.handleFrom("Mina", ["minak4x7"], "k4x7"), "minak4x72");
+  // The view keeps one tail while the form is filled in, and the open shop its handle; a shop
+  // opened after a removal is another shop.
+  const { ShopView } = await import("../js/shop-view.js");
+  document.provide("#f-days button", []);
+  const shop = new MyShop({local: new StubStorage()});
+  const view = new ShopView(document, shop, {timeZone: "UTC", languages: []});
+  const first = view.handle(form({...NOOR, name: "김민아"}));
+  assert.match(first, /^shop[a-z0-9]{4}$/);
+  assert.equal(view.handle(form({...NOOR, name: "김민아"})), first);
+  assert.equal(view.handle(form()), `noorhaddad${first.slice(4)}`);
+  shop.open(ShopData.check(form({...NOOR, name: "김민아"}), first).data);
+  assert.equal(view.handle(form()), first, "an open shop keeps its handle, whatever its name becomes");
+  shop.remove();
+  view.reset = () => {};
+  view.setConfirm = () => {};
+  document.getElementById("shop-title").scrollIntoView = () => {};
+  view.onRemove();
+  assert.notEqual(view.handle(form({...NOOR, name: "김민아"})), first);
 });
 
 test("a shop's name is used whole, a person's by the first name", () => {
@@ -296,13 +515,11 @@ test("each problem is on its field, in the visitor's words", () => {
   assert.deepEqual(messages({...NOOR, headline: "Say \"\"\"hi\"\"\""}), [unsafe]);
   assert.deepEqual(messages({...NOOR, rules: ["TODO write my rules"]}), ["Your page can't show the word TODO."]);
   assert.deepEqual(messages({...NOOR, works: [{kind: "design", small: "8", standard: "", large: "40"}]}), ["Add your hours for all three sizes, in whole hours."]);
-  assert.deepEqual(messages({...NOOR, works: [{kind: "design", small: "8.5", standard: "18", large: "40"}]}), ["Add your hours for all three sizes, in whole hours."]);
+  assert.deepEqual(messages({...NOOR, works: [{kind: "design", small: "8.5", standard: "18", large: "40"}]}), ["Write whole hours in digits, such as 8, with no dot or comma."]);
   assert.deepEqual(messages({...NOOR, works: [{kind: "design", small: "0", standard: "18", large: "40"}]}), ["Each size takes 1 to 1,000 hours."]);
   assert.deepEqual(messages({...NOOR, works: [{kind: "design", small: "18", standard: "8", large: "40"}]}), ["Standard can't be fewer hours than Small."]);
-  assert.deepEqual(messages({...NOOR, rate: "0"}), ["Write your rate in US dollars, such as 55 or 55.50."]);
-  assert.deepEqual(messages({...NOOR, rate: "55.555"}), ["Write your rate in US dollars, such as 55 or 55.50."]);
-  assert.deepEqual(messages({...NOOR, rate: "fifty"}), ["Write your rate in US dollars, such as 55 or 55.50."]);
-  for (const week of ["0", "81", "ten", "2.5"]) {
+  assert.deepEqual(messages({...NOOR, rate: "0"}), ["A rate is above $0 and at most $100,000 an hour."]);
+  for (const week of ["0", "81"]) {
     assert.deepEqual(messages({...NOOR, weeklyHours: week}), ["Add the hours you work a week, from 1 to 80."], week);
   }
   // A second row: no kind, or the same kind twice.
@@ -351,18 +568,18 @@ test("the preview is the member template, filled by the same values, never made 
     assert.ok(empty.includes(`<span class="ph">${mark}</span>`), mark);
   }
   assert.ok(empty.includes("<li>No working rules yet.</li>"));
-  assert.ok(empty.includes("<li>No portfolio items yet.</li>"));
+  assert.doesNotMatch(empty, /portfolio-heading|No portfolio items/, "an empty portfolio is left out");
   assert.doesNotMatch(empty, /\$\d|\d+ hours a week|\{\{/);
   // Filled: each value is the generator's own, from the template's rules.
   const data = ShopData.check(form(), "noorhaddad").data;
   const page = ShopPreview.profileHtml(data, TODAY);
   const values = MemberGenerator.values(data, false);
-  for (const key of ["avatarHtml", "rolesHtml", "skillsHtml", "rulesHtml", "packagesHtml", "portfolioHtml"]) {
+  for (const key of ["rolesHtml", "skillsHtml", "rulesHtml", "packagesHtml", "portfolioHtml"]) {
     assert.ok(page.includes(values[key]), key);
   }
   assert.ok(page.includes(`<h1 id="member-name">Noor Haddad</h1>`));
   assert.ok(page.includes(`<p class="term-main">${TemplateRules.rateText(data)}</p>`));
-  assert.ok(page.includes(TemplateRules.sizesText(data.packages[0])));
+  assert.ok(page.replace(/<[^>]*>/g, "").includes(TemplateRules.sizesText(data.packages[0])));
   assert.ok(page.includes(TemplateRules.weekText(data)));
   // A shop is no sample, so its page has no sample note; it has no agent column, quote form or
   // address of its own yet.
@@ -379,6 +596,12 @@ test("the preview is the member template, filled by the same values, never made 
   assert.ok(doc.startsWith("<!doctype html><html lang=\"en\">"));
   assert.ok(doc.includes(MEMBER_STYLES));
   assert.doesNotMatch(doc, /<script|<link|https?:\/\//);
+  // Its fonts are files this site has: the frame has none of its own.
+  const fonts = [...doc.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map((match) => match[1]);
+  assert.equal(fonts.length, 2);
+  for (const font of fonts) {
+    assert.ok(existsSync(new URL(`../${font}`, import.meta.url)), font);
+  }
 });
 
 test("the shop is kept in this browser: open, reload, save, remove", () => {

@@ -41,6 +41,7 @@ import { App } from "./board.js";
 import { DealMoment } from "./deal-moment.js";
 import { Directory } from "./directory.js";
 import { Figures } from "./figures.js";
+import { KeepSheet } from "./keep-sheet.js";
 import { Letters } from "./letters.js";
 import { PriceWords } from "./price-words.js";
 import { PrivateBudget } from "./private-budget.js";
@@ -84,7 +85,7 @@ export class SettleStep {
   /**
    * What the page says while the settle request is on its way.
    */
-  static WAITING = "Waiting for the arbiter's answer.";
+  static WAITING = "Waiting for Tally House's answer.";
 
   /**
    * The longest wait setTimeout takes, in milliseconds.
@@ -119,6 +120,14 @@ export class SettleStep {
     // takes it into its body, and a body emptied for the next answer takes it off the page, where
     // looking it up by its id would find nothing and the next deal would have no letters and no seal.
     this.chiro = document.querySelector("#settle-chiro");
+    // The way back to the terms, and its place at the sheet's foot: on a settled sheet it stands beside
+    // the seal, after "Keep this sheet" (sheetNext()).
+    this.back = document.querySelector("#agreement-back");
+    this.backPlace = this.back ? this.back.parentElement : null;
+    // A phone's recorded run: what was recorded and what is live. On a settled sheet it stands over the
+    // two letters, as the page stops there and the sheet's top is out of the window.
+    this.recorded = document.querySelector("#result-recorded");
+    this.recordedPlace = this.recorded ? this.recorded.parentElement : null;
     // Why the cap the client last typed was refused, or "" when it was kept.
     this.capProblem = "";
     // The nonce of the request the approval shows, made for one press (SettleTerms.nonce()),
@@ -487,7 +496,7 @@ export class SettleStep {
         ? `Settle terms works again for this team after ${SettleStep.momentText(wait)}.`
         : `Settle terms works again after ${SettleStep.momentText(wait)}.`);
     } else if (built.ok && this.isAnswered(context, built.body)) {
-      needs.push("The arbiter has already answered exactly this request. Change your terms, or choose another team, to settle again.");
+      needs.push("Tally House has already answered exactly this request. Change your terms, or choose another team, to settle again.");
     }
     if (built.ok) {
       this.shown = {text: text, body: built.body};
@@ -752,12 +761,15 @@ export class SettleStep {
       }
       // The sheet itself goes to the top of the window, so "Deal", the amounts and Tally House's
       // half are seen together (design/quest-board/p2b2), in a live run as in the recorded one. The
-      // page's trip there ends the moment the visitor moves the page (board.js travel()).
+      // page's trip there ends the moment the visitor moves the page (board.js travel()). In a window
+      // too low for all of a settlement that is performed, it goes where the letters, the price and the
+      // seal are seen together.
+      const facts = {id: answer.signed.receipt.id, outcome: this.outcome};
       if (typeof App.scrollToTop === "function") {
-        App.scrollToTop(this.result);
+        App.scrollToTop(this.result, DealMoment.will(facts) ? () => DealMoment.place(this.result) : undefined);
       }
       // Then the hall's tools settle it before the visitor's eyes, once for each sheet.
-      DealMoment.play(this.result, {id: answer.signed.receipt.id, outcome: this.outcome});
+      DealMoment.play(this.result, facts);
     } else if (answer.ok) {
       document.querySelector("#settle-message").focus();
     } else if (this.button.disabled) {
@@ -901,7 +913,41 @@ export class SettleStep {
   clearSheet() {
     this.result.hidden = true;
     this.outcome = null;
+    this.putBack();
+    KeepSheet.set(null);
     this.resultBody.replaceChildren();
+  }
+
+  /**
+   * Put the way back at the sheet's foot again, and a recorded run's sentence at its head, before the
+   * sheet they stand on is taken away.
+   */
+  putBack() {
+    for (const [node, place] of [[this.back, this.backPlace], [this.recorded, this.recordedPlace]]) {
+      if (place && node.parentElement !== place) {
+        place.append(node);
+      }
+    }
+  }
+
+  /**
+   * What can be done with a settled sheet, beside its seal: keep it, and go back to the terms.
+   *
+   * :return: The element.
+   */
+  sheetNext() {
+    const next = App.element("div", undefined, "sheet-next");
+    const keep = App.element("button", KeepSheet.BUTTON, "btn");
+    keep.id = "keep-sheet";
+    keep.type = "button";
+    keep.addEventListener("click", () => {
+      this.kept = KeepSheet.keep();
+    });
+    next.append(keep);
+    if (this.back) {
+      next.append(this.back);
+    }
+    return next;
   }
 
   /**
@@ -960,6 +1006,7 @@ export class SettleStep {
     // A signature that checks on a sheet for another request is still Tally House's: the page says
     // both, and calls only a sheet whose signature did not check "unverified".
     this.outcome = trusted ? sheet.outcome : (signatureOk ? "other-request" : "unverified");
+    this.putBack();
     // A no-deal sheet has its own buttons back to what to change; one way back is enough.
     document.querySelector("#agreement-back").hidden = this.outcome === "no-deal";
     let look = sheet.outcome === "deal" ? "is-deal" : "is-nodeal";
@@ -984,6 +1031,14 @@ export class SettleStep {
     const settled = sheet.outcome === "deal" && trusted;
     const letters = words ? Letters.build(words, settled ? SettleStep.seal() : null) : null;
     const signed = this.verifyParts(answer.signed, this.answer.check, words, sheet.price || "");
+    // The page "Keep this sheet" prints, ready with the sheet it is of, and never with another.
+    if (settled) {
+      const issuedText = SettleStep.issuedText(sheet.issuedAt);
+      KeepSheet.set(answer.signed, issuedText, KeepSheet.recordedText(this.page.replay, issuedText));
+      signed[0].append(this.sheetNext());
+    } else {
+      KeepSheet.set(null);
+    }
     let parts;
     const schedule = [];
     if (sheet.outcome === "deal") {
@@ -1011,6 +1066,9 @@ export class SettleStep {
     // A sheet that settled nothing, or that does not check, is not cut: its signature line stands by
     // itself.
     this.chiro.replaceChildren(...(settled ? SettleStep.chirographParts(words, letters, signed) : []));
+    if (settled && letters && this.recorded) {
+      this.chiro.children[1].prepend(this.recorded);
+    }
     this.chiro.hidden = !settled;
     parts.push(this.chiro);
     if (!settled) {
@@ -1049,7 +1107,10 @@ export class SettleStep {
     cut.setAttribute("aria-hidden", "true");
     const half = App.element("section", undefined, "chiro-theirs");
     half.setAttribute("aria-label", "How the price was set");
-    half.append(App.element("h4", words.says || "How the price was set", words.says ? "letters-say" : "visually-hidden"));
+    const says = App.element("h4", words.says ? undefined : "How the price was set", words.says ? "letters-say" : "visually-hidden");
+    // a sentence to a line where it stands between the letters (board-world.css .is-over)
+    (words.says ? words.says.split(/(?<=\.) /) : []).forEach((sentence, i) => says.append(...(i ? [" "] : []), App.element("span", sentence)));
+    half.append(says);
     half.append(...(letters ? [letters] : []), ...signed);
     return [cut, half];
   }
@@ -1096,7 +1157,7 @@ export class SettleStep {
   static refusalText(answer, attempts = null) {
     const until = Date.parse(answer.retryAt || "");
     if (answer.code !== "too-many-attempts" || !Number.isFinite(until)) {
-      return `The arbiter did not settle: ${answer.message}`;
+      return `Tally House did not settle: ${answer.message}`;
     }
     const kind = SettleStep.refusalKind(answer);
     if (kind === "team") {
@@ -1115,7 +1176,7 @@ export class SettleStep {
     }
     const first = /^.*?\.(?=\s|$)/.exec(answer.message);
     const reason = first ? first[0] : answer.message;
-    return `The arbiter did not settle: ${reason} It limits attempts, so that nobody can find someone's limit by trying again and again. Nothing was settled.`;
+    return `Tally House did not settle: ${reason} It limits attempts, so that nobody can find someone's limit by trying again and again. Nothing was settled.`;
   }
 
   /**
@@ -1489,15 +1550,15 @@ export class SettleStep {
       yours: sent.filter((entry) => entry.kind === "sentence" && entry.yours).length,
       arbiter: this.sent.length,
     };
-    const facts = [
-      App.element("li", `${Figures.count(counts.sentences, "sentence", "sentences")} to members' agents`),
-    ];
+    // a count of nothing is said in the open log, not on the one line it is folded to (board-world.css)
+    const fact = (text, count) => App.element("li", text, count ? undefined : "is-open-only");
+    const facts = [fact(`${Figures.count(counts.sentences, "sentence", "sentences")} to members' agents`, counts.sentences)];
     if (counts.yours) {
-      facts.push(App.element("li", `${counts.yours} to your shop's agent, in this browser`));
+      facts.push(fact(`${counts.yours} to your shop's agent, in this browser`, counts.yours));
     }
     facts.push(
-      App.element("li", `${Figures.count(counts.reads, "read", "reads")} of members' sites`),
-      App.element("li", `${Figures.count(counts.arbiter, "request", "requests")} to the arbiter`),
+      fact(`${Figures.count(counts.reads, "read", "reads")} of members' sites`, counts.reads),
+      fact(`${Figures.count(counts.arbiter, "request", "requests")} to Tally House`, counts.arbiter),
     );
     const notListed = document.querySelector("#activity-not-listed");
     if (notListed) {
@@ -1506,11 +1567,11 @@ export class SettleStep {
     // The model the assistant and members' agents ran on, as the runtime reports it
     // (docs/02 section 5, principle 3). Before the assistant has loaded there is none.
     if (this.page.modelInUse) {
-      facts.push(App.element("li", `Model: ${this.page.modelInUse}`));
+      facts.push(fact(`Model: ${this.page.modelInUse}`, 0));
     }
     const replay = this.page.replay;
     if (replay) {
-      facts.push(App.element("li", `${Figures.count(replay.log.length, "item", "items")} replayed from the recording`));
+      facts.push(fact(`${Figures.count(replay.log.length, "item", "items")} replayed, not sent`, replay.log.length));
     }
     document.querySelector("#activity-facts").replaceChildren(...facts);
     this.renderReplayed(replay);

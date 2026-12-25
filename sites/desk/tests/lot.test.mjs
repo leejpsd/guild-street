@@ -11,6 +11,7 @@
 // - the card's words in a live and a recorded run, and that part B offers no job (part C);
 // - your house's sprites (street/lot.js): one storey, smaller than every member's shop, the
 //   only shingled roof, every frame the same size and anchor; the street paints it as a shop;
+//   building it moves no tree, and no tree stands in front of a shop's door (p44);
 // - the markup and the styles.
 // The lot's behaviour in a browser (the canvas, the camera, focus, touch, the three widths) is
 // checked by qa/dev-t28b/shoot.mjs.
@@ -28,7 +29,8 @@ import { StreetPanel } from "../js/street-panel.js";
 import { MEMBERS } from "../js/directory-data.js";
 import { houseSprites, plotOutline, yoursHouse } from "../street/lot.js";
 import { layoutFor } from "../street/layout.js";
-import { COLORS, paintMarket } from "../street/world.js";
+import { boardBox, chooseScale, keepBox, signBox } from "../street/scale.js";
+import { COLORS, paintMarket, projector } from "../street/world.js";
 
 MemberRules.fixedToday = "2026-12-15";
 const B = LotControl.BUILD;
@@ -531,6 +533,62 @@ test("built, the street paints your house as one of its shops: lit glass, a chim
   assert.ok(info.chimneys.yours, "It has no chimney smoke.");
 });
 
+/**
+ * The street as a window shows it, painted with the signs' real sizes (art pixels).
+ *
+ * @param {string} mode  "wide" or "tall".
+ * @param {number} vw  The window's width in CSS pixels.
+ * @param {number} vh  The window's height.
+ * @param {{w: number, h: number} | null} built  Your board's size once your house stands on the lot, or null.
+ * @param {number[][]} [noTrees]  Screen rectangles without trees.
+ */
+function streetAt(mode, vw, vh, built, noTrees = []) {
+  const L = layoutFor(mode, StreetPanel.shops(MEMBERS));
+  const window = {vw, vh, dpr: 1, core: L.core, focus: L.focus, top: L.top, keep: keepBox(L), head: boardBox(L), sign: signBox(L), mode};
+  const z = chooseScale(window), sign = L.signs.find((entry) => entry.handle === "lot");
+  if (built) {
+    L.houses.push(yoursHouse(L.lot));
+    L.lot.built = true;
+    if (L.lot.signBuilt) {
+      sign.from = [sign.x, sign.y];
+      [sign.x, sign.y] = L.lot.signBuilt;
+    }
+  }
+  const sizes = {mina: {w: 91, h: 32}, tomas: {w: 97, h: 32}, aiko: {w: 89, h: 32}, jp: {w: 82, h: 32}, lot: built || {w: 68, h: 17}};
+  const {buf} = paintMarket(L, z.W, z.H, z.cam, sizes, {skyH: z.skyH, noTrees});
+  return {L, z, buf, sign: projector(...z.cam).P(sign.x, sign.y)};
+}
+const WINDOWS = [["wide", 1280, 720], ["wide", 1376, 720], ["wide", 1616, 1080], ["wide", 1952, 641], ["tall", 390, 844]];
+
+test("p44: building your shop moves no tree: away from the lot the street is the same picture", () => {
+  for (const [mode, vw, vh] of WINDOWS) {
+    const before = streetAt(mode, vw, vh, null), after = streetAt(mode, vw, vh, {w: 80, h: 27});
+    const [lx, ly] = after.sign;
+    let moved = 0;
+    for (let y = 0; y < before.buf.h; y++) {
+      for (let x = 0; x < before.buf.w; x++) {
+        if ((Math.abs(x - lx) > 110 || Math.abs(y - ly) > 120) && before.buf.px[y * before.buf.w + x] !== after.buf.px[y * after.buf.w + x]) moved++;
+      }
+    }
+    assert.equal(moved, 0, `${mode} ${vw} by ${vh}: ${moved} pixels changed`);
+  }
+});
+
+test("p44: no tree stands in front of a shop's door", () => {
+  for (const [mode, vw, vh] of WINDOWS) {
+    const street = streetAt(mode, vw, vh, null), bare = streetAt(mode, vw, vh, null, [[-1e4, -1e4, 1e4, 1e4]]);
+    const {P} = projector(...street.z.cam);
+    for (const h of street.L.houses) {
+      const [dx, dy] = (h.door.face === "L" ? P(h.x + h.door.at[0], h.y + h.d) : P(h.x + h.w, h.y + h.door.at[1])).map(Math.round);
+      let covered = 0;
+      for (let y = Math.max(0, dy - 24); y < Math.min(dy + 2, street.buf.h); y++) {
+        for (let x = Math.max(0, dx - 10); x < Math.min(dx + 10, street.buf.w); x++) covered += street.buf.px[y * street.buf.w + x] !== bare.buf.px[y * bare.buf.w + x] ? 1 : 0;
+      }
+      assert.ok(covered <= 26, `${h.id}'s door at ${mode} ${vw} by ${vh}: ${covered} of 520 pixels covered`);
+    }
+  }
+});
+
 test("the lot's markup: the sign is the one control; the plot is a pointer target; no job until part C", async () => {
   const street = PAGE_HTML.slice(PAGE_HTML.indexOf('<section id="street"'), PAGE_HTML.indexOf('<header class="site-header">'));
   assert.ok(street.includes('<a class="lot-hit" id="lot-hit" href="#shop" tabindex="-1" aria-hidden="true"></a>'));
@@ -578,7 +636,7 @@ test("the page builds only from the open event; the engine patch is in", async (
   // 12/16: the roofs are one table (world.js ROOFS); your house's shingles are its own row in it
   assert.ok(world.includes("shingle: { R: SHINGLE,"));
   assert.ok(world.includes("if (L.lot && !L.lot.built) {"));
-  for (const hook of ["lot?.layout(L, ahead)", "lot?.placed(R);", "lot.tick(); lot.draw(", "lot = options.lot || null;", "rebuild() { build(); }", "light(handle) { st.lit.add(handle); }", "closePanel() { closeNow(panel); }", "paintAhead(lotSignWidth) { paintAhead(lotSignWidth); }"]) {
+  for (const hook of ["lot?.layout(L, ahead)", "lot?.placed(R);", "lot.tick(); lot.draw(", "lot = options.lot || null;", "rebuild() { build(); }", "light(handle) { st.lit.add(handle); }", "paintAhead(lotSignWidth) { paintAhead(lotSignWidth); }"]) {
     assert.ok(street.includes(hook), `street.js has no ${hook}`);
   }
   // The picture painted ahead is used only when every input matches (the same window, layout and signs).

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { App, DeskHarness } from "./site_harness.mjs";
 import { AskedLanguage } from "../js/asked-language.js";
+import { PaperMoves } from "../js/paper-moves.js";
 import { VisitorWords } from "../js/visitor-words.js";
 
 const $ = (id) => document.getElementById(id);
@@ -51,4 +52,46 @@ test("the board says it is splitting the request until the packages are there, n
   App.page.endTurn();
   assert.equal($("split-line").hidden, false);
   assert.equal($("split-status").textContent, App.SPLIT_ENDED);
+});
+
+test("meanwhile blank slips hang where the packages will: no words, no packages of their own, and gone when the packages are there", async () => {
+  const hung = $("blank-slips");
+  DeskHarness.clearBoard();
+  App.page.setWorkPackages([]);
+  App.page.setReading(true);
+  assert.equal(hung.hidden, false);
+  // one at a time, up to a row, however long it takes
+  App.page.blankSlips.room = () => 3;
+  for (let at = 0; at < 5; at += 1) {
+    clearTimeout(App.page.blankSlips.timer);
+    if (hung.children.length < App.page.blankSlips.room()) {
+      await App.page.blankSlips.pin();
+    }
+  }
+  assert.equal(hung.children.length, 3);
+  assert.equal(hung.textContent, "", "a blank slip says something");
+  assert.equal($("package-list").children.length, 0, "a blank slip is counted as a package");
+  assert.equal($("step-scope-summary").textContent, "Splitting…", "the board claims a number of packages");
+  App.page.setWorkPackages(PACKAGES);
+  assert.equal(hung.hidden, true);
+  assert.equal(hung.children.length, 0);
+  assert.equal($("package-list").children.length, 3);
+  App.page.endTurn();
+  // a split that ends with nothing takes them down too
+  App.page.setWorkPackages([]);
+  App.page.setReading(true);
+  assert.equal(hung.hidden, false);
+  App.page.endTurn();
+  assert.equal(hung.hidden, true);
+  assert.equal($("packages-empty").hidden, false);
+  delete App.page.blankSlips.room;
+});
+
+test("a visitor who asked for less motion sees the slips at their places, not on their way", () => {
+  const drawings = PaperMoves.drawings(0, -150, 440, 2);
+  const at = drawings.map(({transform}) => Number(/, (-?\d+)px/.exec(transform)[1]));
+  assert.equal(at[0], -150);
+  assert.equal(at.at(-1), 0);
+  assert.ok(at.every((y, n) => y % 2 === 0 && (n === 0 || y >= at[n - 1])), "not whole art pixels, or back and forth");
+  assert.equal(PaperMoves.allowed(), false, "the tests' page has no motion, as a visitor who asked for none");
 });

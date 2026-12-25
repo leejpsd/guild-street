@@ -74,6 +74,7 @@ const LAYOUTS = {
     board: { at: S(-232, 56), spec: {
       inner: [192, 140], legs: 24,
       front: [74, 6, 116, 128],
+      open: [2, 6, 188, 132],   // p42: the same sheet in the visitor's hand, unfolded over the planks
       room: 6,               // 12/23: art pixels the sheet may grow down, on the planks, for its words
       notes: { example: [2, 30, 70, 52] },   // p20: the one note with words, larger
       hung: 'example',
@@ -90,10 +91,14 @@ const LAYOUTS = {
       mina: { at: S(-48, -17), door: 'R', corner: 'R', lamp: 1.4 },   // 12/16: the lamps stand clear of the doors, past a corner
       tomas: { at: S(28, -100), door: 'R', corner: 'L', lamp: -1 },   // its sign over the open grass by the board, clear of Tally House
       jp: { at: S(-6, 128), door: 'L', corner: 'L', lamp: 2.15 },
-      aiko: { at: S(100, 88), door: 'L', corner: 'R', lamp: 1.1 },
+      aiko: { at: S(86, 88), door: 'L', corner: 'R', lamp: 1.1 },
     },
     tally: { at: S(206, -50), w: 4.5, d: 3, frieze: 12, portico: 3.375 },   // 12/16: the portico's width in tiles
-    lot: { at: S(242, 70), w: 1.9, d: 1.5, sign: S(250, 112), signBuilt: S(250, 122) },   // phase 2: the stake in front of the lot; built, further down, so your longer board leaves the next shop's address in view
+    lot: { at: S(246, 71), w: 1.9, d: 1.5, sign: S(250, 112), signBuilt: S(250, 122) },   // phase 2: the stake in front of the lot; built, further down, so your longer board leaves the next shop's address in view
+    // p44: your house stood behind Aiko's sign, its door covered. Aiko's shop moved 14 art pixels to the left, so
+    // the house shows whole. The lot itself can go neither right nor down: at 1280 its board ends 2 art pixels from
+    // the window's edge (scale.js signBox(); past that the street folds for a phone), and at 1280 by 720 the
+    // note under the board (lot.js, "Your shop is open") only just fits.
     gate: { at: S(-168, 140), span: 1.9, axis: 'x' },
     roads: [
       { hw: 2.4, pts: [S(-176, 156), S(-40, 86), S(60, 34), S(130, -2)] },             // the street
@@ -102,16 +107,16 @@ const LAYOUTS = {
       { hw: 0.45, pts: [S(46, -10), S(44, -42)] },                                     // tomas's step
       { hw: 0.5, pts: [S(10, 70), S(4, 104)] },                                        // jp's step
       { hw: 0.5, pts: [S(92, 40), S(88, 70)] },                                        // aiko's step
-      { hw: 0.6, pts: [S(150, 30), S(200, 58), S(222, 72)] },                          // to the empty lot
+      { hw: 0.6, pts: [S(150, 30), S(200, 58), S(226, 73)] },                          // to the empty lot
       { hw: 0.6, pts: [S(-300, 40), S(-240, 92), S(-190, 118)] },                      // a lane off to the west
     ],
     plazas: [{ ...xy(S(-150, 92)), rx: 1.3, ry: 1.1 }],
     civic: [{ ...xy(S(150, -6)), rx: 2.6, ry: 2.2 }],
     islands: [{ ...xy(S(-58, 98)), rx: 0.9, ry: 0.85 }],
-    ponds: [{ ...xy(S(-150, -96)), rx: 1.6, ry: 1.3, seed: 3 }, { ...xy(S(250, 150)), rx: 1.7, ry: 1.4, seed: 5 }],
+    ponds: [{ ...xy(S(-150, -96)), rx: 1.6, ry: 1.3, seed: 3 }, { ...xy(S(134, 176)), rx: 1.7, ry: 1.4, seed: 5 }],
     streams: [],
     falls: null,
-    dirt: [{ ...xy(S(242, 72)), rx: 1.3, ry: 1.0 }],
+    dirt: [{ ...xy(S(246, 73)), rx: 1.3, ry: 1.0 }],
     walkers: [[S(-166, 134), S(-40, 84), S(60, 34), S(110, 8)], [S(-260, 58), S(-200, 96), S(-166, 124)]],
     cat: S(-176, -112),
     focus: [0, 0],
@@ -128,7 +133,7 @@ const LAYOUTS = {
     ],
     fences: [[...S(-290, 120), 2, 'x']],
     props: [['barrel', ...S(-168, 66)], ['rock', ...S(196, 118), 0.5], ['rock', ...S(-280, -20), 0.6], ['barrel', ...S(120, 58)]],
-    clear: [{ ...xy(S(-180, 40)), r: 4.4 }, { ...xy(S(0, 40)), r: 5 }, { ...xy(S(150, -10)), r: 4.6 }, { ...xy(S(200, -50)), r: 4.6 }, { ...xy(S(186, -122)), r: 3.6 }, { ...xy(S(140, -96)), r: 3.0 }, { ...xy(S(230, 80)), r: 3.0 }, { ...xy(S(-150, 130)), r: 2.6 }],
+    clear: [{ ...xy(S(-180, 40)), r: 4.4 }, { ...xy(S(0, 40)), r: 5 }, { ...xy(S(150, -10)), r: 4.6 }, { ...xy(S(200, -50)), r: 4.6 }, { ...xy(S(186, -122)), r: 3.6 }, { ...xy(S(140, -96)), r: 3.0 }, { ...xy(S(234, 82)), r: 3.0 }, { ...xy(S(-150, 130)), r: 2.6 }],
   },
 
   // Phones: the street runs down the page. The board and the guildmaster at the top, by the gate;
@@ -147,6 +152,7 @@ const LAYOUTS = {
     board: { at: TU(2.25, 0), spec: {
       inner: [200, 206], legs: 30,
       front: [4, 4, 192, 122],
+      open: [2, 4, 196, 200],
       room: 28,              // 12/23: the recorded request's four lines; the notes lie lower for it
       notes: { example: [4, 166, 124, 38] },   // p20: the one note with words, larger
       hung: 'example',

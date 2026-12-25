@@ -106,4 +106,18 @@ export class Dom {
     }
     return {wrap: wrap, box: box};
   }
+
+  /**
+   * Whether a form or button was pressed before this code had loaded (js/early-press.js): the
+   * press is acted on now, once.
+   *
+   * :param pressed: The form or button.
+   * :return: True when it was.
+   */
+  static takeHeld(pressed) {
+    const held = Boolean(pressed.dataset.held);
+    delete pressed.dataset.early;
+    delete pressed.dataset.held;
+    return held;
+  }
 }

@@ -295,7 +295,8 @@ class AgentifiedSiteTest {
   /**
    * Whether the chat asks for the visitor's key: not when the site pays for the model (the
    * relay) or the model is a mock, and only without a key otherwise. In the keyless mode
-   * the status line says the assistant is ready and the site's greeting is shown.
+   * the status line says the assistant is ready and the site's greeting is shown; without
+   * a key the settings the runtime opened are folded again, unless a sign-in just failed.
    */
   static testNeedsKey() {
     const engineWith = (fields) => ({mockLLM: false, publisherFundedLLM: false, byokKey: "", ...fields});
@@ -308,6 +309,9 @@ class AgentifiedSiteTest {
     const first = new StubElement("div");
     first.textContent = "Ask me anything to see the web of agents in action.";
     document.provide("#ns-msgs .ns-msg.bot", [first]);
+    const settings = new StubElement("details");
+    settings.open = true;
+    document.provide("#agent-app .ns-settings", [settings]);
     try {
       const status = new StubElement("p");
       AssistantMount.showReadiness(engineWith({publisherFundedLLM: true}), status);
@@ -318,8 +322,15 @@ class AgentifiedSiteTest {
       AssistantMount.showReadiness(engineWith({}), status);
       assert.equal(status.textContent, "The agent needs your AI provider key. Add it in AI model settings below.");
       assert.match(first.textContent, /^Ask me anything/);
+      assert.equal(settings.open, false, "The settings are folded, so the page starts with the member.");
+
+      settings.open = true;
+      document.provide("#ns-msgs .ns-msg.bot", [first, new StubElement("div")]);
+      AssistantMount.showReadiness(engineWith({}), status);
+      assert.equal(settings.open, true, "The settings stay open under a second message: a sign-in that failed.");
     } finally {
       document.provide("#ns-msgs .ns-msg.bot", []);
+      document.provide("#agent-app .ns-settings", []);
     }
   }
 

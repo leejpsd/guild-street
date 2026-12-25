@@ -1,4 +1,4 @@
-// The seal tool's steps (seal.html): when a step opens (2 after "Read my offer", 3 after
+// The seal tool's steps (seal.html): when a step opens (2 after "Read my file", 3 after
 // "Seal"), take the visitor to it. Its heading gets the keyboard's focus and the page scrolls it
 // into view, at once when reduced motion is asked for. Display only: it reads nothing typed and
 // imports nothing. A file of this site, not a script inside the page, so that a content security

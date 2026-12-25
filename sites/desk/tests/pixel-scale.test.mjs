@@ -53,7 +53,7 @@ test("the picture's buffer is exactly its size times n, shown at that many devic
     assert.ok(artToCss(z.W, z.n, dpr) >= vw, `${vw}x${vh}@${dpr}: the picture is narrower than the window`);
     if (z.mode === "wide") assert.ok(artToCss(z.H, z.n, dpr) >= vh, `${vw}x${vh}@${dpr}: the picture is shorter than the window`);
     assert.ok(Number.isInteger(z.cam[0]) && Number.isInteger(z.cam[1]), "the projector's origin is on a whole art pixel");
-    assert.equal(z.skyCss, skyFor(z.mode, vh));
+    assert.equal(z.skyCss, skyFor(z.mode, vh, vw, z.k));
     assert.equal(z.skyH, Math.round(z.skyCss / z.k));
   }
 });
@@ -76,6 +76,17 @@ test("n is the largest that fits: one step larger cuts what must be seen", () =>
     const down = mode === "tall" || keep[3] - keep[1] + m.top + m.bottom <= Hv;
     assert.ok(!(across && down), `${vw}x${vh}@${dpr}: n ${z.n + 1} would fit too`);
   }
+});
+
+test("the title and its line stand clear of the hedge, on a phone and on a tablet (p44)", () => {
+  // measured in Chromium and WebKit: the foot of the line's last row, in CSS pixels
+  for (const [vw, vh, dpr, foot] of [[320, 640, 2, 115], [390, 844, 3, 107], [430, 932, 3, 115], [512, 800, 1, 121], [600, 960, 1, 103], [744, 1133, 2, 118], [768, 1024, 1, 126], [820, 1180, 2, 126], [899, 1200, 2, 140]]) {
+    const z = scaleFor(vw, vh, dpr);
+    // the hedge's highest tufts stand 17 thirds of an art pixel above the sky's foot (world.js paintSky())
+    assert.ok(z.skyCss - (17 / 3) * z.k >= foot + 6, `${vw}x${vh}@${dpr}: the line runs into the hedge`);
+  }
+  // a phone's first screen is as it was
+  assert.deepEqual([[390, 844, 3], [360, 740, 3], [375, 812, 3]].map((s) => scaleFor(...s).skyCss), [128, 128, 128]);
 });
 
 test("the old composition where there is room; never a smaller step than the layout's core takes", () => {

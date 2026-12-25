@@ -21,6 +21,11 @@ export class AssistantMount {
   static GREETING = "I'm the Guild Street Arbiter's assistant. I can quote sellers' public prices from their own offer files, check whether a seller's folder is ready, and explain how a settlement works. I never take a budget: you type it in the arbiter's own form.";
 
   /**
+   * The first chat message until then.
+   */
+  static WAITING = "Ask me what a seller charges, or how a price is set.";
+
+  /**
    * The confirmation dialog's words for each irreversible action. The page has none, so
    * this is empty.
    */
@@ -51,9 +56,11 @@ export class AssistantMount {
       const needsKey = !booted.engine.mockLLM
         && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
       status.textContent = needsKey
-        ? "The agent needs your AI provider key. Add it in AI model settings below."
+        ? "To ask, add your AI provider key in AI model settings below."
         : "The agent is connected to this page.";
-      if (!needsKey) {
+      if (needsKey) {
+        AssistantMount.wait();
+      } else {
         AssistantMount.greet();
       }
       return booted.engine;
@@ -73,6 +80,27 @@ export class AssistantMount {
     const first = document.querySelector("#ns-msgs .ns-msg.bot");
     if (first) {
       first.textContent = AssistantMount.GREETING;
+    }
+  }
+
+  /**
+   * Without a key: the runtime opens its key form at once, four providers and all. Here it stays
+   * folded until the visitor wants to ask: they open AI model settings, or send a message, and the
+   * runtime opens it with the focus on the key. The first chat message says what to ask; the line
+   * above the chat says a key is needed. A sign-in that has just failed keeps the form open, with
+   * the runtime's own message.
+   */
+  static wait() {
+    const messages = document.querySelectorAll("#ns-msgs .ns-msg");
+    if (messages.length > 1) {
+      return;
+    }
+    const settings = document.querySelector("#agent-app .ns-settings");
+    if (settings) {
+      settings.open = false;
+    }
+    if (messages[0]) {
+      messages[0].textContent = AssistantMount.WAITING;
     }
   }
 

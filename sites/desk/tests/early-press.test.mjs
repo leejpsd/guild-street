@@ -53,7 +53,6 @@ function early(hash = "") {
 function loaded(typed = "") {
   const started = [];
   $("#sheet-job").value = typed;
-  $("#job").value = "";
   document.body.dataset.view = "street";
   const panel = new StreetPanel({example: EXAMPLE, hooks: {start: (text, mode) => started.push([text, mode])}});
   return {panel: panel, started: started};
@@ -67,11 +66,11 @@ function loaded(typed = "") {
  */
 function testMarkup() {
   const forms = PAGE_HTML.match(/<form\b[^>]*>/g);
-  assert.equal(forms.length, 5);
+  assert.equal(forms.length, 4);
   for (const form of forms) {
     assert.match(form, / method="dialog"/, form);
   }
-  for (const id of ["sheet-job", "job"]) {
+  for (const id of ["sheet-job"]) {
     assert.doesNotMatch(PAGE_HTML.match(new RegExp(`<textarea[^>]* id="${id}"[^>]*>`))[0], / name=/);
   }
   assert.match(PAGE_HTML, /<noscript><p class="needs-scripts">Guild Street needs JavaScript\. [^<]*<\/p><\/noscript>/);
@@ -103,12 +102,13 @@ function testHeldThenActedOn() {
     const {panel, started} = loaded(typed);
     assert.equal($("#sheet-note").hidden, false);
     // Pressed again while it waits: still the one press.
-    panel.onSheetSubmit({preventDefault: () => {}});
+    panel.onSubmit({preventDefault: () => {}});
     assert.deepEqual(started, []);
     panel.setDecision(decision, EXAMPLE);
     assert.deepEqual(started, [[text, decision.mode]]);
-    // The recorded run's line under the field replaces the wait; a live run has none.
-    assert.equal($("#sheet-note").hidden, decision.mode === "live");
+    // The line that says which run this is replaces the wait.
+    assert.match($("#sheet-note").children[0], decision.mode === "live" ? /^Read by m\.$/ : /^No AI is on/);
+    assert.equal($("#sheet-note").dataset.model, decision.mode === "live" ? "on" : undefined);
     assert.ok(!$("#pinboard").dataset.held);
     assert.equal($("#sheet-status").textContent, "");
     panel.setDecision(decision, EXAMPLE);
@@ -118,7 +118,7 @@ function testHeldThenActedOn() {
 
 /**
  * The press does what it does later: with nothing typed and a live model, the field's own hint;
- * with words the recorded run does not cover, the panel that says why. Neither starts a run.
+ * with words the recorded run does not cover, the line that says why, marked. Neither starts a run.
  */
 function testSameChecksAsLater() {
   early().press("pinboard");
@@ -129,7 +129,8 @@ function testSameChecksAsLater() {
   page = loaded("A logo for our bakery");
   page.panel.setDecision({mode: "recorded", model: "m"}, EXAMPLE);
   assert.equal(page.panel.isOpen, true);
-  assert.equal($("#job").value, "A logo for our bakery");
+  assert.equal($("#sheet-job").value, "A logo for our bakery");
+  assert.equal($("#sheet-note").dataset.flag, "on");
   assert.deepEqual(page.started, []);
   page.panel.close();
 }
@@ -158,7 +159,7 @@ function testLetGo() {
  * page's code took is left alone. */
 function testOtherForms() {
   const page = early();
-  for (const id of ["pin-form", "package-form", "add-member-form", "shop-form"]) {
+  for (const id of ["package-form", "add-member-form", "shop-form"]) {
     assert.equal(page.press(id), false, id);
   }
   page.press("pinboard", true);

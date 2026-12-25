@@ -258,12 +258,12 @@ export class RunRecorder {
       throw new RunStopped("the site has no AI on now, so it would replay its recording");
     }
     await this.watchTheConnector();
-    // The example note puts the scene's request in the panel's field; "Pin it" sends it.
+    // The example note writes the scene's request on the sheet; "Pin it" sends it.
     await page.locator("#note-example").click();
-    await page.waitForFunction((request) => document.querySelector("#job").value === request, Scene.REQUEST, {timeout: 5000}).catch(() => {
+    await page.waitForFunction((request) => document.querySelector("#sheet-job").value === request, Scene.REQUEST, {timeout: 5000}).catch(() => {
       throw new RunStopped("the example note does not hold the scene's request");
     });
-    await page.locator("#go").click();
+    await page.locator("#pin-it").click();
     await this.until(() => document.querySelectorAll("#package-list > li").length > 0, limits.split, "the desk recorded no packages");
     await this.quiet(limits.split);
     await page.locator("#find-members").click();

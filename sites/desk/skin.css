@@ -854,6 +854,9 @@ main#desk { padding-bottom: 24px; }
   .send-strip > .carries { grid-column: 2; grid-row: 2; }
   .send-strip > #settle-approval { grid-column: 2; grid-row: 3; margin: 4px 0 0; }
   .send-strip > .settle-go { grid-column: 3; grid-row: 2 / span 2; align-self: center; margin: 6px 0 0; }
+  /* a width of its own, which the column counts in: as a part of 100% it was left out, and in a
+     recorded run, where the plank is a plain one, Back stood on a line over it */
+  .settle-go #settle-button { min-width: 11rem; }
   .send-strip > .send-what, .send-strip > .carries[open] { grid-column: 2 / -1; }
   .send-strip:has(> .carries[open]) > .settle-go { grid-row: 3; }
   .send-strip > #settle-needs, .send-strip > #settle-attempts, .send-strip > #settle-message { grid-column: 2 / -1; }
@@ -1044,7 +1047,7 @@ main#desk { padding-bottom: 24px; }
    status for screen readers. A change with no words for it keeps its call open (runtime/action-notice.js). */
 #agent-app .ns-action-notice.gm-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; max-width: 100%; margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--gs-line); border-radius: 0; background: none; font-size: .875rem; }
 #agent-app .gm-note > .ns-action-notice-title, #agent-app .gm-note-line { grid-column: 1 / -1; margin: 0; color: var(--gs-ink); font-weight: 400; font-style: italic; }
-#agent-app .gm-note > .ns-action-notice-said { grid-column: 1 / -1; margin: 4px 0 0; color: var(--gs-ink-2); font-size: .8125rem; line-height: 1.45; overflow-wrap: anywhere; }
+#agent-app .gm-note > .ns-action-notice-said { grid-column: 1 / -1; margin: 4px 0 0; color: var(--gs-ink-2); font-size: .8125rem; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 #agent-app .gm-note > .ns-action-notice-said:empty { display: none; }
 #agent-app .gm-note > .ns-action-notice-exact { min-width: 0; }
 #agent-app .gm-note > .ns-action-notice-exact[open] { grid-column: 1 / -1; }
@@ -1138,7 +1141,7 @@ main#desk { padding-bottom: 24px; }
 }
 @media (forced-colors: active) {
   #board-steps .step-link[aria-current="step"]::after { background: CanvasText; }
-  .shop-sign, #find-members, #ask-button, #see-teams, #teams-forward, #settle-button { background: ButtonFace; color: ButtonText; }
+  .shop-sign, #find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet { background: ButtonFace; color: ButtonText; }
   .request-summary { border: 1px solid CanvasText; }
   :focus-visible { outline: 3px solid Highlight; }
 }
@@ -1256,6 +1259,7 @@ main#desk { padding-bottom: 24px; }
 /* v3 (B3): a short banner, then one line. The details are under "How it was recorded". */
 .replay { gap: 4px; padding: 12px 18px 12px; }
 .replay-what { font-size: 1rem; }
+.replay-short { display: none; }   /* a phone's bar shows it (board-world.css) */
 .replay-how { font-size: .9375rem; }
 .replay-how > summary { cursor: pointer; width: max-content; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; padding: 2px 0; }
 .replay-how > summary:hover { text-decoration-thickness: 2px; }

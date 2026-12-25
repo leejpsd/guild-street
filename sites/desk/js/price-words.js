@@ -113,7 +113,7 @@ export class PriceWords {
       if (above) {
         yours = {sum: quotes.display, what: party.one ? "Public quote" : "Public quotes", who: `your cap is higher, and ${unseen}`, letter: false};
       } else if (less === 0) {
-        yours.who = seen;
+        Object.assign(yours, {who: seen, tells: true});
       }
       return Object.assign(words, {
         kind: above ? "above" : "between",
@@ -134,7 +134,7 @@ export class PriceWords {
         lede: both("your whole cap"),
         says: `Only Tally House read both letters. No ${step}% discount step fell between them, so the price is your cap.`,
         theirs: theirs,
-        yours: {sum: capText, what: "Your cap", who: seen, letter: true},
+        yours: {sum: capText, what: "Your cap", who: seen, letter: true, tells: true},
         price: {sum: total.display, off: "Your whole cap.", rule: party.one ? "" : "Every member takes the same share off."},
         range: range,
       });
