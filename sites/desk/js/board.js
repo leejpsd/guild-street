@@ -4346,6 +4346,22 @@ export class App {
     }
     if (answer.takes) {
       const claims = App.element("ul", undefined, "claims");
+      const shown = new Set(answer.takes.map((take) => take.rule).filter(Boolean));
+      // What they turn down hangs first, right under their name and address, so that who said no is
+      // read with the no. What they take is under it, in the same window.
+      for (const decline of answer.declines) {
+        const line = App.element("li", undefined, "is-decline");
+        const claim = App.element("p", undefined, "claim-line");
+        claim.append(App.element("span", "Declines", "claim-verb"), App.element("span", decline.label, "claim-what"));
+        line.append(claim);
+        for (const [className, text] of App.declineLines(decline, answer)) {
+          line.append(App.element("p", text, className));
+        }
+        for (const rule of [...(decline.rules || []), ...(decline.siteRule ? [decline.siteRule] : [])]) {
+          shown.add(rule);
+        }
+        claims.append(line);
+      }
       for (const take of answer.takes) {
         // Taken under a rule of theirs that the label leaves open (MemberRound.wordsIn()): the card
         // never says a plain "Takes" over it, and their own sentence stands with the heading.
@@ -4378,20 +4394,6 @@ export class App {
         if (take.condition && !(take.language && earlier)) {
           // Once the board changed, how to ask for another language is said over the answers.
           line.append(App.element("p", take.language ? App.OTHER_LANGUAGE : App.CHECK_RULE, "claim-cond"));
-        }
-        claims.append(line);
-      }
-      const shown = new Set(answer.takes.map((take) => take.rule).filter(Boolean));
-      for (const decline of answer.declines) {
-        const line = App.element("li", undefined, "is-decline");
-        const claim = App.element("p", undefined, "claim-line");
-        claim.append(App.element("span", "Declines", "claim-verb"), App.element("span", decline.label, "claim-what"));
-        line.append(claim);
-        for (const [className, text] of App.declineLines(decline, answer)) {
-          line.append(App.element("p", text, className));
-        }
-        for (const rule of [...(decline.rules || []), ...(decline.siteRule ? [decline.siteRule] : [])]) {
-          shown.add(rule);
         }
         claims.append(line);
       }

@@ -104,6 +104,25 @@ test("a deal comes one act at a time: the string, the price, a still moment, the
   assert.ok(DealStage.NONE.done / 30 <= 1.3);
 });
 
+test("\"Skip\" is there until the seal is whole, and never together with the sheet's button, which comes to stand in its place", () => {
+  for (const at of [DealStage.FIRST, DealStage.AGAIN]) {
+    for (let n = 0; n <= at.done; n += 1) {
+      const button = !DealStage.held(n, at).includes("signed");
+      assert.equal(DealStage.offers(n, at) && button, false, `both at ${n}`);
+      assert.equal(DealStage.offers(n, at), n < at.seal, String(n));
+    }
+    // while it can still be seen there is something left to skip, and a tenth of a second lies between the two
+    assert.ok(at.end - at.seal >= 3);
+  }
+  // each drawing sets it, so a slow frame cannot leave it over the button
+  const js = read("../js/deal-moment.js");
+  assert.ok(js.includes("this.word.hidden = !DealStage.offers(n, at);"));
+  // the button is one of the things held with "signed", and what the word looks like leaves [hidden] alone
+  const css = read("../board-world.css");
+  assert.match(css, /#desk \.hold-signed :is\(\.result-from, \.result-id, \.verify\) \{ opacity: 0; pointer-events: none; \}/);
+  assert.doesNotMatch(/#desk \.act-skip \{([^}]*)\}/.exec(css)[1], /display/);
+});
+
 test("the total can be read nowhere before the slip has fallen open", () => {
   const css = read("../board-world.css");
   for (const part of DealStage.PARTS) {

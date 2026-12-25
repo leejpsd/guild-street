@@ -1317,7 +1317,9 @@ body[data-view] #desk .board-columns { gap: 0; }
 /* side by side, every slip starts the same way: the verb, then what */
 @media (min-width: 641px) { #desk .answers-board .claim-verb { flex-basis: 100%; } }
 #desk .claim-what { font: 700 1rem/1.25 var(--qb-font); color: var(--qb-ink); }
-#desk .is-decline .claim-verb { color: var(--qb-madder); }
+/* a no is as strong as the price on a yes (below); a word of small letters needs a larger size for that
+   than figures do. It has its line to itself, and the package comes under it */
+#desk .is-decline .claim-verb { flex-basis: 100%; font-size: 2.125rem; line-height: 1.05; letter-spacing: -.01em; color: var(--qb-madder); }
 /* taken under a rule of theirs that decides what you get: neither the green of a plain yes nor the red of a no */
 #desk .is-conditional .claim-verb { color: var(--qb-brass); }
 #desk .claims .figures .whole-date { white-space: nowrap; }
@@ -1334,8 +1336,10 @@ body[data-view] #desk .board-columns { gap: 0; }
   #desk .answers-board .claims > li.is-take:not(.is-conditional) .claim-what { grid-row: 2; }
   #desk .answers-board .claims > li.is-take:not(.is-conditional) .figures > .money { grid-column: 2; grid-row: 1; margin: 0; }
   #desk .answers-board .claims > li.is-take .figures > .money { font-size: 1.5rem; }   /* one size for every price in the row */
+  #desk .answers-board .is-decline .claim-verb { font-size: 1.875rem; }
 }
 #desk .claims .rule-quoted { margin: calc(2 * var(--u)) 0 0; padding: 0; background: none; border: 0; font-style: italic; color: var(--qb-ink); font-size: .9375rem; }
+#desk .claims .is-decline > .rule-quoted { line-height: 1.35; }
 #desk .claims .claim-decided { margin: var(--u) 0 0; color: var(--qb-ink-2); font-size: .875rem; line-height: 1.35; }   /* who decided a refusal (js/board.js, declineLines) */
 #desk .answers-board .shop-body > :is(.rule-quoted, .claim-cond) {
   margin: 0;
@@ -1490,7 +1494,17 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .private-body { padding: 0; background: none; border: 0; }
 #desk .private-box :is(.field-label, label, legend, .unit) { color: var(--qb-ink); }
 #desk .private-note { color: var(--qb-ink-2); font-size: .875rem; }
-#desk .private-note .sent-only { color: var(--qb-ink); font-weight: 700; }
+/* who gets them, and who never does: as large as the thing it promises (p53). It was the smallest text
+   of the step; now the largest of the box after its heading, a sentence to a line */
+#settle-terms #settle-terms-note { color: var(--qb-ink); font: 700 1.25rem/1.3 var(--qb-font); }
+#settle-terms #settle-terms-note :is(.sent-only, .never-seen) { display: block; margin: 0; font: inherit; color: inherit; }
+/* in a narrow column, a tablet's or a phone's, a size smaller, and "never see them." kept together on
+   its line; right under the heading on a phone, with air at both sides */
+@media (max-width: 899px) {
+  #settle-terms #settle-terms-note { font-size: 1.125rem; }
+  #settle-terms #settle-terms-note .never-seen { max-width: 13.8em; }
+}
+@media (max-width: 640px) { #desk #settle-terms #settle-terms-note { margin-block: calc(3 * var(--u)) calc(5 * var(--u)); } }
 #desk .is-private { border-image-source: url("assets/qb/field-private.png"); }
 #desk .money-field { position: relative; display: inline-flex; align-items: center; }
 /* the figure starts clear of the sign on a phone too, where an art pixel is small and the letters are not (p50) */
@@ -1577,6 +1591,8 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .letters-say { margin: calc(2 * var(--u)) 0 0; font: 600 1rem/1.35 var(--qb-font); color: var(--qb-ink); text-wrap: pretty; }
 /* on a wide sheet it stands between the envelopes, on the string, a sentence to a line (js/letters.js) */
 #desk .is-over { display: grid; grid-template-columns: minmax(0, 1fr); }
+/* a sentence that does not fit after the first starts a line of its own */
+#desk .letters-say > span { display: inline-block; }
 #desk .is-over > .letters-say { grid-area: 1 / 1; place-self: start center; width: calc((var(--w) - 2 * var(--post) - 8) * var(--u)); margin: 0; text-align: center; text-wrap: balance; }
 #desk .is-over > .letters-say > span { display: block; }
 #desk .is-over > .two-letters { grid-area: 1 / 1; margin-top: calc(5 * var(--u)); }
@@ -1640,8 +1656,8 @@ body[data-view] #desk .board-columns { gap: 0; }
 /* the price: the largest words of Tally House's half */
 #desk .price-slip { grid-column: 2; box-sizing: border-box; width: calc(var(--slip, 118) * var(--u)); margin-top: calc(var(--hang, 21) * var(--u)); padding: calc(6 * var(--u)) calc(5 * var(--u)) calc(6 * var(--u)); }
 #desk .price-sum { font: 800 min(2.5rem, calc((var(--slip, 118) - 12) * var(--u) / (var(--chars, 6) * .585)))/1.05 var(--qb-font); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em; }
-#desk .price-off { font: 700 1.0625rem/1.2 var(--qb-font); text-wrap: balance; }
-#desk .price-rule { font: 500 .875rem/1.25 var(--qb-font); text-wrap: balance; }
+#desk .price-means { font: 700 1.0625rem/1.2 var(--qb-font); text-wrap: balance; }
+#desk .price-detail { font: 500 .875rem/1.25 var(--qb-font); text-wrap: balance; }
 /* Tally House's seal, its cord through a slit in the slip's foot, clear of the last word: only on a
    sheet whose signature checks. The largest thing of the sheet but the price, for it is what the last
    act of the settlement leaves (p43): a disc 40 art pixels across, its middle under the slip's knot.
@@ -2018,14 +2034,15 @@ body[data-view] .site-footer a, body[data-view] .site-footer summary { color: va
   #desk .answers-board .answers-grid > li:nth-child(3) { animation-delay: 120ms; }
   #desk .answers-board .not-asked-list > li { animation-delay: 180ms; }
 }
-/* p41: an answer's slips are pinned as its letter arrives (js/answer-letters.js), a refusal and what is
-   said after it a beat later; in a recorded run, whose answers wait for nobody, a longer beat */
+/* p41: an answer's slips are pinned as its letter arrives (js/answer-letters.js), the first at once, any
+   other and what is said after them a beat later; in a recorded run, whose answers wait for nobody, a
+   longer beat */
 @media (prefers-reduced-motion: no-preference) {
   #desk .is-landed { --beat: 200ms; }
   #desk .is-landed.is-held { --beat: 700ms; }
   #desk .is-landed .claims > li { animation: qb-settle 240ms steps(4, end) both; }
-  #desk .is-landed .claims > li.is-decline { animation-delay: var(--beat); }
-  #desk .is-landed .claims:has(> .is-decline) ~ * { animation: qb-ink 240ms steps(3, end) calc(var(--beat) + 160ms) both; }
+  #desk .is-landed .claims > li + li { animation-delay: var(--beat); }
+  #desk .is-landed .claims:has(> li + li) ~ * { animation: qb-ink 240ms steps(3, end) calc(var(--beat) + 160ms) both; }
 }
 /* p41: the words come in on the slips that hung blank, one slip after another, in three strengths of
    ink; a package that had no slip yet comes with its own */
@@ -2337,8 +2354,9 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
    sheet is in the window down to its seal */
 @media (min-width: 1100px) and (max-height: 880px) {
   #desk .result.sheet.is-deal { padding-top: calc(2 * var(--u)); }
-  #desk .is-deal .result-body { row-gap: 8px; margin-top: -4px; }
-  #desk .is-deal .term-amounts :is(th, td), #desk .is-deal .trade { padding-block: 4px; }
+  #desk .is-deal .result-body { row-gap: 6px; margin-top: -4px; }
+  #desk .is-deal .term-amounts :is(th, td), #desk .is-deal .trade { padding-block: 3px; }
+  #desk .is-deal .is-over > .two-letters { margin-top: calc(3 * var(--u)); }
   #desk .is-deal .chiro-theirs:not(.is-stacked) .chiro-seal { --short: 8; }
   #desk .is-deal .chiro-theirs:not(.is-stacked) > .verify { min-height: calc(45 * var(--u)); padding-top: calc(6 * var(--u)); }
 }
@@ -2349,7 +2367,8 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
 .act-floor { position: absolute; left: 0; width: 100%; overflow: hidden; z-index: 30; pointer-events: none; }
 .act-floor > canvas { position: absolute; image-rendering: pixelated; }
 .act-band { display: block; image-rendering: pixelated; }
-.act-wax { position: absolute; left: 0; bottom: 0; width: calc(48 * var(--u)); height: calc(56 * var(--u)); image-rendering: pixelated; }
+/* as much of its cord as the seal's own picture shows: the rest lay over the slip's last words in a low window */
+.act-wax { position: absolute; left: 0; bottom: 0; width: calc(48 * var(--u)); height: calc(56 * var(--u)); clip-path: inset(calc(var(--short) * var(--u)) 0 0); image-rendering: pixelated; }
 #desk .chiro-cut.is-acted { background-image: none; }
 #desk .hold-seal .chiro-seal { background-image: none; }
 #desk .result :is(.is-blank, tr.is-blank > *),
@@ -2359,15 +2378,9 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
 #desk .result .term-amounts :is(tr.is-blank, tr.is-blank > *) { border-color: transparent; }
 /* a press that ended it does not also press what came to stand under it */
 #desk .is-ended .verify { pointer-events: none; }
-/* that a press ends it, in one word, beside where the seal comes to hang (js/deal-moment.js places it) */
-#desk .act-skip {
-  position: absolute;
-  translate: 0 -50%;
-  font: 700 1rem/1.3 var(--qb-font);
-  color: var(--qb-ink-2);
-  text-decoration: underline;
-  text-underline-offset: .18em;
-}
+/* that a press ends it, in one word, beside where the seal comes to hang (js/deal-moment.js places it).
+   Small and plain: the wax is what is looked at there. It goes before the sheet's button comes */
+#desk .act-skip { position: absolute; translate: 0 -50%; font: 500 .875rem/1.3 var(--qb-font); color: var(--qb-ink-3); }
 /* the rack with the tool that is at work off its hook: c the twine, s the shears, l the ladle */
 #desk[data-off="c"][data-tools]::after { background-image: url("assets/qb/deal/rack-c.png"); }
 #desk[data-off="s"][data-tools]::after { background-image: url("assets/qb/deal/rack-s.png"); }

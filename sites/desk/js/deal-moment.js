@@ -24,8 +24,9 @@
 //   all the while.
 // - The total can be read nowhere before the slip has fallen open.
 // - The wax over the team's lowest price never moves, and no tool goes on their letter.
-// - Every key, press, touch and scroll ends it at once, and still does what it does. One word where
-//   the sheet's button comes to stand, "Skip", shows that it can be. Nothing takes focus and nothing scrolls the page: the
+// - Every key, press, touch and scroll ends it at once, and still does what it does. One quiet word
+//   beside the seal's place, "Skip", shows that it can be, and is gone when the seal is whole, before
+//   the sheet's button comes to stand there. Nothing takes focus and nothing scrolls the page: the
 //   page's own trip to the sheet (App.travel) comes first, and goes to where all of it is in the window
 //   (DealMoment.place()).
 // - At the end everything added is taken away: what is left is the finished sheet itself.
@@ -246,7 +247,8 @@ export class DealStage {
 
   /**
    * The one word that says a press ends it, beside where the seal will hang: in the window in every
-   * size, and where the sheet's button comes to stand. It takes no press itself: any press does.
+   * size, and where the sheet's button comes to stand, so it is gone before that comes (offers()). It
+   * takes no press itself: any press does, and any key.
    */
   setSkip() {
     const {seal} = this.places;
@@ -257,6 +259,7 @@ export class DealStage {
     word.style.cssText = `left:${(seal.x + seal.w + 8) * this.unit}px;top:${(seal.y + seal.h - 24) * this.unit}px`;
     this.sheet.append(word);
     this.on.push(word);
+    this.word = word;
   }
 
   /**
@@ -451,6 +454,14 @@ export class DealStage {
   }
 
   /**
+   * Whether "Skip" is there at a deal's drawing: until the seal is whole. What is held with the seal's
+   * two sides comes after that (held(), "signed"), in the same place.
+   */
+  static offers(n, at) {
+    return n < at.seal;
+  }
+
+  /**
    * How many of the lines that fill the sheet are in at a drawing: one beat after another, and the
    * last of them a tenth of a second before the shears leave.
    *
@@ -495,6 +506,7 @@ export class DealStage {
     for (const part of DealStage.PARTS) {
       this.sheet.classList.toggle(`hold-${part}`, held.includes(part));
     }
+    this.word.hidden = !DealStage.offers(n, at);
     let gone = "";
     this.drawString(n);
     if (n >= at.coil && n < at.home1) {

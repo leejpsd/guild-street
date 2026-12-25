@@ -8,9 +8,11 @@
 //   thing worked out here is the difference between two of them.
 // - "Halfway" is never exact. The price is the discount off the public quotes, in steps of 2.5%,
 //   that comes nearest to it (services/arbiter/src/core.js splitPrice(): the nearest step always lies
-//   between the two limits). So the line over the letters says "about halfway between them", and the
-//   slip right under it says what the discount is, that discounts come in steps, and that this is the
-//   step nearest halfway: one thing at a time, in that order.
+//   between the two limits). So the slip says "about halfway", and that discounts come in steps.
+// - The slip says what the price means before what it is worked out from: a discount read first makes
+//   it a coupon, and it is a price between two limits that only Tally House read (12/26). So under the
+//   sum stands where the price lies, and under that, smaller, the discount and its steps. A price that
+//   is the cap itself is not said to lie between the two: its slip says "Your whole cap."
 // - The team's lowest price is hidden only when every member's sealed terms were used. A member's site
 //   with none that Tally House can open (sealedTerms in the receipt) is said as that fact, never as
 //   what the person would or would not take.
@@ -57,8 +59,8 @@ export class PriceWords {
    *   says: the line over the letters, or "";
    *   theirs, yours: the two letters, or null: {sum, what, who, letter}; a sum of null is sealed,
    *     and letter is false for an open sheet;
-   *   price: the price on its slip, or null: {sum, off, rule}: what it is of the public quotes, and
-   *     why it is that, each "" when there is nothing to say;
+   *   price: the price on its slip, or null: {sum, means, detail}: where it lies between the limits,
+   *     and what it is of the public quotes and why, each "" when there is nothing to say;
    *   agreed: the head of the agreed column;
    *   range: what the price tells of the lowest price, or "".
    */
@@ -91,23 +93,26 @@ export class PriceWords {
       ? `${pay}, ${yours} and no less than ${party.whose} lowest price.`
       : `${pay}, ${yours}. The team gets no less than its lowest price.`;
     words.lede = `${pay}.`;
-    words.price = {sum: total.display, off: "", rule: ""};
+    words.price = {sum: total.display, means: "", detail: ""};
     const pct = receipt.discount && Number.isFinite(receipt.discount.pct) ? receipt.discount.pct : null;
     const step = receipt.discount && Number.isFinite(receipt.discount.stepPct) ? receipt.discount.stepPct : null;
     if (most === null || step === null) {
       return words;
     }
-    const steps = `Discounts come in ${step}% steps;`;
+    const steps = `Discounts come in ${step}% steps`;
     const range = `The price tells you a range for ${party.whose} lowest price, never the number itself.`;
     if (receipt.basis === "halfway" && pct > 0 && sealed && total.cents <= most) {
       const above = most > quotes.cents;
       const less = above ? quotes.cents - total.cents : most - total.cents;
       const read = "Only Tally House read both letters.";
-      let says = `${read} It set the price about halfway between them.`;
+      let says = `${read} It set the price.`;
+      let means = "About halfway between two private limits.";
       if (above) {
-        says = `Your cap covers the ${party.quotes}, so the price is about halfway from ${party.one ? "it" : "them"} to ${party.whose} lowest price.`;
+        says = `Your cap covers the ${party.quotes}, so Tally House started from ${party.one ? "it" : "them"}.`;
+        means = `About halfway to ${party.whose} lowest price.`;
       } else if (less === 0) {
         says = `${read} Halfway between them, rounded to a discount step, comes to your cap.`;
+        means = "Your whole cap.";
       }
       let yours = {sum: capText, what: "Your cap", who: unseen, letter: true};
       if (above) {
@@ -123,7 +128,7 @@ export class PriceWords {
         says: says,
         theirs: theirs,
         yours: yours,
-        price: {sum: total.display, off: `${pct}% off the ${party.quotes}.`, rule: `${steps} this is the step nearest halfway.`},
+        price: {sum: total.display, means: means, detail: `${pct}% off the ${party.quotes}. ${steps}.`},
         agreed: `Agreed, ${pct}%\u00a0off`,
         range: range,
       });
@@ -135,7 +140,7 @@ export class PriceWords {
         says: `Only Tally House read both letters. No ${step}% discount step fell between them, so the price is your cap.`,
         theirs: theirs,
         yours: {sum: capText, what: "Your cap", who: seen, letter: true, tells: true},
-        price: {sum: total.display, off: "Your whole cap.", rule: party.one ? "" : "Every member takes the same share off."},
+        price: {sum: total.display, means: "Your whole cap.", detail: party.one ? "" : "Every member takes the same share off."},
         range: range,
       });
     }
@@ -144,14 +149,14 @@ export class PriceWords {
       if (sealed) {
         return Object.assign(words, {
           kind: "none",
-          price: {sum: total.display, off: `Nothing off the ${party.quotes}.`, rule: `${steps} halfway to ${party.whose} lowest price was too small for one.`},
+          price: {sum: total.display, means: `Nothing off the ${party.quotes}.`, detail: `${steps}; halfway to ${party.whose} lowest price was too small for one.`},
           range: range,
         });
       }
       const unsealed = PriceWords.unsealed(members);
       return Object.assign(words, {
         kind: "open",
-        price: {sum: total.display, off: "", rule: unsealed && `${unsealed}, so the ${party.quotes} ${party.one ? "is" : "are"} the price.`},
+        price: {sum: total.display, means: "", detail: unsealed && `${unsealed}, so the ${party.quotes} ${party.one ? "is" : "are"} the price.`},
       });
     }
     return words;

@@ -1,7 +1,7 @@
 // What the agreement says about its price (js/price-words.js) and the picture it says it round
 // (js/letters.js), on sheets the arbiter's own code settled from the sample members' terms. What
 // these check: every outcome has its own sentences, each true of its sheet; "halfway" is never said as
-// exact, and the slip under it says of what the steps are; the team's lowest price is called sealed only
+// exact, and the slip says where the price lies before what it is worked out from, and of what the steps are; the team's lowest price is called sealed only
 // when it was, and the cap unseen only where the sheet does not show it; a site without sealed terms is
 // said as that fact, never as what the person accepts; no sentence and no picture on a sheet that does
 // not check. How it looks at each width is measured in the browser (design/quest-board/p11-letters/tools).
@@ -51,19 +51,19 @@ const letter = (one) => one && [one.sum === null ? "[sealed]" : one.sum, one.wha
 const heard = (node) => [node.children.length ? "" : node.textContent, ...node.children.flatMap(heard)].filter(Boolean);
 
 /** Every sentence of a sheet's price, in the order it is read. */
-const all = (words) => [words.lede, words.says, letter(words.theirs), words.price && words.price.sum, words.price && words.price.off, words.price && words.price.rule, letter(words.yours), words.range].filter(Boolean);
+const all = (words) => [words.lede, words.says, letter(words.theirs), words.price && words.price.sum, words.price && words.price.means, words.price && words.price.detail, letter(words.yours), words.range].filter(Boolean);
 
-test("between your cap and the team's lowest price: what you pay, what each side got, about halfway, and which step of the discount that is", async () => {
+test("between your cap and the team's lowest price: what you pay, what each side got, on the slip that it lies about halfway, then the discount it is", async () => {
   const {receipt, words} = await settled(3800, HALF);
   assert.equal(receipt.basis, "halfway");
   assert.equal(words.kind, "between");
   assert.deepEqual(all(words), [
     "You pay $3,726, which is $74 under your cap. The team gets no less than its lowest price.",
-    "Only Tally House read both letters. It set the price about halfway between them.",
+    "Only Tally House read both letters. It set the price.",
     "[sealed] | The team's lowest price | you never saw it",
     "$3,726",
-    "10% off the public quotes.",
-    "Discounts come in 2.5% steps; this is the step nearest halfway.",
+    "About halfway between two private limits.",
+    "10% off the public quotes. Discounts come in 2.5% steps.",
     "$3,800 | Your cap | the team never saw it",
     "The price tells you a range for the team's lowest price, never the number itself.",
   ]);
@@ -78,11 +78,11 @@ test("a price that is the cap itself: not said to lie between the two, nor that 
     "Only Tally House read both letters. Halfway between them, rounded to a discount step, comes to your cap.",
     "[sealed] | The team's lowest price | you never saw it",
     "$3,726",
-    "10% off the public quotes.",
-    "Discounts come in 2.5% steps; this is the step nearest halfway.",
+    "Your whole cap.",
+    "10% off the public quotes. Discounts come in 2.5% steps.",
     "$3,726 | Your cap | now the price, so it is on this sheet",
   ]);
-  assert.doesNotMatch(words.says, /between them\.$/);
+  assert.doesNotMatch(all(words).join("\n"), /between two|between them\./);
   // one member, her price her client's cap to the cent
   const {receipt: hers} = await settled(1200, {}, "mina");
   const mina = PriceWords.of({...hers, total: {...hers.total, cents: 120000, display: "$1,200"}}, {mandate: {budgetCap: {amount: 1200, currency: "USD"}}});
@@ -96,11 +96,11 @@ test("a cap above the public quotes: between the quotes and the lowest price, th
   const [quotes, total, off] = [receipt.publicTotal.display, receipt.total.display, receipt.discount.pct];
   assert.deepEqual(all(words), [
     `You pay ${total}, which is $${((receipt.publicTotal.cents - receipt.total.cents) / 100).toLocaleString("en-US", {minimumFractionDigits: (receipt.publicTotal.cents - receipt.total.cents) % 100 ? 2 : 0})} under the public quotes. The team gets no less than its lowest price.`,
-    "Your cap covers the public quotes, so the price is about halfway from them to the team's lowest price.",
+    "Your cap covers the public quotes, so Tally House started from them.",
     "[sealed] | The team's lowest price | you never saw it",
     total,
-    `${off}% off the public quotes.`,
-    "Discounts come in 2.5% steps; this is the step nearest halfway.",
+    "About halfway to the team's lowest price.",
+    `${off}% off the public quotes. Discounts come in 2.5% steps.`,
     `${quotes} | Public quotes | your cap is higher, and the team never saw it`,
     "The price tells you a range for the team's lowest price, never the number itself.",
   ]);
@@ -140,7 +140,7 @@ test("the budget shared: your letter shows your cap, now the price, and says tha
   assert.equal(words.agreed, "Agreed");
   // of one member there is no share to speak of
   const mina = (await settled(1000, ALL, "mina")).words;
-  assert.deepEqual([mina.kind, mina.price.off, mina.price.rule, mina.yours.who], ["shared", "Your whole cap.", "", "now the price, so it is on this sheet"]);
+  assert.deepEqual([mina.kind, mina.price.means, mina.price.detail, mina.yours.who], ["shared", "Your whole cap.", "", "now the price, so it is on this sheet"]);
 });
 
 test("a site with no sealed terms: said as that fact of the site, not as what its person accepts", async () => {
@@ -160,7 +160,7 @@ test("a site with no sealed terms: said as that fact of the site, not as what it
   assert.equal(PriceWords.unsealed(team("none", "none", "none")), "Ana Lima's, Ben Oak's and Cy Fell's sites have no terms sealed for Tally House");
   assert.equal(PriceWords.unsealed(team("used", "used")), "");
   const alone = PriceWords.of({...receipt, members: receipt.members.filter((member) => member.sealedTerms !== "used")}, {mandate: {budgetCap: {amount: 6000, currency: "USD"}}});
-  assert.equal(alone.price.rule, "Eddy Lee's site has no terms sealed for Tally House, so the public quote is the price.");
+  assert.equal(alone.price.detail, "Eddy Lee's site has no terms sealed for Tally House, so the public quote is the price.");
   assert.doesNotMatch([...all(words), ...all(alone)].join("\n"), /accept/);
 });
 
@@ -171,8 +171,13 @@ test("one member: her name in the team's place, one public quote", async () => {
   assert.match(words.lede, /^You pay \$[\d,.]+, which is \$[\d,.]+ under your cap and no less than Mina's lowest price\.$/);
   assert.equal(letter(words.theirs), "[sealed] | Mina's lowest price | you never saw it");
   assert.match(letter(words.yours), /^\$1,300 \| Your cap \| Mina never saw it$/);
-  assert.match(words.price.off, /^\d+(?:\.\d)?% off the public quote\.$/);
+  assert.equal(words.price.means, "About halfway between two private limits.");
+  assert.match(words.price.detail, /^\d+(?:\.\d)?% off the public quote\. Discounts come in 2\.5% steps\.$/);
   assert.doesNotMatch(text, /team|quotes/);
+  // a cap above her one public quote
+  const above = (await settled(1700, {}, "mina")).words;
+  assert.deepEqual([above.kind, above.says, above.price.means], ["above", "Your cap covers the public quote, so Tally House started from it.", "About halfway to Mina's lowest price."]);
+  assert.doesNotMatch(all(above).join("\n"), /team|quotes/);
 });
 
 test("no deal: the two letters apart, only when a larger budget is one of the changes that might help", async () => {
@@ -204,14 +209,14 @@ test("at every cap, each sentence is true of its sheet", async () => {
         const at = `${who} ${cap} ${JSON.stringify(give)}: ${text}`;
         seen.add(words.kind);
         assert.ok(all(words).every((line) => typeof line === "string" && !/undefined|null|NaN|\s{2}/.test(line)), at);
-        // halfway is said as about, as rounded, or as the step nearest it: never as the middle itself,
-        // and never without the steps on the slip under it
+        // halfway is said as about or as rounded: never as the middle itself, and never without the
+        // steps on the slip
         for (const line of text.split("\n").filter((one) => /halfway/i.test(one))) {
-          assert.match(line, /about halfway (?:between them|from (?:them|it) to )|^Discounts come in 2\.5% steps; this is the step nearest halfway\.$|Halfway between them, rounded to a discount step, comes to your cap\.$/, at);
+          assert.match(line, /^About halfway between two private limits\.$|^About halfway to (?:the team's|Mina's) lowest price\.$|Halfway between them, rounded to a discount step, comes to your cap\.$/, at);
         }
-        assert.equal(/halfway/i.test(text), /Discounts come in 2\.5% steps;/.test(text), at);
-        // a price said to be between the two is not one of them
-        assert.equal(/It set the price about halfway between them\./.test(text) && receipt.total.cents === cap * 100, false, at);
+        assert.equal(/halfway/i.test(text), /Discounts come in 2\.5% steps\./.test(text), at);
+        // a price said to be between the two is not one of them, and is said so whenever it is not
+        assert.equal(/between two private limits/.test(text), words.kind === "between" && receipt.total.cents < cap * 100, at);
         const sealed = receipt.members.every((member) => member.sealedTerms === "used");
         assert.equal(/you never saw it/.test(text) && !sealed, false, at);
         assert.doesNotMatch(text, /—/, at);
@@ -225,7 +230,7 @@ test("at every cap, each sentence is true of its sheet", async () => {
         // a total that is the cap, by the budget's being shared or by a step that lands on it, is on the
         // sheet that the team gets
         assert.equal(/never saw/.test(letter(words.yours) || ""), Boolean(words.yours) && total !== cap * 100, at);
-        const off = /^(\d+(?:\.\d)?)% off/.exec(words.price.off);
+        const off = /^(\d+(?:\.\d)?)% off/.exec(words.price.detail);
         assert.equal(Boolean(off), receipt.basis === "halfway", at);
         if (off) {
           assert.equal(Number(off[1]), receipt.discount.pct, at);
@@ -288,9 +293,9 @@ test("the sheet's deadline row says who allowed it, and only on a sheet that can
   assert.equal(row(() => false), `Deadline${dates}`);
 });
 
-test("the step on the slip is the one nearest halfway, whatever the two limits are", () => {
-  // the arbiter keeps to the steps between the limits: the nearest to halfway is always one of them, so
-  // the slip's sentence needs no "between them"
+test("the price is the discount step nearest halfway, whatever the two limits are, so \"about halfway\" is true of it", () => {
+  // the arbiter keeps to the steps between the limits, and the nearest to halfway is always one of them:
+  // never more than half a step away
   const quotes = [140000, 220000, 54000];
   const sum = quotes.reduce((a, b) => a + b, 0);
   let steps = 0;
@@ -328,8 +333,8 @@ test("the picture's words: read in order, the sealed sum said as sealed, to the 
   // the word on the wax is the one both get; the dollar sign alone is for the eye
   assert.deepEqual(theirs.children.map((part) => part.className), ["post-what", "post-sum", "post-who"]);
   assert.deepEqual(theirs.children[1].children.map((part) => [part.className, part.textContent, part.getAttribute("aria-hidden") || "said"]), [["post-dollar", "$", "true"], ["post-wax", "sealed", "said"]]);
-  assert.deepEqual(heard(scene), ["The team's lowest price", "$", "sealed", "you never saw it", "$3,726", "10%\u00a0off the public quotes.", "Discounts come in 2.5%\u00a0steps; this is the step nearest halfway.", "Your cap", "$3,800", "the team never saw it"]);
-  assert.deepEqual(slip.children.map((part) => part.className).slice(0, 3), ["price-sum", "price-off", "price-rule"]);
+  assert.deepEqual(heard(scene), ["The team's lowest price", "$", "sealed", "you never saw it", "$3,726", "About halfway between two private limits.", "10%\u00a0off the public quotes. Discounts come in 2.5%\u00a0steps.", "Your cap", "$3,800", "the team never saw it"]);
+  assert.deepEqual(slip.children.map((part) => part.className).slice(0, 3), ["price-sum", "price-means", "price-detail"]);
   assert.equal(slip.children.at(-1), seal);
   assert.equal(seal.getAttribute("aria-hidden"), "true");
   // the notes shared or with nothing to draw

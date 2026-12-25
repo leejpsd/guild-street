@@ -125,7 +125,8 @@ export class Letters {
     if (words.price) {
       const slip = add(scene, "div", undefined, "price-slip");
       Letters.long(add(slip, "p", words.price.sum, "price-sum"), words.price.sum);
-      for (const name of ["off", "rule"]) {
+      // where the price lies first, then what it is worked out from (price-words.js)
+      for (const name of ["means", "detail"]) {
         if (words.price[name]) {
           // "2.5% steps" and "10% off" each stay on one line
           add(slip, "p", words.price[name].replace(/% (?=step|off)/g, "%\u00a0"), `price-${name}`);

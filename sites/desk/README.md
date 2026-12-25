@@ -1080,7 +1080,7 @@ the same time, so a round takes about as long as its slowest member.
      it: “…”"), and beside each package taken, the hours,
      finish date and price from the site's quote for that package alone ("$1,400 ·
      Done Mon, Dec 7, 2026 at the earliest · 20 hours"). No word stands over an answer that passed
-     its checks: a card starts with "Takes" and "Declines", and a status is there only to say what is
+     its checks: a card starts with "Declines", right under the name and address of who says it, then "Takes" (12/26), and a status is there only to say what is
      wrong ("Answer stands" made people ask what else it could do). A condition that is one of the
      site's rules, or several, and nothing more is quoted from the site: "Condition, as their
      site states it: “…”" (`App.rulesAsCondition`; words that only introduce it, such as
@@ -1431,7 +1431,8 @@ names follow `design/mock-settle.html`.
    the sheet is held back whole (`.hold-*` and `.is-blank` in `board-world.css`) and shown at its beat.
    The words are in the page for a screen reader from the start, focus goes where it went before, and the
    wax over the team's lowest price never moves. Any key, press, touch or scroll ends it at once and still
-   does what it does; one word beside the seal's place, "Skip", shows that it can be, and what comes to
+   does what it does; one small word beside the seal's place, "Skip", shows that it can be. It is gone
+   when the seal is whole, before "Keep this sheet" comes to stand there (12/26), and what comes to
    stand there takes no press for the first 0.45 s. Then every canvas and class is gone. It plays once
    for each sheet (the receipt's id), and not at all with `prefers-reduced-motion`, forced colours, or
    when a picture of it did not load. In a window too low for the letters, the price and the seal
@@ -1503,15 +1504,17 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   never saw it, though the sum stands on top.
   - How the price came about is said in three steps, in this order (`design/quest-board/p13-polish`;
     people who read it for the first time stopped at "Halfway, to the nearest 2.5% step, is 10% off the public
-    quotes."): over the letters "Only Tally House read both letters. It set the price about halfway
-    between them."; on the slip "10% off the public quotes."; under it "Discounts come in 2.5% steps;
-    this is the step nearest halfway." "Halfway" is never said as exact. That the step nearest halfway
+    quotes."): over the letters "Only Tally House read both letters. It set the price."; on the slip,
+    under the sum, what the price means, "About halfway between two private limits."; under that,
+    smaller, what it was worked out from, "10% off the public quotes. Discounts come in 2.5% steps."
+    The discount stood first until 12/26 and made a coupon of it (`design/quest-board/p53-ten-seconds`).
+    "Halfway" is never said as exact. That the step nearest halfway
     always lies between the two limits is a property of the arbiter's `splitPrice()`, and tested.
   - The price is the cap to the cent: it is not said to lie between the two, but "Halfway between them,
-    rounded to a discount step, comes to your cap.", and your letter says "now the price, so it is on
+    rounded to a discount step, comes to your cap.", on the slip "Your whole cap.", and your letter says "now the price, so it is on
     this sheet". It does not say the team sees it: the site sends the sheet to no member.
-  - A cap above the public quotes: "Your cap covers the public quotes, so the price is about halfway
-    from them to the team's lowest price.", and the right side is an open sheet with the quotes, not a
+  - A cap above the public quotes: "Your cap covers the public quotes, so Tally House started from
+    them.", on the slip "About halfway to the team's lowest price.", and the right side is an open sheet with the quotes, not a
     letter.
   - The budget shared (basis `budget-shared`): "No 2.5% discount step fell between them, so the price
     is your cap." Your letter shows the cap, "now the price, so it is on this sheet", and the slip hangs

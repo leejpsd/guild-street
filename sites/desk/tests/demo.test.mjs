@@ -115,6 +115,9 @@ class DemoTest {
     for (const text of ["Takes", "Japanese landing page copy", "12 hours", "Done ", "Wed, Jan 6, 2027", "at the earliest", "$540", "Declines", "Privacy notice in Japanese", "By Aiko's rule: “I don't translate legal or medical text.”", "Decided by Aiko's agent. The rule is on Aiko's site, checked by code.", "localhost:8084"]) {
       assert.ok(card.includes(text), `Aiko's card does not show "${text}".`);
     }
+    // what she turns down comes first, under her address, so who said no is read with the no
+    const place = (words) => card.findIndex((text) => text === words);
+    assert.ok(place("localhost:8084") < place("Declines") && place("Declines") < place("Takes"), "Aiko's refusal does not come first under her address.");
     assert.ok(!card.some((text) => text.startsWith("Rule it quoted")), "Aiko's card shows the rule twice.");
     // The desk read her site's quotes with each package's label, and her plain quote for
     // the notice only after the refusal, as the site's own figures.

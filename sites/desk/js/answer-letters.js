@@ -1,7 +1,7 @@
 // An answer comes from its member's house (p41). When a member's answer has passed the page's checks,
 // the light goes on in their house over the board (js/board.js, castState()), a letter goes from its
-// door to that person's bill, and there the answer is pinned. The slips of a refusal come a beat after
-// what the member takes.
+// door to that person's bill, and there the answer is pinned: what the member turns down first, right
+// under their address, and what they take a beat after it.
 //
 // The answer is real and is held back for no longer than its letter's way: half a second, and up to a
 // sixth more when another member's letter has just left. No letter comes from a member whose answer did
@@ -17,8 +17,8 @@ export class AnswerLetters {
   static APART_MS = 160;
 
   /**
-   * How long an answer's slips take to be pinned, the beat before a refusal among them, with some to
-   * spare (board-world.css, is-landed).
+   * How long an answer's slips take to be pinned, the beat between them included, with some to spare
+   * (board-world.css, is-landed).
    */
   static PINNED_MS = 2000;
 
