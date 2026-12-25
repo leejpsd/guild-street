@@ -598,7 +598,7 @@ test("the preview is the member template, filled by the same values, never made 
   assert.doesNotMatch(doc, /<script|<link|https?:\/\//);
   // Its fonts are files this site has: the frame has none of its own.
   const fonts = [...doc.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map((match) => match[1]);
-  assert.equal(fonts.length, 2);
+  assert.equal(fonts.length, 4);   // the text face, its figures in two weights, and the lettering
   for (const font of fonts) {
     assert.ok(existsSync(new URL(`../${font}`, import.meta.url)), font);
   }

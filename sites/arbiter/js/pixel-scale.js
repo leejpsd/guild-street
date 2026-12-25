@@ -18,7 +18,7 @@
 // It sets --px and --px-n on <html> and sends "pixelscale" on window whenever they change: a
 // resize, a zoom, a move to another screen. It also puts the street picture's middle at the
 // frame's middle (--street-x). Display only: it reads nothing private.
-// FirstScreen keeps "Try it" in the first screen; PlankLetters, below, letters the oak planks in
+// FirstScreen keeps the counting table in the first screen; PlankLetters, below, letters the oak planks in
 // the guild's small pixel hand ("Try it", the red one, is set in the street's lettering: styles.css).
 
 /**
@@ -232,25 +232,25 @@ export class PixelScale {
 }
 
 /**
- * Keeps "Try it" in the first screen. The page opens on the street outside the hall, then the
- * hall's sign, one line of words, the counting board and the button; on a phone and in a short
- * window (a laptop at 125% or 150%) that is more than one screen. There the page gets the class
- * is-short on its root element, and styles.css shows less of the street and the cornice and draws
- * the words and the spaces in. In a window shorter still (a small laptop under its browser's
+ * Keeps the counting table in the first screen, whole. The page opens on the street outside the
+ * hall, then the hall's sign, and the table with the two letters, the button and the scale; on a
+ * phone and in a short window (a laptop at 125% or 150%) that is more than one screen. There the
+ * page gets the class is-short on its root element, and styles.css shows less of the street and the
+ * cornice and draws the spaces in. In a window shorter still (a small laptop under its browser's
  * bars) it also gets is-shorter, which draws the spaces in further, and the street gives up its
  * top rows (--street-trim), as many as are missing and no more: the clock's face and the name in
  * the frieze always show. A window with room for all of it keeps all of it. Display only.
  */
 export class FirstScreen {
   /**
-   * A window narrower than this, in CSS pixels, is a phone's: always short, and never shorter,
-   * so the page does not change under the visitor's finger when the browser's own bars fold away
-   * and the window grows.
+   * A window narrower than this, in CSS pixels, is a phone's or an upright tablet's: always short, and
+   * never shorter, so the page does not change under the visitor's finger when the browser's own bars
+   * fold away and the window grows. There styles.css alone gives the street its height.
    */
-  static PHONE = 600;
+  static PHONE = PixelScale.WIDE;
 
   /**
-   * The least space under the button, in art pixels, for the page to count as fitting.
+   * The least space under the table, in art pixels, for the page to count as fitting.
    */
   static SPARE = 4;
 
@@ -265,7 +265,7 @@ export class FirstScreen {
    *
    * :param width: The window's width in CSS pixels.
    * :param height: The window's height in CSS pixels.
-   * :param bottom: The button's lower edge from the page's top, in CSS pixels, with nothing
+   * :param bottom: The table's lower edge from the page's top, in CSS pixels, with nothing
    *   drawn in.
    * :param unit: One art pixel in CSS pixels.
    * :return: True for the short one.
@@ -275,10 +275,10 @@ export class FirstScreen {
   }
 
   /**
-   * The rows of the street to give up so the button fits.
+   * The rows of the street to give up so the table fits.
    *
    * :param height: The window's height in CSS pixels.
-   * :param bottom: The button's lower edge, in CSS pixels, with the spaces drawn in.
+   * :param bottom: The table's lower edge, in CSS pixels, with the spaces drawn in.
    * :param unit: One art pixel in CSS pixels.
    * :return: A whole number from 0 to TRIM.
    */
@@ -290,12 +290,12 @@ export class FirstScreen {
   /**
    * Measure the page as it is in a tall window, and draw it in as far as this one needs.
    *
-   * :param go: The "Try it" button.
+   * :param table: The counting table.
    */
-  static apply(go) {
+  static apply(table) {
     const root = document.documentElement;
     const unit = PixelScale.cssPixels();
-    const bottom = () => go.getBoundingClientRect().bottom + window.scrollY;
+    const bottom = () => table.getBoundingClientRect().bottom + window.scrollY;
     root.classList.remove("is-short", "is-shorter");
     root.style.removeProperty("--street-trim");
     if (!FirstScreen.isShort(root.clientWidth, window.innerHeight, bottom(), unit)) {
@@ -311,15 +311,15 @@ export class FirstScreen {
 
   /**
    * Keep it right: now, once the board has its steps and the page its font, and whenever the
-   * window changes, at once and after its frames are sized. A page without the button (the seal
+   * window changes, at once and after its frames are sized. A page without the table (the seal
    * tool) is left alone.
    */
   static start() {
-    const go = document.getElementById("try-go");
-    if (!go) {
+    const table = document.getElementById("board");
+    if (!table) {
       return;
     }
-    const apply = () => FirstScreen.apply(go);
+    const apply = () => FirstScreen.apply(table);
     apply();
     window.addEventListener("load", apply);
     window.addEventListener("resize", () => {
@@ -711,5 +711,5 @@ if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
   document.querySelectorAll(".street-link").forEach(PixelScale.streetLink);
   PlankLetters.start(document);
   FrameSnap.start();
-  FirstScreen.start();   // last: it measures the button once FrameSnap has sized it
+  FirstScreen.start();   // last: it measures the table once FrameSnap has sized what is on it
 }

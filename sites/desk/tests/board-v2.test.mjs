@@ -89,7 +89,7 @@ class BoardV2Test {
    */
   static testBudgetFieldTakesACommaAndShowsDollars() {
     assert.ok(PAGE_HTML.includes('<span class="money-field"><span class="money-sign" aria-hidden="true">$</span><input class="input is-private input-figure" id="settle-cap"'));
-    assert.ok(PAGE_HTML.includes('<label class="field-label" for="settle-cap">Budget cap <span class="unit">in US dollars</span></label>'));
+    assert.ok(PAGE_HTML.includes('<label class="field-label" for="settle-cap">Budget cap <span class="unit">US dollars</span></label>'));
     for (const [typed, dollars] of [["3,800", 3800], ["3800", 3800], ["$3,800", 3800], [" 12,500 ", 12500], ["1,000,000", 1000000]]) {
       assert.deepEqual(PrivateBudget.set(typed), {ok: true}, typed);
       assert.equal(PrivateBudget.get(), dollars, typed);
@@ -246,10 +246,10 @@ class BoardV2Test {
    */
   static testModelInUse() {
     assert.ok(PAGE_HTML.includes('<p id="model-in-use" class="assistant-note model-line" hidden></p>'));
-    assert.equal(AssistantMount.modelLine({model: "anthropic/claude-haiku-5.5", paidBySite: true}), "Model: anthropic/claude-haiku-5.5, for the guildmaster and every member's agent; Guild Street pays for it, up to a daily limit.");
-    assert.equal(AssistantMount.modelLine({model: "alibaba/qwen3.8-flash", paidBySite: false}), "Model: alibaba/qwen3.8-flash, for the guildmaster and every member's agent, on your own AI account.");
-    assert.equal(AssistantMount.modelLine({model: "x/y", needsKey: true}), "Model: x/y, for the guildmaster and every member's agent, once you add your AI provider key.");
-    assert.equal(AssistantMount.modelLine({mock: true}), "Model: the demo mock, no real model.");
+    assert.equal(AssistantMount.modelLine({paidBySite: true}), "An AI model answers as the guildmaster and as every member's agent; Guild Street pays for it, up to a daily limit.");
+    assert.equal(AssistantMount.modelLine({paidBySite: false}), "An AI model answers as the guildmaster and as every member's agent, on your own AI account.");
+    assert.equal(AssistantMount.modelLine({needsKey: true}), "An AI model answers as the guildmaster and as every member's agent, once you add your AI provider key.");
+    assert.equal(AssistantMount.modelLine({mock: true}), "The demo mock answers here, no real AI model.");
     // The visitor's own model first, then the front agent's, then the network's.
     const network = (front, whole) => ({findFrontMan: () => "desk", getAgentSpec: () => ({llm_config: {model_name: front}}), config: {llm_config: {model_name: whole}}});
     assert.equal(AssistantMount.declaredModel({modelOverride: "alibaba/qwen3.8-flash", top: {network: network("a/b", "c/d")}}), "alibaba/qwen3.8-flash");
@@ -258,12 +258,18 @@ class BoardV2Test {
     assert.equal(AssistantMount.declaredModel({}), "");
     const facts = () => DeskHarness.allTexts(document.getElementById("activity-facts"));
     assert.ok(!facts().some((text) => text.startsWith("Model:")), "The record names a model before the assistant has loaded.");
-    App.page.setModelInUse("anthropic/claude-haiku-5.5", AssistantMount.modelLine({model: "anthropic/claude-haiku-5.5", paidBySite: true}));
+    App.page.setModelInUse("anthropic/claude-haiku-5.5", AssistantMount.modelLine({paidBySite: true}));
     assert.equal(document.getElementById("model-in-use").hidden, false);
-    assert.equal(document.getElementById("model-in-use").textContent, "Model: anthropic/claude-haiku-5.5, for the guildmaster and every member's agent; Guild Street pays for it, up to a daily limit.");
+    assert.equal(document.getElementById("model-in-use").textContent, "An AI model answers as the guildmaster and as every member's agent; Guild Street pays for it, up to a daily limit.");
+    // Its identifier is for whoever opens "How your data moves" or the record, not for the page.
+    const note = document.getElementById("model-note");
+    assert.deepEqual([note.hidden, note.textContent], [false, "The model in use: anthropic/claude-haiku-5.5."]);
+    const fold = PAGE_HTML.slice(PAGE_HTML.indexOf('<details id="data-notes"'), PAGE_HTML.indexOf("</details>", PAGE_HTML.indexOf('<details id="data-notes"')));
+    assert.ok(fold.includes('<p id="model-note" class="assistant-note" hidden></p>'));
     assert.equal(facts().at(-1), "Model: anthropic/claude-haiku-5.5");
     App.page.setModelInUse(null, "");
     assert.equal(document.getElementById("model-in-use").hidden, true);
+    assert.equal(note.hidden, true);
     assert.ok(!facts().some((text) => text.startsWith("Model:")));
   }
 
@@ -414,8 +420,10 @@ class BoardV2Test {
       assert.ok(at('class="carries"') < at(`id="${id}"`) && at(`id="${id}"`) < PAGE_HTML.indexOf("</details>", at('class="carries"')), `#${id} is not under "Show what it carries".`);
     }
     assert.ok(at('id="settle-target"') < at('id="settle-sends"'));
-    assert.ok(at('class="carries"') < at('id="settle-approval"'));
-    assert.ok(at('id="settle-approval"') < at('id="settle-button"'));
+    // the approval right under the sentence it approves; the fold with the request between it and the button
+    assert.ok(at('id="settle-sentence"') < at('id="settle-approval"'));
+    assert.ok(at('id="settle-approval"') < at('class="carries"'));
+    assert.ok(at('class="carries"') < at('id="settle-button"'));
     const option = {
       work: [
         {siteUrl: "http://localhost:8081/", member: "Mina Park", package: "Logo", kind: "design"},
@@ -443,12 +451,13 @@ class BoardV2Test {
       ["Settle without", "Notice and Terms"],
       ["Request code", "a-nonce-for-this-press: random, for this press only. The signed sheet must give it back"],
     ]);
-    // The one sentence, from the same body: what is left out, the deadline, the cap and
-    // what is given, in that order.
-    assert.equal(SettleStep.sendsSentence(body, option), "your team, its packages (without Notice and Terms), the deadline Thu, Jan 14, 2027, your $12,500 cap and what you can give: up to 50% upfront, up to 14 days more, one round of revisions and portfolio use.");
-    // In a recorded run the sentence is the same: the body carries the one deadline the board
-    // shows, and the recording's own date is only under "How it was recorded".
-    assert.equal(SettleStep.sendsSentence(body, option, {deadlineDays: 28}), "your team, its packages (without Notice and Terms), the deadline Thu, Jan 14, 2027, your $12,500 cap and what you can give: up to 50% upfront, up to 14 days more, one round of revisions and portfolio use.");
+    // The one sentence, from the same body: the deadline, the cap and what is given, in that
+    // order. What is left out is in the box the client ticks, on the same view.
+    assert.equal(SettleStep.sendsSentence(body, option), "your team, the deadline Thu, Jan 14, 2027, your $12,500 cap, up to 50% upfront, up to 14 days more, one round of revisions and portfolio use.");
+    // A member's rule the body carries is said in both, in their words.
+    const ruled = {...option, work: option.work.map((entry) => (entry.kind === "copy" ? {...entry, rule: "I write copy in Japanese only."} : entry))};
+    assert.deepEqual(SettleStep.sendsLines(body, ruled, "http://127.0.0.1:8090/settle")[2], ["Condition", "Aiko Tanaka, for Copy: “I write copy in Japanese only.”"]);
+    assert.ok(SettleStep.sendsSentence(body, ruled).startsWith("your team, Aiko Tanaka's condition, the deadline "));
     // Nothing left out and nothing given: the lines say so, in words.
     const bare = {...body, notCovered: [], mandate: {budgetCap: {amount: 900, currency: "USD"}, canGive: {extraDays: 0, upfrontUpToPct: 0, oneRevisionRound: false, showInPortfolio: false}}};
     const lines = new Map(SettleStep.sendsLines(bare, option, "x"));
@@ -456,7 +465,7 @@ class BoardV2Test {
     assert.equal(lines.get("Upfront payment you can give"), "none");
     assert.equal(lines.get("A later deadline you can give"), "none");
     assert.equal(lines.get("Your budget cap"), "$900 in US dollars");
-    assert.equal(SettleStep.sendsSentence(bare, option), "your team, its packages, the deadline Thu, Jan 14, 2027, your $900 cap and what you can give: nothing.");
+    assert.equal(SettleStep.sendsSentence(bare, option), "your team, the deadline Thu, Jan 14, 2027 and your $900 cap.");
   }
 
   /**
@@ -511,3 +520,28 @@ test("the settle step says in plain words what the request carries", BoardV2Test
 test("the request's Done comes after its fields in the source", BoardV2Test.testRequestDoneComesAfterTheFields);
 test("the conversation folds", BoardV2Test.testConversationFolds);
 test("no seal; the skin, letterhead and carried request are in the page", BoardV2Test.testNoSealAndOwnFiles);
+
+/** What the runtime draws starts both controls' words with a gear, which a screen reader reads out. */
+test("AI model settings and the Developer switch are named by their words only", async () => {
+  const source = await readFile(new URL("../runtime/ui.js", import.meta.url), "utf8");
+  const label = /AI_MODEL_SETTINGS_LABEL = "([^"]+)"/.exec(source)[1];
+  const drawn = [["#agent-app .ns-settings > summary", `⚙ ${label}`, label], ["#agent-app .ns-devtoggle", "⚙ Developer", "Developer"]];
+  assert.ok(source.includes("<summary>⚙ ${AI_MODEL_SETTINGS_LABEL}</summary>") && source.includes(">⚙ Developer</button>"), "The runtime draws them another way now.");
+  assert.deepEqual(AssistantMount.GEARED, drawn.map(([selector]) => selector));
+  const nodes = drawn.map(([selector, text]) => {
+    const node = new StubElement("div");
+    node.textContent = text;
+    document.provide(selector, [node]);
+    return node;
+  });
+  try {
+    AssistantMount.plainNames();
+    AssistantMount.plainNames();
+    assert.deepEqual(nodes.map((node) => node.textContent), drawn.map(([, , name]) => name));
+    // A runtime that draws neither leaves nothing to do.
+    drawn.forEach(([selector]) => document.provide(selector, []));
+    AssistantMount.plainNames();
+  } finally {
+    drawn.forEach(([selector]) => document.provide(selector, []));
+  }
+});

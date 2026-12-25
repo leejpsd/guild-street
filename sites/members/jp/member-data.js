@@ -57,6 +57,18 @@ export const MEMBER = {
   ],
   "portfolio": [
     {
+      "title": "Guild Street",
+      "url": "https://github.com/leejpsd/guild-street"
+    },
+    {
+      "title": "Redis cache handler for Next.js",
+      "url": "https://github.com/leejpsd/nextjs-cache-handler"
+    },
+    {
+      "title": "React design system",
+      "url": "https://leejpsd.github.io/my-design-system/"
+    },
+    {
       "title": "Blog",
       "url": "https://www.eddy-dev.xyz/"
     }

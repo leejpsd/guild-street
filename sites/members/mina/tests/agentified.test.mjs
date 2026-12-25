@@ -488,3 +488,28 @@ test("every confirmation goes to the runtime's dialog", AgentifiedSiteTest.testC
 test("the consent card gets focus, and focus then returns to the chat", AgentifiedSiteTest.testConsentFocusesTheCardThenTheChat);
 test("a visitor typing in the page's form keeps focus when a consent card appears", AgentifiedSiteTest.testConsentLeavesFocusInThePage);
 test("the manifest matches the network, and the page links to the agent's files", AgentifiedSiteTest.testManifestAndFilesBox);
+
+/** What the runtime draws starts both controls' words with a gear, which a screen reader reads out. */
+test("AI model settings and the Developer switch are named by their words only", async () => {
+  const source = await readFile(new URL("../runtime/ui.js", import.meta.url), "utf8");
+  const label = /AI_MODEL_SETTINGS_LABEL = "([^"]+)"/.exec(source)[1];
+  const drawn = [["#agent-app .ns-settings > summary", `⚙ ${label}`, label], ["#agent-app .ns-devtoggle", "⚙ Developer", "Developer"]];
+  assert.ok(source.includes("<summary>⚙ ${AI_MODEL_SETTINGS_LABEL}</summary>") && source.includes(">⚙ Developer</button>"), "The runtime draws them another way now.");
+  assert.deepEqual(AssistantMount.GEARED, drawn.map(([selector]) => selector));
+  const nodes = drawn.map(([selector, text]) => {
+    const node = new StubElement("div");
+    node.textContent = text;
+    document.provide(selector, [node]);
+    return node;
+  });
+  try {
+    AssistantMount.plainNames();
+    AssistantMount.plainNames();
+    assert.deepEqual(nodes.map((node) => node.textContent), drawn.map(([, , name]) => name));
+    // A runtime that draws neither leaves nothing to do.
+    drawn.forEach(([selector]) => document.provide(selector, []));
+    AssistantMount.plainNames();
+  } finally {
+    drawn.forEach(([selector]) => document.provide(selector, []));
+  }
+});

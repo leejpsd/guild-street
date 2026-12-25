@@ -537,11 +537,10 @@ export class RecordedRun {
    * chat's column folds to one line during the run, so this shows only once the visitor
    * opens it with "Use your own AI"; the model and the day are under "How it was recorded".
    *
-   * :param recording: The recording.
    * :return: The line.
    */
-  static modelLine(recording) {
-    return `Recorded run: no AI model runs now. The replayed words came from ${recording.model}.`;
+  static modelLine() {
+    return "Recorded run: no AI model runs now. An AI model wrote the replayed words when it was recorded.";
   }
 
   /**
@@ -704,7 +703,7 @@ export class RecordedRun {
     this.facts = this.replayFacts();
     this.page.connectMembers(this.calls);
     this.page.setReplay(this.facts);
-    this.page.setModelInUse(null, RecordedRun.modelLine(this.recording));
+    this.page.setModelInUse(null, RecordedRun.modelLine());
     const result = this.page.recordVisitorRequest({request: this.recording.request, deadline: this.recording.deadline.date});
     if (!result.ok) {
       this.message = `The board refused the recorded request: ${result.reason}`;
@@ -1090,7 +1089,8 @@ export class RecordedRun {
         ? {id: "settle", label: "Settle did not go through: the reason is under Settle terms. Try Tally House again, live"}
         : {id: "settle", label: "Settle terms with Tally House, live"};
     }
-    const needs = String(document.querySelector("#settle-needs").textContent || "").trim();
+    // the sheet's own words, without its "above": on a wide window this band stands over the box (p52)
+    const needs = String(document.querySelector("#settle-needs").textContent || "").trim().replace("Tick the box above to", "Tick the box to");
     return {id: "blocked", label: `Settle terms is off for now. ${needs || said || "The Settle step says why."}`.trim()};
   }
 
@@ -1468,8 +1468,9 @@ export class RecordedRun {
     const cap = Figures.money(Math.round(terms.budgetCap * 100), terms.currency || "USD");
     const what = `a ${cap} cap and up to ${terms.upfrontUpToPct}% upfront`;
     note.hidden = false;
+    // what they are stands in the fields
     note.textContent = this.termsAsRecorded()
-      ? `The recorded client's own terms: ${what}. You can change them.`
+      ? "The recorded client's own terms. You can change them."
       : `You changed the terms filled in from the recording (${what}): these are yours now.`;
   }
 

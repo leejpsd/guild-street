@@ -841,7 +841,7 @@ class ArbiterSiteTest {
       }
       return [...seen].map((file) => path.relative(fileURLToPath(SITE), file).split(path.sep).join("/"));
     };
-    const privateModules = ["js/settle-form.js", "js/landing.js", "js/term-sheet.js", "bridge/settle-window.js"];
+    const privateModules = ["js/settle-form.js", "js/landing.js", "js/price-line.js", "js/term-sheet.js", "bridge/settle-window.js"];
     for (const start of ["site-actions.js", "site.js", "js/arbiter-actions.js", "js/seal-tool.js"]) {
       const reached = await reach(start);
       for (const module of privateModules) {
@@ -906,8 +906,8 @@ class ArbiterSiteTest {
 
   /**
    * Pre-deploy QA 12/22, F2: the street's picture pushed "Try it" below the first screen on
-   * phones and in the video's window. The button's lower edge in each window is as measured in a
-   * browser with nothing drawn in (qa/predeploy-1222/fixes/tryfold.mjs).
+   * phones and in the video's window. Since 12/25 the whole counting table is kept there, so what
+   * "Try it" moves is in view. The rule takes the lower edge of what is kept, with nothing drawn in.
    */
   static async testFirstScreen() {
     for (const [width, height, bottom, unit, short] of [
@@ -915,6 +915,7 @@ class ArbiterSiteTest {
       [390, 844, 946.7, 2, true],
       [414, 896, 948, 2, true],
       [430, 1200, 946.7, 2, true],   // a phone's window is always the short one, at any height
+      [820, 1180, 900, 3, true],     // and an upright tablet's
       [1536, 864, 953.6, 2.4, true],
       [1280, 720, 820, 2, true],
       [1440, 900, 821, 2, false],
@@ -925,7 +926,7 @@ class ArbiterSiteTest {
       assert.equal(FirstScreen.isShort(width, height, bottom, unit), short, `${width}x${height}`);
     }
     // A window shorter still takes as many rows of the street as it is missing, and no more:
-    // the button's lower edge with the spaces drawn in, as measured in a 1366x650 window.
+    // the lower edge with the spaces drawn in, as measured in a 1366x650 window.
     assert.equal(FirstScreen.trim(650, 688, 2), 23);
     assert.equal(FirstScreen.trim(700, 688, 2), 0);
     assert.equal(FirstScreen.trim(690, 688, 2), 3);
@@ -945,9 +946,9 @@ class ArbiterSiteTest {
   }
 
   /**
-   * The counting board in a window that changes width: a wide window's 11 columns ran past a
-   * phone's edge. It is laid out again with the columns that fit, both ways; a settlement stays
-   * on it, each piece on its own step; and while the pieces move it waits for them.
+   * The counting table in a window that changes width: a wide window's scale ran past a phone's edge.
+   * It is laid out again with columns that fit, both ways; a settlement stays on it, each piece on its
+   * own step; and while the pieces move it waits for them.
    */
   static testBoardRefits() {
     const element = () => {
@@ -955,42 +956,49 @@ class ArbiterSiteTest {
       const classes = new Set();
       return {styles: styles, classes: classes, hidden: true, style: {setProperty: (name, value) => styles.set(name, value), removeProperty: (name) => styles.delete(name)}, classList: {add: (name) => classes.add(name), remove: (name) => classes.delete(name)}};
     };
+    const at = (piece) => Number(piece.styles.get("--x"));
     const board = Object.create(CountingBoard.prototype);
-    Object.assign(board, {need: element(), price: element(), wax: element(), cut: element(), running: null, shown: null, stale: false, columns: 11});
-    const laid = [];
-    let wide = false;
-    board.defaultColumns = () => (wide ? 11 : 7);
-    board.maxColumns = () => (wide ? 18 : 8);
-    board.spaceLabels = () => laid.push("labels");
-    board.layout = (columns, stepPct) => { board.columns = columns; laid.push([columns, stepPct]); };
-    // at rest: 11 columns become a phone's 7, with the wax past the last one, and 11 again
+    Object.assign(board, {need: element(), price: element(), wax: element(), cut: element(), running: null, shown: null, held: null, stale: false});
+    let laid = 0;
+    let room = [195, false];
+    Object.assign(board, {
+      measure: () => { board.cell = CountingBoard.fit(...room).cell; laid += 1; },
+      label: () => {},
+      caption: () => {},
+      draw: () => {},
+      onLetter: (side) => ({x: side, y: -30}),
+    });
+    // at rest: each side's piece on its own letter, and the pewter counter on 0%, the last column
     board.refit();
-    assert.deepEqual(laid.splice(0), [[7, 2.5]]);
-    assert.equal(board.wax.styles.get("--x"), String(7 * CountingBoard.CELL + 1));
+    assert.equal(board.cell, 14);
+    assert.deepEqual([board.wax, board.need].map((piece) => piece.styles.get("--x")), ["theirs", "yours"]);
+    assert.equal(at(board.price), CountingBoard.position(0, 2.5, 14));
+    room = [720, true];
     board.refit();
-    assert.deepEqual(laid.splice(0), ["labels"]);
-    wide = true;
-    board.refit();
-    assert.deepEqual(laid.splice(0), [[11, 2.5]]);
-    // settled (the worked example: the budget needs 14.3%, the price is 15% off): on a phone in
-    // 8 columns, the counters on their steps, the wax on its band inside the cloth
+    assert.equal(board.cell, 60);
+    assert.equal(at(board.price), CountingBoard.position(0, 2.5, 60));
+    // settled (the worked example: the budget needs 14.3%, the price is 15% off), then on a phone: the
+    // counters on their steps, the wax on its band inside the scale and against the price
     board.shown = {needPct: 14.33, pricePct: 15, stepPct: 2.5, shared: false};
-    wide = false;
-    board.refit();
-    assert.deepEqual(laid.splice(0), [[8, 2.5]]);
-    assert.equal(board.need.styles.get("--x"), String(CountingBoard.position(14.33, 2.5)));
-    assert.equal(board.price.styles.get("--x"), String(CountingBoard.position(15, 2.5)));
-    assert.equal(board.cut.hidden, false);
-    assert.ok(board.wax.classes.has("is-laid"));
-    assert.ok(Number(board.wax.styles.get("--x")) + Number(board.wax.styles.get("--w")) <= 8 * CountingBoard.CELL);
+    for (const [window, cell] of [[[720, true], 60], [[195, false], 14]]) {
+      room = window;
+      board.refit();
+      assert.equal(at(board.need), CountingBoard.position(14.33, 2.5, cell));
+      assert.equal(at(board.price), CountingBoard.position(15, 2.5, cell));
+      assert.equal(board.cut.hidden, false);
+      assert.ok(board.wax.classes.has("is-laid"));
+      assert.ok(at(board.wax) >= 0);
+      assert.equal(at(board.wax) + Number(board.wax.styles.get("--w")), Math.round(CountingBoard.centre(15, 2.5, cell)));
+    }
     // moving: nothing is laid out until the pieces stand still
-    wide = true;
+    laid = 0;
+    room = [720, true];
     board.running = [];
     board.refit();
-    assert.deepEqual([laid.length, board.stale], [0, true]);
+    assert.deepEqual([laid, board.stale, board.cell], [0, true, 14]);
     board.running = null;
     board.refit();
-    assert.deepEqual([laid.splice(0), board.stale], [[[11, 2.5]], false]);
+    assert.deepEqual([laid, board.stale, board.cell], [1, false, 60]);
   }
 
   /**
@@ -1059,7 +1067,7 @@ test("the sample sellers' offers are valid and their sealed terms bound to them"
 test("with the development keys, the worked example settles from the generated files", ArbiterSiteTest.testWorkedExampleFromTheGeneratedFiles);
 test("only the window and the try-it form read what a visitor types as a limit", ArbiterSiteTest.testPrivateFormIsNotTheAssistants);
 test("the developers' page fills in this arbiter's addresses, keys and limits", ArbiterSiteTest.testDevelopersPage);
-test("F2: \"Try it\" stays in the first screen: which windows get the short one, and what it keeps of the hall", ArbiterSiteTest.testFirstScreen);
-test("the counting board is laid out again when the window changes width, both ways", ArbiterSiteTest.testBoardRefits);
+test("F2: the counting table stays in the first screen: which windows get the short one, and what it keeps of the hall", ArbiterSiteTest.testFirstScreen);
+test("the counting table is laid out again when the window changes width, both ways", ArbiterSiteTest.testBoardRefits);
 test("F3: a sealed file's kid and digest wrap inside the seal tool's sheet", ArbiterSiteTest.testSealToolWraps);
 test("the generated files are up to date", ArbiterSiteTest.testGeneratedFilesAreUpToDate);

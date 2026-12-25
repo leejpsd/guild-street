@@ -151,38 +151,38 @@ class DemoTest {
     ]);
     // On the page.
     // One team: no "unbeaten" and no superlative name, since there is nothing to beat (J8).
-    assert.equal(document.getElementById("teams-summary").textContent, "Nobody took Translation (Privacy notice in Japanese), so settling any team leaves it out. 1 team covers the other packages. No team finishes by your deadline: each needs a later one.");
+    // One team needs no sentence over it either: each fact is said once (p50).
+    assert.equal(document.getElementById("teams-summary").textContent, "");
     const rows = document.getElementById("team-options").children;
     assert.equal(rows.length, 1);
     const row = DeskHarness.allTexts(rows[0]);
     assert.ok(!row.some((text) => /Cheapest|Fastest|Fewest conditions|unbeaten/.test(text)), row.join(" | "));
-    // Who does what, and when: the signed sheet's table, with each package's price.
+    // Who does what, and when: each package's price, its days (the year is in the team's own finish,
+    // the whole dates on Settle and the signed sheet), what it waits for, and the member's condition,
+    // in their words. A condition is the site's rule when the agent's condition is that rule; else
+    // the agent's own words, whole.
     assert.deepEqual(DemoTest.rows(rows[0]), [
-      ["Work", "Member", "Price", "Starts", "Done by", "Waits for"],
-      ["Landing page design", "Mina Park", "$1,400", "Mon, Jan 4, 2027", "Fri, Jan 8, 2027", "Nothing"],
-      ["Landing page build", "Eddy Lee", "$2,448", "Mon, Jan 11, 2027", "Fri, Jan 15, 2027", "after Landing page design (Eddy Lee's own rule; your board agrees)"],
-      ["Japanese landing page copy", "Aiko Tanaka", "$540", "Mon, Jan 4, 2027", "Wed, Jan 6, 2027", "Nothing"],
+      ["Work", "Member", "Price", "Starts", "Done by", "Waits for", "Condition"],
+      ["Landing page design", "Mina Park", "$1,400", "Jan 4", "Jan 8", "", "“50% is paid upfront before I start.”"],
+      ["Landing page build", "Eddy Lee", "$2,448", "Jan 11", "Jan 15", "after Landing page design (Eddy Lee's own rule; your board agrees)", ""],
+      ["Japanese landing page copy", "Aiko Tanaka", "$540", "Jan 4", "Jan 6", "", ""],
     ]);
+    const condition = DemoTest.find(rows[0], (node) => node.className === "option-condition");
+    assert.deepEqual(condition.map((node) => DeskHarness.allTexts(node)), [["“50% is paid upfront before I start.”"]]);
     for (const text of [
       "The only team",
-      "Mina Park + Eddy Lee + Aiko Tanaka",
       "$4,388",
       "Done Fri, Jan 15, 2027",
       "Needs a later deadline: you asked for Thu, Jan 14, 2027; this team is done Fri, Jan 15, 2027, 1 day later.",
-      "Not covered: Privacy notice in Japanese",
-      "3 members · 1 condition",
-      // A condition is the site's rule when the agent's condition is that rule; else the
-      // agent's own words, whole.
-      "Each condition as the member's site states it, or in their agent's words. Where a date differs, this team's dates above are the ones that count.",
-      "Mina Park: “50% is paid upfront before I start.”",
     ]) {
       assert.ok(row.includes(text), `The team option does not show "${text}".`);
     }
     // With one team there is nothing to compare, so the chart is not drawn.
     assert.equal(document.getElementById("team-chart").hidden, true);
-    // One "Not covered" line on the whole board, and no note repeats it.
-    const board = [...DeskHarness.allTexts(document.getElementById("team-options")), ...DeskHarness.allTexts(document.getElementById("team-notes"))];
-    assert.equal(board.filter((text) => text.includes("Not covered")).length, 1);
+    // What nobody took is said once on the step, on the slip under the team, with the way to change it.
+    const step = ["teams-summary", "team-options", "teams-next", "team-notes"].flatMap((id) => DeskHarness.allTexts(document.getElementById(id)));
+    assert.deepEqual(step.filter((text) => /Privacy notice|Nobody|Not covered/.test(text)), ["Privacy notice in Japanese", "Nobody took it."]);
+    assert.ok(step.includes("Change packages"));
     assert.deepEqual(DeskHarness.allTexts(document.getElementById("team-notes")), []);
     // The option can be chosen, for settling later.
     assert.equal(App.page.chooseTeamOption(option.id).ok, true);
@@ -399,7 +399,10 @@ class DemoTest {
       assert.equal(button.disabled, true);
       assert.equal(document.getElementById("settle-needs").textContent, "Enter your budget cap, in whole US dollars. Tick the box above to settle without Privacy notice in Japanese.");
       assert.equal(document.getElementById("settle-uncovered").hidden, false);
-      assert.equal(document.getElementById("settle-without-text").textContent, "Settle without Privacy notice in Japanese. Nobody asked took it; it stays yours to arrange.");
+      assert.equal(document.getElementById("settle-without-text").textContent, "Settle without Privacy notice in Japanese. It stays yours to arrange.");
+      assert.ok(DeskHarness.allTexts(document.getElementById("settle-team-work")).includes("Not covered: Privacy notice in Japanese. Nobody asked took it."));
+      // Nothing goes to Tally House yet, so there is no line on it and nothing to approve.
+      assert.deepEqual([document.getElementById("settle-what").hidden, document.getElementById("settle-approval").hidden], [true, true]);
       // The private terms: the cap is typed here, the one place the page asks for it.
       DemoTest.set("settle-cap", "4500", "input");
       assert.equal(PrivateBudget.get(), 4500);
@@ -441,7 +444,8 @@ class DemoTest {
       // request folded under it: the same body in plain words, written by code from it, with
       // every figure the visitor typed and none typed by hand.
       const sentence = document.getElementById("settle-sentence").textContent;
-      assert.equal(sentence, "your team, its packages (without Privacy notice in Japanese), the deadline Thu, Jan 14, 2027, your $4,500 cap and what you can give: up to 7 days more.");
+      assert.equal(sentence, "your team, the deadline Thu, Jan 14, 2027, your $4,500 cap and up to 7 days more.");
+      assert.deepEqual([document.getElementById("settle-what").hidden, document.getElementById("settle-approval").hidden], [false, false]);
       assert.equal(sentence, SettleStep.sendsSentence(JSON.parse(shown), App.page.round.optionState(App.page.round.option(App.page.round.chosen))));
       assert.deepEqual(document.getElementById("settle-sends").children.map((item) => DeskHarness.childTexts(item)), [
         ["To:", "Tally House, the arbiter, at http://127.0.0.1:8090/settle"],

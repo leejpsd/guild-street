@@ -114,8 +114,10 @@ test("on the oak the working line's seconds and a team group's name are cream, c
   // (QA 12/24, S2); the digits are all as wide, and the clock never runs past the round's 90 s
   assert.match(css, /#desk \.answers-board \.shop\[data-status="waiting"\] \.verdict \.elapsed \{ display: inline-block; min-width: 2em;/);
   assert.match(readFileSync(new URL("../skin.css", import.meta.url), "utf8"), /^\.elapsed \{[^}]*font-variant-numeric: tabular-nums;/m);
-  // a knot stands 14 art pixels over its bundle; the id is what beats the rule for words on paper
+  // a knot stands 6 art pixels over its bundle; the id is what beats the rule for words on paper
   const heading = /#desk #team-options \.team-group-heading \{ margin: 0 0 calc\((\d+) \* var\(--u\)\); color: var\(--qb-cream\);/.exec(css);
-  assert.ok(Number(heading[1]) > 14);
+  const knot = /#desk \.team-options > li\.option::after \{[^}]*top: calc\(-(\d+) \* var\(--u\)\);/.exec(css);
+  assert.equal(Number(knot[1]), 6);
+  assert.ok(Number(heading[1]) > Number(knot[1]));
   assert.match(css, /#desk #agent-app \.ns-w-choice \{[^}]*border-image: url\("assets\/qb\/tab-old\.png"\)[^}]*font: 600 1rem\/1\.3 var\(--qb-font\);/);
 });

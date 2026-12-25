@@ -636,20 +636,10 @@ French"), give two that do not agree, or name one for something else ("our site 
 "my French restaurant", "from English", "not in French", "a site for teaching in English", "a page
 for a book in French"): the member's agent then answers from the
 member's own rules, such as Aiko's "I write copy in Japanese only.", and mostly takes the work
-without a word about it. So code says it. A member's site that sells words in one language gives it
-back with the quote when the label does not name it (`language` in `members/data`,
-`members/README.md`), and the desk (`MemberRound.wordsIn()`):
-
-- says it on the card, beside the package: "Condition: The words will be in Japanese. Their site: “I
-  write copy in Japanese only.” The question named no language. For another language, say which one
-  in the chat, then ask again.";
-- lists and counts it among that team's conditions in Teams, as the site's own, unless the agent's
-  condition says the language itself. The card then says, under the package, "The words will be in
-  Japanese. For another language, say which one in the chat, then ask again.": the agent's own "Aiko
-  writes copy in Japanese only." does not say so of these words, nor how to ask for others;
-- puts it at the end of the package's label from there on, "Menu and opening hours text in
-  Japanese": in the team's table, at Settle, and in the request to Tally House. The receipt's format
-  is unchanged: it signs labels, so the signed sheet says it.
+without a word about it. So code says it ("A member's rule stands with the work it decides", below);
+the card also says how to ask for another language, and the language goes at the end of the package's
+label from there on, "Menu and opening hours text in Japanese": in the team's table, at Settle, and in
+the request to Tally House.
 
 From then on, what the visitor writes in the chat is read as the answer, for that package only
 (`AskedLanguage.reply()`): the card has just asked, so naming a language is enough, however it is put.
@@ -663,8 +653,10 @@ again. A later answer takes the place of an earlier one until the next round.
 
 The board does not ask for a language before Ask, as it does for a date. Most requests need none
 beyond what they say, and it matters only when a member who took the work has one language, which is
-when the card says so. Not seen: a label that names the language for something else ("Japanese
-restaurant menu").
+when the card says so. A label is not completed from the language the request is written in: the
+example request is in English and wants Japanese copy, and a Lisbon bakery may write in English and
+want Portuguese. "In English" on the label would be a wish the visitor never said, asked of the
+members, refused by one of them and signed. The card says what the words will be in, and asks.
 
 **The design and the build name no language of the words.** The splitter wrote "Japanese landing page
 design" for "a landing page for our app in Japanese", and Mina's agent then told the visitor that the
@@ -722,7 +714,7 @@ label's words by any spelling ("(English)", "- EN", "English website copy", "Eng
   (`AskedLanguage.shared()`). Two languages said to a card about the copy are the copy's alone. Copy alone, with no language on its label, is in both. A translation
   added on the page takes its share from the copy's label. Not seen by a member's site: "Portuguese
   site copy translation", which may be from Portuguese; there the member's agent judges;
-- `wordsIn()` adds nothing to a label that says a language itself.
+- `wordsIn()` adds no language to a label that says one itself.
 
 A label that says its language
 itself ("Japanese landing page copy") stays as it is otherwise, and so does one the visitor edited,
@@ -732,6 +724,37 @@ label's 40 characters and six words; with it a label has at most 60, as the arbi
 every language of `Languages.NAMES` but Japanese by that rule (`labelRules` in
 `members/data/aiko.json`): add a name to both. `tests/asked-language.test.mjs` has a case for each
 of these.
+
+### A member's rule stands with the work it decides
+
+"I write copy in Japanese only." decides what the client gets, so a plain "Takes" over that copy is
+not the whole answer. `MemberRules.openRules()` (`members/template/member-rules.js`, the module every
+member's site and the arbiter run) lists the member's working rules that limit a package and that its
+label leaves open, and says what settles one in the member's favour: a rule on the language of the
+words, only a label that says the words are in it ("Menu copy in Japanese", never "Japanese
+restaurant menu copy"); a rule on work the member never does (`labelRules`), any label, since one that
+names such work is refused. No model decides it or words it. Where such a rule is open
+(`MemberRound.wordsIn()`), it is shown in the member's own words, in quotation marks:
+
+- on the card with the heading, which reads "Takes, in Japanese" or "Takes, on a condition" and is
+  not in the green of a plain yes (`App.takesText()`, `.is-conditional`, `.claim-rule`), before the
+  price and outside the folds. Where the agent's own condition only tells that rule again, it goes
+  under "All their agent wrote" (`MemberRound.dropRetold()`): one rule is one condition;
+- in Teams, on the slip of the work it decides (`.option-rule`), and counted among the team's conditions;
+- on the terms, under the team and outside its fold (`#settle-conditions`), and in "What goes to Tally
+  House", in the sentence and in the list;
+- in the request, as `conditions` on the package. Tally House checks that it is the member's rule,
+  word for word, on their site now, and signs it with the package, so there is no sheet without it;
+- on the signed sheet and on the page "Keep this sheet" makes, in a row "Condition". Where the sheet
+  comes from an arbiter that does not know the field, the row ends "Shown before settling. The signed
+  sheet does not hold it." (`SettleTerms.conditionsOf()`).
+
+A visitor's own shop has working rules in plain words, with no kinds and no language as data. A rule
+there counts when it says by itself which language the shop's copy or translation is in ("I write copy
+in French only."): it is about writing or translating, says "only" and names a language. Any other
+rule is not guessed at: no data says which work it limits, and a warning over the wrong work would be
+the page's invention. The shop's agent reads those, and its condition shows as it always did.
+`tests/standing-rule.test.mjs`, and `services/arbiter/tests/conditions.test.mjs`.
 
 ## What a member is sent
 
@@ -1054,7 +1077,7 @@ the same time, so a round takes about as long as its slowest member.
      let through, are in `tests/team.test.mjs` and `tests/answer-numbers.test.mjs`.
    - Otherwise the answer **stands**. The card shows what the agent took and declined, the
      rule and who decided under each package declined (below), its condition, each owner's rule it quoted ("Rule it quoted, as their site states
-     it: “…”"), what else the agent wrote, and beside each package taken, the hours,
+     it: “…”"), and beside each package taken, the hours,
      finish date and price from the site's quote for that package alone ("$1,400 ·
      Done Mon, Dec 7, 2026 at the earliest · 20 hours"). No word stands over an answer that passed
      its checks: a card starts with "Takes" and "Declines", and a status is there only to say what is
@@ -1063,12 +1086,11 @@ the same time, so a round takes about as long as its slowest member.
      site states it: “…”" (`App.rulesAsCondition`; words that only introduce it, such as
      "Mina's rule:", go under the fold). Any other condition shows whole, in the agent's
      words, after "Condition:"; a rule it holds is not repeated and never stands for the rest
-     (QA 12/24). What else the agent wrote is cut within 96 characters, where a sentence or
-     clause of its own ends, before a date the rest would explain, and only with "…"
-     (`App.trimWords`, the page's only text-shortening helper); whatever was cut is under
-     **All their agent wrote**, every word, as written (v3, B6). Where each refusal has the rule their
-     agent quoted on its own slip, a note too long to show whole is only there (p43): its beginning
-     stopped before it said anything of the refusal, and stood under it.
+     (QA 12/24). What else the agent wrote is a model's own sentence, which no code
+     checked beyond its figures, so it stands on the card only when the visitor opens **All their
+     agent wrote** (`App.agentWords()`): every word, as written. So is the text of an answer the page
+     could not read. Where an agent declined and gave no rule, the line says "What it wrote is
+     below." (Until 12/25 its beginning stood on the card, cut within 96 characters.)
    - A member's site that cannot be read leaves the answer **Not checked**, and a call
      that failed leaves **No answer**, with the reason. A Not checked answer that could
      be read shows what the agent took and declined and its condition, with no figure
@@ -1133,13 +1155,14 @@ it the outcome, and code checks what it says:
 `js/team-options.js` works out every team from the answers that stand:
 
 - A team gives every package someone took to one member who took it. One member may take
-  several. A package nobody took is left out of every team: each team says so
-  (`notCovered`), the summary says "Nobody took Translation (Privacy notice in Japanese),
-  so settling any team leaves it out.", and each option row says "Not covered: Privacy
-  notice in Japanese". "Nobody took" is said only when every member asked about the
-  package gave an answer that stands; when one of them gave no answer or was left out, the
-  page says "No answer that stands takes …" instead (`teams.notAllAnswered` lists those
-  packages). Settling such a team needs the client's own confirmation on the page, asked
+  several. A package nobody took is left out of every team (`notCovered`) and said once, on
+  the torn slip under the teams (`#teams-next[data-torn]`): "Privacy notice in Japanese / Nobody
+  took it.", with **Change packages** (`App.whyLeft()`). "Nobody took it" is said only when every
+  member asked about the package gave an answer that stands; when one of them gave no answer or was
+  left out, the slip says "No answer that stands takes it." instead (`teams.notAllAnswered` lists
+  those packages), and "Nobody was asked about it." when no member was. A team that alone leaves a
+  package out, since only the visitor's own shop took it, says "Not covered: …" itself.
+  Settling such a team needs the client's own confirmation on the page, asked
   again for each team and round. With no package taken there is no team.
 - Dates come from `TeamSchedule.plan` in `js/team-schedule.js`, the arbiter's scheduler
   (see "Shared and generated files"). A package waits for the package it follows on the
@@ -1171,11 +1194,12 @@ it the outcome, and code checks what it says:
   team's own finish are both named, and the state has `daysPastDeadline` for the team and
   for each package.
 - A team's conditions are, for each member, the site's rules when their agent's condition is
-  those and nothing more, or else the agent's own words, whole, in quotation marks, under
-  "Each condition as the member's site states it, or in their agent's words. Where a date
-  differs, this team's dates above are the ones that count." A date in a condition (such as "the deadline moves to
+  those and nothing more, or else the agent's own words, whole, in quotation marks, on that
+  member's own slip in the team (`App.slipConditions()`); a member with more than one slip has them
+  on the first, after "For all their work:". A date in a condition (such as "the deadline moves to
   2026-12-21") comes from that member's own quotes, each package alone or chained one
-  after another, and can differ from the team's dates.
+  after another, and can differ from the team's dates: where a condition names one, "The dates above
+  count." stands under it (`App.NAMES_A_DATE`).
 - A team is unbeaten when no other team is both no dearer and no later, and better on one
   of the two. The labels go to unbeaten teams: **Cheapest** (lowest price, then earliest
   finish), **Fastest** (earliest finish, then lowest price) and **Fewest conditions**
@@ -1193,16 +1217,20 @@ it the outcome, and code checks what it says:
   is left out, with the site's reason. Teams priced in another currency than most are
   left out, with a note.
 
-The board shows the labelled teams as rows (the name, the members, total and finish date,
-**Who does what, and when** as the signed sheet's table with each package's price, what
-is not covered, members and conditions, and **Choose**) and a summary ("2 teams cover
-every package. 2 are unbeaten: no other team is both cheaper and sooner."). When some
+The board shows each labelled team as one sheet: its name, total and finish date with
+**Choose** beside them at its head, so what to press is in the window as the step opens (p50),
+and then one slip for each package: the work, who does it, their days, what the work waits for,
+their condition, the price. The slips are the signed sheet's table (`scheduleTable()`), tied at the
+side with the team's twine. The days are short there ("Jan 1 to Jan 20"); weekdays and years are in
+Settle's "Who does what" and on the signed sheet. Beside "3. Teams": "Choosing a team hires and pays
+no one." (`#teams-note`). From Teams on the request does not list its packages again
+(`.quest-tabs`): the taken ones are the team's slips, the one left over the torn slip.
+A summary comes with two teams or more ("2 teams cover every package."). When some
 teams have no row, the summary says which are shown instead: "4 teams cover the other
 packages. The 2 below lead on price, speed or conditions; the chart shows all 4." (v3,
 B7). A row's name
 is its labels, "Cheapest, fastest, fewest conditions"; when the round makes only one team
-it is "The only team", and the summary has no "unbeaten" sentence: one team is not
-cheaper or faster than anything. With two teams or more the board shows, after the rows, a
+it is "The only team", with no summary. With two teams or more the board shows, after the rows, a
 small chart of every team: price across, finish date up, filled when no other team is both
 cheaper and sooner, each point named beside it in words, first names and price ("Mina +
 Tomás + Aiko, $4,140"; on the left of a point in the right half, so it stays inside the
@@ -1214,8 +1242,8 @@ The demo board (`tests/demo.test.mjs`, with the sample members' public data and 
 in `tests/demo_fixtures.mjs`, clock Mon, Jan 4, 2027, deadline Thu, Jan 14): four
 packages; Aiko takes the copy and declines the privacy notice, quoting "I don't translate
 legal or medical text."; one team, $4,388, done Fri, Jan 15, one day past the deadline,
-with JP's build after Mina's design from JP's own site, and one "Not covered: Privacy
-notice in Japanese" line.
+with JP's build after Mina's design from JP's own site, and "Privacy notice in Japanese / Nobody
+took it." on the slip under it.
 
 Worked by hand, the fixture in `tests/team.test.mjs` (`testHandWorkedTeams`): design by
 Mina or Tomás, a build that follows it by Tomás or Ren, a translation by Aiko or Ren;
@@ -1300,13 +1328,15 @@ names follow `design/mock-settle.html`.
 
 1. **Your private terms**: the budget cap in whole US dollars, a later deadline (none, or
    up to 7, 14, 21 or 28 days: the arbiter moves a deadline in whole weeks), an upfront
-   payment (none, or up to 25, 50, 75 or 100%: the arbiter's steps), "One round of
-   revisions instead of each member's usual" and "Members may show this work in their
-   portfolios". The cap stands beside what you can give. The line under the cap: "Only
-   Tally House gets these, when you press Settle terms. It reads them once, then answers.
-   Members and AI models never see them. Keep your cap out of the chat." (v3, B1)
+   payment (none, or up to 25, 50, 75 or 100%: the arbiter's steps), "Only one round of
+   revisions" and "Members may show this work in their portfolios". The cap stands beside what you
+   can give. Beside the box's name: "Only Tally House gets these. Members and AI models never see
+   them." That it reads them once, and "Keep your cap out of the chat.", are under **Show what it
+   carries**, with who decides the figures (`#settle-lede`; p50).
 2. When the option leaves packages out, a box to tick: "Settle without Privacy notice in
-   Japanese. Nobody asked took it; it stays yours to arrange." ("No answer that stands
+   Japanese. It stays yours to arrange." Why it is left out is under **Who does what**
+   (`SettleTerms.leftOutText()`): "Not covered: Privacy notice in Japanese. Nobody asked took it."
+   ("No answer that stands
    takes it" when someone asked gave no answer; "Nobody was asked about it" when no member
    was asked about it, such as a package no member takes; "No member with their own site took
    it" when the visitor's own shop did.) Settle stays off until it is ticked
@@ -1314,9 +1344,10 @@ names follow `design/mock-settle.html`.
    round or the chosen team changes, so the client confirms for each one.
 3. **What goes to Tally House**, a stone strip right under the private terms (v3, B1): one
    sentence after the heading, written by code from the body the button sends
-   (`SettleStep.sendsSentence`), such as "What goes to Tally House: your team, its packages
-   (without Privacy notice in Japanese), the deadline Tue, Jan 12, 2027, your $3,800 cap and
-   what you can give: up to 50% upfront."; under it, one approval line, "Settle terms is
+   (`SettleStep.sendsSentence`), such as "What goes to Tally House: your team, the deadline Tue,
+   Jan 12, 2027, your $3,800 cap and up to 50% upfront.", with a member's rule that decides the work
+   where there is one; which packages, and which one it goes without, are in the box ticked above and
+   in the list; under it, one approval line, "Settle terms is
    your approval to send exactly this to arbiter.guildstreet.site.", with Back and **Settle
    terms** beside it. Folded under **Show what it carries**: `POST …/settle`, the same
    facts as a list (`SettleStep.sendsLines`), where Tally House reads from, and the request
@@ -1367,7 +1398,8 @@ names follow `design/mock-settle.html`.
    shared the budget (basis `budget-shared`: no 2.5% step fitted) or a step landed on the
    cap to the cent. How each came about is under the cut, in its own words (see "How the
    price was set" below).
-7. **Why Settle terms is off.** While the button is off, the line under it
+7. **Why Settle terms is off.** While the button is off, the line under the strip's name, in the
+   place of the sentence it cannot write yet (`#settle-what`),
    (`#settle-needs`, which the button names with `aria-describedby`) says what is missing,
    from the same checks that turn it off: "Enter your budget cap, in whole US dollars.",
    "Tick the box above to settle without Privacy notice in Japanese.", "The board changed
@@ -1405,18 +1437,25 @@ names follow `design/mock-settle.html`.
    when a picture of it did not load. In a window too low for the letters, the price and the seal
    together, the page goes as far down the sheet as shows them (`DealMoment.place()`).
 10. **Keep this sheet** (12/25, `js/keep-sheet.js`, `keep-sheet.css`). One red button beside the seal of
-   a deal whose signature checks and that answers the request sent. It opens the browser's print window
-   on one page of its own, which makes paper or a PDF: the total, both parties, the amounts, the terms,
-   the work and its days, and under the cut the seal, who signed, when, the receipt's number and where
-   anyone can check it. The browser's own print command gives the same page while the sheet is open; every
-   other step prints as it is. Each fact comes from the signed receipt in the screen's words, with the
-   receipt's own "not a contract" and the sample profiles. A recorded run's page says so above the
-   amounts, with the day the words were recorded and the time Tally House answered. The client's cap is
-   not on it, nor anything worked out from it: the page is to be shown to others. Where there is no print
-   window (`beforeprint` does not come within a second, as in some apps' own browsers) the same page is
-   saved as one HTML file with its style, fonts, seal and the signed sheet inside. No server and nobody
-   else's code. After printing the board stands where it stood, at the sheet.
-   `#agreement-back` is one element: `sheetNext()` puts it after the button, `putBack()` returns it to the
+   a deal whose signature checks and that answers the request sent. One press does one thing: it saves
+   a page of its own as one HTML file, with its style, fonts, seal and the signed sheet inside. The
+   button then reads "Sent to your downloads", with the file's name on the line under it. "Print it", a
+   quiet second way, opens the browser's print window on the same page, for paper or a PDF, and the line
+   says "Sent to your browser's print window." once the browser says it opens one (`beforeprint`).
+   Where it does not say so within a second, as in some apps' own browsers, the line says to keep the
+   file and print that; a browser with no print function gets no "Print it". Nothing says the page was
+   kept or printed, which no page can know. (Until 12/25 one press could do both, and said nothing.)
+   The page has the total, both parties, the amounts, the terms, the work and its days, and under the
+   cut the seal, who signed, when, the receipt's number and where anyone can check it. The browser's own
+   print command gives the same page while the sheet is open; every other step prints as it is. It is one
+   page on A4 and US Letter, with room for one more condition (a recorded run's, which has a line more,
+   took two on Letter from Safari; p50). Each
+   fact comes from the signed receipt in the screen's words, with the receipt's own "not a contract" and
+   the sample profiles. A recorded run's page says so above the amounts, with the day the words were
+   recorded and the time Tally House answered. The client's cap is not on it, nor anything worked out
+   from it: the page is to be shown to others. No server and nobody else's code. After printing the
+   board stands where it stood, at the sheet.
+   `#agreement-back` is one element: `sheetNext()` puts it after the two, `putBack()` returns it to the
    sheet's foot before the sheet is cleared.
 11. **Every settlement of a visit is drawn as the first one is**: after another team, another
    round, a refusal, no answer, no deal or a recorded run. The step takes hold of the letters'
@@ -1755,10 +1794,8 @@ styles are untouched. The fonts and the wood are the ones `fonts/` and `assets/`
   `prefers-reduced-motion` get no camera and no mark. The street is whole again on `pagehide`, after 6
   seconds if the page never comes, and stands where it was when the visitor comes back. The way to a house's
   site is opened (`preconnect`) when a pointer or the keyboard reaches it. Tally House opens as before.
-- **The status line** says which run "Pin it" starts (`js/model-access.js`): "Read by
-  anthropic/claude-haiku-5.5." with the model from the network's own configuration, or the
-  visitor's own model (`AssistantMount.declaredModel`, never written in the street), or
-  "No AI is on, so this replays a recording." with "Use your own AI" when no model is available
+- **The status line** says which run "Pin it" starts (`js/model-access.js`): "Read by an AI
+  model.", or "No AI is on, so this replays a recording." with "Use your own AI" when none is available
   (a live run's line shows on the unfolded sheet only). While the assistant boots it says "Checking
   for an AI model…". Text the visitor types during that check is never replaced: if the run turns
   out recorded, their text stays in the field, the line says "No AI is on, so this can't run here.",
@@ -2026,9 +2063,10 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   gives "Settle did not go through: the reason is under Settle terms. Try Tally House again,
   live"; while Settle is off, Next step says why, in the settle step's own words, and does
   nothing.
-- Chat is off: the input and Send are disabled, and the guildmaster's column is one line,
+- Chat is off: the input and Send are disabled, and the guildmaster has one line,
   "Chat is off in this run." (`.assistant.is-recorded`), on a plank as narrow as his
-  shelf of tools (`BoardGrid.COUNTER_QUIET`); the board has the rest. The band's **Use your own
+  shelf of tools (`BoardGrid.COUNTER_QUIET`), with the visitor's request pinned under it ("The column
+  beside the board"); the board has the rest. The band's **Use your own
   AI** opens the column again, at AI model settings; the line under the conversation then
   reads "Recorded run: no AI model runs now. The replayed words came from
   anthropic/claude-haiku-5.5."
@@ -2070,7 +2108,7 @@ which win where they differ. The style rules come from `design/v3/board/v3.css` 
 | B3 | The recorded banner in 21 words, "How it was recorded" from the recording's sources, folded after the first step to two rows of one fixed height (97 px at 1440; v3b) | `js/recorded-run.js`, `index.html`, `skin.css` |
 | B4 | Replaced 12/15: one deadline, "Due Tue, Jan 12, 2027", the same days from today as the recording asked | `js/board.js` (`App.dueText`, `App.replayDeadline`, `shownDeadline`) |
 | B5 | One recorded note, in the answers' line | `js/board.js` (`replayedStatus`) |
-| B6 | Conditions: the site's rule when the condition holds it; otherwise cut only with "…"; every word under "All their agent wrote"; the teams' list the same | `js/board.js` (`trimWords`, `ruleInCondition`, `answerCard`, `optionRow`) |
+| B6 | Conditions: the site's rule when the condition holds it; otherwise whole; every word under "All their agent wrote"; the teams' list the same | `js/board.js` (`agentWords`, `rulesAsCondition`, `answerCard`, `optionRow`) |
 | B7 | The teams' summary names the cards shown and the chart; the chart of every team shown after the cards, each point named | `js/board.js` (`renderTeams`, `chartParts`), `skin.css` |
 | B8 | The relay's refusal said once, on the board, with which limit and when from `Retry-After` | `js/recorded-run.js` (`relayNotice`, `offerSwitch`), `js/front-door.js`, `runtime/llm.js` (see "Runtime changes"), `index.html` |
 | B9 | "Issued by arbiter.guildstreet.site, Tue, Dec 15, 2026, 4:56 AM GMT+9" on one line; the id and ISO time under "How it was checked" | `js/settle-step.js` |
@@ -2239,14 +2277,15 @@ third-party file is loaded.
   element (`AssistantMount.plainNotices`, `dressNotice`, `noteText`); no element is added
   to the entry, because the runtime rewrites its title and outcome by position. A failure
   in `dressColumn()` is caught on its own: the assistant keeps the runtime's look and is not
-  reported as unable to load. Under the conversation, the model in use (`AssistantMount.declaredModel`, then
-  each of this site's model calls in the trace) and who pays (`modelLine`); the same model
-  is a fact in "What left this browser" ("Model: …"). **How your data moves** folds the
-  relay, own-key and budget notes. **Hide the conversation** folds the log (the input line
+  reported as unable to load. Under the conversation, that an AI model answers and who pays (`modelLine`).
+  Which model it is (`AssistantMount.declaredModel`, then each of this site's model calls in the
+  trace) is a fact in "What left this browser" ("Model: …") and a line under **How your data
+  moves**, which folds the relay, model, own-key and budget notes; AI model settings and "How it was
+  recorded" name it too. No identifier stands on the page itself (12/25). **Hide the conversation** folds the log (the input line
   stays); the page folds it once by itself when the board first leaves Scope, unless the
   visitor already used the button, and a message the visitor sends opens it again
   (`foldPastScope`). The chat input is named "Message the guildmaster", and the settings'
-  summary loses its "⚙".
+  summary and its "Developer" switch lose their "⚙" (`plainNames()`), which a screen reader read out.
 - `agent-manifest.json` `theme.primary` is the guildmaster's green, `#2f5a27` (step 6 of
   the skill: the runtime reads it for its own buttons).
 
@@ -3021,6 +3060,67 @@ The desk filmed on production at 1536x864, looked at frame by frame.
 | The first thing to read in the chat was the raw call: "Destination: set_work_packages on …", "Arguments { … }" | What was sent, in words; the exact call is folded under the site's address (see "Runtime changes") | `site.js` (`callWords()`), `runtime/action-notice.js`, `skin.css` |
 | Tally House's page said "halfway", the sheet "about halfway" | Both say "about halfway", and that the price is the 2.5% step nearest to it | `sites/arbiter/index.html` |
 
+## One idea per view: Teams and Settle (12/25, p50)
+
+A review counted 26 words on the street and 279 to 308 on Teams and Settle. Now, for the example job at
+rest, the step itself (its panel, every figure and name counted):
+
+| Step | Live, before | Live, now | Recorded, before | Recorded, now |
+| --- | --- | --- | --- | --- |
+| Teams | 171 | 72 | 185 | 88 |
+| Settle, empty | 170 | 104 | 170 | 104 |
+| Settle, filled in | 175 | 119 | 192 | 128 |
+
+Each fact is said once, where it is needed. What went, and where the fact is now:
+
+- "Nobody took Translation (Privacy notice in Japanese), so settling any team leaves it out.", "Next:
+  choose a team below and settle without …", "Not covered: …" on the team, and "Nobody took it." on the
+  request: on the torn slip under the team, once, with **Change packages**. Settle asks for the tick,
+  and "Nobody asked took it." is under **Who does what** there.
+- "3 members · 2 conditions" and the list of conditions under the team: each condition, in the
+  member's words, on the slip of the work it goes with.
+- "A team's price is the sum of its members' quotes.": the slips' prices and the total show it.
+  "… are unbeaten: no other team is both cheaper and sooner.": the chart's caption says it.
+- On Settle, "Code settles the terms, not a model …", "It reads them once, then answers." and "Keep
+  your cap out of the chat.": first under **Show what it carries**. "… when you press Settle terms":
+  the approval line says it. "… instead of each member's usual": in the list under the same fold.
+- "The request appears here once your terms are filled in.": gone; the line that says what is missing
+  stands there.
+
+### The next thing to press is in the window
+
+Teams and Settle hold no bar at the window's foot: they are short enough to come to rest with it in
+view. Where **Choose** and **Settle terms** (once the terms are in) stand, in CSS pixels from the
+window's top:
+
+| Window | Choose, live | Choose, recorded | Settle terms, live | Settle terms, recorded |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 181 to 233 | 169 to 213 | 640 to 692 | 754 to 798 |
+| 1536 x 864 | 367 to 419 (WebKit) | 169 to 213 | 640 to 692 (WebKit) | 754 to 798 |
+| 1366 x 768 | 181 to 233 | 169 to 213 | 660 to 712 | 668 to 712 |
+| 1280 x 720 | 181 to 233 | 213 to 257 | 661 to 713 | 672 to 716 |
+| 390 x 844 | 154 to 206 | 96 to 140 | 785 to 837 | 694 to 738 |
+
+Chromium's figures, unless they say WebKit; there the recorded run's stand up to 67 px lower, in the
+window too. Since p52 Settle terms stands 2 to 13 px higher than the table says: the step's heading no
+longer has 12 px more over it than the other steps' have.
+
+- `keepChooseInView()`: Choose is at the head of the team, so the page goes down at most until the step
+  tabs are at the window's top.
+- A sheet is held to whole art pixels from the frame before (`FrameSnap`), so one that has just lost or
+  gained a line is let go before the page measures (`App.freeSheet()`). Without it Teams came to rest
+  by the height of the request with its slips, 122 px too low on a phone, its own heading gone.
+- `keepSettleInView()`: on a small phone (360 x 740) the heading and the button are further apart than
+  the window is high. Once the terms are in, the page goes down as far as the letter with the terms,
+  and what has the focus, stay in the window; never while the cap is being typed. It is asked again when
+  the cap is left (`js/settle-step.js` `onCapLeave()`), by a key or by putting the keyboard away, but not
+  when another control is pressed: the page does not move under a press. Where even that letter and the
+  button are further apart than the window is high (390 x 664, 360 x 740, or a phone with a recorded run's
+  bar, which takes 103 px of its foot: `App.footInset()`), the terms stay from the cap down. So after
+  "Back to your terms" and a new cap, the whole of Settle terms is in the window at 390 x 844, 390 x 664,
+  360 x 740 and 430 x 932, in Chromium and in WebKit; it was wholly under the window's foot in the first
+  three (p52).
+
 ## The middle of the board (12/25)
 
 A review of the live site scored the steps Scope and Members under the street and the signed sheet.
@@ -3047,11 +3147,8 @@ What changed, and why:
   guildmaster's timber (`board.png`), so it is never read as one more answer, and it lies in its own
   place as soon as the window shows that. No answer moves on the page. It lets go while the keyboard is
   among the answers, is not there while a recorded run plays (its band has Next step), and not under an
-  approval to ask again. All of it is `board-world.css`, "The way on". From there Teams can open with the
-  page still high, so `keepChooseInView()` goes down until the first Choose is whole, while the step
-  notes stay in the window; and "Change packages" stands beside its sentence where the board has the
-  room (28 px). At 1440x900 and 1536x864 Choose is in the first window; at 1920x1080, where an art pixel
-  is 3, and on a phone it is not.
+  approval to ask again. All of it is `board-world.css`, "The way on". From there Teams can open with
+  the page still high: where it comes to rest is below ("The next thing to press is in the window").
 - **Find members** brings the people to the top of the window (`revealPeople()`), unless all of them
   and the button are in it already.
 - **Under it** come Add a member by address, one low row where the board has the room (a recorded
@@ -3076,6 +3173,11 @@ What changed, and why:
   that take. `MemberRound.run()` takes the way in as `bring`: it is called only with an answer that
   stands, and nothing counts it as answered before it is there. The way takes at most 0.6 s, a tab out
   of sight or a letter that fails does not hold it up, and an answer that does not stand has no letter.
+  - It stays over all the answers in a recorded run as it does live, at 1440x900 and 1536x864 (p50). The
+    band under it took 96 px more, and the last slip ended 54 to 71 px under the window: the band is one
+    row now, no higher than Next step, with its sentence on two short lines under its title; and a plain
+    yes has its price at the end of its first line and its hours on the date's. (At 1366x768 and
+    1280x720 they do not fit, live or recorded.)
   - Where the answers do not fit under the strip, it goes back up once the last is in, and the page
     with it, so a refusal at the foot is in the window (`App.followStrip()`). On a phone, where the
     answers hang one under another, the page stays still. Where they fit, it goes once the visitor
@@ -3097,7 +3199,20 @@ What changed, and why:
   no table (`guild_desk.hocon`, `cruse_rules`): he used to repeat the board's packages as a table,
   cut off at the paper's edge. One he still writes is laid out as entries, each row's first cell on a
   line of its own, so it fits any width (`board-world.css`). In a recorded run, where he only says
-  that the chat is off, the board has about 80 px more. Tests: `tests/right-column.test.mjs`.
+  that the chat is off, the board has about 80 px more.
+  - **There the visitor's request hangs on his plank** (p50; `WallTools.hangRequest()`, `#desk[data-hung]`),
+    where a live run has the chat's paper. A quarter of the screen said only "Chat is off in this run."
+    over a shelf, while the request had scrolled away; now what was asked, its date and Edit are beside
+    every step up to the signed sheet, and the board starts about 150 px higher, so all of Scope is in
+    the first window at 1440 x 900. The plank is short enough for the whole shelf under it from
+    1280 x 720 up: the string and the shears still leave their hooks at the settlement.
+  - `#request` keeps its place in the page: it is laid over room that "How your data moves" makes under
+    itself, and holds as the plank does. It goes back to the board to be edited (the page goes to the
+    form's head, `onRequestEditClick()`), with "Use your own AI", in one column, and where the plank
+    would be longer than the window. "How your data moves" is beside the guildmaster, under his line.
+  - What stands in the band and on the plank counts as in view (`scroll-margin`): Tab to "Next step"
+    took the page to its very top, because `scroll-padding-top` says that whatever is that high is covered.
+  Tests: `tests/right-column.test.mjs`, `tests/v3c.test.mjs`.
 
 ## Add a member by address
 
@@ -3572,7 +3687,7 @@ from the page. In a recorded run `js/recorded-run.js` disables the runtime's cha
 (`#ns-input`, `#ns-send`) from the page, and `js/front-door.js` sends a live run's request with
 them, as a visitor's typing does. `site.js` dresses the runtime's column after
 boot, from the page: it names the chat input (`aria-label`), drops the "⚙" from the
-settings' summary, and wraps `engine.onActionNotice` so each notice from
+names of the settings and the Developer switch, and wraps `engine.onActionNotice` so each notice from
 `runtime/action-notice.js` leads with a plain line, written into the entry's title, and
 says under it, in words, what the change sends (`AssistantMount.callWords()`): the request and its
 date; each package by name, with its kind of work when the name does not say it, its size (said once

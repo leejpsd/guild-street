@@ -13,6 +13,7 @@
 // before the visitor settles.
 import { ARBITER_SIGNING_KEYS, ARBITER_URL } from "./arbiter-config.js";
 import { Dom } from "./dom.js";
+import { QuoteView } from "./quote-view.js";
 import { canonicalJson, DEAL_RECEIPT_FORMAT, verifyReceipt } from "./verify.js";
 
 /**
@@ -112,6 +113,9 @@ export class TermSheet {
     const lines = ["Deal, signed by the Guild Street arbiter."];
     for (const seller of receipt.sellers) {
       lines.push(`${seller.name}${seller.sample ? " (sample seller)" : ""}: ${seller.amount.display} instead of ${seller.publicQuote.display}.`);
+      for (const item of seller.packages || []) {
+        lines.push(...QuoteView.conditions(item).map((condition) => `${seller.name}, ${item.packageId}. ${condition}`));
+      }
     }
     lines.push(`Total ${receipt.total.display} instead of ${receipt.publicTotal.display}.`);
     lines.push(receipt.discount.text);
@@ -140,7 +144,7 @@ export class TermSheet {
       sheet.append(Dom.element("p", check.text, "warning"));
     }
     if (deal) {
-      sheet.append(Dom.element("h3", `Total ${receipt.total.display}`, "sheet-total"));
+      sheet.append(Dom.element("h2", `Total ${receipt.total.display}`, "sheet-total"));
       sheet.append(Dom.element("p", `instead of ${receipt.publicTotal.display} at the public prices`, "sheet-public"));
       for (const seller of receipt.sellers) {
         sheet.append(TermSheet.sellerBlock(seller));
@@ -156,7 +160,7 @@ export class TermSheet {
       terms.append(Dom.element("li", receipt.terms.changed.length ? "Every other term: as each seller's own terms say." : "No term changed: as each seller's own terms say."));
       sheet.append(terms);
     } else {
-      sheet.append(Dom.element("h3", "No deal", "sheet-total"));
+      sheet.append(Dom.element("h2", "No deal", "sheet-total"));
       sheet.append(Dom.element("p", "With the terms you allowed, no price fits both your budget and every seller's own terms. Nothing was agreed.", "sheet-price"));
       if (receipt.hints.length) {
         const hints = Dom.element("ul", "", "sheet-terms");
@@ -183,7 +187,7 @@ export class TermSheet {
    */
   static sellerBlock(seller) {
     const block = Dom.element("div", "", "sheet-seller");
-    const name = Dom.element("h4", seller.name);
+    const name = Dom.element("h3", seller.name);
     if (seller.sample) {
       name.append(" ", Dom.element("span", "Sample", "badge"));
     }
@@ -193,7 +197,9 @@ export class TermSheet {
       lines.append(Dom.element("li", `${item.quantity} × ${item.label}: ${item.publicQuote.display} at the public price`));
     }
     for (const item of seller.packages || []) {
-      lines.append(Dom.element("li", `${item.packageId} (${item.size}): ${item.publicQuote.display} at the public price, earliest finish ${item.earliestFinish.display}`));
+      const line = Dom.element("li", `${item.packageId} (${item.size}): ${item.publicQuote.display} at the public price, earliest finish ${item.earliestFinish.display}`);
+      line.append(...QuoteView.conditions(item).map((condition) => Dom.element("p", condition, "sheet-condition")));
+      lines.append(line);
     }
     block.append(lines);
     block.append(Dom.element("p", `${seller.amount.display} instead of ${seller.publicQuote.display}`, "sheet-amount"));

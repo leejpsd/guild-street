@@ -1038,15 +1038,15 @@ class TeamTest {
     ]);
     assert.deepEqual(teams.options.map((option) => option.notCovered), [[], []]);
     // With two teams to compare, the labels say something: "Cheapest, fewest conditions".
-    for (const text of ["Cheapest, fewest conditions", "Tomás Rivera + Kenji Ito", "$3,820", "Done Tue, Dec 22, 2026", "Needs a later deadline: you asked for Tue, Dec 15, 2026; this team is done Tue, Dec 22, 2026, 7 days later.", "2 members · 0 conditions", "Choose"]) {
+    for (const text of ["Cheapest, fewest conditions", "$3,820", "Done Tue, Dec 22, 2026", "Needs a later deadline: you asked for Tue, Dec 15, 2026; this team is done Tue, Dec 22, 2026, 7 days later.", "Choose", "Choose cheapest, fewest conditions: Tomás Rivera + Kenji Ito"]) {
       assert.ok(first.includes(text), `The first option does not show "${text}".`);
     }
     const schedule = (row) => DeskHarness.find(row, (node) => node.tag === "tr").map((tr) => tr.children.map((cell) => cell.textContent));
-    assert.deepEqual(schedule(rows[0])[2], ["Landing page build", "Tomás Rivera", "$2,200", "Thu, Dec 10, 2026", "Tue, Dec 22, 2026", "after Landing page design (your board; same member)"]);
-    assert.deepEqual(schedule(rows[1])[2], ["Landing page build", "Tomás Rivera", "$2,200", "Tue, Dec 8, 2026", "Fri, Dec 18, 2026", "after Landing page design (your board)"]);
+    assert.deepEqual(schedule(rows[0])[2], ["Landing page build", "Tomás Rivera", "$2,200", "Dec 10", "Dec 22", "after Landing page design (your board; same member)", ""]);
+    assert.deepEqual(schedule(rows[1])[2], ["Landing page build", "Tomás Rivera", "$2,200", "Dec 8", "Dec 18", "after Landing page design", ""]);
     assert.equal(rows[1].children[0].textContent, "Fastest");
     assert.ok(!DeskHarness.allTexts(document.getElementById("team-options")).some((text) => text.startsWith("Not covered")));
-    assert.match(document.getElementById("teams-summary").textContent, /^2 teams cover every package\. 2 are unbeaten: no other team is both cheaper and sooner\. No team finishes by your deadline: each needs a later one\.$/);
+    assert.match(document.getElementById("teams-summary").textContent, /^2 teams cover every package\. No team finishes by your deadline: each needs a later one\.$/);
     const chart = document.getElementById("team-chart");
     assert.equal(chart.hidden, false);
     const plot = chart.children[1].children[1];
@@ -1081,7 +1081,7 @@ class TeamTest {
     assert.equal(App.page.getState().round.teams.chosen, "team-2");
     assert.ok(DeskHarness.allTexts(document.getElementById("team-options").children[1]).includes("Chosen"));
     // The page's own Choose button does the same.
-    const button = rows[0].children.at(-1).children[0];
+    const button = rows[0].children.find((child) => child.className === "option-foot").children[0];
     DeskHarness.clearFocus();
     button.dispatch("click");
     assert.equal(App.page.getState().round.teams.chosen, "team-1");
@@ -1125,7 +1125,7 @@ class TeamTest {
     assert.equal(ola.problem, "The answer has no TAKES: line.");
     assert.equal(ola.agentText, "Happy to help! I can probably do the design if the timing works.");
     const olaCard = TeamTest.cardTexts("Ola Berg");
-    for (const text of ["Unclear answer", "Their agent wrote: Happy to help! I can probably do the design if the timing works.", "The answer has no TAKES: line.", "Left out of the team options."]) {
+    for (const text of ["Unclear answer", "All their agent wrote", "Happy to help! I can probably do the design if the timing works.", "The answer has no TAKES: line.", "Left out of the team options."]) {
       assert.ok(olaCard.includes(text), `Ola's card does not show "${text}".`);
     }
     const pia = answers.get("pia");
@@ -1275,16 +1275,21 @@ test("the page names the sample profiles once, at its foot", testSampleNoticeOnc
 
 /**
  * T29 (12/15): JP is Eddy Lee, the real person who made Guild Street. His data file says so
- * (sample false, his blog as the one portfolio link), every place built from it agrees, and
- * his page carries no sample notice. The figures the demo pins stay as they were: his rate,
- * hours and rules are the ones the samples' tests already used.
+ * (sample false; his portfolio is his own public work and his blog, added 12/25), every place
+ * built from it agrees, and his page carries no sample notice. The figures the demo pins stay
+ * as they were: his rate, hours and rules are the ones the samples' tests already used.
  */
 function testJpIsTheMaker() {
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
   const data = JSON.parse(read("../../../members/data/jp.json"));
   assert.equal(data.name, "Eddy Lee");
   assert.equal(data.sample, false);
-  assert.deepEqual(data.portfolio, [{title: "Blog", url: "https://www.eddy-dev.xyz/"}]);
+  assert.deepEqual(data.portfolio, [
+    {title: "Guild Street", url: "https://github.com/leejpsd/guild-street"},
+    {title: "Redis cache handler for Next.js", url: "https://github.com/leejpsd/nextjs-cache-handler"},
+    {title: "React design system", url: "https://leejpsd.github.io/my-design-system/"},
+    {title: "Blog", url: "https://www.eddy-dev.xyz/"},
+  ]);
   assert.deepEqual([data.rate.amount, data.rate.currency, data.rate.per], [72, "USD", "hour"]);
   assert.deepEqual(data.workingRules, ["I start once the design is final.", "One round of fixes after launch is included."]);
   assert.deepEqual(data.packages.map((item) => [item.id, item.hours.standard, item.startsAfter]), [["frontend", 34, ["design"]]]);

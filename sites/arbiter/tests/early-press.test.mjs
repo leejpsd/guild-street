@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { StubDocument } from "./stub_document.mjs";
 import { ArbiterActions, ArbiterApi, DEVELOPERS_HTML, PAGE_HTML, ROOT, SITE } from "./site_harness.mjs";
+import { TryItPage } from "./try_it_page.mjs";
 
 // The one stand-in page here holds the parts of both, as the page did before the developers' part
 // moved out of it: what is held and acted on is the same script and the same two starts.
@@ -16,6 +17,7 @@ const { CountingBoard } = await import("../js/counting-board.js");
 const { Developers } = await import("../js/developers.js");
 const { Dom } = await import("../js/dom.js");
 const { TryIt } = await import("../js/landing.js");
+const { PriceLine } = await import("../js/price-line.js");
 
 /**
  * Presses that come before the page's code.
@@ -105,13 +107,16 @@ class EarlyPressTest {
     for (const selector of ["[data-config]", "[data-rule]", "[data-api-href]", "[data-seller-href]"]) {
       document.provide(selector, []);
     }
-    // The counting board is a picture: its parts are named, and it draws nothing here.
-    for (const id of ["counter-need", "counter-price", "wax-mark", "tally-cut", "board-steps", "key-need-value", "key-price-value"]) {
-      at("board").provide(`#${id}`, [at(id)]);
-    }
-    globalThis.window = {addEventListener: () => {}};
-    const [check, quote, example, reset] = [ArbiterActions.check, ArbiterApi.quote, TryIt.prototype.tryExample, CountingBoard.prototype.reset];
-    CountingBoard.prototype.reset = () => {};
+    // The counting table is a picture: its parts are named, and it draws nothing here.
+    TryItPage.furnish();
+    const [check, quote, example] = [ArbiterActions.check, ArbiterApi.quote, TryIt.prototype.tryExample];
+    const drawn = [[CountingBoard.prototype, "reset"], [CountingBoard.prototype, "refit"], [PriceLine.prototype, "start"]].map(([owner, name]) => {
+      const was = owner[name];
+      owner[name] = () => {};
+      return () => {
+        owner[name] = was;
+      };
+    });
     const checked = [];
     let tried = 0;
     ArbiterActions.check = async (args) => {
@@ -142,7 +147,7 @@ class EarlyPressTest {
       ArbiterActions.check = check;
       ArbiterApi.quote = quote;
       TryIt.prototype.tryExample = example;
-      CountingBoard.prototype.reset = reset;
+      drawn.forEach((putBack) => putBack());
       delete globalThis.window;
     }
   }

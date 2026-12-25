@@ -1,9 +1,16 @@
 // The visitor's page's own code: "Try it", which settles the worked example from this page's code
-// (path B, design 1.3) and shows it on Tally House's counting board (js/counting-board.js, display
-// only). While it settles, "Try it" and "Settle" stay focusable (aria-disabled), and the signed
-// sheet is brought into view with the keyboard's focus on its heading. What went into it, the
-// sellers' public prices and the example's limits, comes after the first result. What developers
-// need is on a page of its own (developers.html, js/developers.js).
+// (path B, design 1.3) and shows it on Tally House's table: the pieces on the scale
+// (js/counting-board.js) and the price on the string between the two letters (js/price-line.js),
+// both display only. All of it plays where the button was pressed: the price takes the button's
+// place, the sentence that explains it takes the opening line's, and the page is not scrolled. The
+// signed sheet, the example's limits and the sellers' public prices come under the table.
+//
+// Afterwards the budget's gold counter can be dragged (#budget-slide). Dragging only sets the budget,
+// here and in the form; Tally House is asked once, when the visitor lets go, as a press on "Settle
+// again" asks. With the keyboard the arrows set the budget and Enter or the button settles.
+//
+// While a settlement runs the buttons stay focusable (aria-disabled). What developers need is on a
+// page of its own (developers.html, js/developers.js).
 //
 // PRIVATE: the try-it form holds what the visitor types as their limits (js/settle-form.js)
 // and sends it to the arbiter only, in one POST /deal. index.html loads this module on its
@@ -15,6 +22,7 @@ import { ArbiterApi } from "./api.js";
 import { EXAMPLE_PRESET, EXAMPLE_REQUEST, RULES } from "./arbiter-config.js";
 import { CountingBoard } from "./counting-board.js";
 import { Dom } from "./dom.js";
+import { PriceLine } from "./price-line.js";
 import { QuoteView } from "./quote-view.js";
 import { SettleForm } from "./settle-form.js";
 import { TermSheet } from "./term-sheet.js";
@@ -25,9 +33,8 @@ import { base64UrlEncode } from "./verify.js";
  * limits, one POST /deal, and the term sheet checked in this browser.
  *
  * "Try it" settles at once with the example's own limits (EXAMPLE_PRESET: what a visitor would
- * type), shows the result on the counting board and as the signed sheet, and then opens the
- * limits as a sealed letter, with the sellers' public prices beside it, so the visitor can change
- * them and settle again.
+ * type) and shows the result on the table. Under it come the signed sheet, the limits as a sealed
+ * letter and the sellers' public prices, so the visitor can change the limits and settle again.
  */
 export class TryIt {
   /**
@@ -43,9 +50,20 @@ export class TryIt {
     this.status = document.querySelector("#try-status");
     this.result = document.querySelector("#try-result");
     this.readout = document.querySelector("#board-readout");
-    this.board = new CountingBoard(document.querySelector("#board"));
+    this.table = document.querySelector("#board");
+    this.board = new CountingBoard(this.table);
+    this.line = new PriceLine(document.querySelector("#board-between"));
+    this.slide = document.querySelector("#budget-slide");
+    this.hint = document.querySelector("#slide-hint");
+    this.letter = {
+      whose: document.querySelector("#letter-whose"),
+      budget: document.querySelector("#letter-budget"),
+      seen: document.querySelector("#letter-seen"),
+      unseen: document.querySelector("#letter-unseen"),
+    };
     this.form = null;
     this.busy = false;
+    this.dragging = false;
   }
 
   /**
@@ -53,8 +71,21 @@ export class TryIt {
    */
   async start() {
     this.board.reset();
+    this.line.start();
+    this.board.refit();
     this.go.addEventListener("click", this.tryExample.bind(this));
     this.formElement.addEventListener("submit", this.settle.bind(this));
+    this.formElement.addEventListener("input", () => this.changed());
+    this.slide.addEventListener("pointerdown", () => { this.dragging = true; });
+    this.slide.addEventListener("input", () => this.slid());
+    this.slide.addEventListener("change", () => this.letGo());
+    this.slide.addEventListener("keydown", (event) => {
+      // a press that moved nothing says no "change": what comes next is the keyboard's
+      this.dragging = false;
+      if (event.key === "Enter") {
+        this.settle(null);
+      }
+    });
     this.ready = this.load();
     if (Dom.takeHeld(this.go)) {
       this.tryExample();
@@ -82,6 +113,11 @@ export class TryIt {
     this.form = new SettleForm(this.quote, "try");
     this.form.preset(EXAMPLE_PRESET);
     this.fields.replaceChildren(this.form.element);
+    const total = this.quote.publicTotal.cents / 100;
+    this.slide.min = String(Math.round(total * (1 - ((CountingBoard.COLUMNS - 1) * RULES.stepPct) / 100)));
+    this.slide.max = String(Math.round(total));
+    this.slide.step = "1";
+    this.follow();
     return true;
   }
 
@@ -142,29 +178,51 @@ export class TryIt {
   }
 
   /**
-   * Say what the board shows, in two short lines: whose budget it is and what it needs off
-   * the public total, and what the wax means (or that nothing was agreed). The price and the
-   * rule's own sentence are on the signed sheet below, once.
+   * Say in two short sentences how the price came about: what the budget needs off the public total,
+   * and where the price lies from there. "Halfway" is the arbiter's rule: the public step nearest
+   * halfway between what the budget needs and the most the sellers' sealed terms allow.
    *
    * :param receipt: The signed receipt.
-   * :param mandate: What the visitor typed.
+   * :param mandate: What the visitor set.
    * :param needPct: The discount the budget needs.
-   * :return: The paragraphs.
+   * :param check: From TermSheet.check().
+   * :return: The paragraph.
    */
-  readoutLines(receipt, mandate, needPct) {
-    const budget = TryIt.money(mandate.budgetCap.amount, mandate.budgetCap.currency);
-    const total = (receipt.publicTotal || this.quote.publicTotal).display;
+  static explain(receipt, mandate, needPct, check) {
     // The example's own budget is not the visitor's: say so until they change it.
-    const whose = TryIt.isExampleBudget(mandate) ? `The example's budget, ${budget},` : `Your budget, ${budget},`;
-    const lines = [];
-    const need = needPct > 0
-      ? `${whose} needs ${CountingBoard.pctText(Math.round(needPct * 10) / 10)} off the public ${total}.`
-      : `${whose} covers the public ${total}.`;
-    lines.push(Dom.element("p", need, "read-need"));
-    lines.push(Dom.element("p", receipt.outcome === "deal"
-      ? "The wax marks where the sellers' sealed limits can lie, worked out from the price alone."
-      : "No price fits both the budget and every seller's own terms. Nothing was agreed.", "read-sealed"));
-    return lines;
+    const whose = TryIt.isExampleBudget(mandate) ? "The budget" : "Your budget";
+    const need = CountingBoard.pctText(Math.round(needPct * 10) / 10);
+    const first = needPct > 0 ? `${whose} needs ${need} off.` : `${whose} covers the public price.`;
+    const line = Dom.element("p", "", "read-why");
+    if (!check.ok) {
+      line.append(Dom.element("strong", "This answer's signature does not check. Do not rely on it."));
+      return line;
+    }
+    if (receipt.outcome !== "deal") {
+      line.append(Dom.element("strong", "No deal. "), `${first} No price fits that and every seller's sealed limit.`);
+      return line;
+    }
+    line.append(Dom.element("span", `Total ${receipt.total.display}. `, "visually-hidden"));
+    const step = `${receipt.discount.stepPct}%`;
+    if (receipt.discount.pct === null) {
+      line.append(`${first} No ${step} step fits before the sellers' sealed limit, so the price is the whole budget.`);
+      return line;
+    }
+    const price = receipt.discount.pct > 0 ? `${CountingBoard.pctText(receipt.discount.pct)}` : "0%, the public price";
+    line.append(`${first} Halfway from ${needPct > 0 ? "there" : "0%"} to the sellers' sealed limit, the nearest ${step} step is ${price}.`);
+    return line;
+  }
+
+  /**
+   * The words on the price's slip.
+   *
+   * :param receipt: The signed receipt of a deal whose signature checks.
+   * :return: {sum, off, signed}.
+   */
+  static slipWords(receipt) {
+    const pct = receipt.discount.pct;
+    const off = pct === null ? `instead of the public ${receipt.publicTotal.display}` : (pct > 0 ? `${CountingBoard.pctText(pct)} off the public ${receipt.publicTotal.display}` : "the public price");
+    return {sum: receipt.total.display, off: off, signed: "Signed. This browser checked the signature."};
   }
 
   /**
@@ -203,26 +261,96 @@ export class TryIt {
     this.inputs.hidden = false;
   }
 
+  // ------------------------------------------------------------------ the budget, set on the table
   /**
-   * Bring the signed sheet into view and put the keyboard's focus on its heading, so the
-   * visitor (and a screen reader) is taken to the result. Scrolls at once when the visitor
-   * asks for reduced motion.
+   * Read the budget as it is in the form now, on the buyer's letter and on the slide.
+   *
+   * :return: What it needs off the public total, in percent. With no amount in the form, both stay on
+   *   the last one, and so does this.
    */
-  present() {
-    const sheet = this.result.querySelector(".chirograph");
-    const heading = this.result.querySelector(".sheet-total");
-    if (!sheet || !heading) {
+  follow() {
+    const typed = SettleForm.parseAmount(this.form.cap.value);
+    const amount = typed === null ? Number(this.slide.value) : typed;
+    const text = TryIt.money(amount, this.quote.currency);
+    const need = TryIt.needPct(this.quote.publicTotal.cents, amount);
+    this.letter.budget.textContent = text;
+    this.letter.budget.style.setProperty("--chars", String(Math.max(6, text.length)));
+    // Both letters speak to the same person: the example's buyer, or whoever moved the counter.
+    const example = amount === Number(EXAMPLE_PRESET.budget);
+    this.letter.whose.textContent = example ? "Buyer's budget" : "Your budget";
+    this.letter.unseen.textContent = example ? "the buyer never saw it" : "you never saw it";
+    this.slide.value = String(amount);
+    this.slide.setAttribute("aria-valuetext", `${text}, ${need > 0 ? `needs ${CountingBoard.pctText(Math.round(need * 10) / 10)} off` : "covers the public price"}`);
+    return need;
+  }
+
+  /**
+   * The gold counter was moved: the budget is where it lies now. Nothing is sent. While a settlement
+   * runs it stays where it is.
+   */
+  slid() {
+    if (this.busy) {
+      this.follow();
       return;
     }
-    heading.tabIndex = -1;
-    heading.focus({preventScroll: true});
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    sheet.scrollIntoView({block: "start", behavior: reduce ? "auto" : "smooth"});
+    this.form.cap.value = this.slide.value;
+    this.changed();
+  }
+
+  /**
+   * The gold counter was let go: ask Tally House once. The arrow keys say the same at every step, so
+   * only a pointer's letting go counts; with the keyboard, Enter or the button settles.
+   */
+  letGo() {
+    if (!this.dragging) {
+      return;
+    }
+    this.dragging = false;
+    this.settle(null);
+  }
+
+  /**
+   * The limits are no longer the ones last settled: the price is taken off the string, so it is not
+   * read as the answer to them, and the button is back in its place. The last sheet stays where it is,
+   * so nothing under the visitor's hand moves, and says what it is.
+   */
+  changed() {
+    this.clear();
+  }
+
+  /**
+   * Take the last answer off the table. The budget's counter lies where the budget in the form puts it,
+   * or on its letter as long as it cannot be dragged.
+   */
+  clear() {
+    const needPct = this.follow();
+    this.status.textContent = "";
+    this.readout.replaceChildren();
+    this.line.rest();
+    this.board.reset(this.slide.hidden ? null : needPct);
+    const sheet = this.result.querySelector(".chirograph");
+    if (sheet) {
+      sheet.querySelector(".chiro-note").textContent = "From the last limits you settled.";
+    }
+  }
+
+  /**
+   * Get the table into the window when part of it is not, before anything on it moves: from the form
+   * under it, or in a low window. The page moves only as far as it must, and not at all when the
+   * whole table is there. A window lower than the table gets the place where the price will hang.
+   */
+  look() {
+    const box = this.table.getBoundingClientRect();
+    if (box.top >= 0 && box.bottom <= window.innerHeight) {
+      return;
+    }
+    const part = box.height > window.innerHeight ? this.table.querySelector("#board-slip") : this.table;
+    part.scrollIntoView({block: "nearest", behavior: CountingBoard.still() ? "auto" : "smooth"});
   }
 
   /**
    * Send the visitor's limits with the public request, and show the checked answer on the
-   * board and as the signed sheet.
+   * table and as the signed sheet.
    *
    * :param event: The form's submit event, or null for "Try it".
    */
@@ -238,14 +366,14 @@ export class TryIt {
       // The last result answered other limits: clear it, so it is not read as the answer
       // to what is in the form now (QA T40b, defect 8).
       this.result.replaceChildren();
-      this.readout.replaceChildren();
-      this.board.reset();
+      this.clear();
       return;
     }
     // One press is one settlement, until its sheet is shown: a press while the board still moves
     // would ask Tally House again and start the board over under the first (QA 12/24, S3).
     this.busy = true;
     this.hold(true);
+    this.look();
     try {
       await this.settleWith(read.mandate);
     } finally {
@@ -260,23 +388,28 @@ export class TryIt {
    * :param mandate: The visitor's limits, as the form read them.
    */
   async settleWith(mandate) {
+    this.readout.replaceChildren();
+    this.line.rest();
     this.status.textContent = "Settling with Tally House…";
     const sent = {
       sellers: this.quote.sellers.map((seller) => ({site: seller.site, items: seller.items.map((item) => ({id: item.id, quantity: item.quantity}))})),
       deadline: EXAMPLE_REQUEST.deadline,
       nonce: base64UrlEncode(crypto.getRandomValues(new Uint8Array(16))),
     };
+    // What the budget needs off the public prices is known here: its counter goes there while Tally
+    // House is asked.
+    const asked = this.board.ask(TryIt.needPct(this.quote.publicTotal.cents, mandate.budgetCap.amount));
     const answer = await ArbiterApi.deal(Object.assign({format: ArbiterActions.DEAL_FORMAT}, sent, {mandate: mandate}));
+    await asked;
     this.status.textContent = "";
     if (answer.status !== 200 || !answer.body) {
       const problem = TryIt.clocked(ArbiterApi.problem(answer));
       this.form.showProblem(problem);
+      this.clear();
       // Say it where the visitor pressed, too: the letter with the problem may be off screen.
       this.status.textContent = problem;
       this.showInputs();
       this.result.replaceChildren();
-      this.readout.replaceChildren();
-      this.board.reset();
       return;
     }
     const check = await TermSheet.check(answer.body, sent);
@@ -287,15 +420,34 @@ export class TryIt {
     if (receipt.outcome === "deal" && check.ok) {
       pricePct = receipt.discount.pct !== null ? receipt.discount.pct : ((publicCents - receipt.total.cents) / publicCents) * 100;
     }
-    this.readout.replaceChildren();
-    this.result.replaceChildren();
-    const shared = receipt.outcome === "deal" && receipt.discount.pct === null;
+    const shared = pricePct !== null && receipt.discount.pct === null;
+    this.present();
+    this.line.say("acting");
+    this.letter.seen.textContent = shared ? "it is the price now" : "the sellers never saw it";
     await this.board.show({needPct: needPct, pricePct: pricePct, stepPct: receipt.discount ? receipt.discount.stepPct : RULES.stepPct, shared: shared});
-    this.readout.replaceChildren(...this.readoutLines(receipt, mandate, needPct));
+    if (pricePct === null) {
+      await this.line.show("apart", null, CountingBoard.still());
+    } else {
+      await this.line.show(shared ? "shared" : "between", TryIt.slipWords(receipt), CountingBoard.still());
+    }
+    this.readout.replaceChildren(TryIt.explain(receipt, mandate, needPct, check));
     this.result.replaceChildren(TryIt.chirograph(TermSheet.element(receipt, check), check));
     this.showInputs();
+    this.go.textContent = "Settle again";
     this.button.textContent = "Settle again";
-    this.present();
+  }
+
+  /**
+   * The price is about to take the button's place: the budget's counter can be dragged from now on,
+   * and a keyboard that was on the button goes to it.
+   */
+  present() {
+    const pressed = document.activeElement === this.go;
+    this.slide.hidden = false;
+    this.hint.hidden = false;
+    if (pressed) {
+      this.slide.focus({preventScroll: true});
+    }
   }
 
   /**

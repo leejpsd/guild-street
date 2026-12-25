@@ -432,7 +432,8 @@ seller's public file only, never `sealed-terms.json`, and answers `200` with:
 A seller that cannot be settled has `{site, ok: false, error: {code, message}}` with the
 same codes as `/deal`; a reason that is the bundle's (sellers in several currencies, two
 members asked for one kind, members' packages that cannot be dated) is in `problems`. A
-member's entry has its dated `packages`, each with `readyByDeadline`. `400` for a malformed
+member's entry has its dated `packages`, each with `readyByDeadline`, and with `conditions` when
+a label leaves one of the member's rules open, as in a receipt. `400` for a malformed
 request. It is not a settlement and counts towards no settlement limit.
 
 ### POST /check-seller
@@ -490,6 +491,7 @@ This section and the sections after it, to "What it never returns", are about
 | --- | --- |
 | `scope` | 1 to 7 packages, each a kind from `shared/package-kinds.json` and a size (`small`, `standard`, `large`), each kind once. |
 | `scope[].label` | Optional (absent or `null` for none). The board's label: 1 to 60 characters on one line, with no digit and no currency sign, so a label can never put a figure into a signed receipt. Copied into the receipt; it changes no figure. It is read against the member's own `labelRules` (in their `member.json`) exactly as their site's `quote_work` reads it: a package one of those rules rules out by its label is refused with `422 member-refuses`, naming the member and the package and quoting the rule as written (see "The answer"). Without a label nothing is refused for one. |
+| `scope[].conditions` | Optional (absent, `null` or `[]` for none). The member's working rules the client was shown with this package, word for word as the member's page has them: at most 12, each once, on one line of at most 200 characters. The receipt gives them with the package (see `members[].packages[].conditions`). They change no figure and are not part of the question. A rule that is not one of that member's `workingRules` as their site has them now is refused with `422 rule-unknown`, so nobody's receipt quotes a member with words that are not theirs. Conditions on a package in `notCovered` give `400`. |
 | `scope[].follows` | Optional (absent or `null` for none). The kind of another scope package this one starts after, as the board says. A package that follows itself or a kind not in the scope, or packages that wait for each other through `follows` alone, give `400`. |
 | `notCovered` | Optional, default `[]`. Package ids from `scope`, each once, that nobody on the team takes. Every scope package is taken by exactly one member or listed here, never both, and the team takes at least one. A listed package adds no money, hours or dates; the receipt lists it as not covered. |
 | `deadline` | `YYYY-MM-DD`. Refused only when it has passed everywhere on Earth (it is before today's date in UTC−12, the last time zone to reach each date, so a deadline that is still today for a client somewhere is quoted), or is more than two years away. |
@@ -518,7 +520,8 @@ public reason, such as being under their minimum hours; for a package one of the
 `labelRules` rules out by its label, the body also has `member`, `packageId` and `rule`, the
 rule as the member wrote it: `Aiko's site refuses the Translation package "Privacy notice in
 Japanese": Aiko's working rule "I don't translate legal or medical text." rules out this
-work: its label names "privacy".`), `422 order-loop`,
+work: its label names "privacy".`), `422 rule-unknown` (a rule in `conditions` that is not on
+the member's site, with `member` and `packageId`), `422 order-loop`,
 `422 waits-for-uncovered`, `422 member-data-invalid`, `422 sealed-terms-refused`,
 `422 currency-mismatch`, `422 address-refused`, `502 member-unreachable`,
 `429 too-many-attempts` (with `retryAt` and `Retry-After`; see "Limits on trying again"),
@@ -601,7 +604,7 @@ which nobody asked him. Abridged; the test `settle.test.mjs` pins every field:
 | `request` | What was asked: `scope` (each `{packageId, size, label, follows}`, `null` when not given), `notCovered` (ids, `[]` when none), `deadline`, `team`, and `nonce` only when the request had one. |
 | `notCovered` | Deal and no deal: each package nobody on the team takes, with its size, the request's label (or `null`) and a sentence. `[]` when none. |
 | `terms.deadline` | The agreed date, and `requested`: the request's deadline, so a page can strike the old one through. |
-| `members[].packages[]` | Each package the member takes: `hours`, `waitsFor` (each `{packageId, because}`, where `because` lists `request` for the request's `follows`, `member-rule` for the member's own `startsAfter`, `same-member` for the member's previous package), `start`, `earliestFinish`, `rush` and `publicQuote`. |
+| `members[].packages[]` | Each package the member takes: `hours`, `waitsFor` (each `{packageId, because}`, where `because` lists `request` for the request's `follows`, `member-rule` for the member's own `startsAfter`, `same-member` for the member's previous package), `start`, `earliestFinish`, `rush` and `publicQuote`. `conditions` only when there are any: the member's own working rules that limit what the client gets from this package, word for word. They are the request's `conditions`, then those the package's label leaves open: "Menu copy" from a member who writes copy in Japanese only gets that rule, "Menu copy in Japanese" does not. `MemberRules.openRules()` in `members/template/member-rules.js` says which rules, and what settles each. |
 | `members[]` | `hours` (the sum), `start` (the earliest package start), `earliestFinish` (the latest package finish), `rush` (any package), `publicQuote` (the sum) and `amount`. |
 | `publicTotal` | Deals only: the sum of the public quotes, beside `total`. |
 | `discount` | Deals only, new in version 3: `pct`, the discount off every public quote in percent (a whole number of steps; `0` at the public quotes; `null` when the budget was shared); `stepPct`, the step (`2.5`); and `text`, a sentence saying how the price was set. |
@@ -657,6 +660,13 @@ every earlier copy of `verify.js` checks a receipt with a nonce, and this one ch
 earlier receipt. An earlier copy does not say whether the nonce is yours: that is a comparison
 the caller makes. An arbiter from before this drops the field unread and signs a receipt without
 it, which a caller that sent one must not take as its answer.
+
+`conditions`, in the request and in the receipt, came the same way at the end of December 2026,
+and the format is still `/3` (and `/4`): a receipt has the field only on a package that has one,
+so a request whose labels settle every rule gets the same bytes as before. An arbiter from before
+it drops the request's field unread and signs a receipt without it, so a caller that showed its
+client a condition should look for it in the receipt and say when it is not there. Guild Street's
+sheet does (`SettleTerms.conditionsOf()`).
 It has no imports and runs in Node 22 and in browsers;
 `tools/gen-shared.mjs` copies it into the desk as `sites/desk/js/verify-receipt.js`, so the
 settle step checks a receipt in the visitor's browser with this same file:
@@ -1001,7 +1011,7 @@ the answer depends on:
 
 - the whole request as the arbiter read it: scope (kinds, sizes, labels, follows, order),
   `notCovered`, deadline, team (addresses and who takes what), cap and allowances, but not
-  its nonce;
+  its nonce or its `conditions` (the member's public words: no figure or term depends on them);
 - each member's public data and opened private terms, as read for this settlement;
 - the dates the rules count from: each member's today in their time zone, and the earliest
   today on Earth.

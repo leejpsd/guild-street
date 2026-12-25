@@ -894,6 +894,16 @@ export class MemberRules {
   }
 
   /**
+   * How a working rule names the work it is about, for the two kinds whose work is words.
+   *
+   * :param packageId: "copy" or "translation".
+   * :return: The pattern.
+   */
+  static wordsWork(packageId) {
+    return packageId === "translation" ? /\btranslat/i : /\b(?:copy|writ(?:e|es|ing)|texts?|words)\b/i;
+  }
+
+  /**
    * Find the working rule about the one language a member writes or translates into.
    *
    * :param rules: The working rules.
@@ -902,8 +912,92 @@ export class MemberRules {
    * :return: The rule as written, or null.
    */
   static ruleOfLanguage(rules, packageId, language) {
-    const work = packageId === "translation" ? /\btranslat/i : /\b(?:copy|writ(?:e|es|ing)|texts?|words)\b/i;
+    const work = MemberRules.wordsWork(packageId);
     return rules.find((rule) => work.test(rule) && MemberRules.labelWords(rule).includes(MemberRules.labelWords(language))) || null;
+  }
+
+  /**
+   * The language or languages the words of a member's copy or translation come out in, and the
+   * working rule that says so. A package's `language` gives it as data. Without it, a rule in
+   * plain words gives it when it says so by itself ("I write copy in French only."): it is about
+   * writing or translating, it says "only", and it names a language as a label would
+   * (labelLanguages()). What follows a "no" or a "never" is left out of that reading, and a rule
+   * about talking ("I answer emails in English only.") says nothing of the work. A visitor's shop
+   * has only such rules.
+   *
+   * :param rules: The working rules.
+   * :param packageId: The package's kind.
+   * :param language: The package's language, or undefined.
+   * :return: {rule, languages}, rule null when the data names a language no rule speaks of, or
+   *   null when nothing limits the language.
+   */
+  static languageLimit(rules, packageId, language) {
+    if (packageId !== "copy" && packageId !== "translation") {
+      return null;
+    }
+    if (language !== undefined) {
+      return {rule: MemberRules.ruleOfLanguage(rules, packageId, language), languages: [language]};
+    }
+    const work = MemberRules.wordsWork(packageId);
+    const talk = /\b(?:repl(?:y|ies)|answers?|speak|talk|e-?mails?|calls?|meet(?:ings?)?|messages?|write\s+to)\b/i;
+    for (const rule of rules) {
+      const said = rule.split(/\b(?:no|not|never)\b|n['’]t\b/i)[0];
+      if (work.test(said) && /\bonly\b/i.test(said) && !talk.test(said)) {
+        const languages = MemberRules.labelLanguages(said, packageId).filter((name) => name !== "Bilingual");
+        if (languages.length) {
+          return {rule: rule, languages: languages};
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The working rules that limit what a client gets from a package the member takes, and that the
+   * package's label leaves open. Whoever shows or signs that the member takes it shows these with
+   * it, in the member's own words (docs/08-member-reply-protocol.md, sections 3 and 7).
+   *
+   * What settles a rule in the member's favour, so that there is nothing left to say:
+   *
+   * - A rule on the language of the words (languageLimit()): only a label that says the words are
+   *   in that language. "Menu copy in Japanese" does. "Menu copy" does not, and neither does
+   *   "Japanese restaurant menu copy", which says whose menu it is. A translation's label may name
+   *   the language it is from as well.
+   * - A rule on work the member never does (an entry of labelRules, such as "I don't translate
+   *   legal or medical text."): any label. One that names such work is refused (labelRule()), and
+   *   one that passes the member's own list of words names other work, from which the rule takes
+   *   nothing. With no label nothing was checked, so the rule stays open.
+   *
+   * A rule in plain words that is neither (a visitor's shop, whose rules carry no kinds and no
+   * words) is not in the list: no data says which work it limits. The member's agent reads it.
+   *
+   * :param member: {workingRules, packages, labelRules}: the member's public data, or what a caller
+   *   read of it. labelRules is optional.
+   * :param packageId: The package's kind.
+   * :param label: The package's label from the request, or undefined or null.
+   * :return: A list of {rule, languages}, languages empty for a rule about something else.
+   */
+  static openRules(member, packageId, label) {
+    const named = typeof label === "string" && label.trim() ? MemberRules.labelLanguages(label, packageId) : null;
+    const open = [];
+    const item = MemberRules.findPackage(member, packageId);
+    const limit = MemberRules.languageLimit(member.workingRules, packageId, item === null ? undefined : item.language);
+    if (limit !== null) {
+      const theirs = (name) => limit.languages.includes(name);
+      const settled = named !== null && named.length > 0
+        && (packageId === "translation" ? named.some(theirs) && !named.includes("Bilingual") : named.every(theirs));
+      if (!settled) {
+        open.push(limit);
+      }
+    }
+    if (named === null && Array.isArray(member.labelRules)) {
+      for (const entry of member.labelRules) {
+        if (entry.kinds.includes(packageId) && !open.some((other) => other.rule === entry.rule)) {
+          open.push({rule: entry.rule, languages: []});
+        }
+      }
+    }
+    return open;
   }
 
   /**

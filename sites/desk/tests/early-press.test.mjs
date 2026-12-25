@@ -107,7 +107,7 @@ function testHeldThenActedOn() {
     panel.setDecision(decision, EXAMPLE);
     assert.deepEqual(started, [[text, decision.mode]]);
     // The line that says which run this is replaces the wait.
-    assert.match($("#sheet-note").children[0], decision.mode === "live" ? /^Read by m\.$/ : /^No AI is on/);
+    assert.match($("#sheet-note").children[0], decision.mode === "live" ? /^Read by an AI model\.$/ : /^No AI is on/);
     assert.equal($("#sheet-note").dataset.model, decision.mode === "live" ? "on" : undefined);
     assert.ok(!$("#pinboard").dataset.held);
     assert.equal($("#sheet-status").textContent, "");

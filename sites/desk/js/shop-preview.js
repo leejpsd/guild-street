@@ -42,7 +42,9 @@ export class ShopPreview {
    * guild's lettering, as the finished sign's is: one em is 16 art pixels, its only size.
    */
   static EXTRA_CSS = `
-@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/atkinson-hyperlegible-next-wght.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/atkinson-hyperlegible-next-wght.woff2") format("woff2"); font-weight: 200 800; font-display: swap; unicode-range: U+0000-0023, U+0026-002B, U+002D, U+002F, U+003A-10FFFF; }
+@font-face { font-family: "Atkinson Figures"; src: url("fonts/nunito.woff2") format("woff2"); font-weight: 200 500; font-display: swap; unicode-range: U+0024-0025, U+002C, U+002E, U+0030-0039; }
+@font-face { font-family: "Atkinson Figures"; src: url("fonts/nunito.woff2") format("woff2"); font-weight: 700 800; font-display: swap; unicode-range: U+0024-0025, U+002C, U+002E, U+0030-0039; }
 @font-face { font-family: "Pinboard Eleven"; src: url("fonts/pinboard-eleven.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
 #member-name { font: 700 calc(16 * var(--u)) "Pinboard Eleven", var(--font-body); }
 #member-name .ph { font-style: normal; border-bottom-width: var(--px); }

@@ -26,7 +26,7 @@ test("Settle: the team, its one confirmation, the terms and the button are three
   const order = ["settle-without", "settle-cap", "settle-extra-days", "settle-upfront", "settle-revisions", "settle-portfolio", "settle-body", "settle-button"].map((id) => settle.indexOf(`id="${id}"`));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   // who gets the private terms is said in full, once, and named by the cap's field
-  assert.equal(settle.split("Only Tally House gets these, when you press Settle terms.").length, 2);
+  assert.equal(settle.split("Only Tally House gets these.").length, 2);
   assert.ok(settle.includes('aria-describedby="settle-terms-note"'));
 });
 

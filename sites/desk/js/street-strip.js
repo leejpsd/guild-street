@@ -94,7 +94,7 @@ export class StreetStrip {
    * What shares the window's top with it, and where each is now.
    */
   static beside() {
-    return ["#replay", "#assistant"].map((selector) => document.querySelector(selector))
+    return ["#replay", "#request", "#assistant"].map((selector) => document.querySelector(selector))
       .filter((node) => node && !node.hidden && window.getComputedStyle(node).position === "sticky")
       .map((node) => [node, node.getBoundingClientRect().top]);
   }

@@ -14,6 +14,7 @@
 import { ArbiterError, minimumOf, money, readJsonFile, readSealedFile } from "../core.js";
 import { checkPrivateTerms } from "../private-terms.js";
 import { checkPublicData } from "../public-data.js";
+import { MAX_RULE } from "../policy.js";
 import { MemberRules, PACKAGE_KINDS } from "../rules.js";
 import { TeamSchedule } from "../schedule.js";
 import { openTerms, SealedTermsError } from "../sealed-terms.js";
@@ -153,6 +154,58 @@ export function checkPublicQuotes(members, deadline, nowMs, options) {
 export function ownStartsAfter(member, kind) {
   const own = MemberRules.findPackage(member.data, kind);
   return own ? MemberRules.startsAfter(own) : [];
+}
+
+/**
+ * The member's working rules a receipt can quote: one line each, of the length a member's page
+ * allows. Such a rule may hold a figure of the member's own; the receipt quotes it and works
+ * nothing out from it.
+ *
+ * :param data: The member's public data.
+ * :return: The rules as written.
+ */
+function quotableRules(data) {
+  const rules = Array.isArray(data.workingRules) ? data.workingRules : [];
+  return rules.filter((rule) => typeof rule === "string" && rule.trim() !== "" && rule.length <= MAX_RULE && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(rule));
+}
+
+/**
+ * The member's own rules that go with a package in a receipt, so that nobody signs for the work
+ * without them: those the client was shown and sent with it (POST /settle, "conditions"), then
+ * those that limit what the client gets and that the package's label leaves open
+ * (MemberRules.openRules(), where what settles a rule is written down).
+ *
+ * :param data: The member's public data.
+ * :param item: The package: {packageId, label, conditions}, conditions optional.
+ * :return: The rules, each once, as the member wrote them; empty for most packages.
+ */
+export function conditionsOf(data, item) {
+  const rules = quotableRules(data);
+  const open = MemberRules.openRules({...data, workingRules: rules}, item.packageId, item.label)
+    .map((entry) => entry.rule)
+    .filter((rule) => rules.includes(rule));
+  return [...new Set([...(item.conditions || []), ...open])];
+}
+
+/**
+ * Check that every condition the request gives is the member's rule, word for word, on their site now.
+ * A client who read an older page, or a caller who writes a rule of their own, gets no receipt
+ * that quotes the member with it.
+ *
+ * :param members: The loaded members.
+ * :raises ArbiterError: 422 rule-unknown, naming the member and the package.
+ */
+export function checkConditions(members) {
+  for (const member of members) {
+    const rules = quotableRules(member.data);
+    for (const item of member.packages) {
+      if ((item.conditions || []).some((rule) => !rules.includes(rule))) {
+        const name = MemberRules.shortName(member.data);
+        throw new ArbiterError(422, "rule-unknown", `A condition for the ${kindLabel(item.packageId)} package is not one of ${name}'s working rules, word for word, on ${name}'s site now. Read ${name}'s page again.`,
+          {member: member.data.handle, packageId: item.packageId});
+      }
+    }
+  }
 }
 
 /**
@@ -357,7 +410,8 @@ export function memberConcessions(terms) {
  * :param entry: {member, packages, steps}.
  * :param deadline: The agreed deadline, or null.
  * :param nowMs: The time.
- * :return: [{step, quote}], one per package.
+ * :return: [{step, quote, item, data}], one per package: item is the package as asked, data the
+ *   member's public data.
  */
 function quoteParts(entry, deadline, nowMs) {
   return entry.steps.map((step) => {
@@ -365,6 +419,8 @@ function quoteParts(entry, deadline, nowMs) {
     return {
       step: step,
       quote: MemberRules.quote(entry.member.data, quoteArgs({packageId: step.kind, size: step.size, label: item ? item.label : null}, {deadline: deadline, notBefore: step.notBefore}), nowMs),
+      item: item,
+      data: entry.member.data,
     };
   });
 }
@@ -375,7 +431,7 @@ function quoteParts(entry, deadline, nowMs) {
  *
  * :param entry: {member, packages, steps}, from withSteps().
  * :param nowMs: The time.
- * :return: The seller. Its quote's parts are [{step, quote}], one per package.
+ * :return: The seller. Its quote's parts are quoteParts()'s, one per package.
  */
 export function memberSeller(entry, nowMs) {
   const member = entry.member;
@@ -401,24 +457,29 @@ export function memberSeller(entry, nowMs) {
 
 /**
  * Describe a member's packages in a deal: each with its hours, what it waited for, its
- * dates, its rush and its public quote; and the member's totals. Receipts /3 and /4 give
+ * dates, its rush and its public quote; the member's own rules that go with it, only when there
+ * are any ("conditions", conditionsOf()); and the member's totals. Receipts /3 and /4 give
  * a member's packages in this same shape.
  *
- * :param parts: [{step, quote}], one per package.
+ * :param parts: From memberSeller()'s quote, one per package.
  * :param currency: The currency.
  * :return: {packages, hours, start, earliestFinish, rush}.
  */
 export function memberPackages(parts, currency) {
-  const packages = parts.map((part) => ({
-    packageId: part.step.kind,
-    size: part.step.size,
-    hours: part.quote.hours,
-    waitsFor: part.step.waitsFor.map((entry) => ({packageId: entry.kind, because: [...entry.because]})),
-    start: part.quote.start,
-    earliestFinish: part.quote.earliestFinish,
-    rush: part.quote.rush,
-    publicQuote: money(Math.round(part.quote.price * 100), currency),
-  }));
+  const packages = parts.map((part) => {
+    const conditions = part.item ? conditionsOf(part.data, part.item) : [];
+    return {
+      packageId: part.step.kind,
+      size: part.step.size,
+      hours: part.quote.hours,
+      waitsFor: part.step.waitsFor.map((entry) => ({packageId: entry.kind, because: [...entry.because]})),
+      start: part.quote.start,
+      earliestFinish: part.quote.earliestFinish,
+      rush: part.quote.rush,
+      publicQuote: money(Math.round(part.quote.price * 100), currency),
+      ...(conditions.length ? {conditions: conditions} : {}),
+    };
+  });
   const starts = packages.map((item) => item.start.date).sort();
   const finishes = packages.map((item) => item.earliestFinish.date).sort();
   return {

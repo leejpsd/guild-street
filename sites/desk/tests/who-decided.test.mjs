@@ -94,7 +94,8 @@ test("agent-no-rule: it declined and gave no rule, or one the member's site does
   const plain = {...NOTICE, label: "Menu in Japanese"};
   const bare = await decide(AIKO, [COPY, plain], "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\nI can't take the translation.");
   assert.deepEqual(bare.state.declines, [{kind: "translation", label: plain.label, decidedBy: "agent-no-rule"}]);
-  assert.deepEqual(decidedLines(bare.card), ["Decided by Aiko's agent, with no rule given."]);
+  // Its reason is its own words, which open below; the line says so.
+  assert.deepEqual(decidedLines(bare.card), ["Decided by Aiko's agent, with no rule given. What it wrote is below."]);
   assert.ok(!bare.card.some((text) => text.startsWith("By Aiko's rule")));
   // An invented rule stays the agent's own words, never her rule.
   const invented = "I don't translate menus.";
@@ -102,9 +103,9 @@ test("agent-no-rule: it declined and gave no rule, or one the member's site does
   assert.equal(made.state.status, "stands");
   assert.deepEqual(made.state.declines, [{kind: "translation", label: plain.label, decidedBy: "agent-no-rule"}]);
   assert.deepEqual(made.state.rulesQuoted, []);
-  assert.deepEqual(decidedLines(made.card), ["Decided by Aiko's agent, with no rule given."]);
+  assert.deepEqual(decidedLines(made.card), ["Decided by Aiko's agent, with no rule given. What it wrote is below."]);
   assert.ok(!made.card.some((text) => /^(?:By |Rule it quoted|Condition, as their site)/.test(text)), JSON.stringify(made.card));
-  assert.equal(made.card.filter((text) => text.includes(invented)).length, 1, "Shown once, after \"Their agent wrote:\".");
+  assert.equal(made.card.filter((text) => text.includes(invented)).length, 1, "Shown once, under \"All their agent wrote\".");
   // Her rule reworded is not her rule either; her site's word list refuses the notice too,
   // and that is said as the site's.
   const reworded = await decide(AIKO, [COPY, NOTICE], "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\nAiko does not do legal text.");

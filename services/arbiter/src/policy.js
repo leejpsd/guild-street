@@ -57,6 +57,13 @@ export const MAX_SCOPE = 7;
 export const MAX_LABEL = 60;
 
 /**
+ * The most rules of a member's a request may give with one package, and the longest rule a
+ * receipt quotes: as many as a member's page can have, and as long (tools/gen-member.mjs).
+ */
+export const MAX_CONDITIONS = 12;
+export const MAX_RULE = 200;
+
+/**
  * When the arbiter looks for what might help after no deal, how many weeks past the
  * client's own extra days it tries.
  */
@@ -506,6 +513,15 @@ LIMITS
   addresses, follows no redirect to another host, and reads at most 64 KB from each file
   within 5 seconds.
 
+CONDITIONS
+Some of a Guild Street member's working rules limit what the client gets from work the
+member takes, such as "I write copy in Japanese only." When a deal's label for a package does
+not settle such a rule (it does not say the copy is in Japanese), the receipt gives the rule
+with that package, in "conditions", word for word as the member's page has it. So nobody
+holds a signed sheet for copy that does not say which language it comes in. Which rules, and
+what settles them, is in the rules module the member sites run (member-rules.js, openRules()).
+A quote gives them the same way. A package with none has no "conditions".
+
 THE RECEIPT
 Every answer to a settlement, deal or not, is a receipt signed with this arbiter's key
 (ES256 over the canonical JSON of the receipt, RFC 8785). POST /deal writes
@@ -524,7 +540,11 @@ packages nobody on the team takes ("notCovered": they add no money, hours or dat
 receipt lists them as not covered; a package that waits for one of them cannot be dated).
 The deadline is required. The request may carry a nonce by the same rule as POST /deal's: it
 is copied into the receipt's request when it was sent, and a request without one gets a
-receipt without one. The client can give the first four terms only. Its receipt calls
+receipt without one. A package in the scope may give the member's working rules the client was
+shown with it ("conditions"): each must be one of that member's rules, word for word, as their
+site has it now, or the request is refused; the receipt then gives them with that package,
+whatever its label says. They change no figure, and a request with them is no new question.
+The client can give the first four terms only. Its receipt calls
 the buyer the client and the sellers the members, gives each member's packages with their
 start, finish and what each waited for, and says so in its own words: ${RECEIPT_NOTE}
 The search, the price, the hints and the limits are the same code as POST /deal's. A team

@@ -107,9 +107,10 @@ async function testForcedAndNoModel() {
  */
 function testStatusText() {
   assert.equal(ModelAccess.statusText(null), "Checking for an AI model…");
-  assert.equal(ModelAccess.statusText({mode: "live", model: MODEL}), `Read by ${MODEL}.`);
-  assert.equal(ModelAccess.statusText({mode: "live", model: "some/other-model"}), "Read by some/other-model.");
-  assert.equal(ModelAccess.statusText({mode: "live", model: ""}), "Read by your AI model.");
+  // Whichever model it is: its identifier is in AI model settings and under "How your data moves".
+  for (const model of [MODEL, "some/other-model", ""]) {
+    assert.equal(ModelAccess.statusText({mode: "live", model: model}), "Read by an AI model.");
+  }
   assert.equal(ModelAccess.statusText({mode: "recorded", model: MODEL}), "Recorded run, no key needed.");
 }
 

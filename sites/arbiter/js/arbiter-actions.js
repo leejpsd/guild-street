@@ -226,6 +226,7 @@ export class ArbiterActions {
         publicPrice: item.publicQuote.display,
         earliestFinish: item.earliestFinish.display,
         readyByDeadline: item.readyByDeadline,
+        ...(item.conditions ? {conditions: item.conditions} : {}),
       }));
     } else {
       own.items = null;

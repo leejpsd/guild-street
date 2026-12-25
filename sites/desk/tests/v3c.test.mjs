@@ -79,8 +79,10 @@ function testStickyRule() {
   const block = SKIN.slice(start, SKIN.indexOf("\n}\n", SKIN.indexOf("@media (min-width: 760px)", start)) + 3);
   assert.match(block, /@media \(min-width: 760px\) \{/);
   assert.match(block, /\.replay\.is-folded \{\s*position: sticky; top: 0; z-index: 15;/);
-  assert.match(block, /html:has\(#replay\.is-folded:not\(\[hidden\]\)\) \{ scroll-padding-top: 97px; \}/);
+  assert.match(block, /html:has\(#replay\.is-folded:not\(\[hidden\]\)\) \{ scroll-padding-top: var\(--replay-band, 97px\); \}/);
   assert.match(block, /#settle-heading[^{]*\{ scroll-margin-top: 4px; \}/);
+  // What stands in the band is in view already: reaching it by keyboard moves no page (p50).
+  assert.match(block, /\.replay\.is-folded :is\(a, button, summary\) \{ scroll-margin: calc\(-1 \* var\(--replay-band, 97px\) - 8px\) 0 calc\(var\(--replay-band, 97px\) \+ 8px\); \}/);
   // Nothing sticky under 760px: the phone's bar at the foot stays, and its z-index is above.
   assert.doesNotMatch(SKIN, /@media \(max-width: 759px\)[^@]*\.replay[^{]*\{[^}]*position: sticky/);
   assert.match(SKIN, /@media \(max-width: 759px\) \{\s*#replay \.replay-actions \{\s*position: fixed;[^}]*z-index: 20;/);

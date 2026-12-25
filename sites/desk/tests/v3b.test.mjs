@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { App, StubElement } from "./site_harness.mjs";
+import { App, SettleStep, StubElement } from "./site_harness.mjs";
 
 const { RecordedRun } = await import("../js/recorded-run.js");
 
@@ -243,7 +243,10 @@ function testSettleOpensInOneView() {
   try {
     grow.window.scrollY = 447;
     document.querySelector("#settle-button").getBoundingClientRect = () => ({top: 1111 + 24 - grow.window.scrollY, bottom: 1159 + 24 - grow.window.scrollY, height: 48});
+    // The sheet is held to the height of the last frame: it is let go before the page measures.
+    document.querySelector("#settle-sends-strip").style.minHeight = "250px";
     atStep("settle", () => assert.equal(App.page.keepSettleInView(), true));
+    assert.equal(document.querySelector("#settle-sends-strip").style.minHeight, "");
     assert.equal(grow.window.scrollY, 447 + 24);
     atStep("settle", () => assert.equal(App.page.keepSettleInView(), false));
     grow.window.scrollY = 0;
@@ -251,6 +254,33 @@ function testSettleOpensInOneView() {
     assert.equal(grow.window.scrollY, 0);
   } finally {
     grow.restore();
+  }
+  // A small phone: the heading and the button are further apart than the window is high. Once the
+  // terms are in, the letter that holds them and the button are in it together; not while the cap is
+  // being typed, and never past what has the focus.
+  const phone = layout(740, {...places, "settle-terms": [752, 1180], "settle-button": [1379, 1431], "settle-without": [700, 724], "settle-upfront": [1000, 1044]});
+  const [button, held] = [document.querySelector("#settle-button"), Object.getOwnPropertyDescriptor(document, "activeElement")];
+  const off = button.disabled;
+  const from = (focus, disabled) => {
+    phone.window.scrollY = 480;
+    button.disabled = disabled;
+    Object.defineProperty(document, "activeElement", {value: document.querySelector(focus), configurable: true, writable: true});
+    atStep("settle", () => App.page.keepSettleInView());
+    return phone.window.scrollY;
+  };
+  try {
+    assert.equal(from("#settle-upfront", true), 480, "Settle does not work yet: the heading stays.");
+    assert.equal(from("#settle-cap", false), 480, "The page moved while the cap was typed.");
+    assert.equal(from("#settle-upfront", false), 1431 - 740 + 8);
+    assert.equal(from("#settle-without", false), 700 - 8, "What has the focus left the window.");
+  } finally {
+    button.disabled = off;
+    if (held) {
+      Object.defineProperty(document, "activeElement", held);
+    } else {
+      delete document.activeElement;
+    }
+    phone.restore();
   }
   // The page never goes down past the Settle heading to reach the button.
   const tall = layout(300, places);
@@ -313,6 +343,77 @@ function testSettleOpensInOneView() {
     assert.equal(calls.length, 2, "Other steps are not moved by this.");
   } finally {
     App.optionName = optionName;
+  }
+}
+
+/**
+ * On a phone the Settle button is in the window once the visitor leaves the cap, however they leave it:
+ * by a key, or by putting the keyboard away, when nothing on the page holds the focus. Measured at
+ * 390x844: settled once, "Back to your terms", then a new cap; and in a recorded run, whose bar takes
+ * the window's foot and hid the last 14 px of the button. The page does not move under a press.
+ */
+async function testSettleIsInViewAfterTheCap() {
+  const held = Object.getOwnPropertyDescriptor(document, "activeElement");
+  const button = document.querySelector("#settle-button");
+  const off = button.disabled;
+  button.disabled = false;
+  const focus = (node) => Object.defineProperty(document, "activeElement", {value: node, configurable: true, writable: true});
+  const at = (scrollY, node, places, bar = null, height = 844) => {
+    const view = layout(height, places, bar ? [bar] : []);
+    view.window.scrollY = scrollY;
+    focus(node);
+    try {
+      atStep("settle", () => App.page.keepSettleInView());
+      return view.window.scrollY;
+    } finally {
+      view.restore();
+    }
+  };
+  const places = {"settle-heading": [780, 812], "settle-terms": [1004, 1496], "settle-cap": [1137, 1184], "settle-extra-days": [1269, 1314], "settle-button": [1720, 1774]};
+  const bar = new StubElement("div");
+  bar.getBoundingClientRect = () => ({top: 741, bottom: 844, height: 103});
+  bar.getClientRects = () => [1];
+  const banner = document.querySelector("#replay");
+  const hidden = banner.hidden;
+  try {
+    document.body ??= new StubElement("body");
+    assert.equal(at(687, document.body, places), 1774 - 844 + 8, "The keyboard was put away: the button is under the window's foot.");
+    assert.equal(at(687, document.querySelector("#settle-extra-days"), places), 1774 - 844 + 8);
+    assert.equal(at(687, document.querySelector("#settle-cap"), places), 780 - 8, "The heading left the window while the cap was typed.");
+    // 390 x 664: the letter and the button are further apart than the window, so the cap stays, not the title
+    assert.equal(at(687, document.body, places, null, 664), 1774 - 664 + 8, "A low window hides the button.");
+    banner.hidden = false;
+    banner.provide(".replay-actions", [bar]);
+    const run = {"settle-heading": [686, 718], "settle-terms": [902, 1399], "settle-cap": [1035, 1082], "settle-extra-days": [1167, 1212], "settle-button": [1618, 1663]};
+    assert.equal(at(908, document.querySelector("#settle-extra-days"), run, bar), 1663 - 741 + 8, "The recorded run's bar covers the button.");
+  } finally {
+    banner.hidden = hidden;
+    banner.provided.delete(".replay-actions");
+    button.disabled = off;
+  }
+  // leaving the cap asks for it once, unless a control was pressed to leave it or the cap has the focus again
+  const calls = [];
+  const cap = document.querySelector("#settle-cap");
+  const step = Object.assign(Object.create(SettleStep.prototype), {capField: cap, pressed: null, page: {keepSettleInView: () => calls.push("keep")}});
+  const leave = async (pressed, active) => {
+    calls.length = 0;
+    step.pressed = pressed;
+    focus(active);
+    step.onCapLeave();
+    await new Promise((done) => setTimeout(done, 5));
+    return calls.length;
+  };
+  try {
+    assert.equal(await leave(null, document.body), 1);
+    assert.equal(await leave({closest: () => null}, document.body), 1, "A press on the bare page is not a control's.");
+    assert.equal(await leave({closest: () => button}, button), 0, "The page moved under a press.");
+    assert.equal(await leave(null, cap), 0);
+  } finally {
+    if (held) {
+      Object.defineProperty(document, "activeElement", held);
+    } else {
+      delete document.activeElement;
+    }
   }
 }
 
@@ -399,5 +500,6 @@ function testFoldedBannerKeepsItsHeight() {
 test("a relay refusal is said once: the board's live notice, and a pointer in the chat", testARefusalIsSaidOnce);
 test("the retry time is rounded up to the minute and the wait counts to it", testRetryTimeIsRoundedUp);
 test("Settle opens in one view from the page's Choose, the chat and a step tab, on 900, 768 and 720 px", testSettleOpensInOneView);
+test("on a phone the Settle button is in the window once the cap is left, over a recorded run's bar too", testSettleIsInViewAfterTheCap);
 test("the recorded run shows what goes to Tally House before it settles", testRecordedRunShowsWhatIsSent);
 test("the folded recorded banner keeps one height", testFoldedBannerKeepsItsHeight);

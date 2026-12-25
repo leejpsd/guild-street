@@ -254,11 +254,11 @@ export class FrameSnap {
    */
   static FRAMES = [
     // parchment sheets and bills: 9, 11, 9, 12 around a 54 x 54 middle
-    ["#desk :is(.request-panel:not(.is-editing) > .request-summary, .request-panel.is-editing, .member-card, .ask-panel, .answers-board .shop-front, .team-options > li.option, .team-summary, .result.sheet, .package-form, .next-steps, .no-taker, #team-chart, .send-strip, .activity[open], .packages-note, .relay-down, .replay.is-folded .replay-how[open] .replay-how-sheet), #desk #agent-app .ns-settings[open], #shop-view :is(.shop-form, .shop-preview)", "fill", 9, 11, 9, 12, 54, 54, true],
+    ["#desk :is(.request-panel:not(.is-editing) > .request-summary, .request-panel.is-editing, .member-card, .ask-panel, .answers-board .shop-front, .team-options > li.option, .team-summary, .result.sheet, .package-form, .next-steps:not([data-torn]), .no-taker, #team-chart, .send-strip, .activity[open], .packages-note, .relay-down, .replay.is-folded .replay-how[open] .replay-how-sheet), #desk #agent-app .ns-settings[open], #shop-view :is(.shop-form, .shop-preview)", "fill", 9, 11, 9, 12, 54, 54, true],
     // the sealed letter
     ["#desk .private-box, #shop-view .shop-confirm", "fill", 9, 11, 9, 12, 12, 12, true],
     // slips: the quest's slips, the steps' notes, packages, answers' slips, the colophon
-    ["#desk :is(.quest-tabs > li, .step-link, .package-card, .blank-slip, .claims > li, .replay, .option-schedule tr:not(.head-row), .ask-date-choices .linkish, .ask-date-other)", "fill", 4, 6, 5, 6, 20, 13, true],
+    ["#desk :is(.quest-tabs > li, .step-link, .package-card, .blank-slip, .claims > li, .replay, .option-schedule tr:not(.head-row), .next-steps[data-torn], .ask-date-choices .linkish, .ask-date-other)", "fill", 4, 6, 5, 6, 20, 13, true],
     // the rail under the answers with the way on (board-world.css, "The way on")
     ["#desk:not(:has(> #replay:not([hidden], .is-done))) #members:not(:has(> .ask-panel)) > #members-foot:has(> #see-teams:not(:disabled, [hidden]))", "fill", 6, 9, 6, 10, 24, 12, true],
     // a slip sized by its words grows to whole art pixels instead
@@ -271,7 +271,7 @@ export class FrameSnap {
     ["#desk :is(.site-address, .shop-sign .addr):not(.answers-board .addr, .member-bill .site-address)", "fit", 4, 4, 3, 3, 6, 6, true],
     // planks (buttons), with their hover and pressed pictures; an off button keeps the style
     // sheet's own picture (bare paper)
-    ["#desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child, #add-member-button, #save-package, .next-steps button), #shop-view :is(#shop-submit, #move-button)", "fit", 5, 7, 5, 7, 8, 8, "states"],
+    ["#desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child, #add-member-button, #save-package, .next-steps:not([data-torn]) button), #shop-view :is(#shop-submit, #move-button)", "fit", 5, 7, 5, 7, 8, 8, "states"],
   ];
 
   static watched = new WeakSet();
@@ -577,15 +577,76 @@ export class WallTools {
     return fits ? fits[0] : "";
   }
 
-  static measure() {
+  /**
+   * The air over the request on his plank, in art pixels: its nails stand in it.
+   */
+  static AIR = 3;
+
+  /**
+   * Hang the request on his plank in a recorded run (p50; board-world.css, #desk[data-hung]). The chat
+   * is off there and the plank had one line to say, beside a board whose request had long scrolled
+   * away: what was asked now stays beside what comes of it, where a live run has the chat's paper.
+   *
+   * The request keeps its place in the page. "How your data moves" makes room under itself, and the
+   * request is laid over that room, held as the plank is: --qb-note is its height, --qb-note-y how far under the
+   * plank's top it starts. It stays on the board while it is being edited, and where the plank would
+   * then be longer than the window (its notes open on a low one).
+   *
+   * :param desk: The page's frame.
+   * :param plank: The guildmaster's plank.
+   * :param two: Whether the page has two columns.
+   * :param unit: The art pixel.
+   */
+  static hangRequest(desk, plank, two, unit) {
+    const [request, sheet, notes] = ["#request", "#request-summary", "#data-notes"].map((selector) => $(selector));
+    const root = document.body.style;
+    if (two && request && sheet && notes && plank.classList.contains("is-recorded") && desk.hasAttribute("data-started") && !request.classList.contains("is-editing")) {
+      desk.dataset.hung = "";
+      const note = Math.ceil(sheet.getBoundingClientRect().height / unit) * unit;
+      root.setProperty("--qb-note", `${note}px`);
+      WallTools.placeRequest(plank, notes, unit);
+      if (note > 0 && plank.scrollHeight <= plank.clientHeight + 1) {
+        return;
+      }
+    }
+    delete desk.dataset.hung;
+    root.removeProperty("--qb-note");
+    root.removeProperty("--qb-note-y");
+  }
+
+  /**
+   * Put the request that hangs on his plank under the notes, folded or not. It changes no size.
+   *
+   * :param plank: The guildmaster's plank.
+   * :param notes: "How your data moves".
+   * :param unit: The art pixel.
+   */
+  static placeRequest(plank, notes, unit) {
+    const over = notes.getBoundingClientRect().bottom - plank.getBoundingClientRect().top + WallTools.AIR * unit;
+    document.body.style.setProperty("--qb-note-y", `${Math.round(over / unit) * unit}px`);
+  }
+
+  /**
+   * Measure the plank and hang what fits under it.
+   *
+   * :param whole: False while the browser is telling of changed sizes: then the request on the plank is
+   *     only put in its place. Whether it hangs there, and how high it is, change the plank's own
+   *     size, which is for the next frame.
+   */
+  static measure(whole = true) {
     const desk = $("#desk");
     const plank = $("#assistant");
     if (!desk || !plank) {
       return;
     }
     const { unit } = BoardGrid.grid();
-    const box = plank.getBoundingClientRect();
     const two = document.documentElement.clientWidth >= BoardGrid.TWO_COLUMNS;
+    if (whole) {
+      WallTools.hangRequest(desk, plank, two, unit);
+    } else if ("hung" in desk.dataset) {
+      WallTools.placeRequest(plank, $("#data-notes"), unit);
+    }
+    const box = plank.getBoundingClientRect();
     // held lower while the street's houses hold to the window's top (js/street-strip.js)
     const held = parseFloat(document.documentElement.style.getPropertyValue("--qb-hold")) || 0;
     const room = (window.innerHeight - WallTools.TOP - held - box.height) / unit;
@@ -604,7 +665,16 @@ export class WallTools {
     if (!plank) {
       return;
     }
-    new ResizeObserver(() => WallTools.measure()).observe(plank);
+    const sizes = new ResizeObserver(() => {
+      WallTools.measure(false);
+      requestAnimationFrame(() => WallTools.measure());
+    });
+    sizes.observe(plank);
+    for (const node of [$("#request-summary"), $("#data-notes")]) {
+      if (node) {
+        sizes.observe(node);
+      }
+    }
     window.addEventListener("resize", () => WallTools.measure());
     window.addEventListener("boardgrid", () => WallTools.measure());
     window.addEventListener("streetstrip", () => WallTools.measure());

@@ -240,8 +240,27 @@ export class AssistantMount {
   }
 
   /**
-   * Dress the assistant's column once the runtime has mounted: the chat input's name, the
-   * settings' summary without its glyph, the fold for the conversation, and the model in
+   * The runtime's two controls whose words start with a gear character. No eye sees it here, and a
+   * screen reader reads it out in their names.
+   */
+  static GEARED = ["#agent-app .ns-settings > summary", "#agent-app .ns-devtoggle"];
+
+  /**
+   * Name "AI model settings" and "Developer" by their words only. The runtime writes them once, when
+   * it mounts, and after that only changes their classes.
+   */
+  static plainNames() {
+    for (const selector of AssistantMount.GEARED) {
+      const control = document.querySelector(selector);
+      if (control) {
+        control.textContent = control.textContent.replace(/^\s*⚙\uFE0F?\s*/, "");
+      }
+    }
+  }
+
+  /**
+   * Dress the assistant's column once the runtime has mounted: the chat input's name, the names
+   * of its settings and its Developer switch without their glyph, the fold for the conversation, and the model in
    * use under it, kept up to date from the runtime's trace.
    *
    * :param engine: The runtime's engine.
@@ -260,10 +279,7 @@ export class AssistantMount {
         control.setAttribute("data-agent-check", mark);
       }
     }
-    const summary = document.querySelector("#agent-app .ns-settings > summary");
-    if (summary) {
-      summary.textContent = summary.textContent.replace(/^\s*⚙\uFE0F?\s*/, "");
-    }
+    AssistantMount.plainNames();
     const fold = document.querySelector("#gm-fold");
     fold.hidden = false;
     fold.addEventListener("click", () => {
@@ -344,8 +360,8 @@ export class AssistantMount {
   }
 
   /**
-   * Show the model in use under the conversation and give it to the board, whose record
-   * of what left this browser lists it.
+   * Say under the conversation that a model answers and who pays, and give the model to the board,
+   * which names it under "How your data moves" and in the record of what left this browser.
    *
    * :param engine: The runtime's engine.
    * :param model: The model's name.
@@ -355,7 +371,6 @@ export class AssistantMount {
       return;
     }
     const line = AssistantMount.modelLine({
-      model: model,
       mock: Boolean(engine.mockLLM),
       paidBySite: Boolean(engine.publisherFundedLLM),
       needsKey: AssistantMount.needsKey(engine),
@@ -364,22 +379,23 @@ export class AssistantMount {
   }
 
   /**
-   * The line under the conversation that says which model runs and who pays for it.
+   * The line under the conversation that says an AI model answers and who pays for it. Its identifier
+   * is under "How your data moves" (App.setModelInUse()).
    *
-   * :param route: {model, mock, paidBySite, needsKey}.
+   * :param route: {mock, paidBySite, needsKey}.
    * :return: The line.
    */
   static modelLine(route) {
     if (route.mock) {
-      return "Model: the demo mock, no real model.";
+      return "The demo mock answers here, no real AI model.";
     }
-    const model = route.model || "not set";
+    const who = "An AI model answers as the guildmaster and as every member's agent";
     if (route.needsKey) {
-      return `Model: ${model}, for the guildmaster and every member's agent, once you add your AI provider key.`;
+      return `${who}, once you add your AI provider key.`;
     }
     return route.paidBySite
-      ? `Model: ${model}, for the guildmaster and every member's agent; Guild Street pays for it, up to a daily limit.`
-      : `Model: ${model}, for the guildmaster and every member's agent, on your own AI account.`;
+      ? `${who}; Guild Street pays for it, up to a daily limit.`
+      : `${who}, on your own AI account.`;
   }
 
   /**

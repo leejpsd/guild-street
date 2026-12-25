@@ -146,26 +146,36 @@ test("a reason in the agent's own words is no condition, and with no rule given 
     assert.equal(answer.condition, null, line);
     // Her site refuses the notice by her rule too, which her agent did not quote.
     assert.equal(answer.declines[0].decidedBy, "agent-no-rule");
-    assert.ok(card(answer).some((text) => text.startsWith("Their agent wrote")), "The only reason given is folded away.");
+    // The only reason given is a model's own words: they open below, and the card says so.
     assert.ok(answer.agentNote.length > 0);
+    const said = card(answer);
+    assert.ok(said.includes("Decided by Aiko's agent, with no rule given. What it wrote is below."), said.join(" / "));
+    assert.ok(said.includes(answer.agentNote), said.join(" / "));
   }
 });
 
-test("a note too long to show whole is only in the fold when the refusal's reason is on its slip", () => {
+test("their agent's own words are only in the fold, long or short, whatever decided; what code read and checked stays on the card", () => {
   const long = "Aiko can take the standard Japanese copywriting (Landing page copy): 12 hours, $540, done by Tue, Jan 12, 2027. She does not translate legal text.";
   const base = {handle: "aiko", name: "Aiko Tanaka", siteAddress: "aiko.test", status: "stands", verdict: "Answer stands", takes: [], rulesQuoted: [LEGAL], checked: true, condition: null};
   const ruled = {label: NOTICE.label, rules: [LEGAL], decidedBy: "agent"};
-  const begins = (text) => text.startsWith(App.trimWords(long).slice(0, 40));
-  // the reason is on the slip: the words that would stop half way are not, and the fold has them whole
-  const told = card({...base, declines: [ruled], agentNote: long});
-  assert.ok(told.some((text) => text.startsWith("By Aiko's rule: ")));
-  assert.deepEqual(told.filter(begins), [long], told.join(" / "));
-  assert.ok(told.includes("All their agent wrote"));
-  // short words are shown as they are, and words that give the only reason are never folded away
-  assert.ok(card({...base, declines: [ruled], agentNote: "Happy to help."}).includes("Happy to help."));
-  for (const declines of [[{label: NOTICE.label, rules: [], decidedBy: "agent-no-rule"}], [ruled, {label: COPY.label, rules: [], decidedBy: "site", siteRule: LEGAL}], []]) {
-    assert.ok(card({...base, declines: declines, agentNote: long}).includes(App.trimWords(long)));
+  const find = (node, wanted) => DeskHarness.find(node, wanted);
+  for (const note of [long, "Happy to help."]) {
+    for (const declines of [[ruled], [{label: NOTICE.label, rules: [], decidedBy: "agent-no-rule"}], [ruled, {label: COPY.label, rules: [], decidedBy: "site", siteRule: LEGAL}], []]) {
+      const drawn = App.answerCard({...base, declines: declines, agentNote: note});
+      const folds = find(drawn, (node) => node.tag === "details");
+      assert.equal(folds.length, 1);
+      assert.deepEqual(DeskHarness.allTexts(folds[0]), ["All their agent wrote", "Their agent wrote: ", note]);
+      // Whole, once, and closed until the visitor opens it.
+      assert.equal(DeskHarness.allTexts(drawn).filter((text) => text.includes(note.slice(0, 14))).length, 1);
+      assert.ok(!folds[0].open);
+      assert.equal(DeskHarness.allTexts(drawn).filter((text) => /^(?:Decided by|Aiko's agent took it)/.test(text)).length, declines.length);
+    }
   }
+  // An answer the page could not read shows why, and the words it could not read the same way.
+  const unclear = App.answerCard({...base, status: "unclear", verdict: "Unclear answer", takes: undefined, declines: undefined, agentText: "Happy to help!", problem: "The answer has no TAKES: line."});
+  const [fold] = find(unclear, (node) => node.tag === "details");
+  assert.deepEqual(DeskHarness.allTexts(fold), ["All their agent wrote", "Their agent wrote: ", "Happy to help!"]);
+  assert.ok(DeskHarness.allTexts(unclear).includes("The answer has no TAKES: line."));
 });
 
 test("an agent that takes nothing has no condition: its line is the reason", async () => {

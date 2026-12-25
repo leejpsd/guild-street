@@ -423,7 +423,7 @@ export class ShopView {
     const group = this.make("p", {class: "group-label"}, "Your hours for each size");
     const sizes = this.make("ul", {class: "size-hours", role: "group"});
     for (const size of MemberRules.SIZES) {
-      const item = this.make("li");
+      const item = this.make("li", {role: "none"});   // the group's parts, not a list's (p52)
       const sizeLabel = this.make("label", {}, MemberRules.sizeLabel(size));
       const input = this.make("input", {"inputmode": "numeric", "autocomplete": "off", "maxlength": "20", "data-size": size});
       input.value = work[size];

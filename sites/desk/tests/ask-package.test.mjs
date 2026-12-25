@@ -214,9 +214,11 @@ class AskPackageTest {
     assert.ok(!row.some((text) => /Cheapest|Fastest|Fewest conditions/.test(text)), row.join(" | "));
     // The schedule is the signed sheet's table, with each package's price.
     const schedule = DeskHarness.find(document.getElementById("team-options"), (node) => node.tag === "tr").map((tr) => tr.children.map((cell) => cell.textContent));
-    assert.deepEqual(schedule[0], ["Work", "Member", "Price", "Starts", "Done by", "Waits for"]);
-    assert.ok(schedule.some((cells) => cells[0] === "Landing page build" && cells[1] === "Tomás Rivera" && cells[5] === "after Landing page design (your board)"), "The build does not wait for the design on the board's word.");
-    assert.ok(row.includes("Not covered: Privacy notice in Japanese"));
+    assert.deepEqual(schedule[0], ["Work", "Member", "Price", "Starts", "Done by", "Waits for", "Condition"]);
+    assert.ok(schedule.some((cells) => cells[0] === "Landing page build" && cells[1] === "Tomás Rivera" && cells[5] === "after Landing page design"), "The build does not wait for the design on the board's word.");
+    // What nobody took is on the slip under the team, not on it.
+    assert.ok(!row.some((text) => text.includes("Privacy notice")), row.join(" | "));
+    assert.deepEqual(DeskHarness.allTexts(document.getElementById("teams-next")).filter((text) => /Privacy notice|Nobody/.test(text)), ["Privacy notice in Japanese", "Nobody took it."]);
     // T28 fix D1: with no team with the visitor's shop, the Teams step is as it was: no group
     // headings, one row per team straight in the list, named "The only team" in an h4.
     const list = document.getElementById("team-options").children;

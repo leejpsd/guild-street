@@ -2,7 +2,9 @@
    wall, no chat, and nothing in a background, which browsers leave out on paper. The same file dresses
    the page when it is saved as a file (html.is-kept). Out of sight on the site's own screen. */
 .kept { display: none; }
-@page { margin: 13mm 16mm; }
+/* One page, also a recorded run's on US Letter from Safari, 18 mm shorter than A4: a page more would
+   take the seal and the signature off the terms they are for (p50). The gaps under here are for that. */
+@page { margin: 12mm 16mm; }
 @media print {
   /* only while the sheet is open: any other step prints as the page it is */
   /* min-height: the board may still be holding its place with one (js/board.js), a blank second sheet on paper */
@@ -16,9 +18,9 @@
 .is-kept .kept { display: block; box-sizing: border-box; max-width: 210mm; margin: 0 auto; padding: 24px 24px 48px; }
 @media print { .is-kept .kept { max-width: none; padding: 0; } .kept-json { display: none; } }
 
-.kept { color: #21141f; background: #fff; font: 400 10pt/1.4 "Atkinson", "Atkinson Figures", ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; text-align: left; overflow-wrap: break-word; }
+.kept { color: #21141f; background: #fff; font: 400 10pt/1.35 "Atkinson", "Atkinson Figures", ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; text-align: left; overflow-wrap: break-word; }
 .kept :where(h1, p, dl, dd, table) { margin: 0; }
-.kept > * + * { margin-top: 10pt; }
+.kept > * + * { margin-top: 8pt; }
 .kept :is(tr, .kept-foot, .kept-terms > div, .kept-price) { break-inside: avoid; }
 .kept a { color: inherit; }
 
@@ -35,7 +37,7 @@
 .kept table { width: 100%; border-collapse: collapse; }
 .kept caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .kept .kept-work caption { position: static; width: auto; height: auto; clip-path: none; text-align: left; font-weight: 700; padding-bottom: 3pt; }
-.kept :is(th, td) { padding: 3pt 10pt 3pt 0; text-align: left; vertical-align: top; border-top: .5pt solid #a99a90; font-weight: 400; }
+.kept :is(th, td) { padding: 2.5pt 10pt 2.5pt 0; text-align: left; vertical-align: top; border-top: .5pt solid #a99a90; font-weight: 400; }
 .kept :is(th, td):last-child { padding-right: 0; }
 .kept tr:first-of-type th { border-top: 0; font-size: 9pt; font-weight: 600; }
 .kept-amounts :is(th, td):nth-child(n+2) { text-align: right; white-space: nowrap; }
@@ -45,7 +47,7 @@
 .kept-who > span, .kept-work td { font-size: 9pt; }
 .kept-work :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { white-space: nowrap; }
 
-.kept-terms > div { display: grid; grid-template-columns: 72pt minmax(0, 1fr); padding: 3pt 0; border-top: .5pt solid #a99a90; }
+.kept-terms > div { display: grid; grid-template-columns: 72pt minmax(0, 1fr); padding: 2.5pt 0; border-top: .5pt solid #a99a90; }
 .kept dt { font-weight: 600; }
 
 /* Tally House's half: the seal hangs from the cut, and what it stands for is beside it */

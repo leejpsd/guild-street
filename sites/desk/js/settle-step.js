@@ -162,6 +162,8 @@ export class SettleStep {
     this.shownFor = null;
     // The timer that shows the step again when a refusal's wait is over.
     this.retryTimer = null;
+    // What was pressed last since the cap got the focus, or null (onCapLeave()).
+    this.pressed = null;
   }
 
   /**
@@ -169,14 +171,17 @@ export class SettleStep {
    * step as the board is now.
    */
   start() {
-    const days = SettleTerms.EXTRA_DAYS.map((value) => App.option(String(value), value === 0 ? "No later deadline" : `Up to ${value} days later`));
+    const days = SettleTerms.EXTRA_DAYS.map((value) => App.option(String(value), value === 0 ? "None" : `Up to ${value} days`));
     this.extraField.replaceChildren(...days);
     this.extraField.value = "0";
-    const shares = SettleTerms.UPFRONT.map((value) => App.option(String(value), value === 0 ? "No upfront payment" : `Up to ${value}% upfront`));
+    const shares = SettleTerms.UPFRONT.map((value) => App.option(String(value), value === 0 ? "None" : `Up to ${value}%`));
     this.upfrontField.replaceChildren(...shares);
     this.upfrontField.value = "0";
     this.capField.addEventListener("input", this.onCapInput.bind(this));
     this.capField.addEventListener("change", this.onCapChange.bind(this));
+    this.capField.addEventListener("focus", () => { this.pressed = null; });
+    this.capField.addEventListener("blur", this.onCapLeave.bind(this));
+    document.addEventListener("pointerdown", (event) => { this.pressed = event.target; }, true);
     for (const field of [this.extraField, this.upfrontField, this.revisionsBox, this.portfolioBox, this.withoutBox]) {
       field.addEventListener("change", this.render.bind(this));
     }
@@ -212,6 +217,22 @@ export class SettleStep {
   }
 
   /**
+   * When the visitor leaves the cap, bring the Settle button into the window (board.js
+   * keepSettleInView()): while the cap was typed the page stayed where it was, and on a phone the
+   * button is below its foot. Not when another control was pressed to leave it: the page must not
+   * move under a press, and what that control does renders the step anyway.
+   */
+  onCapLeave() {
+    setTimeout(() => {
+      const pressed = this.pressed && typeof this.pressed.closest === "function"
+        && this.pressed.closest("a, button, summary, label, input, select, textarea");
+      if (!pressed && document.activeElement !== this.capField && typeof this.page.keepSettleInView === "function") {
+        this.page.keepSettleInView();
+      }
+    }, 0);
+  }
+
+  /**
    * Write a cap in whole dollars with its thousands commas, such as "3,800".
    *
    * :param dollars: The cap.
@@ -243,9 +264,11 @@ export class SettleStep {
     };
     const team = body.team.map((member) => `${name(member.site)} (${SettleTerms.listText(member.packages.map(label))})`);
     const without = body.notCovered.map(label);
+    const rules = SettleTerms.rulesOf(option).filter((entry) => SettleTerms.isRule(entry.rule));
     return [
       ["To", `Tally House, the arbiter, at ${target}`],
       ["Team", team.join("; ")],
+      ...(rules.length ? [[rules.length === 1 ? "Condition" : "Conditions", rules.map(SettleTerms.conditionText).join("; ")]] : []),
       // A recorded run's deadline is the same number of days from today as the recording's
       // request (App.replayDeadline()), the one the board shows; the recording's own date is
       // under "How it was recorded" only.
@@ -265,44 +288,38 @@ export class SettleStep {
   /**
    * Say in one sentence what the request to the arbiter carries, after "What goes to Tally
    * House:", from the same body the button sends and the same option it was built from, as
-   * sendsLines() does, so no figure is typed here: the team, its packages and any it settles
-   * without, the deadline (in a recorded run, the one the board shows: the body carries it),
-   * the cap, and what the client can give, in this order, only what is given.
+   * sendsLines() does, so no figure is typed here: the team and any condition of a member's that
+   * goes with it, the deadline (in a recorded run, the one the board shows: the body carries it),
+   * the cap, and what the client can give, in this order, only what is given. The packages it
+   * settles without are in the box the client ticks, on the same view.
    *
    * :param body: The body SettleTerms.buildRequest() built.
    * :param option: The team option it was built from (MemberRound.optionState()).
-   * :param replay: The board's replay facts in a recorded run, or null; kept for callers, the
-   *   sentence no longer depends on it.
-   * :return: The sentence, starting in lower case: "your team, its packages, …".
+   * :return: The sentence, starting in lower case: "your team, the deadline …".
    */
-  static sendsSentence(body, option, replay = null) {
+  static sendsSentence(body, option) {
     const given = body.mandate.canGive;
-    const label = (kind) => {
-      const left = option.notCovered.find((item) => item.kind === kind);
-      const taken = option.work.find((entry) => entry.kind === kind);
-      return left ? left.label : (taken ? taken.package : kind);
-    };
-    const packages = body.notCovered.length
-      ? `its packages (without ${SettleTerms.listText(body.notCovered.map(label))})`
-      : "its packages";
-    let deadline = "no deadline";
-    if (body.deadline) {
-      deadline = `the deadline ${Figures.dayText(body.deadline)}`;
+    const parts = ["your team"];
+    const rules = SettleTerms.rulesOf(option).filter((entry) => SettleTerms.isRule(entry.rule));
+    if (rules.length) {
+      const whose = [...new Set(rules.map((entry) => `${entry.member}'s`))];
+      parts.push(`${SettleTerms.listText(whose)} condition${rules.length === 1 ? "" : "s"}`);
     }
-    const gives = [];
+    parts.push(body.deadline ? `the deadline ${Figures.dayText(body.deadline)}` : "no deadline");
+    parts.push(`your $${SettleStep.capText(body.mandate.budgetCap.amount)} cap`);
     if (given.upfrontUpToPct > 0) {
-      gives.push(`up to ${given.upfrontUpToPct}% upfront`);
+      parts.push(`up to ${given.upfrontUpToPct}% upfront`);
     }
     if (given.extraDays > 0) {
-      gives.push(`up to ${Figures.count(given.extraDays, "day", "days")} more`);
+      parts.push(`up to ${Figures.count(given.extraDays, "day", "days")} more`);
     }
     if (given.oneRevisionRound) {
-      gives.push("one round of revisions");
+      parts.push("one round of revisions");
     }
     if (given.showInPortfolio) {
-      gives.push("portfolio use");
+      parts.push("portfolio use");
     }
-    return `your team, ${packages}, ${deadline}, your $${SettleStep.capText(body.mandate.budgetCap.amount)} cap and what you can give: ${gives.length ? SettleTerms.listText(gives) : "nothing"}.`;
+    return `${SettleTerms.listText(parts)}.`;
   }
 
   /**
@@ -446,7 +463,7 @@ export class SettleStep {
       this.button.disabled = true;
       return;
     }
-    this.renderTeam(context.option);
+    this.renderTeam(context);
     // The pictures the settlement is performed with, while the visitor fills in the terms.
     if (DealMoment.allowed()) {
       DealMoment.load();
@@ -459,11 +476,7 @@ export class SettleStep {
     }
     const uncovered = document.querySelector("#settle-uncovered");
     uncovered.hidden = context.option.notCovered.length === 0;
-    const everyoneAnswered = context.option.notCovered.every((item) => context.round.everyoneAnswered(item.kind));
-    const nobodyAsked = context.option.notCovered.every((item) => !context.round.wasAsked(item.kind));
-    const yours = (context.round.teams && context.round.teams.yoursOnly) || [];
-    const yoursTook = context.option.notCovered.some((item) => yours.some((taken) => taken.kind === item.kind));
-    document.querySelector("#settle-without-text").textContent = SettleTerms.withoutText(context.option.notCovered, everyoneAnswered, nobodyAsked, yoursTook);
+    document.querySelector("#settle-without-text").textContent = SettleTerms.withoutText(context.option.notCovered);
     if (!context.option.notCovered.length) {
       this.withoutBox.checked = false;
     }
@@ -490,6 +503,11 @@ export class SettleStep {
       needs.push(`Tick the box above to settle without ${SettleTerms.listText(context.option.notCovered.map((item) => item.label))}.`);
     }
     const text = built.ok ? SettleTerms.requestText(built.body) : null;
+    // With no request yet there is nothing that goes to Tally House and nothing to approve: the strip
+    // says only what is missing.
+    for (const id of ["#settle-what", "#settle-approval"]) {
+      document.querySelector(id).hidden = !built.ok;
+    }
     const wait = this.waitFor(context);
     if (wait) {
       needs.push(this.blocked.kind === "team"
@@ -505,7 +523,7 @@ export class SettleStep {
       // is said once, in the notice at the page's foot.
       // One sentence after "What goes to Tally House:", from the body the button sends; the
       // list and the exact request are folded under "Show what it carries".
-      document.querySelector("#settle-sentence").textContent = SettleStep.sendsSentence(built.body, context.option, this.page.replay);
+      document.querySelector("#settle-sentence").textContent = SettleStep.sendsSentence(built.body, context.option);
       this.renderSends(SettleStep.sendsLines(built.body, context.option, target, this.page.replay));
       document.querySelector("#settle-approval").textContent = `Settle terms is your approval to send exactly this to ${new URL(target).host}.`;
     } else {
@@ -513,7 +531,7 @@ export class SettleStep {
       document.querySelector("#settle-body").textContent = "";
       document.querySelector("#settle-sentence").textContent = "";
       this.renderSends(null);
-      document.querySelector("#settle-approval").textContent = "The request appears here, exactly as it will be sent, once your terms are in.";
+      document.querySelector("#settle-approval").textContent = "";
     }
     document.querySelector("#settle-needs").textContent = needs.join(" ");
     // While the request is on its way the button is off and says "Settling…", and the message under
@@ -623,11 +641,11 @@ export class SettleStep {
 
   /**
    * Show the chosen team: its labels, members, price, finish and each package's member and
-   * dates, as the team options gave them.
+   * dates, as the team options gave them; and in the same fold what the team leaves out, and why.
    *
-   * :param option: The chosen option.
+   * :param context: The step's context.
    */
-  renderTeam(option) {
+  renderTeam({round: asked, option}) {
     // Named as the team options name it; with one team there is no "cheapest" to say. Teams
     // with the visitor's shop are compared among themselves (T28 part C), so they do not count,
     // and with one on the board the name says it is among the teams you can settle (T28 fix
@@ -652,10 +670,20 @@ export class SettleStep {
     document.querySelector("#settle-team-names").textContent = names.join(" + ");
     document.querySelector("#settle-team-price").textContent = `${option.price} quoted, done ${option.finish.day}`;
     const lines = option.work.map((entry) => App.element("li", `${entry.package}: ${entry.member}, ${entry.start.day} to ${entry.finish.day}`));
-    for (const item of option.notCovered) {
-      lines.push(App.element("li", `Not covered: ${item.label}`, "option-not-covered"));
+    if (option.notCovered.length) {
+      const everyoneAnswered = option.notCovered.every((item) => asked.everyoneAnswered(item.kind));
+      const nobodyAsked = option.notCovered.every((item) => !asked.wasAsked(item.kind));
+      const yours = (asked.teams && asked.teams.yoursOnly) || [];
+      const yoursTook = option.notCovered.some((item) => yours.some((taken) => taken.kind === item.kind));
+      lines.push(App.element("li", SettleTerms.leftOutText(option.notCovered, everyoneAnswered, nobodyAsked, yoursTook), "option-not-covered"));
     }
     document.querySelector("#settle-team-work").replaceChildren(...lines);
+    // A rule of a member's that decides what the client gets, in their own words, before the terms
+    // are sent (MemberRound.wordsIn()). Their agents' own conditions stay with the team options.
+    const rules = (option.conditions || []).filter((entry) => entry.site);
+    const list = document.querySelector("#settle-conditions");
+    list.replaceChildren(...rules.map((entry) => App.element("li", `${entry.member}'s condition: ${entry.condition}`)));
+    list.hidden = rules.length === 0;
   }
 
   /**
@@ -931,7 +959,9 @@ export class SettleStep {
   }
 
   /**
-   * What can be done with a settled sheet, beside its seal: keep it, and go back to the terms.
+   * What can be done with a settled sheet, beside its seal: keep it as a file, print it, and go back
+   * to the terms. Each press does one thing, and what it did is said there, by the button's own words
+   * or in the line under them (KeepSheet).
    *
    * :return: The element.
    */
@@ -940,10 +970,28 @@ export class SettleStep {
     const keep = App.element("button", KeepSheet.BUTTON, "btn");
     keep.id = "keep-sheet";
     keep.type = "button";
+    const said = App.element("p", undefined, "sheet-said");
+    said.setAttribute("role", "status");
     keep.addEventListener("click", () => {
-      this.kept = KeepSheet.keep();
+      this.kept = KeepSheet.save(KeepSheet.ready).then((name) => {
+        keep.textContent = KeepSheet.SENT;
+        said.textContent = name;
+      }, () => {
+        said.textContent = KeepSheet.NOT_MADE;
+      });
     });
-    next.append(keep);
+    next.append(keep, said);
+    if (KeepSheet.canPrint()) {
+      const print = App.element("button", KeepSheet.PRINT, "step-back");
+      print.id = "print-sheet";
+      print.type = "button";
+      print.addEventListener("click", () => {
+        this.kept = KeepSheet.print().then((opened) => {
+          said.textContent = opened ? KeepSheet.PRINT_SENT : KeepSheet.PRINT_UNSAID;
+        });
+      });
+      next.append(print);
+    }
     if (this.back) {
       next.append(this.back);
     }
@@ -994,7 +1042,9 @@ export class SettleStep {
    */
   drawSheet(answer, context) {
     const receipt = answer.signed.receipt;
-    const sheet = SettleTerms.sheet(receipt);
+    // The members' rules this visitor was shown before settling: a sheet that leaves one out says so.
+    const shown = SettleTerms.rulesOf(context.option);
+    const sheet = SettleTerms.sheet(receipt, shown);
     // A sheet is shown as settled only when its signature checks with the pinned key and it
     // answers the request sent. Otherwise the title and the first line say not to rely on it, and
     // where the signature did not check, so does the letterhead.
@@ -1034,7 +1084,7 @@ export class SettleStep {
     // The page "Keep this sheet" prints, ready with the sheet it is of, and never with another.
     if (settled) {
       const issuedText = SettleStep.issuedText(sheet.issuedAt);
-      KeepSheet.set(answer.signed, issuedText, KeepSheet.recordedText(this.page.replay, issuedText));
+      KeepSheet.set(answer.signed, issuedText, KeepSheet.recordedText(this.page.replay, issuedText), shown);
       signed[0].append(this.sheetNext());
     } else {
       KeepSheet.set(null);
@@ -1144,7 +1194,8 @@ export class SettleStep {
   }
 
   /**
-   * Say why the arbiter did not settle, in one message. After too many attempts (a
+   * Say why the arbiter did not settle, in one message. When a member changed a rule since the
+   * answers, say what the visitor can do about it. After too many attempts (a
    * retryAt), say which limit and why it limits attempts, with its numbers from the
    * arbiter's own message or its Tally-Attempts header, never typed here. When Settle works
    * again is said once, in the visitor's own time, next to the button (render()), so the
@@ -1155,6 +1206,12 @@ export class SettleStep {
    * :return: The message.
    */
   static refusalText(answer, attempts = null) {
+    if (answer.code === "rule-unknown") {
+      // The arbiter tells a calling program to read the member's page again. Here only a fresh page
+      // reads it again: asking again on the same page still holds the old rule (QA gate 16b).
+      const named = /^.*? is not one of (.+?)'s working rules\b/.exec(answer.message);
+      return `Tally House did not settle: ${named ? `${named[1]}'s` : "a member's"} rules have changed since the answers. Reload this page and ask the members again. Nothing was settled.`;
+    }
     const until = Date.parse(answer.retryAt || "");
     if (answer.code !== "too-many-attempts" || !Number.isFinite(until)) {
       return `Tally House did not settle: ${answer.message}`;
@@ -1267,6 +1324,11 @@ export class SettleStep {
       }
     }
     traded.append(SettleStep.trade("Deadline", sheet.deadline.changed, dates));
+    for (const entry of sheet.conditions) {
+      const row = SettleStep.trade("Condition", false, [SettleTerms.conditionText(entry), ...(entry.signed ? [] : [` ${SettleTerms.NOT_ON_SHEET}`])]);
+      App.setClass(row, "is-condition", true);
+      traded.append(row);
+    }
     for (const term of sheet.terms) {
       traded.append(SettleStep.trade(term.title, term.changed, [term.changed ? `${allowed(term.id) ? "You allowed this" : "Changed"}: ${term.text}` : term.text]));
     }

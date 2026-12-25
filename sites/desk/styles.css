@@ -214,7 +214,7 @@ a { color: var(--guild-accent); }
 .shop.is-left-out, .shop.is-declined { background: #f6f5f2; }
 .shop-sign { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .shop-name { margin: 0; font-size: 1rem; }
-.shop-asked, .figures-source, .agent-note, .agent-text { font-size: 0.8125rem; color: var(--guild-muted); overflow-wrap: anywhere; }
+.shop-asked, .figures-source { font-size: 0.8125rem; color: var(--guild-muted); overflow-wrap: anywhere; }
 .verdict { font-weight: 700; margin: 4px 0; }
 .claims { list-style: none; margin: 6px 0; padding: 0; }
 .claims li { margin: 4px 0; }
@@ -227,20 +227,17 @@ a { color: var(--guild-accent); }
 .mismatches { margin: 4px 0; padding-left: 18px; font-size: 0.875rem; }
 
 /* Team options: three labelled rows and a chart of every team. */
-.team-options, .option-work, .option-conditions, .team-notes { margin: 0; padding: 0; }
+.team-options, .option-work, .team-notes { margin: 0; padding: 0; }
 .team-options { list-style: none; }
 /* T28 fix D1: the team options grouped under "Teams you can settle" and "Teams with your shop". */
 .team-group .team-options { margin: 0; }
 .option { border-top: 1px solid var(--guild-line); padding: 12px 0; }
 .option.is-chosen { box-shadow: inset 4px 0 0 var(--guild-ink); padding-left: 10px; }
 .option-name { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 1rem; }
-.option-team { margin: 0; color: var(--guild-muted); }
 .option-total { margin: 4px 0; display: flex; gap: 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
 .option-total .money { font-size: 1.375rem; font-weight: 800; }
 .option-late, .option-not-covered { margin: 4px 0; font-weight: 600; }
-.option-work, .option-conditions, .team-notes { padding-left: 18px; font-size: 0.875rem; }
-.option-conditions-note { margin: 0; font-size: 0.8125rem; color: var(--guild-muted); }
-.option-meta { margin: 4px 0; font-size: 0.875rem; color: var(--guild-muted); }
+.option-work, .team-notes { padding-left: 18px; font-size: 0.875rem; }
 .split { display: flex; gap: 2px; height: 8px; margin: 6px 0; }
 .split > span { flex: var(--w) 1 0px; min-width: 6px; background: var(--guild-muted); border-radius: 2px; }
 .split > span:nth-child(2n) { background: var(--guild-accent); }

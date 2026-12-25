@@ -33,11 +33,15 @@ test("the band says the recorded run's three facts once: a recording, its day, w
   }
 });
 
-test("on a wide window the band's sentence has one line, so the agreement under it is seen down to its signature at 1536x864; a phone's note takes \"Unverified sheet\" on two lines", () => {
+test("on a wide window the band is one row, no higher than Next step, so the agreement under it is seen down to its signature at 1536x864; a phone's note takes \"Unverified sheet\" on two lines", () => {
   const css = read("../board-world.css").replace(/\/\*[\s\S]*?\*\//g, "");
   const two = css.indexOf(".replay.is-folded .replay-what { grid-column: 1 / 4; grid-row: 2; margin:");
-  const one = css.search(/@media \(min-width: 1340px\) \{\s*#desk \.replay\.is-folded \.replay-what \{ grid-column: 1 \/ -1; max-width: none; margin: calc\(1 \* var\(--u\)\) 0 0; \}/);
-  assert.ok(two > 0 && one > two, "The one-line rule is missing or comes before the rule it changes.");
+  const wide = css.search(/@media \(min-width: 1340px\) \{\s*html \{ --replay-band: 77px; \}/);
+  assert.ok(two > 0 && wide > two, "The one-row rule is missing or comes before the rule it changes.");
+  const row = css.slice(wide, css.indexOf("\n}\n", wide));
+  // the sentence on two short lines under the title; what is pressed beside both
+  assert.match(row, /\.replay-what \{ grid-column: 1 \/ 3; grid-row: 2;[^}]*max-width: 21rem;/);
+  assert.match(row, /:is\(\.replay-next-what, \.replay-next, \.replay-own\) \{ grid-row: 1 \/ 3;/);
   // that it was recorded is there all the while the settlement is performed (js/deal-moment.js)
   assert.doesNotMatch(css, /\.(hold-|is-acting)[^{]*(replay|result-recorded)[^{]*\{/);
   // narrower, "Use your own AI" stands on the sentence's row, so it keeps to its own columns

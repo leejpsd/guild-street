@@ -61,7 +61,7 @@ export class SettleForm {
     this.cap.autocomplete = "off";
     this.cap.required = true;
     this.cap.maxLength = 20;
-    this.element.append(Dom.field(this.cap, `Budget cap (${this.currency})`, "The most you would pay for everything above, in total."));
+    this.element.append(Dom.field(this.cap, `Budget cap (${this.currency})`, "The most you would pay for everything, in total."));
     this.weeks = null;
     this.upfront = null;
     this.boxes = {};

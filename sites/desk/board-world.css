@@ -451,8 +451,12 @@ body[data-view] #desk :is(.result, .send-strip, .package-form, .team-summary, .p
   box-shadow: none;
   color: var(--qb-ink);
   font-size: max(16px, 1rem);
+  line-height: round(1.4em, 2px);
   min-height: 44px;
 }
+/* a line of 22.4 or 22.5 stood the field under it between two pixels, and its frame broke along the edge (p52) */
+#desk .give-field > label { line-height: round(1.5em, 1px); }
+#shop-view .shop-form :is(.shop-lede, .shop-here, .field-note, .rule-note) { line-height: round(1.45em, 1px); }
 #desk select, #shop-view select {
   appearance: none;
   padding-right: calc(12 * var(--u));
@@ -548,7 +552,9 @@ body[data-view="board"][data-strip] .site-header { position: sticky; top: calc(-
   body[data-view="board"][data-strip="held"] #desk > .assistant { top: calc(16px + var(--qb-hold, 0px)); max-height: calc(100vh - 32px - var(--qb-hold, 0px)); }
 }
 html:has(body[data-strip="held"]) { scroll-padding-top: calc(var(--qb-strip, 0px) + 8px); }
-@media (min-width: 760px) { html:has(body[data-strip="held"]):has(#replay.is-folded:not([hidden])) { scroll-padding-top: calc(var(--qb-strip, 0px) + 97px); } }
+@media (min-width: 760px) { html:has(body[data-strip="held"]):has(#replay.is-folded:not([hidden])) { scroll-padding-top: calc(var(--qb-strip, 0px) + var(--replay-band, 97px)); } }
+/* the houses' own links are in the window while they hold there: reaching one by keyboard moves no page (skin.css) */
+body[data-strip="held"] .site-header :is(a, button) { scroll-margin: calc(-1 * var(--qb-strip, 0px) - var(--replay-band, 97px) - 8px) 0 calc(var(--qb-strip, 0px) + var(--replay-band, 97px) + 8px); }
 /* a member's answer on its way from their house to their bill (js/answer-letters.js) */
 .answer-letter { --u: var(--px); position: fixed; z-index: 17; width: calc(22 * var(--u)); height: calc(16 * var(--u)); background: url("assets/qb/letter-small.png") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 #desk .replay-title { font: 700 1.0625rem/1.2 var(--qb-font); color: var(--qb-ink); }
@@ -600,12 +606,19 @@ html:has(body[data-strip="held"]) { scroll-padding-top: calc(var(--qb-strip, 0px
     border-image: url("assets/qb/parch-fresh.png") 9 11 12 9 fill / calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) repeat;
   }
 }
-/* Where the band is wide enough, its sentence has the whole row and stands on one line: on two, the
-   agreement sat 16 px lower, and at the video's size (1536x864) the window's foot cut "Signed by the
-   arbiter" in half (pre-deploy QA 12/24, defect 4). Narrower, "Use your own AI" stands on that row. */
+/* Where the band is wide enough, its sentence stands on two short lines under its title, and the band
+   is no higher than Next step: a row less over the answers and the agreement (at the video's size,
+   1536x864, a higher band cut "Signed by the arbiter" in half; QA 12/24, defect 4). Narrower, "Use
+   your own AI" stands on the sentence's row. */
 @media (min-width: 1340px) {
-  /* it now runs under Next step: the row's air goes between it and the plank's shadow */
-  #desk .replay.is-folded .replay-what { grid-column: 1 / -1; max-width: none; margin: calc(1 * var(--u)) 0 0; }
+  /* p50: beside Next step, not under it. The band was a row higher than its button, and with the
+     street's houses over it the last answer did not fit in the window. */
+  html { --replay-band: 77px; }   /* its height, for what the browser scrolls to by itself (skin.css) */
+  body[data-view] #desk #replay.replay.is-folded { grid-template-columns: 7.25rem auto minmax(0, 1fr) auto auto; grid-template-rows: auto auto; align-items: end; }
+  #desk .replay.is-folded .replay-head, #desk .replay.is-folded .replay-how { align-self: end; }
+  #desk .replay.is-folded .replay-how > summary { padding: 0; line-height: 1.2; }
+  #desk .replay.is-folded .replay-what { grid-column: 1 / 3; grid-row: 2; align-self: start; max-width: 21rem; margin: calc(1 * var(--u)) 0 0; line-height: 1.2; text-wrap: balance; }
+  #desk .replay.is-folded :is(.replay-next-what, .replay-next, .replay-own) { grid-row: 1 / 3; align-self: center; }
 }
 /* a narrower board: "Use your own AI" goes under Next step, so the next step's words have the room
    for two lines (they were cut, or took a third line and the band changed its height) */
@@ -662,8 +675,9 @@ body[data-view] #desk .request-panel {
   column-gap: calc(8 * var(--u));
   row-gap: 0;
 }
-#desk .request-summary::before { left: calc(4 * var(--u)); top: calc(-3 * var(--u)); }
-#desk .request-summary::after { right: calc(8 * var(--u)); top: calc(-3 * var(--u)); }
+/* clear of the lantern, 28 art pixels in, that the sheet hangs in front of */
+#desk .request-summary::before { left: calc(15 * var(--u)); top: calc(-3 * var(--u)); }
+#desk .request-summary::after { right: calc(19 * var(--u)); top: calc(-3 * var(--u)); }
 #desk .request-summary-text { font-size: 1.125rem; line-height: 1.35; color: var(--qb-ink); font-weight: 500; margin: 0; }
 /* p41: two lines high from the start: the date that comes beside the words later may wrap them */
 @media (min-width: 641px) { #desk .request-summary-text { display: grid; align-content: center; min-height: 2.7em; } }
@@ -727,7 +741,7 @@ body[data-view] #desk .request-panel {
 }
 #desk .ask-date-choices .linkish[aria-pressed="true"] { cursor: default; transform: none; }
 #desk .ask-date-other[hidden] { display: none; }
-#desk .ask-date-other > label { margin: 0; white-space: nowrap; font: 600 .875rem/1.25 var(--qb-font); }
+#desk .ask-date-other > label { margin: 0; white-space: nowrap; font: 600 .875rem/1.25 var(--qb-font); line-height: round(1.25em, 1px); }
 #desk .ask-date-other > input { width: 100%; min-width: 0; min-height: 44px; margin: 0; box-sizing: border-box; }
 
 /* While a recorded run is playing, "Next step" is the one red plank; the board's own step
@@ -792,7 +806,9 @@ body[data-view] #desk[data-started] .request-panel.is-editing {
 }
 /* four beside each other beside the chat, also where 94 art pixels each are a few too many (1536 x 864 at 125%) */
 @media (min-width: 1280px) { #desk .quest-tabs { grid-template-columns: repeat(auto-fill, min(calc(94 * var(--u)), round(down, calc((100% - 9 * var(--u)) / 4), var(--u)))); } }
-#desk .quest-tabs[hidden], #desk[data-step="scope"] .quest-tabs { display: none; }
+/* From Teams on they are off the request (p50): the ones taken are the team's own slips, tied with
+   its twine, and the one nobody took is the torn slip under them, so each is said once. */
+#desk .quest-tabs[hidden], #desk:is([data-step="scope"], [data-step="teams"], [data-step="settle"], [data-step="agreement"]) .quest-tabs { display: none; }
 #desk .quest-tabs > li {
   position: relative;
   padding: 0 calc(2 * var(--u)) 0;
@@ -969,7 +985,9 @@ body[data-view] #desk .board-columns { gap: 0; }
   content: "";
   position: absolute;
   left: round(down, calc(50% - 4 * var(--u)), var(--u));
-  top: calc(-9 * var(--u));
+  /* the frame is painted (js/board-grid.js), so its border is padding: from the sheet's own top edge,
+     a third of the pin over it, as the step notes' and the request's (p52: it stood in the bare wood) */
+  top: calc(-3 * var(--u));
   width: calc(9 * var(--u));
   height: calc(9 * var(--u));
   background: url("assets/qb/pin-brass.png") 0 0 / 100% 100% no-repeat;
@@ -1029,7 +1047,7 @@ body[data-view] #desk .board-columns { gap: 0; }
   content: "";
   position: absolute;
   left: round(down, calc(50% - 4 * var(--u)), var(--u));
-  top: calc(-6 * var(--u));
+  top: calc(-3 * var(--u));
   width: calc(9 * var(--u));
   height: calc(9 * var(--u));
   background: url("assets/qb/pin-iron.png") 0 0 / 100% 100% no-repeat;
@@ -1204,7 +1222,8 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .answers > * { grid-column: 1 / -1; }
 #desk .answers > h4 { grid-column: 1; font: 700 1.25rem/1.2 var(--qb-font); color: var(--qb-cream); margin: 0 0 calc(10 * var(--u)); }
 @media (max-width: 759px) { #desk .answers > h4 { font-size: 1.0625rem; } }   /* a phone's step heading is 15px high */
-#desk .answers > .section-sub { grid-column: 2; color: var(--qb-cream-2); margin: 0 0 calc(10 * var(--u)); }
+#desk .answers > .section-sub { grid-column: 2; color: var(--qb-cream-2); margin: 0 0 calc(10 * var(--u)); text-wrap: balance; }
+@media (min-width: 760px) { #desk .answers > :is(h4, .section-sub) { margin-bottom: calc(7 * var(--u)); } }   /* the bills' nails reach 6 up */
 #desk .answers-board {
   --bill: var(--qb-bill, calc(96 * var(--u)));
   display: flex;
@@ -1241,7 +1260,7 @@ body[data-view] #desk .board-columns { gap: 0; }
   content: "";
   position: absolute;
   left: round(down, calc(50% - 4 * var(--u)), var(--u));
-  top: calc(-6 * var(--u));
+  top: calc(-3 * var(--u));
   width: calc(9 * var(--u));
   height: calc(9 * var(--u));
   background: url("assets/qb/pin-iron.png") 0 0 / 100% 100% no-repeat;
@@ -1257,11 +1276,9 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .answers-board .verdict { margin: 0; text-align: center; font: 700 .875rem/1.3 var(--qb-font); color: #c6e8ad; }
 #desk .answers-board .shop.is-left-out .verdict { color: #ffd0bd; }
 /* a right date with another day's name (js/board.js, weekdayNote()): the answer is taken as right, and
-   the card says so in plain cream. The slip pinned below it reaches 9u up: the last line stays clear
-   of the pin */
+   the card says so in plain cream. The slip pinned below it stands clear of the last line, pin and all */
 #desk .answers-board .weekday-slip { margin: 0; padding: 0 calc(2 * var(--u)); color: var(--qb-cream); font-size: .875rem; line-height: 1.4; text-align: center; text-wrap: balance; }
 #desk .answers-board .weekday-slip .whole-date { white-space: nowrap; }
-#desk .answers-board .weekday-slip:has(+ .claims) { padding-bottom: calc(5 * var(--u)); }
 #desk .answers-board .shop.is-left-out .weekday-slip { text-align: left; }   /* there it follows the reasons, on their edge */
 #desk .answers-board .shop.is-declined .verdict { color: var(--qb-cream); }
 /* a bill's column has room for "Asking <the address>…" and little more: the seconds take the next
@@ -1287,7 +1304,7 @@ body[data-view] #desk .board-columns { gap: 0; }
   content: "";
   position: absolute;
   left: round(down, calc(50% - 4 * var(--u)), var(--u));
-  top: calc(-9 * var(--u));
+  top: calc(-3 * var(--u));
   width: calc(9 * var(--u));
   height: calc(9 * var(--u));
   background: url("assets/qb/pin-red.png") 0 0 / 100% 100% no-repeat;
@@ -1301,12 +1318,26 @@ body[data-view] #desk .board-columns { gap: 0; }
 @media (min-width: 641px) { #desk .answers-board .claim-verb { flex-basis: 100%; } }
 #desk .claim-what { font: 700 1rem/1.25 var(--qb-font); color: var(--qb-ink); }
 #desk .is-decline .claim-verb { color: var(--qb-madder); }
+/* taken under a rule of theirs that decides what you get: neither the green of a plain yes nor the red of a no */
+#desk .is-conditional .claim-verb { color: var(--qb-brass); }
 #desk .claims .figures .whole-date { white-space: nowrap; }
 #desk .claims .figures { display: flex; flex-direction: column; gap: 0; margin: calc(2 * var(--u)) 0 0; color: var(--qb-ink-2); font-size: .9375rem; line-height: 1.35; }
 #desk .claims .figures .money { order: -1; font: 700 1.875rem/1.1 var(--qb-font); color: var(--qb-ink); letter-spacing: -.01em; }
+/* side by side, a plain yes has its price at the end of its first line, so the prices are read across
+   the row and no slip is higher than it needs (p50: every answer is to be in the window under the
+   houses it came from). One on a condition keeps the price under the condition. */
+@media (min-width: 641px) {
+  #desk .answers-board .claims > li.is-take:not(.is-conditional) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: calc(3 * var(--u)); align-items: baseline; }
+  #desk .answers-board .claims > li.is-take:not(.is-conditional) > *, #desk .answers-board .claims > li.is-take:not(.is-conditional) :is(.claim-what, .figures > span) { grid-column: 1 / -1; }
+  #desk .answers-board .claims > li.is-take:not(.is-conditional) > :is(.claim-line, .figures) { display: contents; }
+  #desk .answers-board .claims > li.is-take:not(.is-conditional) .claim-verb { grid-column: 1; grid-row: 1; }
+  #desk .answers-board .claims > li.is-take:not(.is-conditional) .claim-what { grid-row: 2; }
+  #desk .answers-board .claims > li.is-take:not(.is-conditional) .figures > .money { grid-column: 2; grid-row: 1; margin: 0; }
+  #desk .answers-board .claims > li.is-take .figures > .money { font-size: 1.5rem; }   /* one size for every price in the row */
+}
 #desk .claims .rule-quoted { margin: calc(2 * var(--u)) 0 0; padding: 0; background: none; border: 0; font-style: italic; color: var(--qb-ink); font-size: .9375rem; }
 #desk .claims .claim-decided { margin: var(--u) 0 0; color: var(--qb-ink-2); font-size: .875rem; line-height: 1.35; }   /* who decided a refusal (js/board.js, declineLines) */
-#desk .answers-board .shop-body > :is(.rule-quoted, .claim-cond, .agent-note) {
+#desk .answers-board .shop-body > :is(.rule-quoted, .claim-cond) {
   margin: 0;
   padding: 0 calc(2 * var(--u));
   color: var(--qb-cream);
@@ -1316,23 +1347,23 @@ body[data-view] #desk .board-columns { gap: 0; }
   font-size: .9375rem;
   line-height: 1.4;
 }
-#desk .answers-board .agent-note .agent-label { font-style: normal; font-weight: 700; color: var(--qb-cream); }
 #desk .answers-board .agent-words { padding: 0 calc(2 * var(--u)); color: var(--qb-cream); font-size: .875rem; }
 #desk .answers-board .agent-words > summary { color: var(--qb-cream); min-height: 32px; display: flex; align-items: center; }
 #desk .answers-board .agent-words p { color: var(--qb-cream-2); }
-#desk .answers-board :is(.figures-source, .answer-problem, .left-out, .try-again, .mismatches, .agent-text, .claim-offered, .claim-late, .claim-rush) { color: var(--qb-cream); padding: 0 calc(2 * var(--u)); margin: 0; }
+#desk .answers-board :is(.figures-source, .answer-problem, .left-out, .try-again, .mismatches, .claim-offered, .claim-late, .claim-rush) { color: var(--qb-cream); padding: 0 calc(2 * var(--u)); margin: 0; }
 #desk .answers-board .mismatches { padding-left: calc(2 * var(--u) + 18px); }   /* room for the list markers, inside the card */
 #desk .answers-board .shop.is-left-out .shop-front, #desk .answers-board .shop.is-not-asked .shop-front { border-image-source: url("assets/qb/parch-old.png"); }
 #desk .answers-board .shop.is-not-asked .bill-bust { opacity: .5; }
 #desk .not-asked-line { margin: calc(3 * var(--u)) 0 0; text-align: center; color: var(--qb-cream-2); font-style: italic; font-size: .9375rem; }
-#desk .answers > .column-note, #desk .answers-alone { color: var(--qb-cream-2); }
+#desk .answers > .column-note, #desk .answers-alone { color: var(--qb-cream-2); text-wrap: pretty; }
 @media (max-width: 640px) {
   #desk .answers-board, #desk .answers-board > .answers-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
   #desk .answers-board .answers-grid > li { width: auto; margin-top: 0 !important; }
   #desk .answers-board .shop-front { grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(5 * var(--u)); }
   #desk .answers-board .shop-sign { justify-items: start; }
   #desk .answers-board :is(.verdict, .weekday-slip), #desk .not-asked-line { text-align: left; }
-  #desk .answers-board .shop:not(.is-left-out) .weekday-slip { padding-left: 0; padding-right: 0; }   /* starts where the slips do */
+  #desk .answers-board .shop:not(.is-left-out) .weekday-slip,
+  #desk .answers-board .shop-body > :is(.rule-quoted, .claim-cond), #desk .answers-board .agent-words { padding-left: 0; padding-right: 0; }   /* they start where the slips do */
   #desk .answers-board .shop.is-waiting .verdict { font-size: 1.125rem; min-height: 2.6em; }   /* two lines from the start: "Checking…" takes them, and nothing under it moves */
 }
 
@@ -1362,14 +1393,30 @@ body[data-view] #desk .board-columns { gap: 0; }
 
 /* ---- 3 Teams: a party is its members' slips tied with twine */
 #desk .teams .section-sub, #desk #teams-summary { color: var(--qb-cream); font-size: 1rem; text-wrap: balance; }
+#desk #teams-summary:empty { margin: 0; }
+/* one line beside the heading */
+#desk #teams-heading { display: inline-block; margin-right: calc(7 * var(--u)); }
+#desk #teams-note { display: inline-block; margin: 0 0 calc(6 * var(--u)); color: var(--qb-cream-2); font-size: 1rem; line-height: 1.3; }
+#desk #teams-note[hidden] { display: none; }
 #desk .next-steps { padding: calc(3 * var(--u)) calc(6 * var(--u)); margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); }
 #desk .next-steps button { margin-top: calc(2 * var(--u)); }
-/* one way named and the room for it: its plank stands beside the words, so "Choose" under them is whole
-   in the first window at 1440 x 900 and 1536 x 864 (p47) */
-@container (min-width: 860px) {
-  #desk .next-steps:not([hidden]):has(> .next-steps-actions > button:only-child) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: calc(10 * var(--u)); }
-  #desk .next-steps > .next-steps-actions:has(> button:only-child) > button { margin-top: 0; }
+/* what nobody took: the slip left hanging on the request, gone old, as wide as the slips over it but out of
+   their bundle (p50). It is the one place this step says it, in the request's own words (.quest-tabs) */
+#desk .next-steps[data-torn] {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 calc(8 * var(--u));
+  margin: 0 calc(19 * var(--u)) calc(2 * var(--u)); padding: calc(1 * var(--u)) calc(6 * var(--u)) 0 calc(8 * var(--u));
+  border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  border-image: url("assets/qb/tab-old.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
 }
+#desk .next-steps[data-torn] button {
+  min-height: 44px; margin: 0; padding: 0; border: 0; border-image: none; background: none; box-shadow: none;
+  color: var(--qb-ink); font: 600 .9375rem/1.2 var(--qb-font); text-decoration: underline; text-underline-offset: .2em;
+}
+#desk .next-steps[data-torn][hidden] { display: none; }
+#desk .torn-slips { margin: 0; padding: 0; list-style: none; }
+#desk .torn-slips > li + li { margin-top: calc(2 * var(--u)); }
+#desk .torn-slips .tab-label { display: block; font: 600 1rem/1.25 var(--qb-font); color: var(--qb-ink); }
+#desk .torn-slips .tab-state { font: italic 700 .9375rem/1.35 var(--qb-font); color: var(--qb-madder); }
 #desk .team-options { display: grid; gap: calc(12 * var(--u)); margin: 0; padding: 0; list-style: none; }
 /* the twine hangs 6 art pixels under its bundle: clear of the line that follows */
 #desk .team-options:has(> .option) { margin-bottom: calc(10 * var(--u)); }
@@ -1378,12 +1425,12 @@ body[data-view] #desk .board-columns { gap: 0; }
   padding: calc(5 * var(--u)) calc(8 * var(--u)) calc(5 * var(--u)) calc(16 * var(--u));
   margin-left: calc(4 * var(--u));
 }
-/* the twine down the bundle's left and its knot */
+/* the twine down the bundle's left and its knot, at the sheet's own edge: over it stands the heading */
 #desk .team-options > li.option::before {
   content: "";
   position: absolute;
   left: calc(4 * var(--u));
-  top: calc(-12 * var(--u));
+  top: calc(-2 * var(--u));
   bottom: calc(-6 * var(--u));
   width: calc(4 * var(--u));
   background: url("assets/qb/twine.png") 0 0 / calc(4 * var(--u)) calc(4 * var(--u)) repeat-y;
@@ -1392,30 +1439,27 @@ body[data-view] #desk .board-columns { gap: 0; }
   content: "";
   position: absolute;
   left: calc(1 * var(--u));
-  top: calc(-14 * var(--u));
+  top: calc(-6 * var(--u));
   width: calc(13 * var(--u));
   height: calc(12 * var(--u));
   background: url("assets/qb/knot.png") 0 0 / 100% 100% no-repeat;
 }
-#desk .option-name { display: inline-block; margin: 0 0 calc(1 * var(--u)); font: 700 1.375rem/1.15 var(--qb-font); color: var(--qb-ink); }
-#desk .option-team { margin: 0; color: var(--qb-ink-2); font-weight: 600; }
-#desk .option-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(6 * var(--u)); margin: calc(2 * var(--u)) 0 calc(4 * var(--u)); }
+/* the price and the way on share the sheet's head, so Choose is in the window at every size, however many
+   slips are under it (p50) */
+#desk .team-options > li.option { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: calc(6 * var(--u)); }
+#desk .option > :is(.option-late, .option-yours, .option-schedule, .option-not-covered), #desk .option.is-yours > .option-foot { grid-column: 1 / -1; }
+#desk .option:not(.is-yours) > .option-foot { grid-area: 1 / 2 / span 2; align-self: center; margin: 0; }
+#desk .option-name { margin: 0; font: 700 1.375rem/1.15 var(--qb-font); color: var(--qb-ink); }
+#desk .option-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(6 * var(--u)); margin: calc(1 * var(--u)) 0 0; }
 #desk .option-total .money { font: 700 2.25rem/1.05 var(--qb-font); color: var(--qb-ink); letter-spacing: -.01em; }
 #desk .option-total .days { font-weight: 700; color: var(--qb-ink); }
 #desk .option.is-chosen { border-image-source: url("assets/qb/parch-fresh.png"); }
 #desk .option-chosen { font: 700 1.125rem/1 var(--qb-font); color: var(--qb-madder); }
-#desk .option-not-covered { font-weight: 700; }
-#desk .team-options .option :is(.option-meta, .option-conditions-note) { color: var(--qb-ink-2); font-size: .875rem; }
-#desk .option-conditions { padding-left: 1.1em; }
-#desk .option-conditions li { font-style: italic; }
-/* the page's own words beside the quoted ones: upright, like the note over the list */
-#desk .option-conditions .weekday-slip { margin: 0; color: var(--qb-ink-2); font-size: .875rem; font-style: normal; }
-#desk .option-conditions .weekday-slip .whole-date { white-space: nowrap; }
 #desk .option-foot { margin-top: calc(4 * var(--u)); }
 #desk .team-notes { color: var(--qb-cream); }
 /* a group's name, on the oak (the rule for the words on papers, above, counts it as one of theirs), over the
-   knots of its bundles, which stand 14 art pixels over them */
-#desk #team-options .team-group-heading { margin: 0 0 calc(17 * var(--u)); color: var(--qb-cream); font: 700 1.25rem/1.2 var(--qb-font); }
+   knots of its bundles, which stand 6 art pixels over them */
+#desk #team-options .team-group-heading { margin: 0 0 calc(9 * var(--u)); color: var(--qb-cream); font: 700 1.25rem/1.2 var(--qb-font); }
 
 /* tables on paper: plain, ruled in the paper's own shade */
 #desk table { border-collapse: collapse; }
@@ -1424,9 +1468,10 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .schedule, #desk .term-table { width: 100%; }
 
 /* ---- 4 Settle: the team pinned; your terms sealed; what goes to Tally House addressed */
-#desk #settle > .page-lede { color: var(--qb-cream-2); }
 #desk .team-summary { padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(3 * var(--u)); position: relative; }
 #desk .team-summary .label, #desk .team-summary .money { color: var(--qb-ink); }
+/* the member's own rule, in the ink and weight it has on their card and on Teams (.option-rule) */
+#desk .settle-conditions { margin: calc(2 * var(--u)) 0 0; padding: 0; list-style: none; color: var(--qb-ink); font-size: .9375rem; font-weight: 600; }
 #desk .uncovered .check { color: var(--qb-ink); }
 #desk .private-box { margin: calc(8 * var(--u)) 0 calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u)); }
 #desk .private-box::before {
@@ -1448,8 +1493,9 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .private-note .sent-only { color: var(--qb-ink); font-weight: 700; }
 #desk .is-private { border-image-source: url("assets/qb/field-private.png"); }
 #desk .money-field { position: relative; display: inline-flex; align-items: center; }
-#desk .money-field .money-sign { position: absolute; left: calc(5 * var(--u)); color: var(--qb-ink); font-weight: 700; }
-#desk .money-field input { padding-left: calc(10 * var(--u)); }
+/* the figure starts clear of the sign on a phone too, where an art pixel is small and the letters are not (p50) */
+#desk .money-field .money-sign { position: absolute; left: max(calc(5 * var(--u)), .5rem); color: var(--qb-ink); font-weight: 700; }
+#desk .money-field input { padding-left: max(calc(10 * var(--u)), 1.25rem); }
 #desk .give-list { border: 0; padding: 0; margin: 0; }
 #desk .check { color: var(--qb-ink); }
 #desk .check input[type="checkbox"], #desk .uncovered input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--qb-madder); }
@@ -1461,7 +1507,7 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .send-strip h3 { color: var(--qb-ink); }
 #desk .send-strip .settle-sentence { color: var(--qb-ink); }
 #desk .send-strip .ask-note, #desk .send-strip .settle-needs { color: var(--qb-ink); }
-#desk .request-body { background: var(--qb-paper-fresh); border: var(--u) solid var(--qb-paper-old); color: var(--qb-ink); }
+#desk :is(.request-body, .settle-sends) { background: var(--qb-paper-fresh); border: var(--u) solid var(--qb-paper-old); color: var(--qb-ink); }
 
 /* ---- 5 Agreement: the chirograph. Your half (the sheet), the cut through "Tally House",
    Tally House's half: the tally stick, and the seal hanging only when the signature checks. */
@@ -1627,6 +1673,9 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .chiro-theirs:not(.is-stacked) .verify-more > summary { justify-self: end; }
 #desk .sheet-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(3 * var(--u)); }
 #desk .chiro-theirs:not(.is-stacked) .sheet-next { grid-area: 1 / 2 / 3 / 3; align-self: start; margin-top: calc(2 * var(--u)); }
+/* what the last press did, on a line of its own under the button */
+#desk .sheet-next > .sheet-said { flex-basis: 100%; margin: var(--u) 0 0; font-size: .875rem; line-height: 1.35; overflow-wrap: anywhere; }
+#desk .sheet-next > .sheet-said:empty { margin: 0; }
 /* the sheet's foot, its button gone up to the seal */
 #desk .result > .step-actions:not(:has(> *)) { display: none; }
 #desk .chiro-theirs .verified::before { content: none; }
@@ -1645,6 +1694,7 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .is-stacked :is(.verified, .verify-more > summary) { align-content: center; min-height: max(44px, calc(34 * var(--u))); padding-block: 0; }
 #desk .is-stacked .verify-more > summary { padding-left: 1.15em; text-indent: -1.15em; }
 #desk .is-stacked .sheet-next { grid-column: 1 / -1; flex-direction: column; margin-top: calc(6 * var(--u)); }
+#desk .is-stacked .sheet-next > .sheet-said { flex-basis: auto; text-align: center; }
 /* as wide as a phone's sheet; a tablet's plank is cut to its words, as every plank is */
 #desk[data-fine] .is-stacked #keep-sheet { width: 100%; }
 /* a phone's recorded run says so over the letters, where the page stops (js/settle-step.js) */
@@ -1707,8 +1757,39 @@ body[data-view] #desk .data-notes > summary { color: var(--qb-cream); }
 body[data-view] #desk .assistant > .chat-off { padding: 0; background: none; border: 0; }
 body[data-view] #desk .assistant > .chat-off p { font-size: .9375rem; font-weight: 600; color: var(--qb-cream); }
 body[data-view] #desk .assistant.is-recorded { grid-template-columns: auto minmax(0, 1fr); padding-bottom: calc(4 * var(--u)); }
-body[data-view] #desk .assistant.is-recorded > h2 { grid-column: 1; gap: 0; margin: 0; font-size: 0; }
-body[data-view] #desk .assistant.is-recorded > .chat-off { grid-column: 2; align-self: center; margin: 0; }
+body[data-view] #desk .assistant.is-recorded > h2 { grid-column: 1; grid-row: 1 / span 2; align-self: start; gap: 0; margin: 0; font-size: 0; }
+body[data-view] #desk .assistant.is-recorded > .chat-off { grid-column: 2; grid-row: 1; align-self: end; margin: 0; }
+/* where his one line's reasons are, under it and beside him; unfolded they run the plank's width */
+body[data-view] #desk .assistant.is-recorded > .data-notes { grid-column: 2; grid-row: 2; align-self: start; }
+body[data-view] #desk .assistant.is-recorded > .data-notes > p { margin-left: calc(-28 * var(--u) - 12px); }
+body[data-view] #desk .assistant.is-recorded > .data-notes[open] > summary { margin-bottom: calc(5 * var(--u)); }
+/* p50: and his plank holds the visitor's request, where a live run has the chat's paper: what was
+   asked stays beside what comes of it. js/board-grid.js (WallTools.hangRequest) says when, and how
+   high the paper is; the notes over it make its room. */
+@media (min-width: 1100px) {
+  body[data-view] #desk[data-hung] > .assistant > .data-notes { margin-bottom: calc(var(--qb-note) + 6 * var(--u)); }
+  body[data-view] #desk[data-hung] > #request:not(.is-editing) {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: start;
+    position: sticky;
+    top: calc(16px + var(--qb-hold, 0px) + var(--qb-note-y));
+    z-index: 1;
+    margin: calc(var(--qb-note-y) - 10 * var(--u)) calc(11 * var(--u)) 0 calc(8 * var(--u));
+  }
+  #desk[data-hung] > #request:not(.is-editing) > .request-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: calc(3 * var(--u));
+    padding: calc(2 * var(--u)) calc(2 * var(--u)) 0 calc(3 * var(--u));
+  }
+  #desk[data-hung] > #request:not(.is-editing) > .request-summary > :is(.request-summary-text, .request-summary-from) { grid-column: 1 / -1; grid-row: auto; max-width: none; min-height: 0; font-size: 1rem; }
+  #desk[data-hung] > #request:not(.is-editing) > .request-summary > .request-summary-from { font-size: .875rem; }
+  #desk[data-hung] > #request:not(.is-editing) > .request-summary > .request-summary-due { grid-column: 1; grid-row: auto; align-self: center; }
+  #desk[data-hung] > #request:not(.is-editing) > .request-summary > .request-edit { grid-column: 2; grid-row: auto; padding-right: 0; }
+  #desk[data-hung] .quest-tabs { display: none; }
+  /* held in the window's top as the band is: reaching them by keyboard moves no page (skin.css) */
+  #desk[data-hung] :is(#data-notes > summary, #request-edit) { scroll-margin: calc(-1 * var(--replay-band, 97px) - 8px) 0 calc(var(--replay-band, 97px) + 8px); }
+}
 body[data-view] #desk .assistant > .model-line { color: var(--qb-cream); }
 /* the board changed after the answers, said beside the chat where the change was asked for */
 body[data-view] #desk .assistant > .chat-ask-again { margin: 0 0 calc(4 * var(--u)); font-size: .9375rem; line-height: 1.4; color: var(--qb-cream); }
@@ -2005,6 +2086,10 @@ body[data-view] .cast li:is([data-handle="arbiter"], [data-handle="lot"], [data-
   body[data-view] #desk > #replay, body[data-view] #desk > #request, body[data-view] #desk > #board,
   body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel { margin-left: calc(10 * var(--u)); margin-right: calc(10 * var(--u)); }
   #desk .team-options > li.option { padding-left: calc(14 * var(--u)); }
+  /* the team's name on one line, its price beside Choose, and its date on a line of its own under both */
+  #desk .option-name { font-size: 1.125rem; }
+  #desk .option:not(.is-yours) > .option-total { display: contents; }
+  #desk .option:not(.is-yours) > .option-total > .days { grid-column: 1 / -1; margin-top: calc(1 * var(--u)); }
 }
 @media (forced-colors: active) {
   #desk .is-painted, #shop-view .is-painted { background: Canvas !important; border: 1px solid CanvasText !important; }
@@ -2072,45 +2157,55 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
 /* "(optional)" on the oak: cream, like its label */
 #desk #request .optional { color: var(--qb-cream-2); }
 
-/* ---- 3 Teams: who does what, as slips tied into the party's bundle, each a little further
-   right, as they were tied: the work and its member, the price, the dates, what it waits for.
+/* ---- 3 Teams: who does what, as slips tied into the party's bundle, the width of its sheet (p50): the
+   work and its member, the days, what it waits for and the member's condition under them, the price.
    The table stays a table for a screen reader; only its look changes. */
-#desk .option-schedule { display: block; width: 100%; margin: calc(4 * var(--u)) 0 calc(4 * var(--u)) calc(-6 * var(--u)); border: 0; }
+#desk .option-schedule { display: block; width: auto; margin: calc(4 * var(--u)) 0 0 calc(-6 * var(--u)); border: 0; }
 #desk .option-schedule tbody { display: grid; gap: calc(3 * var(--u)); }
 #desk .option-schedule .head-row { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #desk .option-schedule tr:not(.head-row) {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "work start done price" "member waits waits price";
-  column-gap: calc(8 * var(--u));
+  grid-template-columns: 34% auto minmax(0, 1fr) auto;
+  column-gap: 0;
   align-items: baseline;
-  max-width: calc(380 * var(--u));
   padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u)) calc(8 * var(--u));
   border: solid transparent;
   border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
   border-image: url("assets/qb/tab.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
 }
-#desk .option-schedule tr:not(.head-row):nth-child(3) { margin-left: calc(4 * var(--u)); }
-#desk .option-schedule tr:not(.head-row):nth-child(4) { margin-left: calc(8 * var(--u)); }
-#desk .option-schedule td { display: block; padding: 0; border: 0; color: var(--qb-ink); background: none; text-align: left; }
-#desk .option-schedule td:nth-child(1) { grid-area: work; font: 600 1rem/1.25 var(--qb-font); }
-#desk .option-schedule td:nth-child(2) { grid-area: member; color: var(--qb-ink-2); font-weight: 600; font-size: .9375rem; }
-#desk .option-schedule td:nth-child(3) { grid-area: price; align-self: center; font: 700 1.375rem/1.1 var(--qb-font); font-variant-numeric: tabular-nums lining-nums; text-align: right; }
-#desk .option-schedule td:nth-child(4), #desk .option-schedule td:nth-child(5) { font-size: .9375rem; white-space: nowrap; }
-#desk .option-schedule td:nth-child(4) { grid-area: start; }
-#desk .option-schedule td:nth-child(5) { grid-area: done; }
-#desk .option-schedule td:nth-child(4)::after { content: " to" / ""; color: var(--qb-ink-2); }
-#desk .option-schedule td:nth-child(6) { grid-area: waits; color: var(--qb-ink-2); font-size: .875rem; }
-#desk .option-schedule td:nth-child(6)::before { content: "Waits for: " / ""; }
-@media (max-width: 760px) {
-  #desk .option-schedule tr:not(.head-row) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "work work price" "member member price" "start done done" "waits waits waits";
-    column-gap: calc(3 * var(--u));
-  }
-  #desk .option-schedule tr:not(.head-row):nth-child(n) { margin-left: 0; }
-  #desk .option-schedule td:nth-child(4), #desk .option-schedule td:nth-child(5) { white-space: normal; }
+#desk .option-schedule td { display: block; position: static; padding: 0; border: 0; color: var(--qb-ink); background: none; text-align: left; font-size: .9375rem; }
+#desk .option-schedule td::before { content: none; }
+#desk .option-schedule td:empty { display: none; }
+#desk .option-schedule td:nth-child(1) { grid-area: 1 / 1; padding-right: calc(6 * var(--u)); font: 600 1rem/1.25 var(--qb-font); }
+#desk .option-schedule td:nth-child(2) { grid-area: 2 / 1; color: var(--qb-ink-2); font-weight: 600; }
+#desk .option-schedule td:nth-child(3) { grid-area: 1 / 4 / span 2; align-self: center; padding-left: calc(6 * var(--u)); font: 700 1.375rem/1.1 var(--qb-font); font-variant-numeric: tabular-nums lining-nums; text-align: right; }
+#desk .option-schedule .rush { display: block; font: 600 .875rem/1.25 var(--qb-font); }
+#desk .option-schedule td:nth-child(4) { grid-area: 1 / 2; font-weight: 600; white-space: pre; }
+#desk .option-schedule td:nth-child(4)::after { content: " to " / " to "; }
+#desk .option-schedule td:nth-child(5) { grid-area: 1 / 3; font-weight: 600; }
+#desk .option-schedule td:nth-child(6) { grid-area: 2 / 2 / auto / 4; color: var(--qb-ink-2); }
+#desk .option-schedule td:nth-child(7) { grid-area: 3 / 2 / auto / 4; }
+#desk .option-schedule td:nth-child(6):empty + td { grid-row: 2; }
+#desk .option-schedule td > p { margin: 0; line-height: 1.35; }
+/* a member's words are theirs: slanted; what the page adds to them stands upright */
+#desk .option-schedule .option-condition { font-style: italic; }
+#desk .option-schedule :is(.dates-count, .weekday-slip) { color: var(--qb-ink-2); font-style: normal; }
+#desk .option-schedule .dates-count { display: block; }
+#desk .option-schedule .weekday-slip { margin: 0; font-size: .875rem; }
+#desk .option-schedule .weekday-slip .whole-date { white-space: nowrap; }
+/* a rule of the member's own that decides the work: bold ink, as under the verb on their card. Brass is
+   the verb's alone ("Takes, in Japanese"): a yes on a condition */
+#desk .option-schedule .option-rule { font-weight: 600; }
+@container (max-width: 640px) {
+  #desk .option-schedule tr:not(.head-row) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #desk .option-schedule td:nth-child(1) { grid-area: 1 / 1 / auto / 3; padding-right: calc(3 * var(--u)); }
+  #desk .option-schedule td:nth-child(2) { grid-area: 2 / 1 / auto / 3; }
+  #desk .option-schedule td:nth-child(3) { grid-area: 1 / 3 / span 2; padding-left: 0; }
+  #desk .option-schedule td:nth-child(4) { grid-area: 3 / 1; }
+  #desk .option-schedule td:nth-child(5) { grid-area: 3 / 2 / auto / 4; }
+  #desk .option-schedule td:nth-child(6), #desk .option-schedule td:nth-child(7) { grid-area: auto / 1 / auto / 4; }
+  #desk .option-schedule td:nth-child(6):empty + td { grid-row: auto; }
 }
 
 /* ---- phones */
@@ -2118,9 +2213,9 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   /* the step notes: the current one wide enough for its name, the rest their numbers */
   body[data-view] .step-list { grid-template-columns: repeat(6, round(down, calc((100% - 10 * var(--u)) / 6), var(--u))); gap: calc(2 * var(--u)); justify-content: start; }
   body[data-view] .step-list li:has([aria-current="step"]) { grid-column: span 2; }
-  #desk .step-link[aria-current="step"] { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(3 * var(--u)); padding: calc(2 * var(--u)) calc(3 * var(--u)); }
+  #desk .step-link[aria-current="step"] { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(3 * var(--u)); padding: calc(2 * var(--u)) calc(1 * var(--u)); }
   #desk .step-link[aria-current="step"] .step-number { grid-row: auto; }
-  #desk .step-link[aria-current="step"] .step-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; font-size: .9375rem; }   /* "Unverified sheet" takes two lines (pre-deploy QA 12/24, defect 7: it ran 29px out of its note) */
+  #desk .step-link[aria-current="step"] .step-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; font-size: .875rem; }   /* "Agreement" inside its note at 390 (p52); "Unverified sheet" takes two lines (pre-deploy QA 12/24, defect 7: it ran 29px out of its note) */
   /* the scope's slips take the board's width, "Edit" beside the words */
   #desk :is(.package-list, .blank-slips) { grid-template-columns: minmax(0, 1fr); }
   #desk { --slip-h: calc(1.0625rem * 1.25 + .875rem * 3 + 17 * var(--u)); }
@@ -2138,15 +2233,8 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   }
 }
 
-/* p2b2, after the first look: the slips keep their own words on a phone (the narrow table's
-   column names are not drawn on them), the address never splits, and the agreement's amounts
+/* p2b2, after the first look: the address never splits, and the agreement's amounts
    stay three columns on a phone, so the total is a row, not a fourth list. */
-#desk .option-schedule td { position: static; }
-#desk .option-schedule td::before { content: none; }
-#desk .option-schedule td:nth-child(6)::before { content: "Waits for: " / ""; position: static; width: auto; color: inherit; }
-@media (min-width: 761px) {
-  #desk .option-schedule tr:not(.head-row) { grid-template-columns: minmax(0, 1fr) 10.25em 8.75em 5.25em; }
-}
 #desk :is(.site-address, .shop-sign .addr, .bill-address) { white-space: nowrap; overflow-wrap: normal; font-size: .8125rem; letter-spacing: 0; }
 /* on a member's card it takes a second line at any width before it leaves the card */
 #desk .member-card .site-address { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
@@ -2170,20 +2258,6 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .result .term-amounts td[data-label]::before { content: none; }
   #desk .result .term-amounts td:nth-child(n+2), #desk .result .term-amounts .head-row th:nth-child(n+2) { text-align: right; }
 }
-/* A tablet, and the board just after the counter moves beside it: a team's sheet is too narrow for the
-   four columns above, which left the first one a letter wide (820 and 1100: the work's name stood one
-   letter to a line). The dates go under the work there, on one line. */
-@media (min-width: 761px) and (max-width: 959px), (min-width: 1100px) and (max-width: 1259px) {
-  #desk .option-schedule tr:not(.head-row) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "work work price" "member member price" "start done done" "waits waits waits";
-    column-gap: calc(3 * var(--u));
-  }
-}
-@media (max-width: 760px) {
-  /* each date on its own row: one line each, and a second only where text made large needs it */
-  #desk .option-schedule tr:not(.head-row) { grid-template-areas: "work work price" "member member price" "start start start" "done done done" "waits waits waits"; }
-}
 /* the chat's Send, off while there is no model: the plank taken down, like every off button */
 #desk #agent-app #ns-send:disabled { border-image-source: url("assets/qb/plank-off.png"); color: var(--qb-ink-3); cursor: not-allowed; }
 
@@ -2192,16 +2266,14 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
    12/23: and at 1536 x 864 (a 1920 x 1080 video at 125%), in a recorded run too: "Settle without" on
    the team's own sheet, the note beside the letter's title, the button beside the fold. */
 #desk[data-step="settle"] .settle-col { gap: calc(5 * var(--u)); }
+/* a sheet is held to whole art pixels by a min-height (js/board-grid.js): what is left over stays at its
+   foot, not shared among its rows, which moved every line by a pixel or three when one was added */
+#desk :is(#settle-result, .send-strip, .private-box) { align-content: start; }
 #desk .private-box { margin: 0; padding-top: calc(6 * var(--u)); padding-bottom: calc(2 * var(--u)); }
 #desk .private-head { margin-bottom: calc(2 * var(--u)); }
 #desk .private-box #settle-terms-note { margin-bottom: calc(3 * var(--u)); }
 #desk .send-strip > .settle-go { margin-top: calc(2 * var(--u)); }
-#desk #settle > .page-lede { margin: 0 0 calc(4 * var(--u)); }
-@media (min-width: 1100px) {
-  /* the step's one line beside its heading, where both fit; else under it */
-  #desk[data-step="settle"] #settle > .page-title { display: inline-block; margin: 0 calc(7 * var(--u)) calc(4 * var(--u)) 0; }
-  #desk[data-step="settle"] #settle > .page-lede { display: inline-block; margin: 0 0 calc(4 * var(--u)); }
-}
+#desk[data-step="settle"] #settle > .page-title { margin: 0 0 calc(4 * var(--u)); }
 
 /* ==================================================================== the deal, 12/23: BEGIN
    The agreement's best moment (js/deal-moment.js) and the stick a first reader can read
@@ -2214,7 +2286,7 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .result .term-amounts .who .addr { display: block; width: 14rem; margin-right: -14rem; }
   #desk .result .term-amounts td:nth-child(n+2) { white-space: nowrap; }
   /* "Agreed, 10% off" in two lines, so a name keeps its one */
-  #desk .result .term-amounts .head-row th:last-child { white-space: normal; width: 6rem; }
+  #desk .result .term-amounts .head-row th:last-child { white-space: normal; width: 6rem; padding-left: .75rem; }
 }
 @media (max-width: 359px) {
   #desk .result .term-amounts .head-row th:last-child { width: 4.25rem; }

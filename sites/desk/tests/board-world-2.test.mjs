@@ -97,3 +97,10 @@ test("a recorded team repeats nothing the band says; how the price was set comes
   const order = ["parts.push(this.chiro);", "parts.push(...signed);", "parts.push(...schedule);"].map((line) => SETTLE.indexOf(line));
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order));
 });
+
+test("the cap's figure starts clear of its dollar sign, also where an art pixel is one CSS pixel (p50)", () => {
+  // the sign is about 11 px wide; the field's own edge stands before the figure and not before the sign
+  const [, sign] = /\.money-sign \{ position: absolute; left: max\(calc\(5 \* var\(--u\)\), (\.?\d+)rem\)/.exec(CSS);
+  const [, figure] = /\.money-field input \{ padding-left: max\(calc\(10 \* var\(--u\)\), ([\d.]+)rem\)/.exec(CSS);
+  assert.ok((Number(figure) - Number(sign)) * 16 >= 12, `${figure} ${sign}`);
+});

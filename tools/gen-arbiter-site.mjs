@@ -11,6 +11,10 @@
 //   services/arbiter/src/{verify,keys,sealed-terms,offer-data,private-terms,terms}.js
 //       -> sites/arbiter/js/<same name>   copies with a generated header, so the pages run
 //          the server's own checks and sealing. Each source may import only the others.
+//   sites/desk/js/letters.js, sites/desk/assets/qb/{deal/coil,field-private}.png
+//       -> sites/arbiter/js/letters.js, sites/arbiter/art/{coil,field-private}.png   the
+//          street's own drawing of a settlement's two letters and its twine, and its frame
+//          round a private field (STREET_CODE, STREET_ART)
 //   services/arbiter/src/verify.js -> sites/arbiter/examples/verify.js   the same copy,
 //          next to the page-code buyer, as a buyer copies it next to their own page
 //   shared/site-addresses.json ("use", "arbiter", "arbiterService") + shared/arbiter-keys.json
@@ -115,6 +119,28 @@ export class ArbiterSiteGenerator {
   ];
 
   /**
+   * What Tally House shares with the street's own picture of a settlement (sites/desk/): the two
+   * letters and the string between them are drawn by the same code, and the coil of twine is the
+   * same picture, so neither site can redraw them its own way. "changes" are the lines that name
+   * the desk's page, each in the source exactly once, and what they read here.
+   */
+  static STREET_CODE = [
+    {
+      from: "sites/desk/js/letters.js",
+      to: "js/letters.js",
+      why: "Guild Street draws a settlement's two letters, the string between them and the price's slip with the same file, so the picture is one on both sites.",
+      changes: [
+        ["import { App } from \"./board.js\";", "import { Dom as App } from \"./dom.js\";"],
+        ["scene.closest(\"#desk\")", "document.documentElement"],
+      ],
+    },
+  ];
+  static STREET_ART = [
+    {from: "sites/desk/assets/qb/deal/coil.png", to: "art/coil.png"},
+    {from: "sites/desk/assets/qb/field-private.png", to: "art/field-private.png"},
+  ];
+
+  /**
    * The agentify skill's test helpers, copied unchanged into the site's tests/.
    */
   static TEST_HELPERS = [
@@ -207,6 +233,13 @@ export class ArbiterSiteGenerator {
         verifyText = content;
         files.push({file: path.join(site, "examples", copy.name), content: content});
       }
+    }
+    for (const copy of ArbiterSiteGenerator.STREET_CODE) {
+      const text = ArbiterSiteGenerator.changed(copy, await readFile(path.join(ROOT, copy.from), "utf8"));
+      files.push({file: path.join(site, copy.to), content: ArbiterSiteGenerator.copyText(copy.from, copy.why, text)});
+    }
+    for (const copy of ArbiterSiteGenerator.STREET_ART) {
+      files.push({file: path.join(site, copy.to), content: await readFile(path.join(ROOT, copy.from))});
     }
     config.verifySha256 = createHash("sha256").update(verifyText, "utf8").digest("hex");
     files.push({file: path.join(site, "js", "arbiter-config.js"), content: ArbiterSiteGenerator.configText(config)});
@@ -412,6 +445,30 @@ export class ArbiterSiteGenerator {
     if (/\bimport\s*\(/.test(code) || /\brequire\s*\(/.test(code)) {
       throw new Error(`services/arbiter/src/${name} has a dynamic import or require, which the site's copy cannot follow.`);
     }
+  }
+
+  /**
+   * Change the lines of one of the street's files that name the street's own page.
+   *
+   * :param copy: Its entry from STREET_CODE.
+   * :param text: Its text.
+   * :return: The text for this site.
+   * :raises Error: When a line is not there exactly once, or the file imports anything else.
+   */
+  static changed(copy, text) {
+    let made = text;
+    for (const [line, here] of copy.changes) {
+      if (made.split(line).length !== 2) {
+        throw new Error(`${copy.from} no longer has ${line} exactly once, so the arbiter's site cannot use its copy. Change STREET_CODE in tools/gen-arbiter-site.mjs with it.`);
+      }
+      made = made.replace(line, () => here);
+    }
+    const imports = [...made.matchAll(/^import\b[^;]*;/gm)].map((found) => found[0]);
+    const known = copy.changes.map((change) => change[1]);
+    if (imports.some((line) => !known.includes(line))) {
+      throw new Error(`${copy.from} imports a file the arbiter's site does not have: ${imports.join(" ")}`);
+    }
+    return made;
   }
 
   /**

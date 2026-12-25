@@ -1,67 +1,79 @@
-// Tally House's counting board: the picture of a settlement on the first screen.
+// Tally House's counting table: the scale under the two letters, where a price is worked out.
 //
-// A chequered cloth in columns, one for each public step of the discount, with the tally
-// stick above it as the scale and the steps written under the stick from the start. Three
-// rows: what the buyer's budget needs (a brass counter), the price code sets (a pewter
-// counter) and the sellers' own limits, under wax.
+// The table's chequered edge has a column for each public step of the discount, under a tally stick
+// with a notch over each. It runs the way the letters above it lie: the sellers' side is the left,
+// where the discount is deepest, and the buyer's side the right, so the money grows to the right
+// and the price comes to lie between the two. On the first row are the two sides, a brass counter
+// for what the budget needs and wax for the sellers' own limit; on the second is the price, a pewter
+// counter.
 //
-// The page never knows the sellers' limits, so before a settlement their wax lies sealed off
-// the cloth, past the last column: on no step at all. A settlement tells the buyer a band two
-// steps wide that the most the sellers allow must lie in (the arbiter's rules: the price is
-// the step nearest halfway between what the budget needs and what the sellers allow), so when
-// one comes back the wax is laid on that band, worked out here from the price and the budget's
-// need alone. Then the brass counter slides to what the budget needs, the wax comes in from the
-// right, and the pewter counter steps column by column to the price, between the two, where the
-// stick is cut.
+// Before a settlement each side's piece lies on its own letter, and the pewter counter on 0%, the
+// public price. The brass counter goes to what the budget needs as soon as a settlement is asked
+// for: that is the budget against the public prices, both in this page. The page never knows the
+// sellers' limits. A settlement tells the buyer a band two steps wide that the most the sellers allow
+// must lie in (the arbiter's rules: the price is the step nearest halfway between what the budget
+// needs and what the sellers allow), so when an answer comes the wax is laid on that band, worked
+// out here from the price and the budget's need alone. Then the pewter counter goes from the public
+// price, column by column, to the price, where the stick is cut.
 //
 // Display only. Every figure it is given comes from the arbiter's signed answer and the
-// sellers' public prices, or from the budget the visitor typed (landing.js works those out);
-// it computes positions, not prices. It moves in whole art pixels (var(--px)), and with
+// sellers' public prices, or from the budget the visitor set (landing.js works those out);
+// it computes positions, not prices. Everything moves in whole art pixels (var(--px)), and with
 // prefers-reduced-motion it shows the end at once.
 import { RULES } from "./arbiter-config.js";
 import { Dom } from "./dom.js";
-import { PixelScale } from "./pixel-scale.js";
+import { FrameSnap, PixelScale } from "./pixel-scale.js";
 
 /**
- * Draws and moves the counting board.
+ * Draws the table and moves the pieces on it.
  */
 export class CountingBoard {
   /**
-   * One column of the cloth, in art pixels: one public step.
+   * The scale's columns, 0% to 25% in public steps, and how many of them lie between two figures.
    */
-  static CELL = 20;
+  static COLUMNS = 11;
+  static FIGURES = 2;
 
   /**
-   * A wide window's columns: 0% to 25% (styles.css, --cols-default).
+   * The table, in art pixels: the narrowest and widest column, one row of the chequered edge, the
+   * frame (its left and right sides together), and the cloth left bare at the two ends of the scale
+   * together, at least and at most.
    */
-  static WIDE = 11;
+  static CELL = [12, 64];
+  static ROW = 18;
+  static FRAME = 19;
+  static BARE = [2, 20];
 
   /**
-   * A counter's width in art pixels.
+   * The wall left beside the table, in art pixels: in a window from PixelScale.WIDE on, and in a
+   * narrower one.
+   */
+  static WALL = [10, 2];
+
+  /**
+   * The pieces, in art pixels: a counter's face, and the narrowest the wax is laid (its two ends).
    */
   static COUNTER = 14;
-
-  /**
-   * The cloth's frame, in art pixels: the board is this much wider than its columns.
-   */
-  static FRAME = 19;
-
-  /**
-   * The wax bar's ends, in art pixels: the narrowest it is drawn is its two ends.
-   */
+  static WAX = 16;
   static WAX_ENDS = 11;
 
   /**
-   * Time for the pewter counter to cross one column, and the frames it takes (whole art
-   * pixels each).
+   * How long each piece takes, in milliseconds, in the first settlement of a visit and in every later
+   * one: whoever settles again knows how it goes and waits for one number. "hop" is one column of the
+   * pewter counter.
    */
-  static HOP_MS = 170;
-  static HOP_FRAMES = 5;
+  static FIRST = {need: 460, wax: 460, hop: 110, rest: 160};
+  static AGAIN = {need: 200, wax: 240, hop: 50, rest: 60};
 
   /**
-   * Find the board's parts.
+   * The drawings a second that a piece moves in.
+   */
+  static RATE = 30;
+
+  /**
+   * Find the table's parts.
    *
-   * :param root: The board element (#board).
+   * :param root: The table (#board).
    */
   constructor(root) {
     this.root = root;
@@ -75,40 +87,31 @@ export class CountingBoard {
     this.running = null;
     this.shown = null;
     this.stale = false;
+    this.settled = 0;
     const refit = () => this.refit();
     window.addEventListener("pixelscale", refit);
     window.addEventListener("resize", refit);
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(refit).observe(root);
+    }
   }
 
   /**
-   * The number of columns the page shows by default: the style sheet's (--cols-default), and on a
-   * phone as many more as its width holds, up to a wide window's.
+   * The table's size for a window, in whole art pixels.
    *
-   * :return: A whole number.
+   * :param room: The window's width in art pixels.
+   * :param wide: Whether it is a wide window.
+   * :return: {width, cell, side}: the table with its frame, one column, and the bare cloth at each
+   *   end of the scale.
    */
-  defaultColumns() {
-    const least = Number.parseInt(getComputedStyle(this.root).getPropertyValue("--cols-default"), 10) || 7;
-    return Math.max(least, Math.min(CountingBoard.WIDE, this.room()));
-  }
-
-  /**
-   * The most columns that fit the board's place on the page.
-   *
-   * :return: A whole number, at least the default.
-   */
-  maxColumns() {
-    return Math.max(this.defaultColumns(), this.room());
-  }
-
-  /**
-   * How many columns the board's place on the page has room for.
-   *
-   * :return: A whole number, or 0 when it is not known.
-   */
-  room() {
-    const width = this.root.parentElement ? this.root.parentElement.clientWidth : Infinity;
-    const fit = Math.floor((width / PixelScale.cssPixels() - CountingBoard.FRAME) / CountingBoard.CELL);
-    return Number.isFinite(fit) ? fit : 0;
+  static fit(room, wide) {
+    const [least, most] = CountingBoard.CELL;
+    const columns = CountingBoard.COLUMNS;
+    const wall = CountingBoard.WALL[wide ? 0 : 1];
+    let inner = Math.min(Math.floor(room + 0.01) - 2 * wall - CountingBoard.FRAME, most * columns + CountingBoard.BARE[1]);
+    inner -= inner % 2;
+    const cell = Math.max(least, 2 * Math.floor(Math.min(most, (inner - CountingBoard.BARE[0]) / columns) / 2));
+    return {width: inner + CountingBoard.FRAME, cell: cell, side: Math.max(0, (inner - cell * columns) / 2)};
   }
 
   /**
@@ -122,25 +125,28 @@ export class CountingBoard {
   }
 
   /**
-   * The art-pixel position of a discount's centre on the cloth.
+   * Where a discount's middle is on the scale: 0% in the last column, the deepest in the first. One
+   * deeper than the scale lies at its end.
    *
    * :param pct: The discount, in percent.
    * :param stepPct: One step, in percent.
-   * :return: Art pixels from the cloth's left edge (not rounded).
+   * :param cell: One column, in art pixels.
+   * :return: Art pixels from the scale's left end (not rounded).
    */
-  static centre(pct, stepPct) {
-    return (pct / stepPct) * CountingBoard.CELL + CountingBoard.CELL / 2;
+  static centre(pct, stepPct, cell) {
+    return Math.max(0, CountingBoard.COLUMNS - 1 - pct / stepPct) * cell + cell / 2;
   }
 
   /**
-   * The art-pixel position of a counter's left edge for a discount.
+   * Where a counter's left edge is for a discount.
    *
    * :param pct: The discount, in percent.
    * :param stepPct: One step, in percent.
-   * :return: Whole art pixels from the cloth's left edge.
+   * :param cell: One column, in art pixels.
+   * :return: Whole art pixels from the scale's left end.
    */
-  static position(pct, stepPct) {
-    return Math.round(CountingBoard.centre(pct, stepPct) - CountingBoard.COUNTER / 2);
+  static position(pct, stepPct, cell) {
+    return Math.round(CountingBoard.centre(pct, stepPct, cell) - CountingBoard.COUNTER / 2);
   }
 
   /**
@@ -166,119 +172,163 @@ export class CountingBoard {
   }
 
   /**
-   * Put the counters back at the left, the wax off the cloth, and the steps under the stick,
-   * as before a settlement.
+   * Where everything lies on the scale for a settlement.
+   *
+   * :param result: As show() takes it.
+   * :param cell: One column, in art pixels.
+   * :return: {needX, priceX (null for no deal), wax: {x, w} (null for no deal)}, in art pixels from
+   *   the scale's left end.
    */
-  reset() {
+  static plan(result, cell) {
+    const {needPct, pricePct, stepPct, shared} = result;
+    const band = pricePct === null ? null : CountingBoard.sealedBand(needPct, pricePct, stepPct, shared);
+    let wax = null;
+    if (band) {
+      const right = Math.round(CountingBoard.centre(band.from, stepPct, cell));
+      const left = Math.round(CountingBoard.centre(band.to, stepPct, cell));
+      wax = {x: Math.max(0, Math.min(left, right - CountingBoard.WAX_ENDS)), w: Math.max(CountingBoard.WAX_ENDS, right - left)};
+    }
+    return {
+      needX: CountingBoard.position(needPct, stepPct, cell),
+      priceX: pricePct === null ? null : CountingBoard.position(pricePct, stepPct, cell),
+      wax: wax,
+    };
+  }
+
+  /**
+   * The way of a piece from where it was to its place, in whole art pixels: quick at first and slow at
+   * the end.
+   *
+   * :param from: {x, y}, where it was.
+   * :param to: {x, y}, its place.
+   * :param ms: How long it takes.
+   * :param lift: How high over a straight way its middle is, in art pixels.
+   * :return: The list of {x, y} it is at, one for each drawing, the last one its place.
+   */
+  static way(from, to, ms, lift = 0) {
+    const drawings = Math.max(1, Math.round((ms / 1000) * CountingBoard.RATE));
+    return Array.from({length: drawings + 1}, (_, i) => {
+      const part = 1 - (1 - i / drawings) ** 2;
+      return {x: Math.round(from.x + (to.x - from.x) * part), y: Math.round(from.y + (to.y - from.y) * part - 4 * lift * part * (1 - part))};
+    });
+  }
+
+  // ------------------------------------------------------------------ where the pieces rest
+  /**
+   * Put the pieces back as before a settlement: each side's on its own letter, the pewter counter on
+   * the public price, the stick whole.
+   *
+   * :param needPct: What the budget needs, once the visitor sets one of their own: its counter then
+   *   stays on the scale, to be dragged. Null before that.
+   */
+  reset(needPct = null) {
+    this.stop();
+    this.shown = null;
+    this.held = needPct;
+    this.stale = false;
+    this.root.classList.remove("is-settled", "is-no-deal");
+    this.refit();
+  }
+
+  /**
+   * End every movement where it is.
+   */
+  stop() {
     if (this.running) {
       this.running.forEach((animation) => animation.cancel());
       this.running = null;
     }
-    this.shown = null;
-    this.stale = false;
-    this.root.classList.remove("is-settled", "is-no-deal");
-    this.layout(this.defaultColumns(), RULES.stepPct);
-    this.place(this.need, CountingBoard.position(0, 1));
-    this.place(this.price, CountingBoard.position(0, 1));
-    this.park();
-    this.cut.hidden = true;
-    for (const value of [this.keyNeed, this.keyPrice]) {
-      if (value) {
-        value.textContent = "";
-      }
-    }
   }
 
   /**
-   * Set a counter's resting place.
+   * Set a piece's resting place.
    *
-   * :param counter: The counter.
-   * :param x: Art pixels from the cloth's left edge.
+   * :param piece: The counter or the wax.
+   * :param x: Art pixels from the scale's left end.
+   * :param y: Art pixels from its top.
    */
-  place(counter, x) {
-    counter.style.setProperty("--x", String(x));
+  place(piece, {x, y}) {
+    piece.style.setProperty("--x", String(x));
+    piece.style.setProperty("--y", String(y));
   }
 
   /**
-   * Lay the wax off the cloth, sealed, past the last column.
-   */
-  park() {
-    if (!this.wax) {
-      return;
-    }
-    this.wax.classList.remove("is-laid");
-    this.wax.style.removeProperty("--w");
-    this.wax.style.setProperty("--x", String(this.columns * CountingBoard.CELL + 1));
-  }
-
-  /**
-   * Lay out the columns and their step labels.
+   * Where a side's piece lies on its letter: over the middle of the letter's foot.
    *
-   * :param columns: How many columns.
-   * :param stepPct: One step, in percent.
+   * :param side: "theirs" or "yours".
+   * :param size: The piece's width, in art pixels.
+   * :return: {x, y} in art pixels from the scale's left end and top, or off the table when there is
+   *   no letter to be seen.
    */
-  layout(columns, stepPct) {
-    this.columns = columns;
-    this.root.style.setProperty("--cols", String(columns));
-    const labels = [];
-    for (let column = 0; column < columns; column += 1) {
-      labels.push(Dom.element("li", CountingBoard.pctText(column * stepPct)));
-    }
-    this.steps.replaceChildren(...labels);
-    this.steps.hidden = false;
-    this.spaceLabels();
+  onLetter(side, size) {
+    const letter = this.root.querySelector(`.post.is-${side}`);
+    const cloth = this.root.querySelector(".cloth");
+    const unit = PixelScale.cssPixels();
+    const [from, box] = [cloth, letter].map((node) => node.getBoundingClientRect());
+    return {
+      x: Math.round((box.left + box.width / 2 - from.left) / unit) - Math.ceil(size / 2),
+      y: Math.round((box.bottom - from.top) / unit) - Math.ceil(size / 2) - 1,
+    };
   }
 
   /**
-   * Lay the board out again when the window has room for another number of columns: a wide
-   * window's 11 columns do not fit a phone's width, and a phone's 7 leave a wide one bare. A
-   * settlement on the board stays on it, each piece on its own step. While the pieces are still
-   * moving it waits for them.
+   * Lay the table out for the window as it is now, and everything on it. A settlement stays on it, each
+   * piece on its own step. While the pieces are still moving it waits for them.
    */
   refit() {
-    if (!this.columns) {
-      return;
-    }
     if (this.running) {
       this.stale = true;
       return;
     }
     this.stale = false;
-    const plan = this.shown ? this.plan(this.shown) : null;
-    const columns = plan ? plan.columns : this.defaultColumns();
-    if (columns === this.columns) {
-      this.spaceLabels();
-      return;
-    }
-    this.layout(columns, plan ? this.shown.stepPct : RULES.stepPct);
-    this.park();
-    if (plan) {
-      this.place(this.need, plan.needX);
+    this.measure();
+    this.label();
+    const row = (index) => index * CountingBoard.ROW + 2;
+    this.wax.classList.remove("is-laid");
+    this.wax.style.removeProperty("--w");
+    const plan = this.shown ? CountingBoard.plan(this.shown, this.cell) : null;
+    const need = plan ? plan.needX : (Number.isFinite(this.held) ? CountingBoard.position(this.held, RULES.stepPct, this.cell) : null);
+    this.place(this.need, need === null ? this.onLetter("yours", CountingBoard.COUNTER) : {x: need, y: row(0)});
+    if (plan && plan.wax) {
       this.layWax(plan);
-      this.cutAt(plan);
+    } else {
+      this.place(this.wax, this.onLetter("theirs", CountingBoard.WAX));
+    }
+    this.place(this.price, {x: plan && plan.priceX !== null ? plan.priceX : CountingBoard.position(0, 1, this.cell), y: row(1)});
+    this.cut.hidden = !plan || plan.priceX === null;
+    if (!this.cut.hidden) {
+      this.cut.style.setProperty("--x", String(plan.priceX + CountingBoard.COUNTER / 2));
+    }
+    this.caption(plan);
+    this.draw();
+  }
+
+  /**
+   * Give the table its size for the window (styles.css --table, --cell, --side).
+   */
+  measure() {
+    const across = document.documentElement.clientWidth;
+    const {width, cell, side} = CountingBoard.fit(across / PixelScale.cssPixels(), across >= PixelScale.WIDE);
+    this.cell = cell;
+    this.side = side;
+    const page = document.documentElement;
+    for (const [name, value] of [["--table", width], ["--cell-art", cell], ["--side-art", side]]) {
+      page.style.setProperty(name, String(value));
     }
   }
 
   /**
-   * Where everything lies for a settlement, in the columns that fit the page now.
-   *
-   * :param result: As show() takes it.
-   * :return: {columns, needX, priceX (null for no deal), wax: {from, to} (null for no deal)},
-   *   in art pixels from the cloth's left edge.
+   * Write the scale's figures, once.
    */
-  plan(result) {
-    const stepPct = result.stepPct;
-    const band = result.pricePct === null ? null : CountingBoard.sealedBand(result.needPct, result.pricePct, stepPct, result.shared);
-    const far = Math.max(result.needPct, result.pricePct === null ? 0 : result.pricePct, band ? band.to : 0);
-    const columns = Math.min(this.maxColumns(), Math.max(this.defaultColumns(), Math.ceil(far / stepPct) + 1));
-    const last = columns * CountingBoard.CELL;
-    const from = band ? Math.round(CountingBoard.centre(band.from, stepPct)) : 0;
-    return {
-      columns: columns,
-      needX: CountingBoard.position(Math.min(result.needPct, (columns - 1) * stepPct), stepPct),
-      priceX: result.pricePct === null ? null : CountingBoard.position(result.pricePct, stepPct),
-      wax: band ? {from: from, to: Math.min(last, Math.max(from + CountingBoard.WAX_ENDS, Math.round(CountingBoard.centre(band.to, stepPct))))} : null,
-    };
+  label() {
+    if (this.steps.children.length) {
+      return;
+    }
+    const labels = [];
+    for (let column = CountingBoard.COLUMNS - 1; column >= 0; column -= CountingBoard.FIGURES) {
+      labels.push(Dom.element("li", CountingBoard.pctText(column * RULES.stepPct)));
+    }
+    this.steps.replaceChildren(...labels);
   }
 
   /**
@@ -287,112 +337,225 @@ export class CountingBoard {
    * :param plan: From plan().
    */
   layWax(plan) {
-    if (!plan.wax || !this.wax) {
-      return;
-    }
-    this.wax.style.setProperty("--x", String(plan.wax.from));
-    this.wax.style.setProperty("--w", String(plan.wax.to - plan.wax.from));
+    this.place(this.wax, {x: plan.wax.x, y: 2});
+    this.wax.style.setProperty("--w", String(plan.wax.w));
     this.wax.classList.add("is-laid");
   }
 
   /**
-   * Set the pewter counter on the price, and cut the stick there.
+   * Say beside each piece on the scale what it is, where there is room: on its free side.
    *
-   * :param plan: From plan().
+   * :param plan: From plan(), or null when only a budget lies there.
    */
-  cutAt(plan) {
-    if (plan.priceX === null) {
+  caption(plan) {
+    const [sealed, need, price] = [".tag-sealed", ".tag-need", ".tag-price"].map((name) => this.root.querySelector(name));
+    const needPct = this.shown ? this.shown.needPct : this.held;
+    for (const tag of [sealed, need, price]) {
+      tag.hidden = true;
+    }
+    if (!Number.isFinite(needPct)) {
       return;
     }
-    this.place(this.price, plan.priceX);
-    this.cut.style.setProperty("--x", String(plan.priceX + CountingBoard.COUNTER / 2));
-    this.cut.hidden = false;
+    const unit = PixelScale.cssPixels();
+    const width = this.cell * CountingBoard.COLUMNS;
+    const put = (tag, left, right, floor, ceiling, gap = 3) => {
+      tag.hidden = false;
+      const wide = Math.ceil(tag.getBoundingClientRect().width / unit);
+      const x = right + gap + wide <= ceiling ? right + gap : (left - gap - wide >= floor ? left - gap - wide : null);
+      tag.hidden = x === null;
+      if (x !== null) {
+        tag.style.setProperty("--x", String(x));
+      }
+    };
+    const end = plan && plan.wax ? plan.wax.x : 0;
+    const needX = Number(this.need.style.getPropertyValue("--x"));
+    this.keyNeed.textContent = CountingBoard.pctText(Math.round(needPct * 10) / 10);
+    put(need, needX, needX + CountingBoard.COUNTER, plan && plan.wax ? plan.wax.x + plan.wax.w : 0, width, 7);
+    this.root.classList.toggle("is-tight", Boolean(plan && plan.wax) && needX - plan.wax.x - plan.wax.w < 6);
+    if (plan && plan.wax) {
+      // the sellers' side has only its left free: the budget's counter lies at the wax's right
+      put(sealed, end, width, 0, width);
+    }
+    if (plan && plan.priceX !== null) {
+      this.keyPrice.textContent = `${CountingBoard.pctText(Math.round(this.shown.pricePct * 10) / 10)} off`;
+      put(price, plan.priceX, plan.priceX + CountingBoard.COUNTER, 0, width);
+    }
   }
 
+  // ------------------------------------------------------------------ the drawing
   /**
-   * Label every other step when a step is too narrow for its words (the street's art pixel
-   * is small on a phone): "12.5%" needs about 36 CSS pixels.
+   * Draw the table's cloth, its chequered edge and the stick, one art pixel to one canvas pixel, from
+   * the house's own pictures (art/cloth.png, art/tally-*.png), each column as wide as it is now.
    */
-  spaceLabels() {
-    this.steps.classList.toggle("is-sparse", CountingBoard.CELL * PixelScale.cssPixels() < 38);
+  async draw() {
+    const canvas = this.root.querySelector(".board-art");
+    if (!canvas || typeof canvas.getContext !== "function") {
+      return;
+    }
+    const names = ["cloth", "tally-notch", "tally-cap-l", "tally-cap-r"];
+    const [cloth, notch, left, right] = await Promise.all(names.map((name) => FrameSnap.image(`art/${name}.png`)));
+    const unit = PixelScale.cssPixels();
+    const from = canvas.getBoundingClientRect();
+    const at = (selector) => Math.round((this.root.querySelector(selector).getBoundingClientRect().top - from.top) / unit);
+    const [width, height] = [Math.round(from.width / unit), Math.round(from.height / unit)];
+    const {cell, side} = this;
+    const [edge, stick] = [at(".cloth"), at(".tally")];
+    const key = [width, height, cell, side, edge, stick].join(" ");
+    if (!width || !height || canvas.dataset.key === key) {
+      return;
+    }
+    canvas.dataset.key = key;
+    canvas.width = width;
+    canvas.height = height;
+    const pen = canvas.getContext("2d");
+    pen.imageSmoothingEnabled = false;
+    // the bare cloth: the dark square's weave, 15 by 6 art pixels of it
+    for (let y = 0; y < height; y += 6) {
+      for (let x = 0; x < width; x += 15) {
+        pen.drawImage(cloth, 21, 1, 15, 6, x, y, 15, 6);
+      }
+    }
+    // the chequered edge: each square has the picture's own two edges and as much of its weave between
+    for (let row = 0; row < 2; row += 1) {
+      for (let column = 0; column < CountingBoard.COLUMNS; column += 1) {
+        const square = ((column + row) % 2) * 20;
+        const [x, y] = [side + column * cell, edge + row * CountingBoard.ROW];
+        pen.drawImage(cloth, square, 0, 1, 18, x, y, 1, 18);
+        for (let c = 1; c < cell - 1; c += 15) {
+          const w = Math.min(15, cell - 1 - c);
+          pen.drawImage(cloth, square + 1, 0, w, 18, x + c, y, w, 18);
+        }
+        pen.drawImage(cloth, square + 19, 0, 1, 18, x + cell - 1, y, 1, 18);
+      }
+    }
+    // the stick, a notch over the middle of each column; without room for its two ends it runs on
+    // under the frame
+    const capped = side >= 9;
+    const start = capped ? side : 0;
+    const end = capped ? side + CountingBoard.COLUMNS * cell : width;
+    for (let x = start; x < end; x += 1) {
+      const along = (((x - side) % cell) + cell) % cell - Math.floor(cell / 2) + 10;
+      const inside = x >= side && x < side + CountingBoard.COLUMNS * cell && along >= 4 && along < 16;
+      pen.drawImage(notch, inside ? along : [0, 1, 2, 3, 16, 17, 18, 19][((x % 8) + 8) % 8], 0, 1, notch.height, x, stick, 1, notch.height);
+    }
+    if (capped) {
+      pen.drawImage(left, start - left.width, stick);
+      pen.drawImage(right, end, stick);
+    }
   }
 
+  // ------------------------------------------------------------------ the settlement
   /**
-   * Move an element to its place from where it was, a whole number of art pixels per frame,
-   * and leave no transform at rest.
+   * Move a piece to its place along a way, and leave no transform at rest.
    *
-   * :param element: The counter or the wax.
-   * :param from: Where it was, in art pixels.
-   * :param to: Where it goes, in art pixels.
-   * :param ms: How long.
-   * :param frames: In how many steps.
-   * :return: A promise that settles when it stands still.
+   * :param piece: The counter or the wax, already at its place.
+   * :param ways: One way after another, each from way().
+   * :param ms: How long all of it takes.
+   * :return: A promise that settles when it lies still.
    */
-  async slide(element, from, to, ms, frames) {
-    const px = PixelScale.cssPixels();
-    const move = element.animate([
-      {transform: `translateX(${(from - to) * px}px)`},
-      {transform: "translateX(0)"},
-    ], {duration: ms, easing: `steps(${Math.max(1, frames)}, end)`});
+  async slide(piece, ways, ms) {
+    const unit = PixelScale.cssPixels();
+    const points = ways.flat();
+    const place = points[points.length - 1];
+    const move = piece.animate(points.map(({x, y}) => ({
+      transform: `translate(${(x - place.x) * unit}px, ${(y - place.y) * unit}px)`,
+      easing: "steps(1, end)",
+    })), {duration: ms});
     this.running.push(move);
     await move.finished.catch(() => null);
   }
 
   /**
-   * Show a settlement: the budget's need, the sellers' band, the price, the cut.
+   * Whether the visitor asks for no movement.
+   *
+   * :return: True when they do.
+   */
+  static still() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  /**
+   * The budget's counter goes to what the budget needs, from its letter or from where it lay.
+   *
+   * :param needPct: What the budget needs, in percent.
+   * :return: A promise that settles when it lies there.
+   */
+  async ask(needPct) {
+    const was = {x: Number(this.need.style.getPropertyValue("--x")), y: Number(this.need.style.getPropertyValue("--y"))};
+    this.reset(needPct);
+    this.times = this.settled ? CountingBoard.AGAIN : CountingBoard.FIRST;
+    const place = {x: CountingBoard.position(needPct, RULES.stepPct, this.cell), y: 2};
+    if (CountingBoard.still() || (was.x === place.x && was.y === place.y)) {
+      return;
+    }
+    this.running = [];
+    const tag = this.root.querySelector(".tag-need");
+    const said = tag.hidden;
+    tag.hidden = true;
+    await this.slide(this.need, [CountingBoard.way(was, place, this.times.need, was.y === place.y ? 0 : 6)], this.times.need);
+    tag.hidden = said;
+  }
+
+  /**
+   * Show a settlement's price: the wax on its band, the pewter counter on the price, the cut. For "no
+   * deal" the wax stays on its letter.
    *
    * :param result: {needPct, pricePct (null for no deal), stepPct, shared (true when the
    *   budget was shared)}.
-   * :return: A promise that settles when everything stands still.
+   * :return: A promise that settles when everything lies still.
    */
   async show(result) {
-    this.reset();
+    this.stop();
+    const from = this.onLetter("theirs", CountingBoard.WAX);
     this.shown = result;
-    const stepPct = result.stepPct;
-    const plan = this.plan(result);
-    const { columns, needX, priceX } = plan;
-    this.layout(columns, stepPct);
-    this.park();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const start = CountingBoard.position(0, stepPct);
+    this.settled += 1;
+    this.refit();
+    const plan = CountingBoard.plan(result, this.cell);
+    const [sealed, price] = [".tag-sealed", ".tag-price"].map((name) => this.root.querySelector(name));
+    this.root.classList.add(plan.priceX === null ? "is-no-deal" : "is-settled");
+    if (plan.priceX === null || CountingBoard.still()) {
+      return;
+    }
+    const times = this.times || CountingBoard.FIRST;
+    const said = [sealed.hidden, price.hidden];
     this.running = [];
-    // The brass counter: what the budget needs.
-    this.place(this.need, needX);
-    if (!reduce) {
-      await this.slide(this.need, start, needX, 120 + Math.abs(needX - start) * 9, Math.round(Math.abs(needX - start) / 2));
+    // the price waits on the public price, and says nothing yet
+    this.cut.hidden = true;
+    sealed.hidden = true;
+    price.hidden = true;
+    const start = {x: CountingBoard.position(0, 1, this.cell), y: CountingBoard.ROW + 2};
+    this.place(this.price, start);
+    // the wax goes as the lump it was, and is pressed flat where it lands
+    this.wax.classList.remove("is-laid");
+    const landed = {x: plan.wax.x + Math.round((plan.wax.w - CountingBoard.WAX) / 2), y: 2};
+    this.place(this.wax, landed);
+    await this.slide(this.wax, [CountingBoard.way(from, landed, times.wax, 6)], times.wax);
+    this.layWax(plan);
+    sealed.hidden = said[0];
+    const hops = Math.max(1, Math.round((start.x - plan.priceX) / this.cell));
+    const stops = Array.from({length: hops + 1}, (_, hop) => ({x: hop === hops ? plan.priceX : start.x - hop * this.cell, y: start.y}));
+    this.place(this.price, stops[hops]);
+    if (start.x !== plan.priceX) {
+      await this.slide(this.price, stops.slice(1).map((stop, hop) => CountingBoard.way(stops[hop], stop, times.hop, 3)), hops * times.hop);
     }
-    // The wax: laid on the band a deal tells, coming in from where it lay sealed.
-    if (plan.wax && this.wax) {
-      const from = plan.wax.from;
-      const parked = columns * CountingBoard.CELL + 1;
-      if (!reduce) {
-        await this.slide(this.wax, parked, from, 120 + Math.abs(parked - from) * 6, Math.round(Math.abs(parked - from) / 3));
-      }
-      this.layWax(plan);
-    }
-    // The pewter counter: the price, column by column, between the two.
-    if (priceX !== null) {
-      let from = start;
-      const hops = Math.round((priceX - start) / CountingBoard.CELL);
-      for (let hop = 1; !reduce && hop <= hops; hop += 1) {
-        const to = hop === hops ? priceX : start + hop * CountingBoard.CELL;
-        this.place(this.price, to);
-        await this.slide(this.price, from, to, CountingBoard.HOP_MS, CountingBoard.HOP_FRAMES);
-        from = to;
-      }
-      this.cutAt(plan);
-    }
-    this.running.forEach((animation) => animation.cancel());
+    this.cut.hidden = false;
+    price.hidden = said[1];
+    await this.wait(times.rest);
     this.running = null;
-    if (this.keyNeed) {
-      this.keyNeed.textContent = CountingBoard.pctText(Math.round(result.needPct * 10) / 10);
-    }
-    if (this.keyPrice && result.pricePct !== null) {
-      this.keyPrice.textContent = `${CountingBoard.pctText(Math.round(result.pricePct * 10) / 10)} off`;
-    }
-    this.root.classList.add(priceX === null ? "is-no-deal" : "is-settled");
     if (this.stale) {
       this.refit();
     }
+  }
+
+  /**
+   * Wait, as a movement that stop() ends too.
+   *
+   * :param ms: How long.
+   * :return: A promise that settles then.
+   */
+  async wait(ms) {
+    const pause = this.root.animate([], {duration: ms});
+    this.running.push(pause);
+    await pause.finished.catch(() => null);
   }
 }

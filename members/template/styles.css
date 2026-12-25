@@ -43,7 +43,7 @@
   --chalk: #ecdcb4;
   --plaster: #957f72;
   --focus: #ffd36b;
-  --font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", "Atkinson Figures", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --u: var(--px);
   --frame: calc(384 * var(--u));   /* the page's frame at most */
@@ -585,6 +585,19 @@ html[data-walk-in]:not(:has(main)) { background: #677e20 url("street.png") calc(
   background: var(--letters) 0 0 / 100% 100% no-repeat;
   pointer-events: none;
 }
+/* Where an art pixel is small (a phone whose screen draws one dot for each CSS pixel: page.js,
+   data-fine) that hand is 7 CSS pixels high, tiny on a plank of 44. There the plank keeps its own
+   text, in the headings' lettering, 11 high, as the red plank does. */
+[data-fine] .is-lettered, [data-fine] #agent-app #ns-send.is-lettered {
+  color: var(--cream) !important;
+  overflow: visible;
+  min-width: 0;
+  font: 700 calc(16 * var(--u)) "Pinboard Eleven", var(--font-body);
+  --lh: 0.875;
+  -webkit-font-smoothing: antialiased;
+}
+[data-fine] .street-link.is-lettered { min-height: calc(28 * var(--u)); }
+[data-fine] .is-lettered::after { display: none; }
 /* The plate: engraved letters --pad art pixels in from its ends, 1 below its top rim. */
 .plate-lettered {
   contain: inline-size;
@@ -1224,7 +1237,7 @@ html[data-walk-in]:not(:has(main)) { background: #677e20 url("street.png") calc(
   border-width: calc(28 * var(--u)) calc(24 * var(--u)) 0;
   border-image: var(--art-room-workshop-arch) 28 24 4 24 fill / calc(28 * var(--u)) calc(24 * var(--u)) 0 repeat;
 }
-[data-room="workshop"] .fire { --art: var(--art-room-workshop-fire); --w: 150; --h: 76; left: round(down, calc(50% - 75 * var(--u)), var(--u)); bottom: 0; }
+[data-room="workshop"] .fire { --art: var(--art-room-workshop-fire); --w: 150; --h: 76; left: round(down, calc(50% - 75 * var(--u)), var(--u)); bottom: 0; clip-path: inset(calc(7 * var(--u)) 0 0); }   /* the middle flame's tip stands behind the anvil, not as a red speck between it and the last book */
 [data-room="workshop"] .anvil { position: relative; --art: var(--art-room-workshop-anvil); --w: 128; --h: 70; align-self: center; flex: none; margin-top: calc(-2 * var(--u)); }
 [data-room="workshop"] .card-portfolio { position: relative; z-index: 1; margin: 0 calc(-12 * var(--u)); }
 [data-room="workshop"] .card-portfolio h2 { margin: 0 0 calc(5 * var(--u)); color: var(--cream); text-align: center; }

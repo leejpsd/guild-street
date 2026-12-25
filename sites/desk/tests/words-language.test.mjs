@@ -2,8 +2,9 @@
 // for a one-page site; Aiko's agent took "Menu and opening hours text" and wrote only that a small
 // Japanese copywriting package is $270, and the signed sheet never said the words would be
 // Japanese (6 runs of 6 on 12/25). A member's site now gives the language with the package
-// (members/data, language) and gives it back with the quote; the desk's code says it as that site's condition
-// on the card and in Teams, and puts it at the end of the package's label, which Tally House signs.
+// (members/data, language) and gives it back with the quote; the desk's code says it with her own rule on
+// the card and in Teams, and puts it at the end of the package's label, which Tally House signs. How her
+// rule goes with the take from the card to the printed sheet is in standing-rule.test.mjs.
 // Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -65,18 +66,19 @@ test("the six real answers: the card, the team and the request to Tally House sa
     const hers = state.answers.find((answer) => answer.handle === "aiko");
     assert.equal(hers.status, "stands", id);
     assert.equal(hers.condition, null, id);
-    assert.ok(card(hers).includes(`Condition: The words will be in Japanese. Their site: “${RULE}” The question named no language. ${App.OTHER_LANGUAGE}`), `${id}: ${card(hers).join("\n")}`);
+    for (const text of ["Takes, in Japanese", `Condition: “${RULE}”`, App.OTHER_LANGUAGE]) {
+      assert.ok(card(hers).includes(text), `${id}: ${card(hers).join("\n")}`);
+    }
     const label = round.packageOf("copy").label;
     assert.doesNotMatch(label, /Japanese/, id);
     for (const option of state.teams.options) {
       const said = option.conditions.filter((entry) => entry.site);
-      assert.deepEqual(said, [{member: "Aiko Tanaka", condition: `the words of “${label}” will be in Japanese. Their site: “${RULE}” The question named no language.`, site: true}], id);
+      assert.deepEqual(said, [{member: "Aiko Tanaka", condition: `“${RULE}” So the words of “${label}” will be in Japanese.`, site: true}], id);
       assert.equal(option.work.find((entry) => entry.kind === "copy").package, `${label} in Japanese`, id);
-      // The page shows it, among the conditions it counts and in the table of who does what.
+      // The page shows it, on the slip of the work it is about.
       const row = DeskHarness.allTexts(App.page.optionRow(option, null));
-      assert.ok(row.includes(`Aiko Tanaka: ${said[0].condition}`), id);
+      assert.ok(row.includes(said[0].condition), id);
       assert.ok(row.includes(`${label} in Japanese`), id);
-      assert.ok(row.some((text) => text.includes(`${option.conditions.length} condition`)), id);
       // What Tally House signs is the label, and her site quotes that label as it did.
       const {ok, body} = SettleTerms.buildRequest({packages: round.packages, deadline: round.deadline, option: option, mandate: MANDATE, nonce: SettleTerms.nonce()});
       assert.equal(ok, true, id);
@@ -90,20 +92,21 @@ test("the six real answers: the card, the team and the request to Tally House sa
 test("nothing is added when the question named her language, or her agent said it itself", async () => {
   for (const label of ["Japanese landing page copy", "Landing page copy in Japanese"]) {
     const {answers: [hers], teams} = await aiko("copy", label);
-    assert.equal(hers.takes[0].languageNote, undefined);
+    assert.equal(hers.takes[0].condition, undefined);
+    assert.ok(card(hers).includes("Takes"));
     assert.deepEqual([teams.options[0].conditions, teams.options[0].work[0].package], [[], label]);
   }
   // Her own condition is the one counted; the label still says it.
   const {answers: [hers], teams} = await aiko("copy", "Gym website texts", "TAKES: copy\nDECLINES: none\nCONDITIONS: Aiko writes copy in Japanese only, so the gym website texts must be written in Japanese.");
   assert.equal(card(hers).filter((text) => /^Condition/.test(text)).length, 1);
-  // The card still says what that means for these words, and how to ask for others.
-  assert.ok(card(hers).includes(`The words will be in Japanese. ${App.OTHER_LANGUAGE}`), card(hers).join("\n"));
+  // It is her site's rule in her words, not her agent's retelling, which is under every word it wrote.
+  assert.ok(card(hers).includes(`Condition: “${RULE}”`) && card(hers).includes(App.OTHER_LANGUAGE), card(hers).join("\n"));
   assert.equal(teams.options[0].conditions.length, 1);
   assert.equal(teams.options[0].work[0].package, "Gym website texts in Japanese");
   // The example request: twelve runs, no such line, and the labels as they were.
   for (const id of RealRuns.ids("A-")) {
     const state = (await RealRuns.round(id)).state();
-    assert.ok(state.answers.every((answer) => (answer.takes || []).every((take) => take.languageNote === undefined)), id);
+    assert.ok(state.answers.every((answer) => (answer.takes || []).every((take) => take.condition === undefined)), id);
     assert.ok(state.teams.options.every((option) => option.conditions.every((entry) => !entry.site) && option.price === "$4,140"), id);
   }
 });
@@ -117,16 +120,17 @@ test("a request that named another language stays declined by her site", async (
 
 test("a translation says it too, and a long label loses words, never the language", async () => {
   const {answers: [hers], teams} = await aiko("translation", "Menu translation", "TAKES: translation\nDECLINES: none\nCONDITIONS: none");
-  assert.match(hers.takes[0].languageNote, /^The words will be in Japanese\. Their site: “I translate from English into Japanese only\.” The question named no language\.$/);
+  assert.deepEqual([hers.takes[0].language, hers.takes[0].rule], ["Japanese", "I translate from English into Japanese only."]);
   assert.equal(teams.options[0].work[0].package, "Menu translation in Japanese");
   // A language named for something else says nothing of the words.
   const other = await aiko("copy", "French bakery website copy");
-  assert.match(other.answers[0].takes[0].languageNote, /The question named no language\.$/);
+  assert.deepEqual([other.answers[0].takes[0].language, other.answers[0].takes[0].rule], ["Japanese", RULE]);
   assert.equal(other.teams.options[0].work[0].package, "French bakery website copy in Japanese");
   const long = "Neighbourhood bakery opening announcement wording for visitors";
   const words = MemberRound.wordsIn({quotes: new Map([["copy", {ok: true, language: "Japanese"}]]), siteRules: [], condition: null}, pack("copy", long));
   assert.ok(words.label.endsWith(" in Japanese") && SettleTerms.isLabel(words.label), words.label);
-  assert.match(words.note, /Their site gives this work in Japanese\./);
+  assert.equal(words.rule, null);
+  assert.match(words.condition, /^Their site gives this work in Japanese\./);
 });
 
 // Labels that say the words are in another language, however it is written; and labels that do not.

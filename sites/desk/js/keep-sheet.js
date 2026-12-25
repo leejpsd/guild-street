@@ -1,8 +1,9 @@
 // "Keep this sheet": the settled sheet as one printed page, to open later and to show to someone
 // (design/quest-board/p43-settle). It is built as the sheet is drawn, stays out of sight on the screen,
-// and is all that prints: from the button, and from the browser's own print command while the sheet is
-// open. The browser's print window makes paper or a PDF of it, so no server and no one else's code is
-// needed. Where a browser has no print window, the same page is saved as one file that opens anywhere.
+// and is what two things beside the seal are for, each of which does one thing and then says what it
+// did: the button saves it as one file that opens anywhere, and "Print it" opens the browser's print
+// window, which makes paper or a PDF. So does the browser's own print command while the sheet is open.
+// No server and no one else's code is needed.
 //
 // - Every fact is the signed receipt's, in the words the sheet on the screen uses for it.
 // - What only the visitor knows is not on it: their cap, how far under it the price is, and which terms
@@ -22,7 +23,22 @@ export class KeepSheet {
   static BUTTON = "Keep this sheet";
 
   /**
-   * How long the browser gets to open its print window before the page is saved as a file instead.
+   * What the button says once the file is on its way: the page hands the browser a file, and cannot
+   * see whether it was kept.
+   */
+  static SENT = "Sent to your downloads";
+
+  /**
+   * The second way, and what is said after each: a print window that said it was opening, one that
+   * said nothing, and a file that could not be made.
+   */
+  static PRINT = "Print it";
+  static PRINT_SENT = "Sent to your browser's print window.";
+  static PRINT_UNSAID = "If no print window opened, keep the sheet and print that file.";
+  static NOT_MADE = "The file could not be made. Print the sheet, or try again.";
+
+  /**
+   * How long the browser gets to say it opens its print window.
    */
   static WAIT_MS = 1000;
 
@@ -96,11 +112,12 @@ export class KeepSheet {
    * :param signed: {receipt, signature}, a deal that checks.
    * :param issued: When it was issued, in the visitor's own time (SettleStep.issuedText()).
    * :param recorded: What a recorded run says of itself on paper (recordedText()), or "".
+   * :param shown: The members' rules the client was shown before settling (SettleTerms.rulesOf()).
    * :return: The article, #kept-sheet.
    */
-  static build(signed, issued, recorded = "") {
+  static build(signed, issued, recorded = "", shown = []) {
     const {receipt, signature} = signed;
-    const sheet = SettleTerms.sheet(receipt);
+    const sheet = SettleTerms.sheet(receipt, shown);
     const page = App.element("article", undefined, "kept");
     page.id = "kept-sheet";
     page.setAttribute("lang", "en");
@@ -183,7 +200,8 @@ export class KeepSheet {
   static terms(sheet) {
     const list = App.element("dl", undefined, "kept-terms");
     const moved = sheet.deadline.changed ? ` (${sheet.deadline.requested} was asked for)` : "";
-    for (const [name, text] of [["Deadline", `${sheet.deadline.agreed}${moved}`], ...sheet.terms.map((term) => [term.title, term.text])]) {
+    const conditions = sheet.conditions.map((entry) => ["Condition", `${SettleTerms.conditionText(entry)}${entry.signed ? "" : ` ${SettleTerms.NOT_ON_SHEET}`}`]);
+    for (const [name, text] of [["Deadline", `${sheet.deadline.agreed}${moved}`], ...conditions, ...sheet.terms.map((term) => [term.title, term.text])]) {
       const pair = App.element("div");
       pair.append(App.element("dt", name), App.element("dd", text));
       list.append(pair);
@@ -241,8 +259,9 @@ export class KeepSheet {
    * page is printed.
    *
    * :param signed: {receipt, signature}, or null.
+   * :param issued: As for build(), and so are recorded and shown.
    */
-  static set(signed, issued = "", recorded = "") {
+  static set(signed, issued = "", recorded = "", shown = []) {
     if (KeepSheet.ready) {
       KeepSheet.ready.article.remove();
     }
@@ -250,7 +269,7 @@ export class KeepSheet {
     if (!signed) {
       return;
     }
-    const article = KeepSheet.build(signed, issued, recorded);
+    const article = KeepSheet.build(signed, issued, recorded, shown);
     document.body.append(article);
     KeepSheet.ready = {article: article, signed: signed, title: KeepSheet.title(signed.receipt)};
     KeepSheet.listen();
@@ -293,28 +312,31 @@ export class KeepSheet {
   }
 
   /**
-   * The button: open the browser's print window, or save the page where there is none. A browser that
-   * has the function and opens nothing (some apps' own browsers) never says "beforeprint".
-   *
-   * :return: A promise of "print" or "file".
+   * Whether this browser has a print window to ask for.
    */
-  static async keep() {
-    const page = KeepSheet.ready;
-    if (!page) {
-      return null;
-    }
-    if (typeof window.print !== "function") {
-      return KeepSheet.save(page);
-    }
+  static canPrint() {
+    return typeof window !== "undefined" && typeof window.print === "function";
+  }
+
+  /**
+   * "Print it": open the browser's print window, and nothing else. A browser that has the function and
+   * opens nothing (some apps' own browsers) never says "beforeprint". Whether anything was printed,
+   * no page can know.
+   *
+   * :return: A promise of true when the browser said it was opening the window.
+   */
+  static async print() {
     let opened = false;
     const note = () => {
       opened = true;
     };
     window.addEventListener("beforeprint", note);
     window.print();
-    await new Promise((done) => setTimeout(done, KeepSheet.WAIT_MS));
+    if (!opened) {
+      await new Promise((done) => setTimeout(done, KeepSheet.WAIT_MS));
+    }
     window.removeEventListener("beforeprint", note);
-    return opened ? "print" : KeepSheet.save(page);
+    return opened;
   }
 
   // ------------------------------------------------------------------ the page as a file
@@ -378,21 +400,32 @@ export class KeepSheet {
   }
 
   /**
-   * Save the page as a file.
+   * The name the file is saved under.
    *
-   * :return: A promise of "file".
+   * :param receipt: The signed receipt.
+   */
+  static fileName(receipt) {
+    return `guild-street-sheet-${receipt.id.slice(0, 8)}.html`;
+  }
+
+  /**
+   * The button: hand the browser the page as a file to download, and nothing else.
+   *
+   * :param page: KeepSheet.ready.
+   * :return: A promise of the file's name.
    */
   static async save(page) {
+    const name = KeepSheet.fileName(page.signed.receipt);
     const url = URL.createObjectURL(new Blob([await KeepSheet.file(page)], {type: "text/html"}));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `guild-street-sheet-${page.signed.receipt.id}.html`;
+    link.download = name;
     link.hidden = true;
     document.body.append(link);
     link.click();
     link.remove();
     // The browser has the file once the download starts; the address is freed after.
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return "file";
+    return name;
   }
 }

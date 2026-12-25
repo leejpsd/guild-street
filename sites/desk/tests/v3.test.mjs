@@ -5,7 +5,7 @@
 //   Mina's design, Tomás's build, Aiko's copy and translation;
 // - the canonical package order, whatever order the splitter gave;
 // - the Settle sentence says exactly what the body sent carries;
-// - the agent's note cut only with "…", every word kept under "All their agent wrote", and a
+// - the agent's note, every word, under "All their agent wrote", and a
 //   condition never cut, shown as its site's rule when it says nothing else;
 // - what is left of Tally House's limits, only from its Tally-Attempts header, and its
 //   refusals said once;
@@ -201,9 +201,10 @@ function testSettleSentenceIsTheBody() {
               assert.equal(Number(said(/up to (\d+) days? more/) || 0), body.mandate.canGive.extraDays, sentence);
               assert.equal(sentence.includes("one round of revisions"), body.mandate.canGive.oneRevisionRound, sentence);
               assert.equal(sentence.includes("portfolio use"), body.mandate.canGive.showInPortfolio, sentence);
-              assert.equal(said(/its packages \(without ([^)]+)\)/) || "", body.notCovered.map((kind) => chosen.notCovered.find((item) => item.kind === kind).label).join(" and "), sentence);
+              // What it leaves out is in the box the client ticks over it, named as the body has it.
+              assert.equal((/^Settle without (.+?)\. /.exec(SettleTerms.withoutText(chosen.notCovered)) || [])[1] || "", body.notCovered.map((kind) => chosen.notCovered.find((item) => item.kind === kind).label).join(" and "));
               const nothing = !body.mandate.canGive.upfrontUpToPct && !body.mandate.canGive.extraDays && !body.mandate.canGive.oneRevisionRound && !body.mandate.canGive.showInPortfolio;
-              assert.equal(sentence.endsWith("what you can give: nothing."), nothing, sentence);
+              assert.equal(sentence.endsWith(" cap."), nothing, sentence);
               checked += 1;
             }
           }
@@ -215,32 +216,12 @@ function testSettleSentenceIsTheBody() {
 }
 
 /**
- * The agent's note is cut only with "…", at a space, and every word stays on the card under
- * "All their agent wrote"; a condition is never cut, and is its site's rule only when it says
- * nothing else. The team's list says the same (whole-conditions.test.mjs has the cases).
+ * The agent's note is under "All their agent wrote", whole; a condition is never cut, and is its
+ * site's rule only when it says nothing else. The team's list says the same
+ * (whole-conditions.test.mjs has the cases).
  */
 function testAgentWordsAndConditions() {
   const long = "Standard copy is $540 for 12 hours, done Wed, Jan 6, 2027; I can start at once, and I deliver on weekdays, as my owner's rule says, with one round of edits included.";
-  const cut = App.trimWords(long);
-  assert.ok(cut.length <= App.TRIM_AT + 1);
-  assert.ok(cut.endsWith("…"));
-  assert.ok(long.startsWith(cut.slice(0, -1)), "A word was changed, not cut.");
-  assert.doesNotMatch(cut, /[\s,;:(]…$/);
-  assert.match(long.charAt(cut.length - 1), /[ ,;.]/, "The cut is not at the end of a word.");
-  // It ends where a sentence or a clause of theirs does, and never before the end of what its date
-  // means: the card beside it has the site's own date (as on Tomás's card in a real run of 12/24).
-  for (const [said, shown] of [
-    ["Standard front-end development (40 hours) is $2,200 at $55/hour, finishing by Thu, Jan 21, 2027. The earliest finish is Tue, Jan 12, 2027.", "Standard front-end development (40 hours) is $2,200 at $55/hour…"],
-    ["Standard Japanese copywriting for your landing page is $540 (12 hours at $45/hour), and it can finish by Mon, Dec 28, 2026.", "Standard Japanese copywriting for your landing page is $540 (12 hours at $45/hour)…"],
-    ["Mina starts after 50% is paid upfront. The price is $1,400 (20 hours at $70/hour) for finishing by Jan 18, 2027, with one round.", "Mina starts after 50% is paid upfront…"],
-    ["Yes — I can take the standard Landing page design package due 2027-01-18, and the quote for all of it is $1,400.", "Yes — I can take the standard Landing page design package…"],
-    ["The front-end build can't finish by 2026-12-23, so its deadline moves to its earliest finish, Wed, Jan 6, 2027, by Tomás's rule.", "The front-end build can't finish by 2026-12-23, so its deadline moves to its earliest finish…"],
-    ["Aiko's rule is \"I don't translate legal or medical text,\" and a privacy notice counts as legal text to her.", "Aiko's rule is \"I don't translate legal or medical text,\" and a privacy notice counts as legal…"],
-  ]) {
-    assert.equal(App.trimWords(said), shown);
-  }
-  assert.equal(App.trimWords("Short and whole."), "Short and whole.");
-  assert.equal(App.TRIM_AT, 96);
   // A long condition in the agent's words, with a rule in it: whole, and the rule not twice.
   const base = {handle: "aiko", name: "Aiko Tanaka", siteAddress: "localhost:8084", status: "stands", verdict: "Answer stands", takes: [], declines: [], rulesQuoted: ["I deliver on weekdays."], checked: true};
   const card = App.answerCard({...base, condition: long, agentNote: ""});
@@ -255,35 +236,46 @@ function testAgentWordsAndConditions() {
   const all = find(owners, (node) => node.className === "agent-words");
   assert.equal(all.length, 1);
   assert.equal(plain(all[0]), "All their agent wroteTheir agent wrote: My owner's rule: \"I deliver on weekdays.\"");
-  // A condition in other words, whole; the note, cut; both whole below, each named.
+  // A condition in other words, whole; the note in the fold only, with the condition, each named.
   const note = "I can also take the translation if the privacy notice is not legal text, which I would need to read first before saying yes or no.";
   const other = App.answerCard({...base, rulesQuoted: [], condition: long, agentNote: note});
   const otherWords = plain(other);
   assert.ok(otherWords.includes(`Condition: ${long}`), otherWords);
-  assert.ok(otherWords.includes(`Their agent wrote: ${App.trimWords(note)}`), otherWords);
+  assert.equal(otherWords.split(note).length, 2, otherWords);
   const kept = find(other, (node) => node.className === "agent-words")[0];
   assert.deepEqual(kept.children.slice(1).map((line) => plain(line)), [`Condition, as their agent wrote it: ${long}`, `Their agent also wrote: ${note}`]);
   // The site's rule, word for word: one line, nothing cut, nothing folded.
   const same = App.answerCard({...base, condition: "I deliver on weekdays.", agentNote: ""});
   assert.ok(plain(same).includes("Condition, as their site states it: “I deliver on weekdays.”"));
   assert.equal(find(same, (node) => node.className === "agent-words").length, 0);
-  // Short words: shown whole, nothing folded.
+  // Short words are the agent's own too.
   const short = App.answerCard({...base, rulesQuoted: [], condition: "50% is paid upfront before I start.", agentNote: "Happy to help."});
   assert.ok(plain(short).includes("Condition: 50% is paid upfront before I start."));
-  assert.equal(find(short, (node) => node.className === "agent-words").length, 0);
+  assert.deepEqual(find(short, (node) => node.className === "agent-words")[0].children.slice(1).map((line) => plain(line)), ["Condition, as their agent wrote it: 50% is paid upfront before I start.", "Their agent also wrote: Happy to help."]);
   // The team's list: every condition whole.
   const page = Object.create(App.prototype);
   page.round = {deadline: "", members: [{name: "Aiko Tanaka", rulesQuoted: ["I deliver on weekdays."]}, {name: "Mina Park", rulesQuoted: []}]};
   const option = {
     id: "team-1", labels: ["Cheapest"], price: "$4,140", finish: {day: "Fri, Jan 29, 2027"}, meetsDeadline: true, daysPastDeadline: 0, members: 2, notCovered: [],
-    work: [{package: "Landing page design", member: "Mina Park", price: "$1,400", rush: null, start: {day: "Tue, Jan 5, 2027"}, finish: {day: "Mon, Jan 11, 2027"}, waitsFor: []}],
+    work: [
+      {package: "Landing page design", member: "Mina Park", price: "$1,400", rush: "25% rush included", start: {day: "Tue, Jan 5, 2027"}, finish: {day: "Mon, Jan 11, 2027"}, waitsFor: []},
+      {package: "Japanese copy", member: "Aiko Tanaka", price: "$540", rush: null, start: {day: "Tue, Jan 5, 2027"}, finish: {day: "Wed, Jan 6, 2027"}, waitsFor: []},
+      {package: "Privacy notice", member: "Aiko Tanaka", price: "$225", rush: null, start: {day: "Thu, Jan 7, 2027"}, finish: {day: "Thu, Jan 7, 2027"}, waitsFor: []},
+    ],
     conditions: [{member: "Aiko Tanaka", condition: long}, {member: "Mina Park", condition: note}],
   };
   const row = page.optionRow(option, null, 2);
-  const list = find(row, (node) => node.className === "option-conditions")[0];
-  assert.deepEqual(list.children.map((item) => item.textContent), [`Aiko Tanaka: “${long}”`, `Mina Park: “${note}”`]);
-  assert.ok(plain(row).includes(App.CONDITIONS_NOTE));
-  assert.equal(App.CONDITIONS_NOTE, "Each condition as the member's site states it, or in their agent's words. Where a date differs, this team's dates above are the ones that count.");
+  // Each stands on the slip of the member who set it, whole; one about all of a member's work says so.
+  const said = find(row, (node) => node.tag === "tr").slice(1).map((slip) => find(slip, (node) => node.className === "option-condition").map((line) => line.textContent));
+  assert.deepEqual(said, [[`“${note}”`], [`For all their work: “${long}”`], []]);
+  // Which dates count is said where a condition names one, and nowhere else.
+  assert.deepEqual(find(row, (node) => node.className === "dates-count").map((node) => node.textContent), [App.CONDITIONS_NOTE]);
+  assert.equal(App.CONDITIONS_NOTE, "The dates above count.");
+  for (const [text, dated] of [["done Wed, Jan 6, 2027", true], ["by 6 January", true], ["by 2027-01-06", true], ["by 1/6", true], ["the 6th of January", true], ["I start after 50% is paid upfront.", false], ["Two rounds of revisions, 24/7.", false], ["I may take 3 days.", false]]) {
+    assert.equal(App.NAMES_A_DATE.test(text), dated, text);
+  }
+  // A rush fee stays beside the price it is in.
+  assert.ok(plain(row).includes("25% rush included"));
 }
 
 /**
@@ -321,6 +313,10 @@ function testAttemptsFromTheHeader() {
   const refused = {code: "too-many-attempts", message: `Too many refused settlement requests from this address. Try again after ${retryAt}.`, retryAt: retryAt};
   assert.equal(SettleStep.refusalKind(refused), "other");
   assert.match(SettleStep.refusalText(refused), /^Tally House did not settle: Too many refused settlement requests from this address\./);
+  // A rule a member changed since the answers: what the visitor does next, not what a program does (QA 12/25).
+  const rule = {code: "rule-unknown", message: "A condition for the Copywriting package is not one of Aiko's working rules, word for word, on Aiko's site now. Read Aiko's page again.", retryAt: null};
+  assert.equal(SettleStep.refusalText(rule), "Tally House did not settle: Aiko's rules have changed since the answers. Reload this page and ask the members again. Nothing was settled.");
+  assert.match(SettleStep.refusalText({...rule, message: "Another sentence."}), /^Tally House did not settle: a member's rules have changed since the answers\. .* Nothing was settled\.$/);
 }
 
 /**
@@ -378,7 +374,7 @@ test("the default ticks on the video's data are Mina's design, Tomás's build an
 test("the default-tick rule: different members, then the lowest total public price, then card order", testDefaultTicksRule);
 test("packages keep Guild Street's order, not the splitter's", testCanonicalPackageOrder);
 test("the Settle sentence carries exactly what the body sent carries", testSettleSentenceIsTheBody);
-test("the agent's words are cut only with …, kept whole below, and a quoted site rule is the condition", testAgentWordsAndConditions);
+test("the agent's words are whole and behind a press, and a quoted site rule is the condition", testAgentWordsAndConditions);
 test("what is left of Tally House's limits comes from its header only, and a refusal is said once", testAttemptsFromTheHeader);
 test("the agreement's head says who issued it and when, in words", testAgreementHead);
 test("a step change keeps the step tabs in view", testStepChangeKeepsTheTabsInView);

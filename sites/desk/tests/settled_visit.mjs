@@ -126,7 +126,8 @@ export class Visit {
    * :param cap: The budget cap, in dollars.
    * :param how: "" for Tally House's own answer; "down", it cannot be reached; "refused", it answers
    *   HTTP 400; "forged", its sheet was changed on the way; "stranger", its key is not the pinned one;
-   *   "older", its sheet answers another request.
+   *   "older", its sheet answers another request; "before-conditions", an arbiter from before it
+   *   read "conditions", which drops them unread.
    * :return: What the visitor has before them (seen()).
    */
   async settle(cap, how = "") {
@@ -144,6 +145,9 @@ export class Visit {
       }
       const asked = JSON.parse(init.body);
       const deps = makeDeps(keys, web, {now: SCENE_NOW, attempts: new MemoryAttemptCounter({limit: 1000})});
+      if (how === "before-conditions") {
+        asked.scope.forEach((item) => delete item.conditions);
+      }
       const {status, body} = await settle(how === "older" ? {...asked, nonce: undefined} : asked, deps, {caller: "desk"});
       if (how === "forged") {
         body.receipt.total.display = "$1";
@@ -193,9 +197,10 @@ export class Visit {
     }
     assert.equal(named(sheet, "post").length, 2, "The two letters are not both there.");
     assert.ok(Letters.shown.isConnected, "The letters' picture is not on the page.");
-    // beside the seal, in this order: keep the sheet, then the way back, which is one element for good
+    // beside the seal, in this order: keep the sheet, the line for what a press did, then the way back,
+    // which is one element for good. This window has no way to print.
     const next = named(sheet, "sheet-next");
-    assert.deepEqual(next.map((node) => node.children.map((child) => child.id || child.tag)), [["keep-sheet", "#agreement-back"]]);
+    assert.deepEqual(next.map((node) => node.children.map((child) => child.id || child.tag)), [["keep-sheet", "p", "#agreement-back"]]);
     assert.equal(this.$("agreement-back").hidden, false);
     // and the page it prints is this sheet's, and the only one
     const receipt = this.step.answer.answer.signed.receipt;

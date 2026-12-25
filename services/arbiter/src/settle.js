@@ -63,6 +63,7 @@ import {
 import { receiptId, signReceipt } from "./receipt.js";
 import { MemberRules } from "./rules.js";
 import {
+  checkConditions,
   checkPublicQuotes,
   kindLabel,
   loadMember,
@@ -80,8 +81,10 @@ import {
   ATTEMPT_WINDOW_HOURS,
   DISCOUNT_STEP_BP,
   DISCOUNT_STEP_PCT,
+  MAX_CONDITIONS,
   MAX_EXTRA_DAYS,
   MAX_LABEL,
+  MAX_RULE,
   MAX_SCOPE,
   MAX_TEAM,
   RECEIPT_NOTE,
@@ -92,10 +95,32 @@ import {
 export { ArbiterError, isLabel, minimumCents, normaliseSite, shareCap, splitPrice };
 
 /**
- * Check the scope: each package's kind, size, optional label and optional follows.
+ * Check the member's rules a request gives with a package: by shape here, and against the
+ * member's own page once it is read (sellers/member.js, checkConditions()).
+ *
+ * :param list: The package's "conditions", or undefined.
+ * :param packageId: The package's id.
+ * :return: The rules, empty when none.
+ * :raises ArbiterError: 400 when it is malformed. The message never repeats a rule.
+ */
+function parseConditions(list, packageId) {
+  if (list === undefined || list === null) {
+    return [];
+  }
+  const usable = (rule) => typeof rule === "string" && rule.trim() !== "" && rule.length <= MAX_RULE && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(rule);
+  if (!Array.isArray(list) || list.length > MAX_CONDITIONS || !list.every(usable) || new Set(list).size !== list.length) {
+    throw bad(`"conditions" on ${packageId} must list at most ${MAX_CONDITIONS} of the member's working rules, each once, on one line of at most ${MAX_RULE} characters.`);
+  }
+  return [...list];
+}
+
+/**
+ * Check the scope: each package's kind, size, optional label, optional follows and optional
+ * conditions.
  *
  * :param list: The request's scope.
- * :return: [{packageId, size, label, follows}], label and follows null when not given.
+ * :return: [{packageId, size, label, follows, conditions}], label and follows null when not given,
+ *   conditions a list.
  * :raises ArbiterError: 400 for anything malformed, a package that follows itself or
  *   one not in the scope, and packages that wait for each other through follows alone.
  */
@@ -116,7 +141,7 @@ function parseScope(list) {
       throw bad(`The label of ${item.packageId} must be 1 to ${MAX_LABEL} characters on one line, with no digit and no currency sign.`);
     }
     const follows = item.follows === undefined ? null : item.follows;
-    scope.push({packageId: item.packageId, size: item.size, label: label, follows: follows});
+    scope.push({packageId: item.packageId, size: item.size, label: label, follows: follows, conditions: parseConditions(item.conditions, item.packageId)});
   }
   for (const item of scope) {
     if (item.follows !== null && (item.follows === item.packageId || !scope.some((other) => other.packageId === item.follows))) {
@@ -191,6 +216,9 @@ export function parseRequest(input, nowMs) {
     team.push({site: site, packages: packages});
   }
   for (const item of scope) {
+    if (item.conditions.length && notCovered.includes(item.packageId)) {
+      throw bad(`${item.packageId} is listed in "notCovered", so no member's rule goes with it.`);
+    }
     if (!assigned.has(item.packageId) && !notCovered.includes(item.packageId)) {
       throw bad(`Nobody on the team takes ${item.packageId}. List it in "notCovered" to settle without it.`);
     }
@@ -500,7 +528,8 @@ function memberDeal(member, parts, publicCents, amountCents, currency) {
  * with one fingerprint get the same answer, so a repeat tells the caller nothing new and
  * is not counted. When a member's files change, or a new day begins for any of them, the
  * same request is a new question and counts again. The request's nonce is left out: a new
- * nonce does not make a new question.
+ * nonce does not make a new question. So are the conditions it gives: they are the member's public
+ * words, copied into the receipt, and no figure or term depends on them.
  *
  * The hash is keyed with a secret only the arbiter holds, so the counter's record cannot
  * be turned back into a cap or a deadline by hashing guesses.
@@ -573,6 +602,7 @@ export async function settle(input, deps, context = {}) {
       code: "member-refuses",
       extra: (member, item) => ({member: member.data.handle, packageId: item.packageId}),
     });
+    checkConditions(members);
     const plain = teamOf(members, null);
     const plan = await planTeam(plain, request, nowMs);
     if (!plan.ok) {

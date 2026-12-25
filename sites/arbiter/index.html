@@ -26,35 +26,53 @@
     <section id="try" class="counting-house" aria-labelledby="page-title">
       <div class="stage">
       <h1 id="page-title" class="hall-sign"><img src="art/sign-tally.png" width="100" height="26" alt="Tally House"></h1>
-      <p class="lede">Code sets one price about halfway between the budget and the sellers' sealed limits.</p>
-
       <div id="board" class="board">
-        <div class="tally" aria-hidden="true">
-          <span id="tally-cut" class="tally-cut" hidden></span>
+        <div class="cloth-frame" aria-hidden="true"></div>
+        <canvas class="board-art" aria-hidden="true"></canvas>
+        <div id="board-between" class="between" data-state="rest">
+          <div class="between-says">
+            <p id="board-lede" class="lede"><span>Only Tally House reads both.</span> <span>Code sets one price between them and signs it.</span></p>
+            <div id="board-readout" class="readout" role="status" aria-live="polite"></div>
+          </div>
+          <div id="board-letters" class="two-letters is-between">
+            <div class="post is-theirs">
+              <p class="post-what">Sellers' lowest price</p>
+              <p class="post-sum"><span class="post-dollar" aria-hidden="true">€</span><span class="post-wax">sealed</span></p>
+              <p id="letter-unseen" class="post-who">the buyer never saw it</p>
+            </div>
+            <div id="board-slip" class="price-slip"></div>
+            <div class="post is-yours">
+              <p id="letter-whose" class="post-what">Buyer's budget</p>
+              <p id="letter-budget" class="post-sum">€305</p>
+              <p id="letter-seen" class="post-who">the sellers never saw it</p>
+            </div>
+            <div class="slot">
+              <button id="try-go" class="plank plank-red" type="button" data-early="try-status">Try it</button>
+              <p id="try-status" class="status" role="status"></p>
+              <noscript><p class="status">This page settles its example with JavaScript.</p></noscript>
+            </div>
+          </div>
         </div>
-        <ol id="board-steps" class="board-steps" aria-label="Discount steps"></ol>
-        <div class="cloth">
-          <div class="cloth-frame" aria-hidden="true"></div>
-          <div class="row row-need"><span id="counter-need" class="counter counter-need" aria-hidden="true"></span></div>
-          <div class="row row-price"><span id="counter-price" class="counter counter-price" aria-hidden="true"></span></div>
-          <div class="row row-sealed" aria-hidden="true"><span id="wax-mark" class="wax-mark"></span></div>
+        <div class="scale">
+          <p id="scale-of" class="scale-of">Discount off the public price</p>
+          <ol id="board-steps" class="board-steps" aria-labelledby="scale-of"></ol>
+          <div class="tally" aria-hidden="true"><span id="tally-cut" class="tally-cut" hidden></span></div>
+          <div class="cloth">
+            <span id="wax-mark" class="wax-mark" aria-hidden="true"></span>
+            <span id="counter-price" class="counter counter-price" aria-hidden="true"></span>
+            <span id="counter-need" class="counter counter-need" aria-hidden="true"></span>
+            <p class="tag tag-sealed" hidden>Sellers<span class="more">' limit, sealed</span></p>
+            <p class="tag tag-need" hidden>Budget needs <span id="key-need-value"></span></p>
+            <p class="tag tag-price" hidden>Price <span id="key-price-value"></span></p>
+            <input id="budget-slide" class="budget-slide" type="range" aria-label="The budget" aria-describedby="slide-hint" hidden>
+          </div>
         </div>
-        <ul class="board-key">
-          <li class="key-need">Budget needs<span id="key-need-value"></span></li>
-          <li class="key-price">Price<span id="key-price-value"></span></li>
-          <li class="key-sealed">Sellers' limits, sealed</li>
-        </ul>
+      </div>
+      <p id="slide-hint" class="slide-hint" hidden>Drag the gold counter to try another budget.</p>
       </div>
 
-      <div class="try-actions">
-        <button id="try-go" class="plank plank-red" type="button" data-early="try-status">Try it</button>
-      </div>
-      <p id="try-status" class="status" role="status"></p>
-      <div id="board-readout" class="readout" role="status" aria-live="polite"></div>
-      </div>
+      <div class="papers">
       <div id="try-result"></div>
-      <p class="check-line">Tally House signs every price. Anyone can <a href="developers.html#receipts">check a receipt</a>.</p>
-
       <div id="try-inputs" class="try-inputs" hidden>
         <form id="try-form" class="letter" method="dialog" novalidate hidden>
           <h2 class="letter-title">Your limits, sealed</h2>
@@ -66,20 +84,25 @@
         </form>
         <div id="try-quote" class="bills"></div>
       </div>
+      </div>
     </section>
 
+    <p class="check-line">Tally House signs every price. Anyone can <a href="developers.html#receipts">check a receipt</a>.</p>
+
     <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading">Ask Tally House's assistant</h2>
-      <p>It quotes the sellers' public prices and explains how a price is set. It never takes a budget. Your messages and the facts it reads go to the LLM provider you choose.</p>
-      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. You can still use the page directly.</p>
-      <div id="agent-app">
-        <div class="assistant-panels">
-          <div data-ns-slot="chat"></div>
-          <div data-ns-slot="agents"></div>
+      <details id="assistant-fold">
+        <summary><h2 id="assistant-heading">Ask Tally House's assistant</h2></summary>
+        <p>It quotes the sellers' public prices and explains how a price is set. It never takes a budget. Your messages and the facts it reads go to the LLM provider you choose.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. You can still use the page directly.</p>
+        <div id="agent-app">
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+          <div data-ns-slot="header"></div>
         </div>
-        <div data-ns-slot="settings"></div>
-        <div data-ns-slot="header"></div>
-      </div>
+      </details>
     </section>
 
     <p class="way-back"><a class="street-link" href="#" hidden>Back to Guild Street</a></p>
@@ -88,7 +111,6 @@
   <footer class="site-footer">
     <p>Tally House is part of Guild Street, an entry in the Open Agentic Web Challenge.</p>
     <p class="sample-notice">Harbor Inn and Lantern Walks are sample sellers: their offers, prices and sealed limits are made up for the demo.</p>
-    <noscript><p>This page settles its example with JavaScript.</p></noscript>
   </footer>
 </body>
 </html>

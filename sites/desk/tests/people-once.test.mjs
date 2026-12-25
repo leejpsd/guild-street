@@ -81,7 +81,7 @@ test("once all have answered, Back and See teams hold to the window's foot; neve
   assert.match(PAGE_HTML, /<div id="members-foot" class="step-actions">\s*<button id="members-back"[^>]*>Back<\/button>\s*<button id="see-teams"/);
 });
 
-test("Teams opens with the first Choose whole in the window while the step notes stay in it, and else stays", () => {
+test("Teams opens with the first Choose whole in the window, and the step notes in it too", () => {
   const before = {window: globalThis.window, query: document.querySelector, travel: App.travel, inset: App.stickyInset};
   const page = Object.create(App.prototype);
   page.currentStep = () => "teams";
@@ -98,8 +98,9 @@ test("Teams opens with the first Choose whole in the window while the step notes
   try {
     assert.equal(opens(node(62, 126), node(882, 934)), 446 + 934 - 900 + 8, "down by what is missing");
     assert.equal(opens(node(62, 126), node(700, 752)), 446, "whole already");
-    assert.equal(opens(node(62, 126), node(1270, 1324)), 446, "too far: the step notes would leave the window");
-    assert.equal(opens(node(8, 72), node(882, 934)), null, "the step notes are at the window's top already");
+    assert.equal(opens(node(62, 126), node(1270, 1324)), 446 + 62 - 8, "too far: as near as the step notes, at the window's top, let it");
+    assert.equal(opens(node(8, 72), node(882, 934)), 446, "the step notes are at the window's top already");
+    assert.equal(opens(node(-84, -20), node(61, 113)), 446 - 92, "the request's sheet gave way: the step notes come back to the window's top");
     assert.equal(opens(node(62, 126), null), null, "no team to choose");
   } finally {
     globalThis.window = before.window;

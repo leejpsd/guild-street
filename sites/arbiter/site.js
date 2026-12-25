@@ -51,6 +51,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.plainNames();
       // Without a key the chat cannot answer yet. This is the same test as the
       // runtime's "API key required" badge in runtime/ui.js.
       const needsKey = !booted.engine.mockLLM
@@ -63,12 +64,32 @@ export class AssistantMount {
       } else {
         AssistantMount.greet();
       }
+      AssistantMount.unfold();
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.
       status.textContent = "The agent could not load. You can still use this page directly.";
       console.error("Assistant startup failed", error);
       return null;
+    }
+  }
+
+  /**
+   * The runtime's two controls whose words start with a gear character. No eye sees it here, and a
+   * screen reader reads it out in their names.
+   */
+  static GEARED = ["#agent-app .ns-settings > summary", "#agent-app .ns-devtoggle"];
+
+  /**
+   * Name "AI model settings" and "Developer" by their words only. The runtime writes them once, when
+   * it mounts, and after that only changes their classes.
+   */
+  static plainNames() {
+    for (const selector of AssistantMount.GEARED) {
+      const control = document.querySelector(selector);
+      if (control) {
+        control.textContent = control.textContent.replace(/^\s*⚙\uFE0F?\s*/, "");
+      }
     }
   }
 
@@ -101,6 +122,23 @@ export class AssistantMount {
     }
     if (messages[0]) {
       messages[0].textContent = AssistantMount.WAITING;
+    }
+  }
+
+  /**
+   * The assistant is folded until a visitor wants it (index.html, #assistant-fold). Two are shown it
+   * open: one whose address names it, and one who comes back from the sign-in they started in it,
+   * who has the runtime's message about that waiting under the first one.
+   */
+  static unfold() {
+    const fold = document.querySelector("#assistant-fold");
+    const back = document.querySelectorAll("#ns-msgs .ns-msg").length > 1;
+    if (!fold || !(back || globalThis.location?.hash === "#assistant")) {
+      return;
+    }
+    fold.open = true;
+    if (back) {
+      fold.scrollIntoView({block: "start"});
     }
   }
 

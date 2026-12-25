@@ -263,7 +263,7 @@ function testExampleHintAndStart() {
   $("#sheet-job").dispatch("input", {});
   assert.equal(note.dataset.hint, undefined);
   assert.equal(note.dataset.model, "on");
-  assert.deepEqual(note.children, ["Read by anthropic/claude-haiku-5.5."]);
+  assert.deepEqual(note.children, ["Read by an AI model."]);
   assert.equal($("#sheet-job").getAttribute("aria-invalid"), null);
   $("#sheet-job").value = "A logo for my bakery, in three weeks.";
   $("#pinboard").dispatch("submit", {});
@@ -280,10 +280,10 @@ function testExampleHintAndStart() {
 }
 
 /**
- * The status line names the model from the network's own configuration, the one the desk
- * runs: never a name written into the street.
+ * The status line says that an AI model reads the note, in words: its identifier is for AI model
+ * settings and "How your data moves". No name of one is written into the street either.
  */
-async function testStatusLineNamesTheModel() {
+async function testStatusLineSaysAModelReads() {
   const loaded = await DeskHarness.load();
   const configured = loaded.config.llm_config ? loaded.config.llm_config.model_name : null;
   const front = loaded.network.getAgentSpec(loaded.network.findFrontMan());
@@ -295,12 +295,12 @@ async function testStatusLineNamesTheModel() {
   assert.deepEqual($("#sheet-note").children, ["Checking for an AI model…"]);
   assert.equal($("#pinboard").dataset.run, "checking");
   panel.setDecision({mode: "live", model: model});
-  assert.deepEqual($("#sheet-note").children, [`Read by ${expected}.`]);
+  assert.deepEqual($("#sheet-note").children, ["Read by an AI model."]);
   assert.equal($("#pinboard").dataset.run, "live");
   assert.equal($("#sheet-job").readOnly, false);
-  // A visitor's own model is the one named.
+  // So does a visitor's own.
   panel.setDecision({mode: "live", model: AssistantMount.declaredModel({top: {network: loaded.network}, modelOverride: "alibaba/qwen3.8-flash"})});
-  assert.deepEqual($("#sheet-note").children, ["Read by alibaba/qwen3.8-flash."]);
+  assert.deepEqual($("#sheet-note").children, ["Read by an AI model."]);
   const street = await readFile(new URL("../street/street.js", import.meta.url), "utf8");
   const panelCode = await readFile(new URL("../js/street-panel.js", import.meta.url), "utf8");
   for (const [name, code] of [["street/street.js", street], ["js/street-panel.js", panelCode]]) {
@@ -450,7 +450,7 @@ test("the street's stylesheet keeps to the street and shows one view at a time",
 test("the street's signs: each shop's own site, Tally House splits the difference, the lot goes to the shop view", testSigns);
 test("the sheet unfolds in use and folds back empty; the example writes on it, never over the visitor's words; Esc gives focus back", testOpenCloseFocusEsc);
 test("Pin it: the empty-field hint, pinning, Use an example", testExampleHintAndStart);
-test("the status line names the model from the desk's own configuration", testStatusLineNamesTheModel);
+test("the status line names the model from the desk's own configuration", testStatusLineSaysAModelReads);
 test("without a model the field holds the recorded request, locked, the line under it says why, and keys do not scroll the street", testRecordedLine);
 test("text typed while the page checks stays when the run is recorded, and the recording does not start under it", testTypedTextKept);
 test("focus shows on the sheet's field, Pin it and the example; nothing on the board moves under reduced motion", testBoardFocusRing);

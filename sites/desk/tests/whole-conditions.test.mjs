@@ -46,8 +46,9 @@ async function ask(conditions) {
     work: [{package: DESIGN.label, member: MINA.name, price: "$1,400", rush: null, start: {day: "Tue, Jan 5, 2027"}, finish: {day: "Mon, Jan 11, 2027"}, waitsFor: []}],
     conditions: [{member: MINA.name, condition: answer.condition}],
   };
-  const texts = DeskHarness.allTexts(page.optionRow(option, null, 2));
-  return {card: DeskHarness.allTexts(App.answerCard(answer)), teams: texts.filter((text) => text.startsWith(`${MINA.name}: “`))};
+  // on her slip in the team
+  const lines = DeskHarness.find(page.optionRow(option, null, 2), (node) => node.className === "option-condition");
+  return {card: DeskHarness.allTexts(App.answerCard(answer)), teams: lines.map((node) => node.textContent)};
 }
 
 test("a condition with a rule of the site's in it shows whole, on the card and in the teams", async () => {
@@ -60,7 +61,7 @@ test("a condition with a rule of the site's in it shows whole, on the card and i
   ]) {
     const {card, teams} = await ask(said);
     assert.ok(card.includes(`Condition: ${said}`), JSON.stringify(card));
-    assert.deepEqual(teams, [`Mina Park: “${said}”`]);
+    assert.deepEqual(teams, [`“${said}”`]);
     for (const part of parts) {
       assert.equal(card.filter((text) => text.includes(part)).length, 1, `"${part}" does not show once: ${JSON.stringify(card)}`);
     }
@@ -69,17 +70,16 @@ test("a condition with a rule of the site's in it shows whole, on the card and i
 
 test("a long condition is not cut: what a client must accept can be at its end", async () => {
   const said = "Mina starts only after 50% is paid upfront, she needs your brand files and the final words of the page before the first day, and two rounds of revisions are included.";
-  assert.ok(said.length > App.TRIM_AT);
   const {card, teams} = await ask(said);
   assert.ok(card.includes(`Condition: ${said}`), JSON.stringify(card));
-  assert.deepEqual(teams, [`Mina Park: “${said}”`]);
+  assert.deepEqual(teams, [`“${said}”`]);
 });
 
 test("a condition that is the site's rules and nothing more is quoted from the site, every one of them", async () => {
   for (const said of [`"${UPFRONT}"`, `Mina's rule: "${UPFRONT}"`, `My owner's rule says "${UPFRONT}"`]) {
     const {card, teams} = await ask(said);
     assert.ok(card.includes(`Condition, as their site states it: “${UPFRONT}”`), JSON.stringify(card));
-    assert.deepEqual(teams, [`Mina Park: “${UPFRONT}”`]);
+    assert.deepEqual(teams, [`“${UPFRONT}”`]);
   }
   const both = await ask(`"${UPFRONT}" "${ROUNDS}"`);
   for (const rule of [UPFRONT, ROUNDS]) {

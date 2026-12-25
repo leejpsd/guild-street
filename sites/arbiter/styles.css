@@ -85,8 +85,13 @@
      from which one (html.is-short shows less) */
   --street-rows: 140;
   --street-from: 0;
+  --street-h: calc(var(--street-rows) * var(--u));
   --cornice-rows: 22;
   --cornice-from: 0;
+  /* the counting table's width, one column of its scale and the bare cloth beside it (js/counting-board.js) */
+  --table: 191;
+  --cell-art: 14;
+  --side-art: 9;
   /* the names the settle window and the seal tool already use */
   --surface: var(--paper-fresh);
   --line: var(--paper-old);
@@ -117,7 +122,7 @@ body {
   font: 400 17px var(--font-sans);
   line-height: round(up, 1.55em, var(--dp, 1px));
   /* the panels start whole under the street (140 art pixels) and the cornice (22) */
-  background: var(--oak-dark) url("art/panel.png") var(--frame-x, 50%) calc((var(--street-rows) + var(--cornice-rows)) * var(--u)) / calc(128 * var(--u)) calc(120 * var(--u)) repeat;
+  background: var(--oak-dark) url("art/panel.png") var(--frame-x, 50%) calc(var(--street-h) + var(--cornice-rows) * var(--u)) / calc(128 * var(--u)) calc(120 * var(--u)) repeat;
 }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 a:hover { text-decoration-thickness: 2px; }
@@ -197,6 +202,19 @@ img { image-rendering: pixelated; }
   background: var(--letters) 0 0 / 100% 100% no-repeat;
   pointer-events: none;
 }
+/* Where an art pixel is small (a phone whose screen draws one dot for each CSS pixel: data-fine) that
+   hand is 7 CSS pixels high, tiny on a plank of 44. There the plank keeps its own text, in the
+   headings' lettering, 11 high, as the red plank does. */
+[data-fine] .is-lettered, [data-fine] #agent-app .ns-inputbar #ns-send.is-lettered {
+  color: var(--cream) !important;
+  overflow: visible;
+  min-width: 0;
+  min-height: 44px;
+  font: 700 calc(16 * var(--u)) "Pinboard Eleven", var(--font-sans);
+  --lh: 0.875;
+  -webkit-font-smoothing: antialiased;
+}
+[data-fine] .is-lettered::after { display: none; }
 @media (forced-colors: active) {
   .is-lettered { color: ButtonText !important; }
   .is-lettered::after { display: none; }
@@ -212,7 +230,7 @@ img { image-rendering: pixelated; }
 /* ---- outside: the hall on the street, as the street draws it, its middle at the window's
    middle (js/pixel-scale.js --street-x, on a whole device pixel); past the picture's ends in a
    very wide window, the street's grass. Then inside, under the hall's own cornice. ---- */
-.street-front { position: relative; height: calc(var(--street-rows) * var(--u)); }
+.street-front { position: relative; height: var(--street-h); }
 .street-view {
   position: absolute;
   inset: 0;
@@ -222,6 +240,8 @@ img { image-rendering: pixelated; }
 
 /* ---- the hall's top: the way back to the street, and the way to the developers' book ---- */
 .hall-top {
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u)) calc(4 * var(--u));
   width: min(100% - 2 * 6 * var(--u), var(--frame));
   margin: 0 auto;
   margin-left: var(--frame-x, auto);
@@ -230,6 +250,8 @@ img { image-rendering: pixelated; }
   align-items: center;
   padding-top: calc(6 * var(--u));
 }
+/* over the counting table the two stand at its two ends */
+body:has(#board) .hall-top { width: calc((var(--table) - 3) * var(--u)); margin-left: round(down, calc((100% - var(--table) * var(--u)) / 2), var(--u)); }
 .street-link {
   position: relative;
   display: inline-flex;
@@ -247,6 +269,7 @@ img { image-rendering: pixelated; }
   text-decoration: none;
 }
 .street-link:hover { border-image-source: url("art/plank-hover.png"); }
+.hall-top > * { flex: none; }
 .street-link[hidden] { display: none; }
 .dev-link { margin-left: auto; font-size: 15px; font-weight: 700; }
 
@@ -286,151 +309,259 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
   z-index: -1;
   pointer-events: none;
 }
-.lede { max-width: 34ch; margin: 0 auto calc(8 * var(--u)); font-size: 21px; line-height: 1.35; font-weight: 600; }
-
+/* ---- the counting table: two sealed numbers, one price between them, and the scale it was found on ----
+   One table as wide as the window takes (js/counting-board.js measures it: --table, --cell-art and
+   --side-art, in art pixels, set on the root element; the values in :root are a phone's, for a page
+   without scripts). Its cloth, its chequered edge and the stick are drawn on one canvas under everything
+   (.board-art), the letters, the string and the slip on another (js/letters.js, the street's own
+   drawing). Every line of text on it is a whole number of art pixels high, so what is drawn under the
+   words stands where they do. */
+.counting-house { --cell: calc(var(--cell-art) * var(--u)); }
 .board {
-  --cols-default: 7;
-  --cols: var(--cols-default);
-  --cell: calc(20 * var(--u));
   position: relative;
-  width: calc(var(--cols) * var(--cell) + 19 * var(--u));
-  margin-left: round(down, calc((100% - var(--cols) * var(--cell) - 19 * var(--u)) / 2), var(--u));
-  text-align: left;
+  width: calc(var(--table) * var(--u));
+  margin-left: round(down, calc((100% - var(--table) * var(--u)) / 2), var(--u));
+  padding: calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+  color: var(--cream);
 }
-@media (min-width: 900px) {
-  .board { --cols-default: 11; }
+.board :is(p, li, div, span, strong) { line-height: round(up, calc(var(--lh, 1.25) * 1em), var(--u)) !important; }
+.board p { margin: 0; }
+.cloth-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: solid transparent;
+  border-width: calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
+  border-image: url("art/table.png") 8 11 12 8 / calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u)) repeat;
+  pointer-events: none;
 }
-.tally {
+.board-art {
+  position: absolute;
+  top: calc(8 * var(--u));
+  left: calc(8 * var(--u));
+  width: calc((var(--table) - 19) * var(--u));
+  height: calc(100% - 20 * var(--u));
+  background: #1b3d37;
+}
+
+/* the words over the string, the opening line's and then the sentence that explains the price: one
+   place, kept as high as the longer of the two */
+.between { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 calc(4 * var(--u)); padding-top: calc(4 * var(--u)); }
+.between-says { --lh: 1.3; display: grid; min-height: calc(3 * round(up, 1.3 * 17px, var(--u))); padding: 0 calc(2 * var(--u)); text-align: center; }
+.between-says > * { grid-area: 1 / 1; place-self: center; }
+.lede, .readout p { margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
+.lede > span { display: block; }
+.readout strong { font-weight: 800; }
+/* the opening line says what the pieces are doing until the price comes to hang where it stands */
+.between:not([data-state="rest"], [data-state="acting"]) .lede { visibility: hidden; }
+
+/* the two letters, the string and the slip: the desk's own measures (sites/desk/board-world.css
+   .two-letters), read by js/letters.js, which draws the things the words stand on */
+.two-letters {
   position: relative;
-  width: calc(var(--cols) * var(--cell) + 14 * var(--u));
-  height: calc(15 * var(--u));
-  margin: 0 0 calc(1 * var(--u)) calc(2 * var(--u));
-  background:
-    url("art/tally-cap-l.png") 0 0 / calc(6 * var(--u)) calc(15 * var(--u)) no-repeat,
-    url("art/tally-cap-r.png") 100% 0 / calc(8 * var(--u)) calc(15 * var(--u)) no-repeat,
-    url("art/tally-notch.png") calc(6 * var(--u)) 0 / var(--cell) calc(15 * var(--u)) repeat-x;
-  background-clip: border-box;
+  display: grid;
+  grid-template-columns: calc(var(--post, 78) * var(--u)) minmax(0, 1fr) calc(var(--post, 78) * var(--u));
+  align-items: start;
+  justify-items: center;
+  width: calc(var(--w, 164) * var(--u));
+  margin: calc(5 * var(--u)) auto 0;
 }
-.tally::after {
-  /* the stick ends at its right cap: hide the notches the repeat would put under it */
-  content: "";
+.two-letters > * { grid-row: 1; }
+.letters-art { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; }
+.two-letters :is(.post, .price-slip) { position: relative; z-index: 1; text-align: center; color: var(--ink); }
+.post { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-self: stretch; align-self: stretch; padding: calc(var(--flap, 10) * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); }
+/* until the scripts draw them, and without scripts: two plain papers, and no pieces on the scale */
+.two-letters { --w: calc(var(--table) - 27); }
+.between:not(.is-drawn) .post { background: linear-gradient(var(--paper-old), var(--paper-old)) 0 100% / 100% 62% no-repeat; }
+.between:not(.is-drawn) .post-sum { background: var(--paper-fresh); }
+.between:not(.is-drawn) .post-wax { background: var(--oak-dark); }
+.between:not(.is-drawn) ~ .scale :is(.counter, .wax-mark) { visibility: hidden; }
+@media (max-width: 899px) { .between:not(.is-drawn) :is(.slot, .price-slip) { grid-area: 2 / 1 / 3 / -1; margin-top: calc(13 * var(--u)); } }
+.post.is-theirs { grid-column: 1; }
+.post.is-yours { grid-column: 3; }
+.post-sum, .price-sum { --fit: 1; }
+.post-sum {
+  grid-row: 1;
+  /* as large as its envelope takes it: a digit is .585em wide, --chars from the budget's length */
+  --fits: calc((var(--post, 78) - 18) * var(--u) / (var(--chars, 6) * .585));
+  --sum: calc(min(var(--most, 1.75rem), var(--fits)) * var(--fit));
+  width: fit-content;
+  min-width: calc(min(56, var(--post, 78) - 8) * var(--u));
+  margin: 0 auto !important;
+  padding: 0 calc(clamp(2, (var(--post, 78) - 54) / 2, 5) * var(--u));
+  white-space: nowrap;
+  font-size: var(--sum);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
 }
+.post-wax {
+  --tall: round(up, 1.2 * var(--sum), var(--u));
+  display: inline-block;
+  min-width: calc(30 * var(--u));
+  height: var(--tall);
+  margin-left: calc(2 * var(--u));
+  padding: 0 calc(4 * var(--u));
+  vertical-align: bottom;
+  color: var(--cream);
+  font-size: calc(var(--wax-word, .9375rem) * var(--fit));
+  font-weight: 700;
+}
+.board .post-wax { line-height: var(--tall) !important; }
+.board .post-what { grid-row: 2; margin-top: calc(11 * var(--u)); font-size: 1rem; font-weight: 700; text-wrap: balance; }
+.board .post-who { grid-row: 3; font-size: .9375rem; font-weight: 500; text-wrap: balance; }
+/* what a letter says of itself afterwards; its room is there from the start */
+.between:not([data-state="priced"], [data-state="apart"]) .post-who { visibility: hidden; }
+
+/* between the letters: the button, and in its place afterwards the price. The slip's room is kept
+   from the start, so nothing moves when it comes */
+.price-slip { grid-column: 2; width: calc(var(--slip, 118) * var(--u)); min-height: calc(var(--slip-high, 54) * var(--u)); margin-top: calc(var(--hang, 21) * var(--u)); padding: calc(6 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u)); }
+.between:not([data-state="priced"]) .price-slip { visibility: hidden; }
+.price-slip { scroll-margin-block: calc(6 * var(--u)); }
+.price-sum { --lh: 1.05; font-size: calc(min(var(--biggest, 2.5rem), (var(--slip, 118) - 12) * var(--u) / (var(--chars, 6) * .585)) * var(--fit)); font-weight: 800; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em; }
+.price-off { font-size: 1.0625rem; font-weight: 700; text-wrap: balance; }
+.board .price-signed { margin-top: calc(2 * var(--u)); font-size: .875rem; font-weight: 500; text-wrap: balance; }
+.slot { position: relative; z-index: 2; grid-column: 2; align-self: center; margin-top: calc(var(--hang, 21) * var(--u)); text-align: center; }
+.between:not([data-state="rest"], [data-state="apart"]) #try-go { visibility: hidden; }
+#try-go {
+  min-width: calc(74 * var(--u));
+  min-height: calc(32 * var(--u));
+  padding: 0 calc(5 * var(--u)) 0 calc(6 * var(--u));   /* the words are 33 art pixels wide, an odd number: so they stand in the middle on whole ones */
+}
+@media (scripting: none) { #try-go { display: none; } }
+[data-fine] #try-go { min-height: 52px; padding: 0 calc(5 * var(--u)); }
+.status:empty { display: none; }
+.status { color: var(--cream); }
+.board .status { max-width: 44ch; margin-top: calc(3 * var(--u)); font-size: 15px; font-weight: 600; }
+/* under the letters where there is no room between them (a phone) */
+.is-stacked .post-sum { --most: 1.375rem; }
+.board .is-stacked .post-what { margin-top: calc(8 * var(--u)); }
+.is-stacked .post { padding-bottom: calc(7 * var(--u)); }
+.is-stacked .price-slip { grid-area: 2 / 1 / 3 / -1; margin-top: calc(13 * var(--u)); }
+.is-stacked .slot { grid-area: 2 / 1 / 3 / -1; margin-top: calc(9 * var(--u)); }
+
+/* the scale: what it measures, its figures, the stick with a notch over each step, and the table's
+   chequered edge, where the pieces lie */
+.scale { position: relative; overflow-x: clip; padding-top: calc(5 * var(--u)); }   /* the last figure's box runs half a column past the scale */
+.scale-of { font-size: 14px; font-weight: 700; text-align: center; color: #e2b46c; }
+.board-steps {
+  display: grid;
+  /* a figure over every second column, in the middle of it */
+  grid-template-columns: repeat(6, calc(2 * var(--cell)));
+  width: calc(12 * var(--cell));
+  margin: 0 0 0 calc(var(--side-art) * var(--u) - var(--cell) / 2);
+  padding: 0;
+  min-height: round(up, 1.25 * 14px, var(--u));
+  list-style: none;
+  color: #e2b46c;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tally { position: relative; height: calc(15 * var(--u)); }
 .tally-cut {
   /* the knife's cut where the price was agreed: through both halves of the stick */
   position: absolute;
   top: calc(-2 * var(--u));
-  left: calc(6 * var(--u) + var(--x, 0) * var(--u) - 1 * var(--u));
+  left: calc((var(--side-art) + var(--x, 0) - 1) * var(--u));
   width: calc(2 * var(--u));
   height: calc(16 * var(--u));
   background: var(--oak-dark);
   border-right: var(--u) solid #e2b46c;
 }
 .tally-cut[hidden] { display: none; }
-.board-steps {
-  display: grid;
-  color: #e2b46c;
-  grid-template-columns: repeat(var(--cols), var(--cell));
-  margin: 0 0 calc(2 * var(--u)) calc(8 * var(--u));
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.board-steps[hidden] { display: none; }
-.cloth {
-  /* the cloth, inside the table's frame (.cloth-frame, laid over it): the frame's width is
-     padding here, so the cloth starts on the art grid at any device pixel ratio */
-  position: relative;
-  width: calc(var(--cols) * var(--cell) + 19 * var(--u));
-  padding: calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
-  background: #2b5b4c url("art/cloth.png") 0 0 / calc(40 * var(--u)) calc(36 * var(--u)) repeat;
-  background-origin: content-box;
-  background-clip: content-box;
-}
-.cloth-frame {
-  position: absolute;
-  inset: 0;
-  border: solid transparent;
-  border-width: calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u));
-  border-image: url("art/table.png") 8 11 12 8 / calc(8 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u)) repeat;
-  pointer-events: none;
-}
-.row { position: relative; height: calc(18 * var(--u)); }
-.wax-mark {
-  /* sealed: a lump past the last column, on no step at all */
-  position: absolute;
-  top: calc(2 * var(--u));
-  left: calc(var(--x, 0) * var(--u));
-  width: calc(16 * var(--u));
-  height: calc(15 * var(--u));
-  background: url("art/wax-lump.png") 0 0 / 100% 100%;
-}
+.cloth { position: relative; width: calc(11 * var(--cell)); height: calc(36 * var(--u)); margin-left: calc(var(--side-art) * var(--u)); text-align: left; }
+.cloth > * { position: absolute; left: calc(var(--x, 0) * var(--u)); }
+.counter, .wax-mark { z-index: 2; top: calc(var(--y, 2) * var(--u)); pointer-events: none; }
+.counter { width: calc(15 * var(--u)); height: calc(16 * var(--u)); background: url("art/counter-need.png") 0 0 / 100% 100%; }
+.counter-price { background-image: url("art/counter-price.png"); }
+.wax-mark { width: calc(16 * var(--u)); height: calc(15 * var(--u)); background: url("art/wax-lump.png") 0 0 / 100% 100%; }
 .wax-mark.is-laid {
   /* laid on the band a deal tells: a bar of wax, its ends drawn, its middle repeated */
+  z-index: 1;
   width: calc(var(--w, 11) * var(--u));
   background: none;
   border: solid transparent;
   border-width: 0 calc(6 * var(--u)) 0 calc(5 * var(--u));
   border-image: url("art/wax-band.png") 0 6 0 5 fill / 0 calc(6 * var(--u)) 0 calc(5 * var(--u)) repeat;
 }
-.counter {
-  position: absolute;
-  top: calc(2 * var(--u));
-  width: calc(15 * var(--u));
-  height: calc(16 * var(--u));
-  left: calc(var(--x, 3) * var(--u));
-  background: url("art/counter-need.png") 0 0 / 100% 100%;
+/* a paper tag beside each piece, once it lies on the scale */
+.board .tag { top: calc(3 * var(--u)); z-index: 1; height: calc(12 * var(--u)); padding: 0 calc(2 * var(--u)); white-space: nowrap; background: var(--paper-fresh); box-shadow: inset 0 calc(-1 * var(--u)) var(--paper-old); color: var(--ink); font-size: 14px; font-weight: 700; line-height: calc(12 * var(--u)) !important; }
+.board .tag > span { line-height: inherit !important; }
+.board .tag-price { top: calc(21 * var(--u)); }
+.tag[hidden] { display: none; }
+@media (max-width: 899px) { .board .tag { font-size: 13px; } .tag .more { display: none; } }
+/* the budget's counter, dragged: the browser's own slider over the first row, its thumb under the
+   drawn counter and as large as a finger needs */
+.budget-slide {
+  --thumb: max(44px, calc(26 * var(--u)));
+  z-index: 3;
+  top: calc(10 * var(--u) - 22px);
+  left: calc(var(--cell) / 2 - var(--thumb) / 2) !important;
+  width: calc(10 * var(--cell) + var(--thumb));
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: grab;
+  touch-action: pan-y;
 }
-.counter-price { background-image: url("art/counter-price.png"); }
-.board-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(2 * var(--u)) calc(8 * var(--u));
-  margin: calc(5 * var(--u)) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 15px;
-  font-weight: 600;
-}
-/* its words grow with a settlement ("Budget needs 14.3%"): room for all three on one line, so what
-   is under it stays where it was */
-@media (min-width: 600px) { .board-key { margin-inline: calc(-1 * min(40 * var(--u), (100vw - 100%) / 2 - 8 * var(--u))); } }
-.board-key li { display: flex; align-items: center; gap: calc(3 * var(--u)); }
-.board-key li::before {
-  content: "";
-  width: calc(15 * var(--u));
-  height: calc(16 * var(--u));
-  background: url("art/counter-need.png") 0 0 / 100% 100%;
-}
-.board-key .key-price::before { background-image: url("art/counter-price.png"); }
-.board-key .key-sealed::before { width: calc(16 * var(--u)); height: calc(15 * var(--u)); background-image: url("art/wax-lump.png"); }
+.budget-slide[hidden] { display: none; }
+.budget-slide:active { cursor: grabbing; }
+.budget-slide::-webkit-slider-runnable-track { height: 44px; background: none; }
+.budget-slide::-moz-range-track { height: 44px; background: none; }
+.budget-slide::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: 44px; border: 0; border-radius: 0; background: url("art/grab.png") 50% 50% / calc(26 * var(--u)) calc(9 * var(--u)) no-repeat; }
+.budget-slide::-moz-range-thumb { width: var(--thumb); height: 44px; border: 0; border-radius: 0; background: url("art/grab.png") 50% 50% / calc(26 * var(--u)) calc(9 * var(--u)) no-repeat; }
+/* the wax lies against the counter (a phone's narrow columns): no wedge is drawn on it */
+.is-tight .budget-slide::-webkit-slider-thumb { padding-left: calc(var(--thumb) / 2); background-clip: content-box; }
+.is-tight .budget-slide::-moz-range-thumb { padding-left: calc(var(--thumb) / 2); background-clip: content-box; }
+.budget-slide:focus-visible { outline: none; box-shadow: none; }
+.budget-slide:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--focus); outline-offset: -3px; }
+.budget-slide:focus-visible::-moz-range-thumb { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* its line is kept from the start, so the sheet under it does not move down when it comes */
+.slide-hint { margin: calc(2 * var(--u)) 0 0; font-weight: 600; }
+.slide-hint[hidden] { display: block; visibility: hidden; }
 
-.try-actions { margin: calc(8 * var(--u)) 0 calc(4 * var(--u)); }
-#try-go {
-  display: flex;
-  width: calc(66 * var(--u));
-  margin-left: round(down, calc((100% - 66 * var(--u)) / 2), var(--u));
-  min-height: 60px;
-  padding: 0 calc(5 * var(--u)) 0 calc(6 * var(--u));   /* the words are 33 art pixels wide, an odd number: so they stand in the middle on whole ones */
+@media (min-width: 600px) and (max-width: 899px) {
+  /* a tablet: its art pixel is large, so its words are too */
+  .lede, .readout p { font-size: 23px; }
+  .between-says { min-height: calc(2 * round(up, 1.3 * 23px, var(--u))); }
+  .is-stacked .post-sum { --most: 2.5rem; }
+  .two-letters { --biggest: 3.5rem; --slip-high: 51; }
+  .board .post-what, .price-off { font-size: 1.375rem; }
+  .board .post-who, .board .price-signed { font-size: 1.125rem; }
+  .two-letters { --wax-word: 1.25rem; }
+  .scale-of, .board-steps, .slide-hint { font-size: 19px; }
+  .board .tag { font-size: 18px; }
 }
-[data-fine] #try-go { min-height: 52px; padding: 0 calc(5 * var(--u)); }
-.status:empty { display: none; }
-.status { color: var(--cream); }
-.readout { max-width: 62ch; margin: 0 auto; }
-.readout:empty { display: none; }
-.readout p { margin: 0 0 calc(1 * var(--u)); }
-.readout .read-need { font-weight: 700; }
+@media (min-width: 900px) {
+  :root { --table: 427; --cell-art: 36; --side-art: 6; }
+  .two-letters { --w: calc(var(--table) - 39); --post: 100; --slip: 158; }
+  .between { margin: 0 calc(10 * var(--u)); padding-top: calc(5 * var(--u)); }
+  .between-says { min-height: calc(2 * round(up, 1.3 * 20px, var(--u))); }
+  .lede, .readout p { font-size: 20px; }
+  .two-letters { --flap: 18; --most: 2.625rem; --biggest: 3.25rem; --slip-high: 61; }
+  .board .post-what { font-size: 1.125rem; }
+  .board .post-who { font-size: 1rem; }
+  .two-letters { --wax-word: 1.125rem; }
+  .scale-of, .board-steps { font-size: 15px; }
+}
+/* room for the words between the letters: they stand on the string */
+@media (min-width: 1200px) {
+  :root { --table: 579; --cell-art: 50; --side-art: 5; }
+  .two-letters { --post: 138; --hang: 42; }
+  .between:not(.is-worded) > * { grid-area: 1 / 1; }
+  .between:not(.is-worded) > .between-says { align-self: start; z-index: 2; justify-self: center; width: calc((var(--w, 600) - 2 * var(--post, 138) - 16) * var(--u)); min-height: calc(2 * round(up, 1.3 * 24px, var(--u))); }
+  .between:not(.is-worded) > .two-letters { margin-top: 0; }
+  .lede { font-size: 24px; }
+}
 
 /* ---- the signed result: Tally House's half of a chirograph ---- */
 #try-result:empty { display: none; }
 .chirograph {
   position: relative;
   width: min(100%, calc(262 * var(--u)));
-  margin: calc(10 * var(--u)) 0 calc(48 * var(--u));
+  margin: 0 0 calc(40 * var(--u));
   margin-left: round(down, calc((100% - min(100%, 262 * var(--u))) / 2), var(--u));
   text-align: left;
   color: var(--ink);
@@ -465,7 +596,7 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 }
 .chiro-seal {
   position: absolute;
-  left: calc(120 * var(--u));
+  left: round(down, calc(50% - 11 * var(--u)), var(--u));
   bottom: calc(-36 * var(--u));
   width: calc(32 * var(--u));
   height: calc(40 * var(--u));
@@ -476,8 +607,9 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 .sheet-total { width: fit-content; font-size: 32px; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; }
 .sheet-public { color: var(--ink-soft); }
 .sheet-seller { border-top: var(--u) solid var(--paper-old); padding-top: calc(3 * var(--u)); margin-top: calc(3 * var(--u)); }
-.sheet-seller h4 { margin: 0 0 calc(1 * var(--u)); font-size: 18px; }
+.sheet-seller h3 { margin: 0 0 calc(1 * var(--u)); font-size: 18px; }
 .sheet-items { margin: 0 0 calc(1 * var(--u)); padding-left: 1.2em; color: var(--ink-soft); }
+.sheet-condition { margin: 0; color: var(--ink); }
 .sheet-amount { font-weight: 700; font-variant-numeric: tabular-nums; }
 .sheet-price { margin-top: calc(4 * var(--u)); font-weight: 600; }
 .sheet-terms { padding-left: 1.2em; }
@@ -490,27 +622,50 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 .sheet-details .sheet-check { margin-top: calc(3 * var(--u)); }
 .badge { font-style: italic; font-weight: 400; color: var(--ink-soft); font-size: 0.85em; }
 
-/* ---- what goes in: the sellers' bills (public, pinned) and the buyer's letter (sealed) ---- */
-.try-inputs {
+/* ---- under the table, each under its own letter: the sellers' bills (public, pinned) on the
+   sellers' side, the signed sheet under the price, and the buyer's letter (their limits, sealed) on
+   the buyer's. In the page the sheet comes first, then what can be changed. ---- */
+.papers {
   display: grid;
-  /* p42: the letter first, the thing to change; the bills it answers beside it, or under it */
-  grid-template-columns: calc(154 * var(--u)) calc(220 * var(--u));
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(10 * var(--u));
   align-items: start;
-  margin-top: calc(20 * var(--u));
+  width: calc((var(--table) - 3) * var(--u));
+  margin-left: round(down, calc((100% - var(--table) * var(--u)) / 2), var(--u));
+  margin-top: calc(6 * var(--u));
   text-align: left;
 }
+.papers:not(:has(.chirograph)):has(#try-inputs[hidden]) { display: none; }
+.try-inputs { display: contents; }
 .try-inputs[hidden] { display: none; }
-.try-inputs:has(#try-form[hidden]) { grid-template-columns: minmax(0, 1fr); }
-/* one line on the receipt, and the way to check one */
-.check-line { margin: calc(12 * var(--u)) auto 0; max-width: 62ch; font-weight: 600; }
+#try-quote { max-width: calc(262 * var(--u)); }
+@media (min-width: 860px) {
+  .papers { grid-template-columns: calc(262 * var(--u)) minmax(0, 1fr); }
+  #try-quote { grid-column: 1 / -1; max-width: none; }
+  #try-quote .quote { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .papers { grid-template-columns: minmax(0, 1fr) calc(262 * var(--u)) minmax(0, 1fr); }
+  #try-result { grid-area: 1 / 2; }
+  #try-form { grid-area: 1 / 3; }
+  #try-quote { grid-area: 1 / 1; }
+  #try-quote .quote { grid-template-columns: minmax(0, 1fr); }
+  .bills .quote > h2 { font: 700 calc(10 * var(--u)) "Pinboard Seven", var(--font-sans) !important; }
+}
+/* where an art pixel is small a paper is as wide as the phone, not 262 CSS pixels */
+[data-fine] :is(.chirograph, .assistant) { width: 100%; margin-left: 0; }
+[data-fine] #try-quote { max-width: none; }
+/* one line on the receipt, and the way to check one: under the first window, or under the papers */
+.check-line { margin: calc(44 * var(--u)) auto 0; text-align: center; font-weight: 600; }
+.counting-house:has(.chirograph) + .check-line { margin-top: calc(12 * var(--u)); }
 .bills .quote { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(8 * var(--u)) calc(10 * var(--u)); align-items: start; }
-.try-inputs:has(#try-form[hidden]) .bills .quote { grid-template-columns: calc(187 * var(--u)) calc(187 * var(--u)); }
 .bills .quote > :not(.seller) { grid-column: 1 / -1; }
 /* a heading on the hall's own panelling is lettering, as the board's; those on paper are written */
 .bills .quote > h2 { margin: 0 0 calc(2 * var(--u)); font: 700 calc(16 * var(--u)) "Pinboard Eleven", var(--font-sans); --lh: 1; -webkit-font-smoothing: antialiased; }
 /* across a phone, whose art pixel here is as large as a desk's, the planks' 7 keeps it on one line */
 @media (max-width: 640px) { :root:not([data-fine]) .bills .quote > h2 { font: 700 calc(10 * var(--u)) "Pinboard Seven", var(--font-sans); } }
+/* on a phone the bills go from edge to edge: what stands on the panelling keeps to their words */
+@media (max-width: 640px) { .bills .quote > :not(.seller) { padding-inline: calc(13 * var(--u)) calc(15 * var(--u)); } }
 .bills .seller {
   position: relative;
   padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
@@ -524,7 +679,9 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 .letter::before {
   content: "";
   position: absolute;
-  top: calc(-7 * var(--u));
+  /* the frame is painted (js/pixel-scale.js), so its border is padding: from the bill's own top edge.
+     The nail stood in the bare panelling over the paper (p52) */
+  top: calc(-1 * var(--u));
   left: calc(50% - 3 * var(--u));
   width: calc(5 * var(--u));
   height: calc(5 * var(--u));
@@ -537,6 +694,11 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 .quote th, .quote td, .book th, .book td { text-align: left; vertical-align: top; padding: calc(1 * var(--u)) calc(2 * var(--u)); border-bottom: var(--u) solid var(--paper-old); }
 .quote th, .book th { font-size: 14px; color: var(--ink-soft); font-weight: 700; }
 .quote td:nth-child(n+2), .quote th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+/* a member's own rule hangs under the package it goes with */
+.quote tr:has(+ .is-condition) td { padding-bottom: 0; border-bottom: 0; }
+/* a bill's table keeps the edges of its name and of its total */
+.quote :is(th, td):first-child { padding-left: 0; }
+.quote :is(th, td):last-child { padding-right: 0; }
 .quote .subtotal { font-weight: 700; margin: 0; }
 .public-total { display: flex; justify-content: space-between; gap: calc(4 * var(--u)); font-size: 19px; padding-top: calc(2 * var(--u)); margin: 0; }
 .bills .field-note { color: var(--cream); }
@@ -567,7 +729,7 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
 .field { margin: calc(3 * var(--u)) 0; }
 .field label { display: block; font-weight: 700; margin-bottom: calc(1 * var(--u)); }
 .field.check label { display: flex; gap: calc(3 * var(--u)); align-items: flex-start; font-weight: 400; }
-.field.check input { margin-top: 0.3em; width: auto; }
+.field.check input { flex: none; margin: 0.2em 0 0; }
 .field-note { color: var(--ink-soft); font-size: 14px; margin: calc(1 * var(--u)) 0 0; }
 .page input[type="text"], .page input[type="url"], .page select, .page textarea,
 .window input[type="text"], .window select, .tool input:not([type="checkbox"]):not([type="file"]), .tool select, .tool textarea {
@@ -589,7 +751,8 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
   background: url("art/caret.png") right calc(4 * var(--u)) center / calc(5 * var(--u)) calc(3 * var(--u)) no-repeat;
 }
 .tool textarea { max-width: none; min-height: 12rem; font-family: var(--font-mono); font-size: 14px; }
-.tool input[type="checkbox"], .page input[type="checkbox"], .window input[type="checkbox"] { width: auto; accent-color: var(--oak); }
+/* the board's box: as large, and the same madder tick */
+.tool input[type="checkbox"], .page input[type="checkbox"], .window input[type="checkbox"] { width: 20px; height: 20px; accent-color: #943537; }
 .form-error { color: var(--danger); font-weight: 700; }
 .form-error[hidden], .field-error[hidden] { display: none; }
 [aria-invalid="true"] { border-image-source: url("art/field.png") !important; background: var(--danger-tint) !important; outline: 2px solid var(--danger); }
@@ -600,6 +763,10 @@ main.page { position: relative; z-index: 0; width: min(100% - 2 * 6 * var(--u), 
    letter, never on a pinned sheet. */
 fieldset.limits { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.limits > legend { font-weight: 800; color: var(--private); padding: 0; font-size: 17px; }
+/* on this page the letter's title has just said it; it is still read out with the fields */
+.letter fieldset.limits > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* stitched in madder, as every private field on the board */
+fieldset.limits :is(input[type="text"], select), #terms-fields :is(input:not([type="checkbox"]), select) { border-image-source: url("art/field-private.png"); }
 fieldset.give { border: 0; border-top: var(--u) solid var(--paper-old); margin: calc(4 * var(--u)) 0 0; padding: calc(3 * var(--u)) 0 0; min-width: 0; }
 fieldset.give > legend { font-weight: 700; padding: 0; }
 
@@ -621,7 +788,7 @@ fieldset.give > legend { font-weight: 700; padding: 0; }
 .book h2 a { text-decoration: none; }
 .book h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 /* the developers' page (developers.html): straight into the hall, under its cornice */
-.back-room { --street-rows: 0; }
+.back-room { --street-rows: 0; --street-h: 0px; }
 .back-room .book { margin-top: calc(10 * var(--u)); }
 .book h3 { font-size: 19px; }
 .section-lead { color: var(--ink-soft); max-width: 70ch; }
@@ -643,16 +810,18 @@ pre {
 /* ---- the assistant's ledger ---- */
 .assistant {
   position: relative;
-  margin: calc(16 * var(--u)) 0 0;
+  margin: calc(12 * var(--u)) 0 0;
   width: min(100%, calc(262 * var(--u)));
   margin-left: round(down, calc((100% - min(100%, 262 * var(--u))) / 2), var(--u));
-  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
+  padding: 0 calc(6 * var(--u));
   border: solid transparent;
   border-width: calc(9 * var(--u)) calc(12 * var(--u)) calc(13 * var(--u)) calc(18 * var(--u));
   border-image: url("art/ledger.png") 9 12 13 18 fill / calc(9 * var(--u)) calc(12 * var(--u)) calc(13 * var(--u)) calc(18 * var(--u)) repeat;
 }
-.assistant h2 { font-size: 22px; font-weight: 800; }
-.assistant > p { font-size: 15px; color: var(--ink-soft); }
+.assistant h2 { display: inline; margin: 0; font-size: 20px; font-weight: 800; }
+.assistant summary { min-height: 44px; align-content: center; cursor: pointer; }
+.assistant details[open] > summary { margin-bottom: calc(3 * var(--u)); }
+.assistant details > p { font-size: 15px; color: var(--ink-soft); }
 /* The runtime reads these variables for its chat, settings and agent panels.
    White text sits on --ns-primary and --ns-accent. */
 #agent-app {
@@ -738,8 +907,6 @@ pre {
 #agent-app .ns-devtoggle { padding: 12px calc(2 * var(--u)); border: 0; background: none; }
 #agent-app .ns-devtoggle:hover { text-decoration: underline; text-underline-offset: 0.18em; }
 #agent-app .ns-devtoggle.on { background: #3a2023; color: #f7ecd0; text-decoration: none; }
-/* their gears are type symbols, not pictures of the house: the letter is hidden */
-#agent-app :is(.ns-settings > summary, .ns-devtoggle)::first-letter { font-size: 0; }
 #agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
 #agent-app .ns-w-label { font-family: inherit; }
 #agent-app .ns-widget label { margin: 0; }
@@ -867,10 +1034,6 @@ main.window h2 { font-size: 1.25rem; }
   * { transition: none !important; animation: none !important; }
 }
 
-@media (max-width: 860px) {
-  .try-inputs, .try-inputs:has(#try-form[hidden]) { grid-template-columns: minmax(0, 1fr); }
-  .try-inputs:has(#try-form[hidden]) .bills .quote { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
@@ -889,8 +1052,6 @@ main.window h2 { font-size: 1.25rem; }
   .stage { padding-top: calc(10 * var(--u)); }
 }
 
-/* A step too narrow for its words (a phone's small art pixel): every other step is labelled. */
-.board-steps.is-sparse li:nth-child(even) { visibility: hidden; }
 /* On a wide window the way back and the developers' book sit level with the hall's sign. */
 @media (min-width: 900px) {
   body:where(:not(.back-room)):has(main.page) .hall-top { position: relative; z-index: 1; margin-bottom: calc(-28 * var(--u)); }
@@ -917,7 +1078,7 @@ html.is-short body .hall-top {
   /* level with the hall's sign, out of the flow */
   position: absolute;
   z-index: 1;
-  top: calc((var(--street-rows) + var(--cornice-rows) + 4) * var(--u));
+  top: calc(var(--street-h) + (var(--cornice-rows) + 4) * var(--u));
   left: 0;
   padding-top: 0;
   margin-bottom: 0;
@@ -927,20 +1088,10 @@ html.is-short body .hall-top {
 .is-short .hall-sign { margin-bottom: calc(4 * var(--u)); }
 .is-short .hall-sign::before { top: calc(-3 * var(--u)); }
 .is-short .hall-sign::after { top: calc(-30 * var(--u)); }
-/* lines a whole number of art pixels high, so the board under them stays on the wall's grid */
-.is-short .lede { line-height: round(up, 1.3em, var(--u)) !important; }
-.is-short .board-steps li { line-height: round(up, 1.5em, var(--u)) !important; }
-/* one line across the frame where the frame is wide enough for it */
-.is-short .lede { max-width: none; margin-bottom: calc(5 * var(--u)); font-size: clamp(18px, calc(var(--frame) / 40), 21px); text-wrap: balance; }
-.is-short .board-key { margin-top: calc(4 * var(--u)); row-gap: var(--u); }
-.is-short .try-actions { margin-top: calc(6 * var(--u)); }
 .is-shorter .stage { padding-top: calc(3 * var(--u)); }
 .is-shorter .hall-sign { margin-bottom: calc(3 * var(--u)); }
 .is-shorter .hall-sign::before { top: calc(-2 * var(--u)); }
-.is-shorter .lede { margin-bottom: calc(4 * var(--u)); }
-.is-shorter .board-key { margin-top: calc(3 * var(--u)); }
-.is-shorter .try-actions { margin-top: calc(4 * var(--u)); }
-html.is-shorter body .hall-top { top: calc((var(--street-rows) + var(--cornice-rows) + 3) * var(--u)); }
+html.is-shorter body .hall-top { top: calc(var(--street-h) + (var(--cornice-rows) + 3) * var(--u)); }
 @media (max-width: 899px) {
   /* the way back and the developers' book on either side of the clock tower, as the way back lies
      on the street on a member's page */
@@ -955,9 +1106,30 @@ html.is-shorter body .hall-top { top: calc((var(--street-rows) + var(--cornice-r
     white-space: nowrap;
     border: var(--u) solid var(--oak-mid);
     background: var(--oak-dark);
+    position: relative;
   }
+  /* its place to press is a finger's, though the board is lower */
+  .is-short .hall-top .dev-link::before { content: ""; position: absolute; inset: calc((100% - 44px) / 2) 0; }
+  .sheet-details summary { min-height: 44px; align-content: center; }
 }
-@media (max-width: 599px) {
-  .is-short .stage { padding-top: calc(5 * var(--u)); }
-  .is-short .lede { font-size: 18px; }
+@media (max-width: 899px) {
+  /* a phone or an upright tablet: the hall outside as far up as the window has rows to spare over the
+     table, from the clock down to its name at most and the name's own gable at least. The window's smallest height
+     (svh) counts, so nothing moves when the browser's bars fold away. The name in the frieze is the
+     sign: the plank inside is only read out */
+  html.is-short {
+    --street-h: round(down, clamp(74 * var(--u), 100svh - 290 * var(--u), 104 * var(--u)), var(--u));
+  }
+  .is-short .street-view { background-position-y: calc(var(--street-h) - 134 * var(--u)); }
+  .is-short .hall-sign { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .is-short .stage { padding-top: calc(2 * var(--u)); }
+}
+@media (max-width: 599px) { .post-who { display: none; } }
+/* a narrow phone: the sentence that explains the price keeps to its three lines, the slip's last one to one */
+@media (max-width: 379px) {
+  .between-says { padding: 0; }
+  .lede, .readout p { font-size: 16px; }
+  .price-slip { padding-inline: calc(2 * var(--u)); }
+  .board .price-signed { font-size: .8125rem; }
+  .slide-hint { font-size: 16px; }
 }

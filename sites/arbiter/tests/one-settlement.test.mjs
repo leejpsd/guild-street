@@ -6,9 +6,11 @@
 // Run from the repository root: node --test "sites/arbiter/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FakeArbiter } from "./site_harness.mjs";
+import "./site_harness.mjs";
+import { TryItPage } from "./try_it_page.mjs";
 
 const { TryIt } = await import("../js/landing.js");
+const until = TryItPage.until;
 
 /**
  * The try-it section on the stand-in page, its prices read, its board held until told.
@@ -17,32 +19,9 @@ const { TryIt } = await import("../js/landing.js");
  *   for, and the board's movements, each {end, fail}.
  */
 async function section() {
-  const arbiter = await FakeArbiter.create();
-  globalThis.fetch = arbiter.fetch;
-  globalThis.window = {matchMedia: () => ({matches: true}), addEventListener: () => {}};
-  const board = document.getElementById("board");
-  for (const id of ["counter-need", "counter-price", "wax-mark", "tally-cut", "board-steps", "key-need-value", "key-price-value"]) {
-    board.provide(`#${id}`, [document.getElementById(id)]);
-  }
-  const tryIt = new TryIt();
   const moves = [];
-  tryIt.board = {reset: () => {}, show: () => new Promise((resolve, reject) => moves.push({end: resolve, fail: reject}))};
-  tryIt.present = () => {};
-  tryIt.ready = tryIt.load();
-  assert.equal(await tryIt.ready, true);
-  return {tryIt: tryIt, moves: moves, deals: () => arbiter.requests.filter((request) => request.url.endsWith("/deal")).length};
-}
-
-/**
- * Wait until a check holds.
- *
- * :param check: A function that returns true when done.
- */
-async function until(check) {
-  for (let turn = 0; !check(); turn += 1) {
-    assert.ok(turn < 1000, "Timed out.");
-    await new Promise((resolve) => setTimeout(resolve, 2));
-  }
+  const page = await TryItPage.open(TryIt, () => new Promise((resolve, reject) => moves.push({end: resolve, fail: reject})));
+  return {tryIt: page.tryIt, moves: moves, deals: () => page.deals().length};
 }
 
 test("a press while the board moves asks for nothing more, and the next one after it does", async () => {

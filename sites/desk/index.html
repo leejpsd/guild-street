@@ -305,14 +305,15 @@
 
           <section id="teams" class="board-column teams step-panel" aria-labelledby="teams-heading">
             <h3 id="teams-heading" tabindex="-1">3. Teams</h3>
+            <p id="teams-note" class="column-note" hidden>Choosing a team hires and pays no one.</p>
             <p id="teams-placeholder" class="placeholder">Team options appear here after members answer.</p>
             <p id="teams-summary" class="section-sub" aria-live="polite"></p>
-            <div id="teams-next" class="next-steps" hidden></div>
             <ul id="team-options" class="team-options"></ul>
+            <!-- What nobody took: the slip left over, under the teams (js/board.js renderTeamsNext()). -->
+            <div id="teams-next" class="next-steps" hidden></div>
             <figure id="team-chart" class="chart" hidden></figure>
             <p id="teams-message" class="field-message" aria-live="polite"></p>
             <ul id="team-notes" class="team-notes"></ul>
-            <p class="column-note">A team's price is the sum of its members' quotes. Choosing a team hires and pays no one.</p>
             <div class="step-actions">
               <button id="teams-back" class="step-back" type="button">Back</button>
               <button id="teams-forward" type="button" hidden>Settle with this team</button>
@@ -324,19 +325,21 @@
 
       <section id="settle" class="settle-panel step-panel" aria-labelledby="settle-heading" hidden>
         <h2 id="settle-heading" class="page-title" tabindex="-1">4. Settle the terms</h2>
-        <p id="settle-lede" class="page-lede">Code settles the terms, not a model: Tally House applies its published rules.</p>
         <div class="settle">
           <div class="settle-col">
             <!-- One screen, top to bottom: the team on one line (its dates folded) and, on the same
                  sheet, the "Settle without" box about that team; the private terms, then what goes to Tally House
-                 with the approval and the button right under them. -->
+                 with the approval and the button right under them. Each fact once (p50): how Tally House works,
+                 the exact address and the exact request are under "Show what it carries". -->
             <section class="sheet team-summary" aria-labelledby="settle-team-label">
               <div class="team-line">
                 <h3 id="settle-team-label" class="label"></h3>
                 <p id="settle-team-names" class="settle-team-names"></p>
                 <p id="settle-team-price" class="money"></p>
               </div>
-              <details class="team-when"><summary>Who does what, and when</summary>
+              <!-- What a member's own rule decides about the work, in their words: never in the fold below. -->
+              <ul id="settle-conditions" class="settle-conditions" hidden></ul>
+              <details class="team-when"><summary>Who does what</summary>
                 <ul id="settle-team-work" class="settle-team-work"></ul>
               </details>
               <div id="settle-uncovered" class="uncovered" hidden>
@@ -348,7 +351,7 @@
               <div class="private-head"><h3 id="terms-title">Your private terms</h3></div>
               <div class="private-body">
                 <div class="field">
-                  <label class="field-label" for="settle-cap">Budget cap <span class="unit">in US dollars</span></label>
+                  <label class="field-label" for="settle-cap">Budget cap <span class="unit">US dollars</span></label>
                   <span class="money-field"><span class="money-sign" aria-hidden="true">$</span><input class="input is-private input-figure" id="settle-cap" name="settle-cap" inputmode="numeric" autocomplete="off" aria-describedby="settle-terms-note"></span>
                   <p id="settle-cap-message" class="field-message" aria-live="polite"></p>
                 </div>
@@ -362,30 +365,31 @@
                     <label for="settle-upfront">An upfront payment</label>
                     <select id="settle-upfront" name="settle-upfront" class="is-private"></select>
                   </div>
-                  <label class="check"><input type="checkbox" id="settle-revisions" name="settle-revisions"> One round of revisions instead of each member's usual</label>
+                  <label class="check"><input type="checkbox" id="settle-revisions" name="settle-revisions"> Only one round of revisions</label>
                   <label class="check"><input type="checkbox" id="settle-portfolio" name="settle-portfolio"> Members may show this work in their portfolios</label>
                 </fieldset>
                 <p id="settle-recorded-terms" class="private-note recorded-terms" aria-live="polite" hidden></p>
-                <p id="settle-terms-note" class="private-note"><span class="sent-only">Only Tally House gets these, when you press Settle terms.</span> It reads them once, then answers. Members and AI models never see them. Keep your cap out of the chat.</p>
+                <p id="settle-terms-note" class="private-note"><span class="sent-only">Only Tally House gets these.</span> <span class="never-seen">Members and AI models never see them.</span></p>
               </div>
             </section>
 
-            <section class="sheet arbiter send-strip" aria-labelledby="arbiter-heading">
+            <section id="settle-sends-strip" class="sheet arbiter send-strip" aria-labelledby="arbiter-heading">
               <span class="tally-mark send-mark" aria-hidden="true"></span>
-              <div class="send-what"><h3 id="arbiter-heading">What goes to Tally House:</h3> <p id="settle-sentence" class="settle-sentence"></p></div>
+              <div id="settle-what" class="send-what"><h3 id="arbiter-heading">What goes to Tally House:</h3> <p id="settle-sentence" class="settle-sentence"></p></div>
+              <p id="settle-needs" class="field-note settle-needs" aria-live="polite"></p>
+              <p id="settle-approval" class="ask-note"></p>
               <details class="carries"><summary>Show what it carries</summary>
+                <p id="settle-lede" class="carries-note">Code settles the terms, not a model: Tally House applies its published rules.</p>
                 <p id="settle-target" class="settle-target"></p>
                 <ul id="settle-sends" class="settle-sends" aria-label="What the request says, in plain words"></ul>
-                <p class="carries-note">Tally House reads each member's public data and sealed terms from their own site, keeps no one's terms, and answers with a signed sheet.</p>
+                <p class="carries-note">Tally House reads your private terms once, reads each member's public data and sealed terms from their own site, keeps no one's terms, and answers with a signed sheet. Keep your cap out of the chat.</p>
                 <p class="carries-label">The request, exactly as sent:</p>
                 <pre id="settle-body" class="request-body"></pre>
               </details>
-              <p id="settle-approval" class="ask-note"></p>
               <div class="row step-actions settle-go">
                 <button id="settle-back" class="step-back" type="button">Back</button>
                 <button id="settle-button" class="btn btn-primary" type="button" aria-describedby="settle-approval settle-needs" disabled>Settle terms</button>
               </div>
-              <p id="settle-needs" class="field-note settle-needs" aria-live="polite"></p>
               <p id="settle-attempts" class="settle-attempts" hidden></p>
               <p id="settle-message" class="field-message" aria-live="polite" tabindex="-1"></p>
             </section>
@@ -461,6 +465,7 @@
         <details id="data-notes" class="data-notes">
           <summary>How your data moves</summary>
           <p id="relay-note" class="assistant-note">Checking whether Guild Street's free AI is on now…</p>
+          <p id="model-note" class="assistant-note" hidden></p>
           <p id="own-ai-note" class="assistant-note">With your own AI account connected in AI model settings, your messages and the board's data go straight to your provider instead, on your key.</p>
           <p id="cap-note" class="assistant-note">Your private budget cap never goes to an AI model. Members' agents run on the same model as the guildmaster, only after you approve them on the board. Each change the guildmaster makes to this page shows in the chat, with what it sent.</p>
         </details>

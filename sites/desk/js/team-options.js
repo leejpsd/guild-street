@@ -138,8 +138,9 @@ export class TeamOptions {
    *   order (kind, size, label, follows); the members whose answers stand, each {handle,
    *   name, takes, condition, startsAfter, yours, wordsIn}, where startsAfter is a Map (or an object) from
    *   kind to the kinds that member's package of that kind starts after, from their site,
-   *   or absent for none, and wordsIn a Map from kind to {label, condition} for a package whose
-   *   words come out in the member's one language (MemberRound.wordsIn()), or absent; an async quote(handle, item, notBefore) that returns
+   *   or absent for none, and wordsIn a Map from kind to {label, rule, condition} for a package
+   *   taken under a rule of the member's that its label leaves open (MemberRound.wordsIn()), or
+   *   absent; an async quote(handle, item, notBefore) that returns
    *   readQuote()'s form; and the board's deadline as YYYY-MM-DD, or "".
    * :return: {uncovered, yoursOnly, combinations, labels, yoursLabels, options, problems,
    *   noneOnTime}: the packages nobody took, each {kind, label}; those only the visitor's shop
@@ -272,7 +273,8 @@ export class TeamOptions {
     if (!plan.ok) {
       return {problem: TeamOptions.planProblem(plan, input.packages, who, byHandle)};
     }
-    // A package whose words come out in the member's one language says so in its label.
+    // A package whose words come out in the member's one language says so in its label, and one
+    // taken under a rule of the member's carries the rule (MemberRound.wordsIn()).
     const wordsOf = (kind) => (who.has(kind) && byHandle.get(who.get(kind)).wordsIn ? byHandle.get(who.get(kind)).wordsIn.get(kind) : undefined);
     const labelOf = (kind) => (wordsOf(kind) || input.packages.find((item) => item.kind === kind)).label;
     // Board order for people; working order only decided the dates.
@@ -283,6 +285,7 @@ export class TeamOptions {
       handle: step.member,
       name: byHandle.get(step.member).name,
       notBefore: step.notBefore,
+      rule: (wordsOf(step.kind) || {}).rule || null,
       ...step.quote,
       waitsFor: step.waitsFor.map((wait) => ({kind: wait.kind, label: labelOf(wait.kind), because: [...wait.because]})),
     }));
@@ -304,7 +307,7 @@ export class TeamOptions {
       }
       for (const entry of list) {
         const words = entry.handle === handle ? wordsOf(entry.kind) : undefined;
-        if (words && words.condition) {
+        if (words) {
           conditions.push({handle: handle, name: byHandle.get(handle).name, text: words.condition, site: true});
         }
       }

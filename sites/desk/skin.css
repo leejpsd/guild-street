@@ -634,16 +634,13 @@ main#desk { padding-bottom: 24px; }
 .claim-verb { font-weight: 700; margin-right: .3em; }
 .claim-what { font-weight: 600; }
 .is-decline .claim-verb { color: var(--gs-decline); }
-.agent-note, .claim-offered { font-size: .8125rem; color: var(--gs-ink-2); }
-.agent-note { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--gs-line); font-style: italic; font-size: .875rem; }
-/* v3 (B6): the agent's words, cut only with "…"; every word under "All their agent wrote" */
-.agent-note .agent-label { font-style: normal; font-weight: 600; color: var(--gs-ink-2); }
+.claim-offered { font-size: .8125rem; color: var(--gs-ink-2); }
+/* every word their agent wrote, behind a press (js/board.js, agentWords()) */
 .agent-words { margin-top: 8px; font-size: .875rem; }
 .agent-words > summary { cursor: pointer; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; padding: 4px 0; }
 .agent-words > summary:hover { text-decoration-thickness: 2px; }
 .agent-words > p { margin: 6px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
 .agent-words[open] > summary { margin-bottom: 2px; }
-.shop-body:has(> .agent-words[open]) > .agent-note { display: none; }   /* open: the full words only, not twice */
 .claim-late, .claim-rush { font-size: .875rem; }
 /* a condition or a refusal by the member's own rule: the rule, in their words, large enough for video */
 .rule-quoted {
@@ -671,19 +668,16 @@ main#desk { padding-bottom: 24px; }
 .option { border: 1px solid var(--gs-line); border-radius: var(--guild-radius); padding: 18px 20px 20px; background: var(--gs-panel); }
 .option.is-chosen { box-shadow: inset 0 0 0 2px var(--gs-ink); padding-left: 20px; }
 .option-name { font: 700 1.1875rem/1.25 var(--gs-font); gap: 8px; }
-.option-team { color: var(--gs-ink-2); }
 .option-total { gap: 14px; margin: 8px 0; }
 .option-total .money { font: 700 2rem/1.1 var(--gs-font); font-variant-numeric: tabular-nums; }
 .option-total .days { font-weight: 600; }
-.option-conditions, .team-notes { font-size: .9375rem; }
-.option-conditions li { margin: 3px 0; }
+.team-notes { font-size: .9375rem; }
 /* who does what, and when: the signed sheet's table, with each package's price */
 .option-schedule { margin: 10px 0 6px; }
 .option-schedule caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .option-schedule td:nth-child(3), .option-schedule .head-row th:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .option-schedule td:nth-child(4), .option-schedule td:nth-child(5) { white-space: nowrap; }
 .option-not-covered { font-weight: 700; color: var(--gs-ink); }
-.option-meta { color: var(--gs-ink-2); }
 .option-foot { margin-top: 10px; }
 .option-chosen { font-weight: 700; color: var(--gs-green); }
 /* v3 (B7): every team, small, after the cards: price across, finish date up, each point named in
@@ -776,7 +770,9 @@ main#desk { padding-bottom: 24px; }
   max-height: 280px;
 }
 #settle-approval { font-size: .875rem; }
-.settle-needs:not(:empty) { font-weight: 700; color: var(--gs-ink); margin-top: 10px; }
+.settle-needs { margin: 0; }
+.settle-needs:not(:empty) { font-size: 1rem; font-weight: 700; color: var(--gs-ink); margin: 0 0 4px; }
+.send-strip > [hidden] { display: none; }
 
 /* ------------------------------------------------------------------ v3 (B1): Settle on one screen
    Order on every width: the team (one line, its dates folded, the "Settle without" box on its sheet),
@@ -785,9 +781,8 @@ main#desk { padding-bottom: 24px; }
    1440x900 the button is in the first view once the step tabs are at the top (board.js
    revealSteps()); at 1920x1080 at the page's top. */
 #desk[data-step="settle"] .settle-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.settle-panel { margin-top: 12px; }
+.settle-panel { margin-top: 0; }   /* its heading as far under the step notes as the other steps' */
 #settle-heading { margin-bottom: 4px; }
-#settle-lede { margin: 0 0 12px; }
 
 /* the team: label and names on the left, price and date on the right, one row */
 .team-summary { padding: 12px 20px 10px; }
@@ -813,8 +808,10 @@ main#desk { padding-bottom: 24px; }
   #settle-terms > .private-head > h3 { grid-column: 1; grid-row: 1; }
   #settle-terms #settle-terms-note { grid-column: 2; grid-row: 1; }
   #settle-terms #settle-terms-note .sent-only { display: inline; margin: 0 .2em 0 0; }
+  #settle-terms #settle-terms-note .never-seen { display: inline-block; }   /* a sentence that finds no room starts its own line */
   #settle-terms .private-body > .field { grid-column: 1; grid-row: 2; padding-top: calc(1.5em + 5px); }
   #settle-terms .private-body > .give-list { grid-column: 2; grid-row: 2; }
+  #settle-terms .give-list > legend { margin-top: 0; }   /* Safari counts it, and the cap stood 12px higher than the gives */
   #settle-terms .private-body > #settle-recorded-terms { grid-column: 1 / -1; grid-row: 3; }
 }
 .give-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; }
@@ -831,7 +828,7 @@ main#desk { padding-bottom: 24px; }
 .send-strip { background: var(--gs-stone); border: 1px solid var(--gs-line); padding: 12px 20px 14px; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; align-items: start; }
 .send-strip > * { grid-column: 2; }
 .send-strip > .send-mark { grid-column: 1; grid-row: 1 / span 2; margin: 2px 0 0; width: 32px; height: 26px; }
-.send-what { margin: 0; font-size: 1rem; line-height: 1.5; max-width: 78ch; }
+.send-what { margin: 0; font-size: 1rem; line-height: 1.5; text-wrap: pretty; }   /* never "cap." alone on a line */
 .send-what > #arbiter-heading { display: inline; margin: 0 .3em 0 0; font: 700 1.0625rem/1.25 var(--gs-font); }
 .send-what > .settle-sentence { display: inline; margin: 0; }
 .send-strip .carries { margin: 0; }
@@ -840,7 +837,7 @@ main#desk { padding-bottom: 24px; }
 .send-strip .settle-target { margin: 0 0 6px; }
 .send-strip .carries-note { margin: 8px 0; font-size: .875rem; color: var(--gs-ink-2); max-width: 70ch; }
 .send-strip .carries-label { margin: 8px 0 4px; font-size: .875rem; font-weight: 700; }
-#settle-approval { margin: 10px 0 0; font-size: .9375rem; font-weight: 600; color: var(--gs-ink); }
+#settle-approval { margin: 4px 0 0; font-size: .9375rem; font-weight: 600; color: var(--gs-ink); }
 .settle-go { margin-top: 8px; }
 .settle-go #settle-button { min-width: min(11rem, 100%); }
 /* v3 (B10): what Tally House said is left of its limits; a refusal said once */
@@ -849,11 +846,12 @@ main#desk { padding-bottom: 24px; }
 #settle-message.is-refusal { margin-top: 10px; padding: 10px 12px; border: 2px solid var(--gs-error); background: var(--gs-panel); color: var(--gs-ink); font-weight: 600; max-width: 70ch; }
 /* a wide frame: the buttons stand beside the approval, and beside what it carries while folded */
 @media (min-width: 1100px) {
-  .send-strip { grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; }
+  .send-strip { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .send-strip > .send-what { grid-row: 1; }
-  .send-strip > .carries { grid-column: 2; grid-row: 2; }
-  .send-strip > #settle-approval { grid-column: 2; grid-row: 3; margin: 4px 0 0; }
-  .send-strip > .settle-go { grid-column: 3; grid-row: 2 / span 2; align-self: center; margin: 6px 0 0; }
+  .send-strip > #settle-needs { grid-row: 2; }
+  .send-strip > #settle-approval { grid-column: 2; grid-row: 3; margin: 0; }
+  .send-strip > .carries { grid-column: 2; grid-row: 4; }
+  .send-strip > .settle-go { grid-column: 3; grid-row: 3 / span 2; align-self: center; }
   /* a width of its own, which the column counts in: as a part of 100% it was left out, and in a
      recorded run, where the plank is a plain one, Back stood on a line over it */
   .settle-go #settle-button { min-width: 11rem; }
@@ -869,14 +867,20 @@ main#desk { padding-bottom: 24px; }
 /* a phone: one column; the price under the names */
 @media (max-width: 640px) {
   .team-line { grid-template-columns: minmax(0, 1fr); }
-  .team-line .money { text-align: left; white-space: normal; }
-  #settle-terms .private-body > #settle-terms-note { margin-top: 14px; }
-  .give-grid { grid-template-columns: minmax(0, 1fr); }
+  .team-line .money { text-align: left; white-space: normal; font-size: 1rem; }
+  /* who gets the terms, before the fields, as beside the title on a wide window */
+  #settle-terms > .private-body { display: flex; flex-direction: column; }
+  #settle-terms > .private-body > #settle-terms-note { order: -1; }
+  /* the cap, and what the client can give, are two things to fill in: each starts with some air */
+  #settle-terms > .private-body > .field { margin-top: 4px; }
+  #settle-terms > .private-body > .give-grid { margin-top: 4px; }
+  .give-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+  .give-grid .give-field { align-self: end; }   /* one label takes two lines: the two fields stay side by side */
   .send-strip { padding: 14px 16px 16px; grid-template-columns: minmax(0, 1fr); }
   .send-strip > * { grid-column: 1; }
   .send-strip > .send-mark { display: none; }
-  .settle-go { justify-content: space-between; }
-  .settle-go #settle-button { flex: 1 1 auto; }
+  .settle-go { flex-wrap: nowrap; justify-content: space-between; }
+  .settle-go #settle-button { flex: 1 1 0; }
 }
 
 /* ------------------------------------------------------------------ 5 The agreement: a sheet from Tally House
@@ -1304,8 +1308,12 @@ main#desk { padding-bottom: 24px; }
     position: sticky; top: 0; z-index: 15;
     box-shadow: inset 0 -3px 0 #e8d8b2, 0 10px 14px -12px rgba(43, 23, 8, .55);
   }
-  html:has(#replay.is-folded:not([hidden])) { scroll-padding-top: 97px; }
+  html:has(#replay.is-folded:not([hidden])) { scroll-padding-top: var(--replay-band, 97px); }
   #board-steps, #settle-heading, #arbiter-heading { scroll-margin-top: 4px; }
+  /* What stands in the band is in view wherever the page is, but the padding above says that whatever is
+     that high is covered: Tab to "Next step" took the page to its very top (p50). Its own controls
+     are counted as if they stood under the band. */
+  .replay.is-folded :is(a, button, summary) { scroll-margin: calc(-1 * var(--replay-band, 97px) - 8px) 0 calc(var(--replay-band, 97px) + 8px); }
 }
 
 /* ------------------------------------------------------------------ the recorded run's honesty notes (D2b)

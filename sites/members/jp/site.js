@@ -84,6 +84,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.plainNames();
       AssistantMount.showReadiness(booted.engine, status);
       // Read without waiting for it: the relay's answer only changes the words above the chat.
       AssistantMount.relayShown = AssistantMount.showRelay(booted.engine, status);
@@ -97,6 +98,25 @@ export class AssistantMount {
       }
       console.error("Assistant startup failed", error);
       return null;
+    }
+  }
+
+  /**
+   * The runtime's two controls whose words start with a gear character. No eye sees it here, and a
+   * screen reader reads it out in their names.
+   */
+  static GEARED = ["#agent-app .ns-settings > summary", "#agent-app .ns-devtoggle"];
+
+  /**
+   * Name "AI model settings" and "Developer" by their words only. The runtime writes them once, when
+   * it mounts, and after that only changes their classes.
+   */
+  static plainNames() {
+    for (const selector of AssistantMount.GEARED) {
+      const control = document.querySelector(selector);
+      if (control) {
+        control.textContent = control.textContent.replace(/^\s*⚙\uFE0F?\s*/, "");
+      }
     }
   }
 

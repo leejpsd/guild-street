@@ -80,6 +80,31 @@ test("a recorded run plays its answers in the order they came, over three to fou
   assert.match(App.answersStatus(state, null, true), /Replayed faster; each is checked against its own site now\./);
 });
 
+test("the strip stays over the answers while every slip is in the window under it, and goes when one is not", () => {
+  const before = [globalThis.window, document.querySelectorAll];
+  const slips = (...bottoms) => {
+    document.querySelectorAll = (selector) => (selector === "#answer-list .claims" ? bottoms.map((bottom) => ({getBoundingClientRect: () => ({bottom: bottom})})) : []);
+    return StreetStrip.roomy();
+  };
+  try {
+    globalThis.window = {innerHeight: 864};
+    assert.equal(slips(630, 642, 857), true);
+    assert.equal(slips(630, 642, 865), false);
+  } finally {
+    globalThis.window = before[0];
+    document.querySelectorAll = before[1];
+  }
+  // A recorded run has its band under the strip, which a live one has not: at 1440x900 and 1536x864 they
+  // fit all the same, since a plain yes has its price beside "Takes" and its hours on the date's line.
+  assert.match(CSS, /li\.is-take:not\(\.is-conditional\) \.figures > \.money \{ grid-column: 2; grid-row: 1;/);
+  const card = App.answerCard({handle: "mina", name: "Mina Park", siteAddress: "localhost:8081", status: "stands", verdict: "", rulesQuoted: [], declines: [],
+    takes: [{kind: "logo", label: "Bakery logo", quote: {price: "$1,400", hours: 20, finish: {day: "Thu, Dec 31, 2026"}, meetsDeadline: true, rush: null}}]});
+  const find = (node, name) => node.className === name ? node : (node.children || []).map((child) => find(child, name)).find(Boolean);
+  const [price, done] = find(card, "figures").children;
+  assert.equal(price.textContent, "$1,400");
+  assert.equal(done.textContent + done.children.map((part) => part.textContent ?? part).join(""), "Done Thu, Dec 31, 2026 at the earliest. 20 hours.");
+});
+
 test("without a layout, or for a visitor who asked for less motion, no strip and no letter: the answer is simply there", async () => {
   StreetStrip.show("members", true);
   assert.equal(StreetStrip.held, false);

@@ -476,6 +476,19 @@ export class App {
   }
 
   /**
+   * How much of the window's foot the recorded run's bar covers, on a phone while the run goes on.
+   *
+   * :return: The covered height in pixels, 0 where there is no such bar.
+   */
+  static footInset() {
+    const bar = App.barAtFoot() ? document.querySelector("#replay").querySelector(".replay-actions") : null;
+    if (!bar || typeof bar.getClientRects !== "function" || !bar.getClientRects().length) {
+      return 0;
+    }
+    return Math.max(0, Math.ceil(window.innerHeight - bar.getBoundingClientRect().top));
+  }
+
+  /**
    * Once under the answers: a card's date is the member's for that package on its own, so a team
    * option can date it later. The card itself says "at the earliest".
    */
@@ -543,26 +556,38 @@ export class App {
   static OTHER_LANGUAGE = "For another language, say which one in the chat, then ask again.";
 
   /**
-   * Above a team option's conditions. A condition is the member's site's rule when their
-   * agent wrote nothing else there, and otherwise the agent's own words, whole, about its
-   * quotes, which may be for each package alone or chained one after another, so this note
-   * says only which dates count.
+   * After a rule of a member's that the label leaves open and that names no one language for these
+   * words: the page cannot say what it means for this work.
    */
-  static CONDITIONS_NOTE = "Each condition as the member's site states it, or in their agent's words. Where a date differs, this team's dates above are the ones that count.";
+  static CHECK_RULE = "Check that this fits your job.";
 
   /**
-   * The longest an agent's note is shown on a card before it is cut with "…" (trimWords()).
-   * Every word stays on the answer card, under "All their agent wrote". A condition is never
-   * cut: its end can be a condition of its own.
+   * The word over a package a member takes: "Takes", and never by itself when a rule of theirs
+   * decides what the client gets: "Takes, in Japanese", or "Takes, on a condition".
+   *
+   * :param take: One of MemberRound.answerState()'s takes.
+   * :return: The heading.
    */
-  static TRIM_AT = 96;
+  static takesText(take) {
+    if (!take.condition) {
+      return "Takes";
+    }
+    return take.language ? `Takes, in ${take.language}` : "Takes, on a condition";
+  }
 
   /**
-   * The least such a cut keeps, and a date as an agent writes it: "Thu, Jan 21, 2027",
-   * "January 21" or "2027-01-21".
+   * After a condition that names a date, on the member's slip in a team. A condition is the
+   * member's site's rule when their agent wrote nothing else there, and otherwise the agent's own
+   * words, whole, about its quotes, which may be for each package alone or chained one after
+   * another; the dates that count are the team's, on the same slip.
    */
-  static TRIM_LEAST = 24;
-  static DATE_IN_WORDS = /(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,? )?\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b(?:, \d{4})?|\b\d{4}-\d{2}-\d{2}\b/g;
+  static CONDITIONS_NOTE = "The dates above count.";
+
+  /**
+   * What makes a condition one that names a date: a month and a day beside each other, or a date
+   * in figures.
+   */
+  static NAMES_A_DATE = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|\d(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{4}-\d{2}-\d{2}|\b(?!24\/7\b)\d{1,2}\/\d{1,2}\b|\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/i;
 
   /**
    * Under an answer whose member's site could not be read: what it shows is their agent's
@@ -959,6 +984,7 @@ export class App {
     this.teamChart = document.querySelector("#team-chart");
     this.teamNotes = document.querySelector("#team-notes");
     this.teamsNext = document.querySelector("#teams-next");
+    this.teamsNote = document.querySelector("#teams-note");
     this.seeTeamsButton = document.querySelector("#see-teams");
   }
 
@@ -1735,7 +1761,7 @@ export class App {
     for (const member of this.round ? this.round.members : []) {
       for (const [kind, words] of member.wordsIn || []) {
         const item = this.packages.find((entry) => entry.kind === kind);
-        if (item) {
+        if (item && words.language) {
           asked[kind] = {label: item.label, language: words.language, others: this.packages.filter((entry) => entry !== item).map((entry) => entry.label)};
         }
       }
@@ -4146,48 +4172,27 @@ export class App {
   }
 
   /**
-   * Shorten an agent's note for a card, and only by cutting: the text as written when it fits
-   * in max characters; otherwise it ends where the agent's own sentence or clause ends, and "…"
-   * is added. No word is changed. The only text-shortening helper on the page, used for the
-   * agent's note and never for a condition; every word stays on the answer card under "All
-   * their agent wrote".
+   * What a member's agent wrote, word for word, behind a press: what stands on the card is what code
+   * read in it and checked, and a model's own sentence beside that reads as checked too (jury 12/25,
+   * where its beginning also stopped half way).
    *
-   * A cut does not keep a date whose explanation it cuts away: beside the date the page shows
-   * from the member's site, "finishing by Thu, Jan 21…" reads as another promise (production
-   * walk 12/24). So it ends before the clause with the first date, or, where that leaves next to
-   * nothing, before the words that lead up to it. Where the sentence needs its date ("cannot
-   * finish by …"), it is kept.
-   *
-   * :param text: The words.
-   * :param max: The most characters kept, TRIM_AT by default.
-   * :return: The text, whole or cut.
+   * :param words: A list of [label, text].
+   * :param yours: Whether it is the visitor's own shop's agent.
+   * :return: The fold.
    */
-  static trimWords(text, max = App.TRIM_AT) {
-    const words = String(text);
-    if (words.length <= max) {
-      return words;
+  static agentWords(words, yours) {
+    const agent = yours ? "Your agent" : "Their agent";
+    const mine = (label) => (yours
+      ? label.replace(/^Condition, as their agent/, "Condition, as your agent").replace(/^Their agent/, "Your agent").replace("their agent's", "your agent's")
+      : label);
+    const all = App.element("details", undefined, "agent-words");
+    all.append(App.element("summary", yours ? "All your agent wrote" : "All their agent wrote"));
+    for (const [label, text] of words) {
+      const line = App.element("p");
+      line.append(App.element("b", `${words.length === 1 ? `${agent} wrote` : mine(label)}: `), text);
+      all.append(line);
     }
-    const dates = [...words.matchAll(App.DATE_IN_WORDS)].map((match) => [match.index, match.index + match[0].length]);
-    const space = words.slice(0, max + 1).lastIndexOf(" ");
-    let end = space > 40 ? space : max;
-    // the ends of sentences and clauses before that: not inside a date, a bracket or a quotation
-    const ends = [...words.slice(0, end + 1).matchAll(/[.!?;,](?= )/g)].map((match) => match.index).filter((at) => {
-      const before = words.slice(0, at);
-      const opened = (before.match(/[([]/g) || []).length - (before.match(/[)\]]/g) || []).length;
-      return at >= App.TRIM_LEAST && opened === 0 && (before.match(/["“”]/g) || []).length % 2 === 0 && !dates.some(([from, to]) => at >= from && at < to);
-    });
-    const first = dates.length ? dates[0][0] : Infinity;
-    const clear = ends.filter((at) => at < first);
-    const sentences = clear.filter((at) => at >= 40 && /[.!?]/.test(words[at]));
-    if (clear.length) {
-      end = sentences.length ? sentences.at(-1) : clear.at(-1);
-    } else if (first < end) {
-      const lead = words.slice(0, first).replace(/(?:[\s,;:("“]+(?:and|but|so|for|because|which|is|be|to|by|on|before|until|it|can|will|the|earliest|assum\w+|start\w*|finish\w*|deliver\w*|done|due|ready))+[\s,;:(]*$/i, "");
-      // "cannot finish by" and a date is one thing: without its end it would say another
-      const whole = lead.length >= App.TRIM_LEAST && !/(?:not|n['’]t)$/i.test(lead);
-      end = whole ? lead.length : (ends.length ? ends.at(-1) : end);
-    }
-    return `${words.slice(0, end).replace(/[\s,;:(]+$/, "")}…`;
+    return all;
   }
 
   /**
@@ -4280,7 +4285,6 @@ export class App {
     // where a member's has its address, and its words are "your" where a member's are "their".
     const yours = answer.yours === true;
     const their = yours ? "your shop's page" : "their site";
-    const agent = yours ? "Your agent" : "Their agent";
     let className = yours ? "shop is-yours" : "shop";
     if (waiting) {
       className = `${className} is-waiting`;
@@ -4315,8 +4319,6 @@ export class App {
       card.setAttribute("data-earlier", "");
       verdict.textContent = App.EARLIER.verdict;
     }
-    // Once the board changed, how to ask for another language is said over the answers.
-    const another = earlier ? "" : ` ${App.OTHER_LANGUAGE}`;
     // An answer that passed every check starts with what they take and what they decline: a word
     // over it ("Answer stands") only made a newcomer ask what else it could do. That code checked
     // it is said once, under the answers (ANSWERS_NOTE).
@@ -4345,18 +4347,26 @@ export class App {
     if (answer.takes) {
       const claims = App.element("ul", undefined, "claims");
       for (const take of answer.takes) {
-        const line = App.element("li", undefined, "is-take");
+        // Taken under a rule of theirs that the label leaves open (MemberRound.wordsIn()): the card
+        // never says a plain "Takes" over it, and their own sentence stands with the heading.
+        const line = App.element("li", undefined, take.condition ? "is-take is-conditional" : "is-take");
         const claim = App.element("p", undefined, "claim-line");
-        claim.append(App.element("span", "Takes", "claim-verb"), App.element("span", take.label, "claim-what"));
+        claim.append(App.element("span", App.takesText(take), "claim-verb"), App.element("span", take.label, "claim-what"));
         line.append(claim);
+        if (take.condition) {
+          line.append(App.element("p", take.rule ? `Condition: “${take.rule}”` : `Condition: ${their} gives this work in ${take.language}.`, "rule-quoted claim-rule"));
+        }
         if (take.quote) {
           // The member's quote for this package on its own, started now: in a team, a package that
           // waits for another starts later, never sooner, so the date is the earliest one. The team
           // options give the team's dates (#answers-alone).
           const figures = App.element("p", undefined, "figures");
           const done = App.element("span", "Done ");
-          done.append(App.element("span", take.quote.finish.day, "whole-date"), " ", App.element("span", "at the earliest", "whole-date"));
-          figures.append(App.element("span", take.quote.price, "money"), done, App.element("span", Figures.hours(take.quote.hours)));
+          // one line says how early and how long: a slip must fit under the street's houses with the
+          // others (js/street-strip.js), so nothing on it takes a line that it does not need
+          done.append(App.element("span", take.quote.finish.day, "whole-date"), " ", App.element("span", "at the earliest", "whole-date"),
+            ". ", App.element("span", Figures.hours(take.quote.hours), "whole-date"), ".");
+          figures.append(App.element("span", take.quote.price, "money"), done);
           line.append(figures);
           if (!take.quote.meetsDeadline) {
             line.append(App.element("p", "Finishes after your deadline.", "claim-late"));
@@ -4365,16 +4375,13 @@ export class App {
             line.append(App.element("p", take.quote.rush, "claim-rush"));
           }
         }
-        if (take.languageNote) {
-          line.append(App.element("p", `Condition: ${take.languageNote}${another}`, "claim-cond"));
-        } else if (take.language) {
-          // Their agent's own condition says it below; that it is about these words, and how to ask
-          // for others, only the page knows.
-          line.append(App.element("p", `The words will be in ${take.language}.${another}`, "claim-cond"));
+        if (take.condition && !(take.language && earlier)) {
+          // Once the board changed, how to ask for another language is said over the answers.
+          line.append(App.element("p", take.language ? App.OTHER_LANGUAGE : App.CHECK_RULE, "claim-cond"));
         }
         claims.append(line);
       }
-      const shown = new Set();
+      const shown = new Set(answer.takes.map((take) => take.rule).filter(Boolean));
       for (const decline of answer.declines) {
         const line = App.element("li", undefined, "is-decline");
         const claim = App.element("p", undefined, "claim-line");
@@ -4400,13 +4407,17 @@ export class App {
       const rules = answer.rulesQuoted.filter((rule) => !shown.has(rule));
       const asRules = answer.condition ? App.rulesAsCondition(answer.condition, rules, answer.name) : [];
       const words = [];
-      let cut = false;
+      let more = false;
       if (answer.condition && !asRules.length) {
         body.append(App.element("p", `Condition: ${answer.condition}`, "claim-cond"));
         words.push(["Condition, as their agent wrote it", answer.condition]);
       } else if (answer.condition && !App.sameWords(asRules.join(" "), answer.condition)) {
-        cut = true;
+        more = true;
         words.push(["Condition, as their agent wrote it", answer.condition]);
+      }
+      if (answer.ruleRetold) {
+        more = true;
+        words.push(["Condition, as their agent wrote it", answer.ruleRetold]);
       }
       for (const rule of rules) {
         if (asRules.includes(rule)) {
@@ -4416,40 +4427,25 @@ export class App {
         }
       }
       if (answer.agentNote) {
-        const short = App.trimWords(answer.agentNote);
-        // Too long to show whole, and each refusal has its reason on its own slip: a beginning that
-        // stops half way adds nothing under it, so the words are only in the fold below.
-        const told = answer.declines.length > 0 && answer.declines.every((decline) => decline.decidedBy === "agent");
-        if (short === answer.agentNote || !told) {
-          const note = App.element("p", undefined, "agent-note");
-          note.append(App.element("span", `${agent} wrote: `, "agent-label"), short);
-          body.append(note);
-        }
-        cut = cut || short !== answer.agentNote;
+        more = true;
         words.push(["Their agent also wrote", answer.agentNote]);
       }
       // What their agent put on the CONDITIONS line that only restates the quote: no
       // condition, so not shown or counted as one, and kept word for word here.
       if (answer.agentAside) {
-        cut = true;
+        more = true;
         words.push(["Not a condition, on their agent's CONDITIONS line", answer.agentAside]);
       }
-      if (cut && words.length) {
-        const all = App.element("details", undefined, "agent-words");
-        all.append(App.element("summary", yours ? "All your agent wrote" : "All their agent wrote"));
-        for (const [label, text] of words) {
-          const line = App.element("p");
-          line.append(App.element("b", `${words.length === 1 ? `${agent} wrote` : (yours ? label.replace(/^Condition, as their agent/, "Condition, as your agent").replace(/^Their agent/, "Your agent").replace("their agent's", "your agent's") : label)}: `), text);
-          all.append(line);
-        }
-        body.append(all);
+      // A condition that is on the card whole, and nothing else, is not said twice.
+      if (more) {
+        body.append(App.agentWords(words, yours));
       }
       if (answer.checked === false) {
         body.append(App.element("p", yours ? "Not checked: your shop's page could not be read, so no figure or rule here is checked against it." : (answer.siteCheck && answer.siteCheck.state === "changed" ? App.NOT_CHECKED_CHANGED : App.NOT_CHECKED), "figures-source"));
       }
     }
     if (answer.agentText) {
-      body.append(App.element("p", `${agent} wrote: ${answer.agentText}`, "agent-text"));
+      body.append(App.agentWords([["Their agent wrote", answer.agentText]], yours));
     }
     if (answer.problem) {
       body.append(App.element("p", answer.problem, "answer-problem"));
@@ -4526,7 +4522,7 @@ export class App {
     } else if (decline.decidedBy === "site") {
       lines.push(["claim-decided", `${agent.charAt(0).toUpperCase()}${agent.slice(1)} took it; ${site} refused it, by its own word list.`]);
     } else {
-      lines.push(["claim-decided", `Decided by ${agent}, with no rule given.`]);
+      lines.push(["claim-decided", `Decided by ${agent}, with no rule given.${answer.agentNote ? " What it wrote is below." : ""}`]);
       if (decline.siteRule) {
         lines.push(["rule-quoted", `${site.charAt(0).toUpperCase()}${site.slice(1)} refuses it too, by this rule: ${quoted([decline.siteRule])}`]);
       }
@@ -4564,6 +4560,7 @@ export class App {
         ? "Team options appear here after members answer."
         : `Team options appear when every member asked has answered or run out of time: ${state.finished} of ${state.asked} so far.`;
       summary.textContent = "";
+      this.teamsNote.hidden = true;
       this.teamOptions.replaceChildren();
       this.teamChart.replaceChildren();
       this.teamChart.hidden = true;
@@ -4572,10 +4569,11 @@ export class App {
       return;
     }
     placeholder.hidden = true;
+    this.teamsNote.hidden = !(state.upToDate && teams.options.length);
     this.renderTeamsNext(state);
     const notes = [];
-    // With team options, the summary and each option's "Not covered" line say what nobody
-    // took. Without, it is one reason there is no option.
+    // With team options, the slip under them says what nobody took (renderTeamsNext()).
+    // Without, it is one reason there is no option.
     if (!teams.options.length) {
       for (const item of this.round.teams.uncovered) {
         notes.push(App.element("li", `${this.nobodyTookText([item], (entry) => entry.label)}, so no team covers every package. ${this.adviceFor(item)}`));
@@ -4596,39 +4594,30 @@ export class App {
     } else if (!teams.options.length) {
       summary.textContent = "No team could be dated and priced from the members' sites.";
     } else {
+      // One team needs no sentence: its sheet says what it covers, what it costs and when it is
+      // done, and the slip under it what nobody took. With several, how many there are and, when
+      // some have no sheet, which are shown and that the chart has every one. With the visitor's
+      // shop in some teams, those are compared among themselves (README 4.7).
       const parts = [];
       const missing = this.round.teams.uncovered;
       if (this.onlyYoursTook().length) {
         parts.push(...this.onlyYoursText());
-      } else if (missing.length) {
-        const text = this.nobodyTookText(missing, (item) => `${TeamOptions.kindName(item.kind)} (${item.label})`, "or");
-        parts.push(`${text}, so settling any team leaves ${missing.length === 1 ? "it" : "them"} out.`);
-        parts.push(`${Figures.count(teams.combinations, "team covers", "teams cover")} the other packages.`);
-      } else {
-        parts.push(`${Figures.count(teams.combinations, "team covers", "teams cover")} every package.`);
+      } else if (teams.combinations > 1) {
+        parts.push(`${Figures.count(teams.combinations, "team covers", "teams cover")} ${missing.length ? `all but ${TeamOptions.listText(missing.map((item) => item.label))}` : "every package"}.`);
       }
-      // With one team there is nothing it could beat. When some teams have no card, the
-      // summary says which are shown and that the chart has every one. With the visitor's
-      // shop in some teams, those are compared among themselves (README 4.7).
-      if (teams.withYours) {
-        const settleable = teams.options.filter((option) => !option.withYours).length;
-        if (teams.combinations > teams.options.length) {
-          parts.push(teams.options.length === 1
-            ? `The one below leads on price, speed or conditions; the chart shows all ${teams.combinations}.`
-            : `The ${teams.options.length} below lead on price, speed or conditions; the chart shows all ${teams.combinations}.`);
-        }
-        parts.push(App.YOURS_WORDS.teams);
-        if (!settleable && !this.onlyYoursTook().length) {
-          parts.push("Every team here has your shop, so none can be settled.");
-        }
-      } else if (teams.combinations > 1 && teams.options.length < teams.combinations) {
+      if (teams.combinations > 1 && teams.options.length < teams.combinations) {
         parts.push(teams.options.length === 1
           ? `The one below leads on price, speed or conditions; the chart shows all ${teams.combinations}.`
           : `The ${teams.options.length} below lead on price, speed or conditions; the chart shows all ${teams.combinations}.`);
-      } else if (teams.combinations > 1) {
-        parts.push(`${Figures.count(teams.unbeaten.length, "is", "are")} unbeaten: no other team is both cheaper and sooner.`);
       }
-      if (teams.noneMeetsDeadline) {
+      if (teams.withYours) {
+        parts.push(App.YOURS_WORDS.teams);
+        if (!teams.options.some((option) => !option.withYours) && !this.onlyYoursTook().length) {
+          parts.push("Every team here has your shop, so none can be settled.");
+        }
+      }
+      // One team says it on its own sheet (option-late).
+      if (teams.noneMeetsDeadline && teams.combinations > 1) {
         parts.push("No team finishes by your deadline: each needs a later one.");
       }
       summary.textContent = parts.join(" ");
@@ -4710,11 +4699,12 @@ export class App {
   }
 
   /**
-   * Under the team summary, say what the visitor can do about the packages nobody took in
-   * the latest round, with buttons, so such a package is never a dead end: with team
-   * options, choose one and settle without them (the settle step asks to confirm that);
-   * change the packages; ask other members who take them, when some were not asked; and,
-   * with no team at all, change the request. Shown only for a round that matches the board.
+   * Under the teams, the packages nobody took in the latest round, each on the slip nobody tore
+   * off the request ("Nobody took it."), with buttons for what the visitor can do about it, so such
+   * a package is never a dead end: change the packages, and ask other members who take them, when
+   * some were not asked. Choosing a team without them needs no line: the settle step asks to
+   * confirm that. With no team to settle, a sentence says what is left to do, the request
+   * included. Shown only for a round that matches the board.
    *
    * :param state: The round's state from roundState(), or null.
    */
@@ -4723,6 +4713,7 @@ export class App {
     if (state !== null && state.teams !== null && !state.upToDate && !this.replay) {
       const actions = App.element("div", undefined, "next-steps-actions");
       actions.append(App.button("Go to Ask again", "Go to Ask again", this.onAskAgainClick.bind(this)));
+      box.removeAttribute("data-torn");
       box.replaceChildren(App.element("p", this.changesSinceAsked().text, "next-steps-text"), actions);
       box.hidden = false;
       return;
@@ -4740,6 +4731,7 @@ export class App {
     if (askable.length && !hasTeams) {
       const text = `To settle, ask a member with their own site for ${TeamOptions.listText(askable.map((item) => item.label))}.`;
       const actions = App.element("div", undefined, "next-steps-actions");
+      box.removeAttribute("data-torn");
       actions.append(App.button("Change who is asked", "Change who is asked", this.onChangeWhoClick.bind(this)));
       box.replaceChildren(App.element("p", text, "next-steps-text"), actions);
       box.hidden = false;
@@ -4755,7 +4747,7 @@ export class App {
     const retry = missing.some((item) => this.mayAnswerAgain(item));
     const ways = [];
     if (hasTeams) {
-      ways.push(`choose a team below and settle without ${labels}`);
+      ways.push(`choose a team above and settle without ${labels}`);
     }
     ways.push("change the packages");
     if (others) {
@@ -4780,8 +4772,36 @@ export class App {
     if (!hasTeams) {
       actions.append(App.button("Change your request", "Change your request", this.focusRequest.bind(this)));
     }
-    box.replaceChildren(App.element("p", text, "next-steps-text"), actions);
+    // With a team to choose, what nobody took is the slip itself. What only the visitor's shop took is
+    // said over the teams (onlyYoursText()), so there the sentence stays.
+    const torn = hasTeams && !onlyYours.length;
+    box.removeAttribute("data-torn");
+    if (torn) {
+      box.setAttribute("data-torn", "");
+      const slips = App.element("ul", undefined, "torn-slips");
+      for (const item of missing) {
+        const slip = App.element("li");
+        slip.append(App.element("span", item.label, "tab-label"), " ", App.element("span", this.whyLeft(item), "tab-state"));
+        slips.append(slip);
+      }
+      box.replaceChildren(slips, actions);
+    } else {
+      box.replaceChildren(App.element("p", text, "next-steps-text"), actions);
+    }
     box.hidden = false;
+  }
+
+  /**
+   * Why a package has no member, on its slip, and only what is true (nobodyTookText()).
+   *
+   * :param item: The package, {kind, label}.
+   * :return: The sentence.
+   */
+  whyLeft(item) {
+    if (!this.round.wasAsked(item.kind)) {
+      return "Nobody was asked about it.";
+    }
+    return this.round.everyoneAnswered(item.kind) ? "Nobody took it." : "No answer that stands takes it.";
   }
 
   /**
@@ -4999,6 +5019,12 @@ export class App {
    * go down by what is missing, never so far that the Settle heading leaves the window, and
    * never up. Nothing happens when the button is in view.
    *
+   * On a small phone (360x740) the heading and the button are further apart than the window is high.
+   * There the heading may go once the terms are in and Settle works: what stays is the letter with the
+   * terms, from its title, or from the cap where the window is lower still, and whatever holds the focus,
+   * so what was just filled in and the button are seen together. Not while the cap is being typed: the
+   * page does not move under the words. It goes when the cap is left (js/settle-step.js onCapLeave()).
+   *
    * :return: True when the page scrolled.
    */
   keepSettleInView() {
@@ -5008,13 +5034,27 @@ export class App {
       || typeof button.getBoundingClientRect !== "function" || typeof heading.getBoundingClientRect !== "function" || this.currentStep() !== "settle") {
       return false;
     }
-    const missing = button.getBoundingClientRect().bottom - (window.innerHeight - App.TABS_GAP);
+    App.freeSheet("#settle-sends-strip");
+    const foot = App.footInset();
+    const missing = button.getBoundingClientRect().bottom - (window.innerHeight - foot - App.TABS_GAP);
     // With no banner over it the heading stays in the window. A banner that sticks takes 97 px of
     // a short window (1280x720: the heading and the button are 655 px apart, the window below the
     // banner 623), so there the heading may go under it, to 8 px past its lower edge, to keep the button.
     const inset = App.stickyInset();
     const box = heading.getBoundingClientRect();
-    const room = inset ? box.bottom - inset + App.TABS_GAP : box.top - App.TABS_GAP;
+    let room = inset ? box.bottom - inset + App.TABS_GAP : box.top - App.TABS_GAP;
+    // Where the letter and the button are further apart than the window is high (390x664, 360x740, or
+    // over the recorded run's bar, which takes 103 px), the terms stay from the cap down.
+    const terms = document.querySelector("#settle-terms");
+    const span = terms && typeof terms.getBoundingClientRect === "function" ? button.getBoundingClientRect().bottom - terms.getBoundingClientRect().top : 0;
+    const letter = span > window.innerHeight - foot - inset - 2 * App.TABS_GAP ? document.querySelector("#settle-cap") : terms;
+    const active = document.activeElement;
+    if (!button.disabled && letter && typeof letter.getBoundingClientRect === "function" && active && active !== document.querySelector("#settle-cap")) {
+      // the page itself holds the focus once a phone's keyboard is put away: then the letter alone stays
+      const held = active === document.body ? null : active;
+      const stays = [letter, held].filter((node) => node && typeof node.getBoundingClientRect === "function").map((node) => node.getBoundingClientRect().top);
+      room = Math.max(room, Math.min(...stays) - inset - App.TABS_GAP);
+    }
     if (!(missing > 0 && room > 0)) {
       return false;
     }
@@ -5027,9 +5067,10 @@ export class App {
   /**
    * Bring the first team's Choose button into the window as the Teams step opens: "See teams" can
    * be pressed from the window's foot with the page still high (board-world.css, "The way on"), and
-   * Choose was then cut by that foot. The page is there at once, lower by what is missing while the
-   * step tabs stay in the window, and is held there while the sheets above take their whole pixels
-   * (travel()). Where that is not enough (a phone, a low window) it stays where it is.
+   * Choose was then cut by that foot. The page is there at once, lower by what is missing and never so
+   * low that the step tabs leave the window, and is held there while the sheets above take their whole
+   * pixels (travel()). Choose stands at the team's head, so with the tabs at the window's top it is in
+   * every window (p50).
    *
    * :return: True when the page was asked to keep Choose in view.
    */
@@ -5041,14 +5082,11 @@ export class App {
       return false;
     }
     const start = window.scrollY;
-    const furthest = () => window.scrollY + tabs.getBoundingClientRect().top - App.stickyInset() - App.TABS_GAP;
-    if (furthest() <= start) {
-      return false;
-    }
+    const furthest = () => Math.max(0, Math.round(window.scrollY + tabs.getBoundingClientRect().top - App.stickyInset() - App.TABS_GAP));
     App.travel(() => {
       const choose = button();
       const whole = choose ? Math.ceil(window.scrollY + choose.getBoundingClientRect().bottom - window.innerHeight + App.TABS_GAP) : start;
-      return whole > start && whole <= furthest() ? whole : start;
+      return Math.min(Math.max(start, whole), furthest());
     }, () => false, 0);
     return true;
   }
@@ -5322,6 +5360,22 @@ export class App {
   }
 
   /**
+   * Let a sheet be as high as its words again, before the page measures where to rest. A sheet is held
+   * to whole art pixels (js/board-grid.js, FrameSnap) and measured anew only with the next frame, so one
+   * that has just lost or gained a line still has its old height: Teams, where the request stands without
+   * its slips, would come to rest too low and lose its own heading over the window's top, and Settle,
+   * whose last sheet says less or more as the terms come in, too high or too low.
+   *
+   * :param selector: The sheet.
+   */
+  static freeSheet(selector) {
+    const sheet = document.querySelector(selector);
+    if (sheet && sheet.style) {
+      sheet.style.minHeight = "";
+    }
+  }
+
+  /**
    * Show where the visitor is: the current step in the step list (aria-current), the
    * steps they can open as buttons and the rest disabled, "Step 2 of 5: Members", and
    * the current step's panel (data-step on #desk, read by styles.css). Also the Members
@@ -5331,6 +5385,7 @@ export class App {
     const current = this.currentStep();
     if (this.desk.getAttribute("data-step") !== current) {
       this.foldHow();
+      App.freeSheet("#request-summary");
     }
     this.desk.setAttribute("data-step", current);
     this.placeSplitLine(current);
@@ -5533,8 +5588,9 @@ export class App {
 
   /**
    * Note the model the assistant and every member's agent run on, as the runtime reports
-   * it (site.js), and show it in the line under the conversation. The record of what left
-   * this browser lists it too (js/settle-step.js reads modelInUse).
+   * it (site.js). The line under the conversation says in plain words that a model answers and who
+   * pays; its identifier is under "How your data moves", and the record of what left this browser
+   * lists it too (js/settle-step.js reads modelInUse).
    *
    * :param model: The model's name, such as "anthropic/claude-haiku-5.5".
    * :param line: The sentence under the conversation.
@@ -5543,6 +5599,9 @@ export class App {
     const node = document.querySelector("#model-in-use");
     node.textContent = line;
     node.hidden = !line;
+    const named = document.querySelector("#model-note");
+    named.textContent = model ? `The model in use: ${model}.` : "";
+    named.hidden = !model;
     if (model !== this.modelInUse) {
       this.modelInUse = model || null;
       this.notify();
@@ -5607,9 +5666,9 @@ export class App {
   }
 
   /**
-   * Build one team option's row: its name, who does what and when as a table (the one
-   * the signed sheet uses, with each package's price), the price and finish date, the
-   * members and conditions, and the Choose button.
+   * Build one team option's row: at its head its name, its price and finish date, and Choose
+   * beside them, so the way on is in the window however many packages there are; then who does
+   * what and when (scheduleTable()), each member's condition on their own slip.
    *
    * :param option: An option from MemberRound.optionState().
    * :param chosen: The id of the chosen option, or null.
@@ -5638,38 +5697,6 @@ export class App {
     }
     const total = App.element("p", undefined, "option-total");
     total.append(App.element("span", option.price, "money"), App.element("span", `Done ${option.finish.day}`, "days"));
-    row.append(name, ...(mark ? [mark] : []), App.element("p", names.join(" + "), "option-team"), total);
-    // The requested deadline and this team's own finish, both named, so neither is taken
-    // for the other.
-    if (!option.meetsDeadline) {
-      const asked = this.round && this.round.deadline ? `you asked for ${Figures.dayText(this.round.deadline)}; ` : "";
-      row.append(App.element("p", `Needs a later deadline: ${asked}this team is done ${option.finish.day}, ${Figures.count(option.daysPastDeadline, "day", "days")} later.`, "option-late"));
-    }
-    row.append(App.scheduleTable(option));
-    if (option.notCovered.length) {
-      row.append(App.element("p", `Not covered: ${option.notCovered.map((item) => item.label).join(", ")}`, "option-not-covered"));
-    }
-    row.append(App.element("p", `${Figures.count(option.members, "member", "members")} · ${Figures.count(option.conditions.length, "condition", "conditions")}`, "option-meta"));
-    // A condition is the member's site's rule when their agent wrote nothing else there, and
-    // otherwise the agent's own words, whole, written for its own quotes. A date in it can
-    // differ from this team's dates, which are the ones above.
-    if (option.conditions.length) {
-      row.append(App.element("p", App.CONDITIONS_NOTE, "option-conditions-note"));
-      const conditions = App.element("ul", undefined, "option-conditions");
-      for (const entry of option.conditions) {
-        if (entry.site) {
-          conditions.append(App.element("li", `${entry.member}: ${entry.condition}`));
-          continue;
-        }
-        const rules = this.siteRulesIn(entry);
-        const item = App.element("li", `${entry.member}: ${(rules.length ? rules : [entry.condition]).map((text) => `“${text}”`).join(" ")}`);
-        if (!rules.length) {
-          item.append(...this.conditionSlips(entry));
-        }
-        conditions.append(item);
-      }
-      row.append(conditions);
-    }
     const foot = App.element("div", undefined, "option-foot");
     if (option.withYours) {
       foot.append(App.element("p", App.YOURS_WORDS.blocked, "settle-blocked"));
@@ -5678,8 +5705,57 @@ export class App {
     } else {
       foot.append(App.button("Choose", `Choose ${title.charAt(0).toLowerCase()}${title.slice(1)}: ${names.join(" + ")}`, this.onChooseClick.bind(this, option.id)));
     }
-    row.append(foot);
+    row.append(name, ...(mark ? [mark] : []), total, foot);
+    // The requested deadline and this team's own finish, both named, so neither is taken
+    // for the other.
+    if (!option.meetsDeadline) {
+      const asked = this.round && this.round.deadline ? `you asked for ${Figures.dayText(this.round.deadline)}; ` : "";
+      row.append(App.element("p", `Needs a later deadline: ${asked}this team is done ${option.finish.day}, ${Figures.count(option.daysPastDeadline, "day", "days")} later.`, "option-late"));
+    }
+    row.append(App.scheduleTable(option, this.slipConditions(option)));
+    // What nobody took is on the one slip under the teams; what this team leaves out and another
+    // here covers (the visitor's shop took it) is said on its own sheet.
+    const nobodys = this.round && this.round.teams ? this.round.teams.uncovered : [];
+    const left = option.notCovered.filter((item) => !nobodys.some((each) => each.kind === item.kind));
+    if (left.length) {
+      row.append(App.element("p", `Not covered: ${left.map((item) => item.label).join(", ")}`, "option-not-covered"));
+    }
     return row;
+  }
+
+  /**
+   * The conditions of a team option, each for the slip it stands on: a rule of the member's own that
+   * decides the work goes with that work, and their agent's condition, which is about its answer as a
+   * whole, with their first package, saying so when they have more. A condition is the member's site's
+   * rule when their agent wrote nothing else there, and otherwise the agent's own words, whole,
+   * written for its own quotes. A date in it can differ from this team's, which are the ones on the slip.
+   *
+   * :param option: An option from MemberRound.optionState().
+   * :return: A Map from an entry of option.work to its lines.
+   */
+  slipConditions(option) {
+    const slips = new Map();
+    for (const entry of option.conditions) {
+      const theirs = option.work.filter((work) => work.member === entry.member);
+      const work = (entry.site && theirs.find((each) => each.rule && entry.condition.includes(each.rule))) || theirs[0];
+      const lines = slips.get(work) || [];
+      slips.set(work, lines);
+      if (entry.site) {
+        lines.push(App.element("p", entry.condition, "option-rule"));
+        continue;
+      }
+      const rules = this.siteRulesIn(entry);
+      const words = (rules.length ? rules : [entry.condition]).map((text) => `“${text}”`).join(" ");
+      const line = App.element("p", theirs.length > 1 ? `For all their work: ${words}` : words, "option-condition");
+      if (!rules.length) {
+        line.append(...this.conditionSlips(entry));
+      }
+      if (App.NAMES_A_DATE.test(words)) {
+        line.append(" ", App.element("span", App.CONDITIONS_NOTE, "dates-count"));
+      }
+      lines.push(line);
+    }
+    return slips;
   }
 
   /**
@@ -5723,18 +5799,20 @@ export class App {
   }
 
   /**
-   * Who does what, and when, in one team option: a table with the columns of the signed
-   * sheet's ("Work", "Member", "Starts", "Done by", "Waits for") and each package's price
-   * after the member. Every value comes from the option, which code worked out from the
-   * members' own quotes. Each cell names its column, for the narrow screen's list.
+   * Who does what, and when, in one team option: a table with a row for each package, its member,
+   * price and dates, what it waits for and the member's condition. Every value comes from the
+   * option, which code worked out from the members' own quotes. The dates leave out the weekday
+   * and the year, which the team's own finish has over them; whole, they are on Settle ("Who does what,
+   * and when") and on the signed sheet. A row that waits for nothing, or has no condition, says nothing there.
    *
    * :param option: An option from MemberRound.optionState().
+   * :param conditions: The lines for a row's condition, from slipConditions().
    * :return: The table.
    */
-  static scheduleTable(option) {
-    const table = App.element("table", undefined, "term-table option-schedule");
+  static scheduleTable(option, conditions = new Map()) {
+    const table = App.element("table", undefined, "term-table option-schedule option-team");
     table.append(App.element("caption", "Who does what, and when"));
-    const heads = ["Work", "Member", "Price", "Starts", "Done by", "Waits for"];
+    const heads = ["Work", "Member", "Price", "Starts", "Done by", "Waits for", "Condition"];
     const head = App.element("tr", undefined, "head-row");
     for (const text of heads) {
       const cell = App.element("th", text);
@@ -5744,27 +5822,41 @@ export class App {
     table.append(head);
     for (const entry of option.work) {
       const row = App.element("tr");
-      const cells = [entry.package, entry.member, entry.rush ? `${entry.price}, ${entry.rush}` : entry.price, entry.start.day, entry.finish.day, App.waitsCell(entry)];
-      cells.forEach((text, index) => {
+      const cells = [entry.package, entry.member, entry.price, App.shortDay(entry.start.day), App.shortDay(entry.finish.day), App.waitsCell(entry), ""].map((text, index) => {
         const cell = App.element("td", text);
         cell.setAttribute("data-label", heads[index]);
-        row.append(cell);
+        return cell;
       });
+      if (entry.rush) {
+        cells[2].append(" ", App.element("span", entry.rush, "rush"));
+      }
+      cells[6].append(...(conditions.get(entry) || []));
+      row.append(...cells);
       table.append(row);
     }
     return table;
   }
 
   /**
-   * What one package of a team option waits for, for the schedule's last column, in the
-   * signed sheet's words: "Nothing", or such as "after Landing page design (your board)".
+   * A day without its weekday and year, such as "Dec 25", for a slip in a team.
+   *
+   * :param day: The day as Figures.dayText() writes it, such as "Fri, Dec 25, 2026".
+   * :return: The short day.
+   */
+  static shortDay(day) {
+    return day.replace(/^\w+, /, "").replace(/, \d{4}$/, "");
+  }
+
+  /**
+   * What one package of a team option waits for, for its slip, in the signed sheet's words: such as
+   * "after Landing page design (Eddy Lee's own rule)". The visitor's own order needs no "(your
+   * board)" there: they set it, on the board.
    *
    * :param entry: One work entry of MemberRound.optionState().
-   * :return: The text.
+   * :return: The text, or "" when the package waits for nothing.
    */
   static waitsCell(entry) {
-    const text = App.waitsText(entry);
-    return text ? text.replace(/^, /, "") : "Nothing";
+    return App.waitsText(entry).replace(/^, /, "").replaceAll(" (your board)", "");
   }
 
   /**
@@ -6092,6 +6184,11 @@ export class App {
     this.renderRequest();
     if (this.editingRequest) {
       this.requestField.focus();
+      // Edit can be pressed from any place on the board where the paper hangs beside it (a recorded
+      // run on two columns; js/board-grid.js, hangRequest()): the form's head comes under the band.
+      if (typeof this.requestPanel.getBoundingClientRect === "function" && this.requestPanel.getBoundingClientRect().top < App.stickyInset()) {
+        App.scrollToTop(this.requestPanel);
+      }
     } else if (this.askingAgain && this.currentStep() === "members") {
       this.focusAskAgain();
     }

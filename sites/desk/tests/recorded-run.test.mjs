@@ -410,7 +410,8 @@ async function testWholeRun() {
   // The guildmaster's column is one line during the run (skin.css, .assistant.is-recorded).
   assert.equal($("#chat-off-text").textContent, "Chat is off in this run.");
   assert.match($("#assistant").className, /\bis-recorded\b/);
-  assert.equal($("#model-in-use").textContent, "Recorded run: no AI model runs now. The replayed words came from anthropic/claude-haiku-5.5.");
+  assert.equal($("#model-in-use").textContent, "Recorded run: no AI model runs now. An AI model wrote the replayed words when it was recorded.");
+  assert.equal($("#model-note").hidden, true);
   assert.equal(App.page.modelInUse, null);
   assert.equal(App.page.request, RECORDING.request);
   assert.equal(App.page.deadline, RECORDED.due);
@@ -551,7 +552,7 @@ async function testWholeRun() {
   // The recorded terms keep a note: the recorded visitor's inputs, which can be changed
   // (QA D2, defect 9).
   assert.equal($("#settle-recorded-terms").hidden, false);
-  assert.equal($("#settle-recorded-terms").textContent, "The recorded client's own terms: a $3,800 cap and up to 50% upfront. You can change them.");
+  assert.equal($("#settle-recorded-terms").textContent, "The recorded client's own terms. You can change them.");
 
   // Tally House cannot be reached: Next step says Settle did not go through, and never fills
   // the terms in again over the visitor's (QA D2, defect 7).
@@ -579,7 +580,7 @@ async function testWholeRun() {
   RecordedRun.tick("#settle-without", false);
   const off = run.nextStep();
   assert.equal(off.id, "blocked");
-  assert.match(off.label, /^Settle terms is off for now\. Tick the box above to settle without Privacy notice in Japanese\./);
+  assert.match(off.label, /^Settle terms is off for now\. Tick the box to settle without Privacy notice in Japanese\./);
   run.render();
   assert.equal($("#replay-next").getAttribute("aria-disabled"), "true");
   assert.equal(run.next().id, "blocked");
@@ -587,7 +588,7 @@ async function testWholeRun() {
   RecordedRun.tick("#settle-without", true);
   RecordedRun.fill("#settle-cap", "3800", ["input", "change"]);
   run.render();
-  assert.equal($("#settle-recorded-terms").textContent, "The recorded client's own terms: a $3,800 cap and up to 50% upfront. You can change them.");
+  assert.equal($("#settle-recorded-terms").textContent, "The recorded client's own terms. You can change them.");
   assert.equal(run.nextStep().id, "settle");
   const arbiter = await serveArbiter();
   try {
@@ -884,7 +885,7 @@ async function testUnreadLinesNeedTheProfile() {
       assert.equal(state.problem, "Could not read their site's profile: Failed to fetch");
       const card = texts(App.answerCard(state));
       assert.ok(card.includes("Not checked: their site could not be read"), how);
-      assert.ok(card.some((text) => text.startsWith("Their agent wrote: TAKES: ")), `${how}: the card lost what the agent wrote: ${JSON.stringify(card)}`);
+      assert.ok(card.some((text, at) => text.startsWith("TAKES: ") && card[at - 1] === "Their agent wrote: "), `${how}: the card lost what the agent wrote: ${JSON.stringify(card)}`);
       assert.ok(!card.includes("Unclear answer"), how);
       assert.deepEqual(round.state().teams.options, []);
     }
@@ -896,7 +897,7 @@ async function testUnreadLinesNeedTheProfile() {
     assert.match(state.problem, /gardening/);
     const card = texts(App.answerCard(state));
     assert.ok(card.includes("Unclear answer"), how);
-    assert.ok(card.some((text) => text.startsWith("Their agent wrote: TAKES: gardening")), how);
+    assert.ok(card.some((text, at) => text.startsWith("TAKES: gardening") && card[at - 1] === "Their agent wrote: "), how);
     assert.deepEqual(round.state().teams.options, []);
   }
   // Replayed, with her site changed since: the card says what changed, not that she was unclear.

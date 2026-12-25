@@ -330,9 +330,10 @@ export class ModelAccess {
 
   /**
    * The street panel's status line for a decision, without the "Use your own AI" link that
-   * follows a recorded run's line.
+   * follows a recorded run's line. Which model it is, by its identifier, is for AI model settings
+   * and "How your data moves": on the note it says nothing to a visitor.
    *
-   * :param decision: {mode, model}, or null while it is not known yet.
+   * :param decision: {mode}, or null while it is not known yet.
    * :return: The line.
    */
   static statusText(decision) {
@@ -340,7 +341,7 @@ export class ModelAccess {
       return "Checking for an AI model…";
     }
     if (decision.mode === "live") {
-      return decision.model ? `Read by ${decision.model}.` : "Read by your AI model.";
+      return "Read by an AI model.";
     }
     return "Recorded run, no key needed.";
   }

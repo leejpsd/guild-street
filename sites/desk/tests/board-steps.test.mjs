@@ -590,6 +590,16 @@ class BoardStepsTest {
   }
 
   /**
+   * The words on the slip under the teams.
+   *
+   * :param next: The box (#teams-next).
+   * :return: The package and why nobody has it.
+   */
+  static slip(next) {
+    return DeskHarness.allTexts(next.children[0]).filter((text) => text.trim());
+  }
+
+  /**
    * After a round, a package nobody was asked about is named so, not "Nobody took"; the
    * Teams step says what to do next, with buttons; and settling without it says the same.
    * A package every member asked declined offers other members who take it. With no team
@@ -607,10 +617,12 @@ class BoardStepsTest {
     await App.page.finished;
     const teams = App.page.getState().round.teams;
     assert.deepEqual([teams.nobodyTook, teams.notAsked, teams.notAllAnswered], [["App backend"], ["App backend"], ["App backend"]]);
-    assert.equal(document.getElementById("teams-summary").textContent, "Nobody was asked about Back-end development (App backend), so settling any team leaves it out. 1 team covers the other packages.");
+    // One team: no sentence over it. What nobody took is said once, on the slip under it.
+    assert.equal(document.getElementById("teams-summary").textContent, "");
     const next = document.getElementById("teams-next");
     assert.equal(next.hidden, false);
-    assert.equal(next.children[0].textContent, "Next: choose a team below and settle without App backend, or change the packages.");
+    assert.deepEqual(BoardStepsTest.slip(next), ["App backend", "Nobody was asked about it."]);
+    assert.equal(document.getElementById("teams-note").hidden, false);
     assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Change packages"]);
     // Choosing the team opens Settle, which asks to confirm leaving it out, and says so
     // next to the button.
@@ -622,7 +634,8 @@ class BoardStepsTest {
     assert.deepEqual(DeskHarness.focusedIds(), [], "Choosing from the chat moved focus.");
     assert.deepEqual(BoardStepsTest.steps(), {current: "settle", where: "Step 4 of 5: Settle", open: ["scope", "members", "teams", "settle"], marked: ["settle"]});
     assert.equal(document.getElementById("step-teams-summary").textContent, "1 chosen");
-    assert.equal(document.getElementById("settle-without-text").textContent, "Settle without App backend. Nobody was asked about it; it stays yours to arrange.");
+    assert.equal(document.getElementById("settle-without-text").textContent, "Settle without App backend. It stays yours to arrange.");
+    assert.ok(DeskHarness.allTexts(document.getElementById("settle-team-work")).includes("Not covered: App backend. Nobody was asked about it."));
     PrivateBudget.set("");
     document.getElementById("settle-cap").value = "";
     document.getElementById("settle-cap").dispatch("input", {target: document.getElementById("settle-cap")});
@@ -645,8 +658,7 @@ class BoardStepsTest {
     BoardStepsTest.tick([["kenji", "frontend"], ["kenji", "translation"]]);
     document.getElementById("ask-button").dispatch("click");
     await App.page.finished;
-    assert.equal(document.getElementById("teams-summary").textContent.split(". ")[0], "Nobody took Front-end development (Landing page build), so settling any team leaves it out");
-    assert.equal(next.children[0].textContent, "Next: choose a team below and settle without Landing page build, change the packages, or ask other members.");
+    assert.deepEqual(BoardStepsTest.slip(next), ["Landing page build", "Nobody took it."]);
     assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Ask other members", "Change packages"]);
     assert.deepEqual(App.page.otherTakers({kind: "frontend", label: "Landing page build"}), ["tomas", "pia", "ren"]);
     App.page.goToStep("teams");

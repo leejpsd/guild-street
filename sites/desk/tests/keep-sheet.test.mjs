@@ -1,5 +1,5 @@
 // "Keep this sheet" (js/keep-sheet.js): what the kept page says and what it leaves out, when there is
-// one, and how it is given: through the browser's print window, or as a file where there is none.
+// one, and how it is given: as a file, or through the browser's print window, each by its own press.
 // What it looks like on paper is checked in the browser (design/quest-board/p43-settle).
 // Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
 import assert from "node:assert/strict";
@@ -148,44 +148,69 @@ function printer(print) {
   };
 }
 
-test("the button prints under the sheet's own name; where nothing prints, the page is saved as a file", async () => {
-  const kept_ = [globalThis.window, KeepSheet.save, KeepSheet.WAIT_MS, KeepSheet.listening];
+/** Settle in a window, with the sheet open, and give the sheet's two ways and the line they speak in. */
+async function open(print) {
+  globalThis.window = printer(print);
+  KeepSheet.listening = false;
+  const {visit, receipt} = await kept();
+  document.querySelector("#desk").dataset.step = "agreement";
+  document.title = "Guild Street";
+  const [next] = named(visit.$("settle-result"), "sheet-next");
+  const [said] = named(next, "sheet-said");
+  assert.deepEqual([said.getAttribute("role"), said.textContent || ""], ["status", ""]);
+  assert.equal(next.children[1], said, "under the button it speaks for");
+  const by = (id) => next.children.find((node) => node.id === id);
+  return {step: visit.step, receipt: receipt, said: said, keep: by("keep-sheet"), print: by("print-sheet")};
+}
+
+test("one press does one thing and says what it did: the button saves the file, \"Print it\" opens the print window", async () => {
+  const held = [globalThis.window, KeepSheet.save, KeepSheet.WAIT_MS, KeepSheet.listening];
   KeepSheet.WAIT_MS = 5;
   const saved = [];
+  const printed = [];
   KeepSheet.save = async (page) => {
     saved.push(page.title);
-    return "file";
+    return KeepSheet.fileName(page.signed.receipt);
+  };
+  const prints = (fire) => {
+    fire("beforeprint");
+    printed.push(document.title);
+    // the printed page is short: the browser comes back at the top of the board
+    globalThis.window.scrollY = 0;
+    fire("afterprint");
   };
   try {
-    const titles = [];
-    const windows = {
-      print: (fire) => {
-        fire("beforeprint");
-        titles.push(document.title);
-        // the printed page is short: the browser comes back at the top of the board
-        globalThis.window.scrollY = 0;
-        fire("afterprint");
-      },
-      deaf: () => {},
+    const both = await open(prints);
+    assert.deepEqual([both.keep.textContent, both.print.textContent], ["Keep this sheet", "Print it"]);
+    both.keep.dispatch("click");
+    await both.step.kept;
+    // The file, and no print window. The button is done, and the file's name is under it.
+    assert.deepEqual([saved.length, printed.length], [1, 0]);
+    assert.equal(both.keep.textContent, "Sent to your downloads");
+    assert.equal(both.said.textContent, `guild-street-sheet-${both.receipt.id.slice(0, 8)}.html`);
+    both.print.dispatch("click");
+    await both.step.kept;
+    // The print window, under the sheet's own name, and no second file.
+    assert.deepEqual([saved.length, printed], [1, [`Guild Street deal ${both.receipt.id.slice(0, 8)}`]]);
+    assert.equal(both.said.textContent, "Sent to your browser's print window.");
+    assert.equal(document.title, "Guild Street");
+    assert.equal(globalThis.window.scrollY, 590, "back at the sheet");
+    // One whose print() opens nothing saves nothing either, and is not said to have opened one.
+    const deaf = await open(() => {});
+    deaf.print.dispatch("click");
+    await deaf.step.kept;
+    assert.deepEqual([saved.length, deaf.said.textContent, deaf.keep.textContent], [1, KeepSheet.PRINT_UNSAID, "Keep this sheet"]);
+    // One that has no way to print offers none.
+    const none = await open(null);
+    assert.equal(none.print, undefined);
+    KeepSheet.save = async () => {
+      throw new Error("no room");
     };
-    for (const [name, print, given] of [["a browser that prints", windows.print, "print"], ["one whose print() opens nothing", windows.deaf, "file"], ["one that has none", null, "file"]]) {
-      globalThis.window = printer(print);
-      KeepSheet.listening = false;
-      const {visit, receipt} = await kept();
-      document.querySelector("#desk").dataset.step = "agreement";
-      document.title = "Guild Street";
-      named(visit.$("settle-result"), "sheet-next")[0].children[0].dispatch("click");
-      assert.equal(await visit.step.kept, given, name);
-      assert.equal(document.title, "Guild Street", name);
-      assert.equal(globalThis.window.scrollY, 590, `${name}: back at the sheet`);
-      if (given === "print") {
-        assert.deepEqual(titles, [`Guild Street deal ${receipt.id.slice(0, 8)}`]);
-        assert.deepEqual(saved, []);
-      }
-    }
-    assert.equal(saved.length, 2);
+    none.keep.dispatch("click");
+    await none.step.kept;
+    assert.deepEqual([none.said.textContent, none.keep.textContent], [KeepSheet.NOT_MADE, "Keep this sheet"]);
   } finally {
-    [globalThis.window, KeepSheet.save, KeepSheet.WAIT_MS, KeepSheet.listening] = kept_;
+    [globalThis.window, KeepSheet.save, KeepSheet.WAIT_MS, KeepSheet.listening] = held;
   }
 });
 
@@ -218,6 +243,9 @@ test("paper gets the kept page alone, only while the sheet is open, and never a 
   assert.match(print, /> :not\(\.kept\) \{ display: none !important; \}/);
   // the height the board holds its place with (js/board.js, inline on html) is a blank second sheet
   assert.match(print, /html:has\([^{]*\{ min-height: 0 !important;/);
+  // one page also on US Letter from Safari, for a recorded run (p50): 13mm and 10pt took two
+  assert.match(CSS, /@page \{ margin: 12mm 16mm; \}/);
+  assert.match(CSS, /\.kept > \* \+ \* \{ margin-top: 8pt; \}/);
   // browsers leave backgrounds out on paper: the cut and the seal are pictures
   assert.doesNotMatch(CSS, /background[^;}]*url\(/);
   // one primary button: "Keep this sheet" is the red plank, the way back is words

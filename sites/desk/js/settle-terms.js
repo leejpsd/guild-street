@@ -81,6 +81,12 @@ export class SettleTerms {
   static NOT_SIGNED = "Not verified: the signature did not check in this browser";
 
   /**
+   * After a condition the client was shown that the signed sheet does not hold: an arbiter from
+   * before it signed them. The visitor's page and the paper say so rather than let the seal cover it.
+   */
+  static NOT_ON_SHEET = "Shown before settling. The signed sheet does not hold it.";
+
+  /**
    * What a nonce must be: the arbiter's rule for it, on POST /settle and POST /deal.
    */
   static NONCE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -139,6 +145,19 @@ export class SettleTerms {
    * (proposal, section 2.1).
    *
    * :param notCovered: The option's packages nobody took, each {kind, label}.
+   * :return: The sentence, or "" when the option covers every package.
+   */
+  static withoutText(notCovered) {
+    if (!notCovered.length) {
+      return "";
+    }
+    return `Settle without ${SettleTerms.listText(notCovered.map((item) => item.label))}. ${notCovered.length === 1 ? "It stays" : "They stay"} yours to arrange.`;
+  }
+
+  /**
+   * Why the option leaves packages out, for the fold beside that box ("Who does what").
+   *
+   * :param notCovered: The option's packages nobody took, each {kind, label}.
    * :param everyoneAnswered: True when every member asked about them gave an answer that
    *   stands, so nobody asked took them; false when someone asked did not answer or was
    *   left out, or nobody was asked about one of them.
@@ -146,9 +165,9 @@ export class SettleTerms {
    *   no member takes.
    * :param yoursTook: True when the visitor's own shop took one of them (the round's
    *   yoursOnly): Tally House cannot settle that shop's part, but somebody did take it.
-   * :return: The sentence, or "" when the option covers every package.
+   * :return: The sentences, or "" when the option covers every package.
    */
-  static withoutText(notCovered, everyoneAnswered = true, nobodyAsked = false, yoursTook = false) {
+  static leftOutText(notCovered, everyoneAnswered = true, nobodyAsked = false, yoursTook = false) {
     if (!notCovered.length) {
       return "";
     }
@@ -163,7 +182,7 @@ export class SettleTerms {
     if (yoursTook) {
       why = `No member with their own site took ${one ? "it" : "them"}`;
     }
-    return `Settle without ${labels}. ${why}; ${one ? "it stays" : "they stay"} yours to arrange.`;
+    return `Not covered: ${labels}. ${why}.`;
   }
 
   /**
@@ -198,7 +217,9 @@ export class SettleTerms {
    * The arbiter reads every price and date itself from the members' sites, so the request
    * carries none. Each package goes with the chosen team's label for it, which ends with the
    * language of its words when that is the member's one language (MemberRound.wordsIn()): the
-   * receipt signs the label, so the signed sheet says it.
+   * receipt signs the label, so the signed sheet says it. A package taken under a rule of the
+   * member's that the board's label leaves open carries that rule in "conditions", as the visitor
+   * was shown it, and the arbiter signs it with the package.
    *
    * :param input: {packages, deadline, option, mandate, nonce}: the round's packages in
    *   board order ({kind, size, label, follows}); its deadline as YYYY-MM-DD or ""; the
@@ -228,6 +249,11 @@ export class SettleTerms {
       member.packages.push(entry.kind);
     }
     const mandate = input.mandate;
+    // The arbiter checks that the rule is the member's, word for word, on their site now.
+    const rulesOf = (item) => {
+      const rules = SettleTerms.rulesOf(option).filter((entry) => entry.kind === item.kind && SettleTerms.isRule(entry.rule));
+      return rules.length ? {conditions: rules.map((entry) => entry.rule)} : {};
+    };
     const labelOf = (item) => (option.work.find((entry) => entry.kind === item.kind) || {package: item.label}).package;
     return {
       ok: true,
@@ -237,6 +263,7 @@ export class SettleTerms {
           size: item.size,
           label: SettleTerms.isLabel(labelOf(item)) ? labelOf(item) : null,
           follows: item.follows || null,
+          ...rulesOf(item),
         })),
         notCovered: option.notCovered.map((item) => item.kind),
         deadline: input.deadline,
@@ -253,6 +280,58 @@ export class SettleTerms {
         },
       },
     };
+  }
+
+  /**
+   * The members' own rules that go with an option's work, as the visitor was shown them
+   * (MemberRound.wordsIn()).
+   *
+   * :param option: The option.
+   * :return: A list of {kind, member, label, rule}, in the option's order.
+   */
+  static rulesOf(option) {
+    return option.work.filter((entry) => entry.rule).map((entry) => ({kind: entry.kind, member: entry.member, label: entry.package, rule: entry.rule}));
+  }
+
+  /**
+   * What a rule must be to go in a request: the arbiter's rule for it (services/arbiter/src/settle.js,
+   * parseConditions()), and what a member's page holds a working rule to.
+   *
+   * :param rule: The rule.
+   * :return: True when it can go.
+   */
+  static isRule(rule) {
+    return rule.trim() !== "" && rule.length <= 200 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(rule);
+  }
+
+  /**
+   * One condition as the sheet says it: whose, for which work, and the rule in the member's words.
+   *
+   * :param entry: {member, label, rule}.
+   * :return: The sentence.
+   */
+  static conditionText(entry) {
+    return `${entry.member}, for ${entry.label}: “${entry.rule}”`;
+  }
+
+  /**
+   * The conditions of a deal: those the receipt signs with each package, then those the client was
+   * shown that it does not hold.
+   *
+   * :param receipt: The receipt.
+   * :param shown: From rulesOf().
+   * :return: A list of {kind, member, label, rule, signed}.
+   */
+  static conditionsOf(receipt, shown) {
+    const list = [];
+    for (const {packageId} of receipt.request.scope) {
+      const found = SettleTerms.packageIn(receipt, packageId);
+      for (const rule of (found && Array.isArray(found.item.conditions) ? found.item.conditions : [])) {
+        list.push({kind: packageId, member: found.member.name, label: SettleTerms.labelIn(receipt, packageId), rule: String(rule), signed: true});
+      }
+    }
+    const missing = shown.filter((entry) => !list.some((other) => other.kind === entry.kind && other.rule === entry.rule));
+    return [...list, ...missing.map((entry) => ({...entry, signed: false}))];
   }
 
   /**
@@ -434,14 +513,16 @@ export class SettleTerms {
    * receipt's own, as the arbiter wrote it.
    *
    * :param receipt: The receipt (deal or no deal).
+   * :param shown: The members' rules the client was shown with the work (rulesOf()), so the sheet can
+   *   say which of them the receipt does not hold.
    * :return: The sheet as plain data: outcome, id, issuer, issuedAt; for a deal, deadline
-   *   (with why: why it moved further than the work needs, or ""),
+   *   (with why: why it moved further than the work needs, or ""), conditions (conditionsOf()),
    *   work (in the request's order) and amounts, each with its member and their site's
    *   address as people read it (host: the host and the folder), total, price (the arbiter's sentence on how
    *   it set the price, or "" for a receipt without one), basis, terms and late; for no
    *   deal, hints; and for both, notCovered, samples and note.
    */
-  static sheet(receipt) {
+  static sheet(receipt, shown = []) {
     const sheet = {
       outcome: receipt.outcome,
       id: receipt.id,
@@ -464,6 +545,7 @@ export class SettleTerms {
       requested: terms.deadline.requested ? terms.deadline.requested.display : terms.deadline.display,
       agreed: terms.deadline.display,
     };
+    sheet.conditions = SettleTerms.conditionsOf(receipt, shown);
     sheet.work = [];
     for (const scope of receipt.request.scope) {
       const found = SettleTerms.packageIn(receipt, scope.packageId);

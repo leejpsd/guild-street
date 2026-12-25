@@ -346,8 +346,8 @@ test("a wrong weekday in a condition is said in the teams too, beside the agent'
     };
     const list = [];
     const walk = (node) => {
-      if (node.className === "option-conditions") {
-        list.push(...node.children);
+      if (node.className === "option-condition") {
+        list.push(node);
       }
       (node.children || []).forEach(walk);
     };
@@ -356,15 +356,16 @@ test("a wrong weekday in a condition is said in the teams too, beside the agent'
   };
   const [item] = teams(member);
   // The quote is untouched, and the line stands in the same item.
-  assert.ok(DeskHarness.allTexts(item)[0].startsWith(`${member.name}: “${said}”`));
-  assert.deepEqual([item.children.length, notes(item)], [1, [note]]);
+  assert.equal(item.textContent, `“${said}”`);
+  // its own line on the wrong weekday, then which dates count
+  assert.deepEqual([item.children.map((child) => child.className).filter(Boolean), notes(item)], [["weekday-slip", "dates-count"], [note]]);
   assert.deepEqual(lines(item)[0].children.filter((child) => child.className === "whole-date").map((child) => child.textContent), ["Wed, Jan 21, 2027", "Thu, Jan 21, 2027"]);
   assert.deepEqual(notes(teams({...member, yours: true})[0]), [App.weekdayNote(member.weekdaySlips[0], true)]);
   // A slip outside the condition stays on the card, and a condition with the right day has none.
   const outside = await on("mina", "Finished by Wed, Jan 21, 2027.");
   assert.deepEqual([outside.weekdaySlips.length, outside.conditionSlips], [1, []]);
   const right = await on("mina", said.replace("Wed", "Thu"), true);
-  assert.deepEqual([right.weekdaySlips, right.conditionSlips, teams(right)[0].children.length], [[], [], 0]);
+  assert.deepEqual([right.weekdaySlips, right.conditionSlips, teams(right)[0].children.map((child) => child.className).filter(Boolean)], [[], [], ["dates-count"]]);
 });
 
 test("two members with the right date and another day's name: the team of three stays, and Tally House signs $3,726", async () => {

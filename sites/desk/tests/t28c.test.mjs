@@ -808,7 +808,7 @@ test("a package only the shop takes is no dead end: the members' teams leave it 
     assert.deepEqual(settleable[0].notCovered, [{kind: "translation", label: "Privacy notice in Japanese"}]);
     assert.deepEqual(settleable[0].work.map((entry) => entry.member), ["Mina Park", "Tomás Rivera", "Aiko Tanaka"]);
     assert.ok(round.teams.options.some((option) => option.withYours && !option.notCovered.length));
-    assert.equal(next().startsWith("Nobody on the street takes Privacy notice in Japanese: Aiko Tanaka declined it. Next: choose a team below and settle without Privacy notice in Japanese, or change the packages."), true, next());
+    assert.equal(next().startsWith("Nobody on the street takes Privacy notice in Japanese: Aiko Tanaka declined it. Next: choose a team above and settle without Privacy notice in Japanese, or change the packages."), true, next());
     assert.ok(!/ask a member with their own site|Ask other members|Change who is asked/.test(next()), next());
     const summary = document.getElementById("teams-summary").textContent;
     assert.ok(summary.startsWith("Only your shop took Translation (Privacy notice in Japanese), so the teams you can settle leave it out. 1 team with your shop, 1 without."), summary);
@@ -817,10 +817,13 @@ test("a package only the shop takes is no dead end: the members' teams leave it 
     assert.equal(App.page.chooseTeamOption(settleable[0].id).ok, true);
     assert.equal(document.getElementById("settle-uncovered").hidden, false);
     // The shop was asked and took it, so Settle does not say that nobody asked did.
-    assert.equal(document.getElementById("settle-without-text").textContent, "Settle without Privacy notice in Japanese. No member with their own site took it; it stays yours to arrange.");
+    assert.equal(document.getElementById("settle-without-text").textContent, "Settle without Privacy notice in Japanese. It stays yours to arrange.");
+    assert.ok(text(document.getElementById("settle-team-work")).includes("Not covered: Privacy notice in Japanese. No member with their own site took it."));
     const left = [{kind: "translation", label: "Privacy notice"}, {kind: "copy", label: "Page copy"}];
-    assert.equal(SettleTerms.withoutText(left.slice(0, 1)), "Settle without Privacy notice. Nobody asked took it; it stays yours to arrange.");
-    assert.equal(SettleTerms.withoutText(left, false, false, true), "Settle without Privacy notice and Page copy. No member with their own site took them; they stay yours to arrange.");
+    assert.equal(SettleTerms.withoutText(left.slice(0, 1)), "Settle without Privacy notice. It stays yours to arrange.");
+    assert.equal(SettleTerms.withoutText(left), "Settle without Privacy notice and Page copy. They stay yours to arrange.");
+    assert.equal(SettleTerms.leftOutText(left.slice(0, 1)), "Not covered: Privacy notice. Nobody asked took it.");
+    assert.equal(SettleTerms.leftOutText(left, false, false, true), "Not covered: Privacy notice and Page copy. No member with their own site took them.");
     // The assistant's read knows no shop: among the members, nobody took it.
     const teams = App.page.getState().round.teams;
     assert.deepEqual([teams.nobodyTook, teams.notAsked, teams.combinations], [["Privacy notice in Japanese"], [], 1]);

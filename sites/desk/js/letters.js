@@ -42,6 +42,7 @@ export class Letters {
     ink: "#3e2a2f", madder: "#943537",
     twine: ["#d1b84a", "#a38a2c", "#6e5a1c", "#3e3012"],
     wax: ["#9b8379", "#5a4044", "#3e2a2f", "#21141f"],
+    iron: ["#d5d6d8", "#a3a6b0", "#6f7488", "#474a5e", "#2a2a3a", "#140c16"],
   };
 
   /**
@@ -59,7 +60,22 @@ export class Letters {
     ".bc.....c..",
   ];
 
-  static NAIL = [".bb..", "babc.", "bbcd.", ".ccd.", "....."];
+  /**
+   * What an end of the string hangs from when it is not a letter's: the iron pin that holds every other
+   * paper on the board (assets/qb/pin-iron.png). It was a nail of four dots, and the string looked as if
+   * it began in the air beside their letter (QA 12/25).
+   */
+  static PIN = [
+    "..bbc....",
+    ".baccc...",
+    "baaccce..",
+    "bccccdef.",
+    "ccccddeff",
+    ".ccdddfff",
+    "..eeeffff",
+    "...fffff.",
+    "....fff..",
+  ];
 
   // ------------------------------------------------------------------ the markup
   /**
@@ -222,11 +238,11 @@ export class Letters {
 
   /**
    * The string: from your letter down to the slip's knot and up to theirs. A price that is your cap,
-   * because no step fitted, hangs from your letter and a nail, not from theirs. Without letters to
-   * join it hangs from two nails, and with no price each letter keeps its own loose end.
+   * because no step fitted, hangs from your letter and a pin, not from theirs. Without letters to
+   * join it hangs from two pins, and with no price each letter keeps its own loose end.
    *
    * :param plan: From plan(), without its string.
-   * :return: {from, to, knot, nails}: the first three {x, y}, and the ends that are on a nail; or null
+   * :return: {from, to, knot, nails}: the first three {x, y}, and the ends that are on a pin; or null
    *   when nothing is strung.
    */
   static string(plan) {
@@ -293,7 +309,7 @@ export class Letters {
         Letters.twine(pen, plan.string, sag);
       }
       for (const end of plan.string.nails) {
-        Letters.pixels(pen, Letters.NAIL, Letters.C.wax, end.x - 2, end.y - 2);
+        Letters.pixels(pen, Letters.PIN, Letters.C.iron, end.x - 3, end.y - 3);
       }
       if (slip !== null) {
         Letters.pixels(pen, Letters.KNOT, Letters.C.twine, plan.string.knot.x - 5, Letters.low(plan.string, sag) - 3);
@@ -324,11 +340,11 @@ export class Letters {
   }
 
   /**
-   * A picture written as rows of letters, a to d the four colours.
+   * A picture written as rows of letters, each a colour: a the first of them, b the second.
    */
   static pixels(pen, rows, colours, x, y) {
     rows.forEach((row, dy) => [...row].forEach((key, dx) => {
-      const colour = colours["abcd".indexOf(key)];
+      const colour = colours["abcdef".indexOf(key)];
       if (colour) {
         Letters.rect(pen, colour, x + dx, y + dy, 1, 1);
       }

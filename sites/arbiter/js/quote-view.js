@@ -73,15 +73,32 @@ export class QuoteView {
       }
       for (const item of seller.packages || []) {
         body.append(QuoteView.row([item.packageId, item.size, item.earliestFinish.display, item.publicQuote.display]));
+        for (const condition of QuoteView.conditions(item)) {
+          const row = QuoteView.row([condition]);
+          row.className = "is-condition";
+          row.children[0].setAttribute("colspan", "4");
+          body.append(row);
+        }
       }
     }
     head.append(headRow);
     table.append(head, body);
     block.append(table);
     if (seller.publicQuote) {
-      block.append(Dom.element("p", `${seller.name}'s public price: ${seller.publicQuote.display}`, "subtotal"));
+      block.append(Dom.element("p", `Public price: ${seller.publicQuote.display}`, "subtotal"));
     }
     return block;
+  }
+
+  /**
+   * Write the member's own rules that go with a package, word for word and in quotation marks.
+   *
+   * :param item: A member's package from a quote or a receipt. It has conditions only when there
+   *   are any.
+   * :return: One sentence for each rule; empty for most packages.
+   */
+  static conditions(item) {
+    return (item.conditions || []).map((rule) => `Condition: “${rule}”`);
   }
 
   /**

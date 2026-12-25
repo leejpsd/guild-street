@@ -179,9 +179,10 @@ A `copy` or `translation` package may name the one language its words come out i
   `workingRules` for the page and for the agent to judge by. Keep the two together.
 - A caller's `quote_work` gives it back as `language` when the package's `label` does not name that
   language. A client who asked for "Menu and opening hours text" and named no language can then be
-  told, whatever the member's agent wrote: Guild Street's desk says it as the member's condition
-  and puts the language at the end of the label it settles with (`sites/desk/README.md`, "The
-  language of the words"). A quote without a label, as the member's own agent asks for it, never
+  told, whatever the member's agent wrote: Guild Street's desk shows the member's rule with the
+  work, puts the language at the end of the label it settles with, and Tally House signs the rule
+  with the package (`sites/desk/README.md`, "A member's rule stands with the work it decides").
+  A shop whose rule only says it in plain words, with no `language`, gets the same. A quote without a label, as the member's own agent asks for it, never
   carries it.
 - `member.json` carries it as written. It changes no figure. A quote whose label names another
   language is refused with that working rule, on the member's site, at the arbiter and on the desk
@@ -513,7 +514,7 @@ The pictures of the rooms are drawn by `design/quest-board/p44-shops/` and splic
 | --- | --- |
 | `index.html` | The four rooms and the parts they are furnished with (see "The room behind the door"): profile, rate, availability, working rules, packages (with "Starts after: …" for a package that has `startsAfter`), quote form, portfolio, the assistant and "This agent's files". |
 | `styles.css` | The page's styles. Colors, fonts and spacing are custom properties on `:root`. In a short wide window (900px wide or more, 700px high or less) the headline is smaller and the strip of street over the page is shorter, so that the ask field stays in the first window (see "The room behind the door"). |
-| `assistant.css` | The agentify skill's `templates/assistant.css`, with the page's palette and the chat stacked for the side column. Its fields and buttons are given the page's font by name (12/23): form controls do not inherit it, and the ask field was drawn in Arial. |
+| `assistant.css` | The agentify skill's `templates/assistant.css`, with the page's palette and the chat stacked for the side column. Its fields and buttons are given the page's font by name (12/23): form controls do not inherit it, and the ask field was drawn in Arial. The digits and `$ % , .` are Nunito's, whose zero is plain, as on Guild Street's board and on Tally House's sheets (p52): the glyphs are embedded beside Atkinson (7 KB, named once for each of two ranges of weight), with their licence in the file. |
 | `page.js` | The page's script: the start date, the addresses and the quote form (kind, size with the member's own hours, hours that replace them, optional deadline). Also the page's look: the art pixel's size, the room's frames, painted in whole art pixels (`FrameSnap`, which measures again whenever a fold opens or closes, so the ledger does not keep the height of closed model settings), and the sign (`HouseFront`), which letters the name and the whole address the site is served from, at any length: `HouseFront.lay()` lays it out in whole art pixels, the address on as many lines as a phone needs. |
 | `member-rules.js` | The rules. No DOM. The generator uses its formatting too, such as `startsAfterText`. `profile()` gives each package's `startsAfter`, always a list. |
 | `package-kinds.js` | Generated from `shared/package-kinds.json` by `tools/gen-shared.mjs`; copied unchanged. |

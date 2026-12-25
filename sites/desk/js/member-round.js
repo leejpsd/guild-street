@@ -15,9 +15,10 @@
 // - for each package declined, who decided is recorded (decision()): "agent" when their
 //   agent declined it and quoted, word for word, a rule that is on the member's own site;
 //   "agent-no-rule" when it quoted none; "site" when only the site's word list refused it;
-// - copy or a translation whose question named no language, taken by a member whose site gives
-//   one language for that work (quote_work, language): that is the member's condition, said by
-//   code, and the package's label says the language from there on (wordsIn());
+// - a package taken by a member with a rule that limits what the client gets and that the label
+//   leaves open, such as copy whose question named no language, taken by one who writes in one
+//   language: that rule is the member's condition, in their own words and shown by code, and the
+//   package's label says the language from there on (wordsIn());
 // - a member who takes two or more packages is quoted again for each later one, in the
 //   request's order, with notBefore set to the previous quote's nextStart, as their agent
 //   is told to (members/template/network.hocon): those dates are the site's too;
@@ -156,9 +157,11 @@ export class MemberRound {
       weekdaySlips: [],
       // Those of them in the condition, for the teams, which quote it again.
       conditionSlips: [],
-      // By kind, the packages whose words come out in the member's one language, which the
-      // question did not name (wordsIn()).
+      // By kind, the packages they take under a rule of theirs that the label leaves open, such as
+      // the one language their words come out in (wordsIn()).
       wordsIn: new Map(),
+      // Their agent's condition when it only told that rule again (dropRetold()).
+      ruleRetold: "",
       // The replay facts when the connector replayed this answer from a recording
       // (js/recorded-run.js): {recordedOn}. null for an answer asked live.
       replayed: null,
@@ -476,13 +479,14 @@ export class MemberRound {
     member.agentNote = MemberAnswer.withoutLateStart(member.agentNote, raw) || "";
     member.agentAside = MemberAnswer.withoutLateStart(member.agentAside, raw) || "";
     this.splitReasons(member);
-    member.conditionSlips = MemberAnswer.weekdaySlips(member.condition || "", site, member.rulesQuoted, echoes);
     for (const kind of member.takes) {
       const words = MemberRound.wordsIn(member, this.packageOf(kind));
       if (words !== null) {
         member.wordsIn.set(kind, words);
+        this.dropRetold(member, this.packageOf(kind), words);
       }
     }
+    member.conditionSlips = MemberAnswer.weekdaySlips(member.condition || "", site, member.rulesQuoted, echoes);
     member.status = mismatches.length ? "rejected" : "stands";
   }
 
@@ -505,49 +509,79 @@ export class MemberRound {
   }
 
   /**
-   * Say that a package's words will come out in the member's one language, when the question
-   * did not name it. Their site gives the language with the quote; an agent asked for "Menu and
-   * opening hours text" mostly takes it without a word about the language, and the client of
-   * an English or Portuguese site would settle for Japanese copy without having read so.
+   * The member's own rule that limits what the client gets from a package they take, when the
+   * package's label leaves it open (MemberRules.openRules() says what settles one). An agent asked
+   * for "Menu and opening hours text" mostly takes it without a word about the language, and the
+   * client of an English or Portuguese site would settle for Japanese copy without having read so.
+   * Code finds the rule in what the member's site gives, and never asks the agent or a model.
    *
    * :param member: The member, read and checked.
    * :param item: A package they take.
-   * :return: {language, label, note, condition}: the language; the package's label with it at the
-   *   end, for the teams and the arbiter; what the card says beside the package, and the teams
-   *   among the conditions, both null when their agent's own condition says the language already.
-   *   null when there is nothing to say.
+   * :return: {rule, language, label, condition}, or null when nothing is open. rule: the rule, word for
+   *   word, or null when the site only gives the package a language. language: the one language the
+   *   words come out in, or undefined when the rule names several or the label names another. label:
+   *   the package's label, with that language at its end, for the teams and the arbiter. condition:
+   *   the member's condition as the teams and the terms say it.
    */
   static wordsIn(member, item) {
     const quote = member.quotes.get(item.kind);
-    const language = AskedLanguage.KINDS.includes(item.kind) && quote && quote.ok ? quote.language : undefined;
-    const named = Languages.named(item.label);
-    // Words the label says are in another language are not hers to take (siteRule()), and a label
-    // never names two that it does not mean.
-    if (!language || named.includes(language) || MemberRules.labelLanguages(item.label, item.kind).length) {
+    if (!quote || !quote.ok) {
       return null;
     }
-    const why = `${MemberRound.languageSource(member, item.kind, language)} The question named no language.`;
-    const said = new RegExp(`\\b(?:in|into)\\s+${language}\\b`, "i").test(member.condition || "");
+    const data = {workingRules: member.siteRules, packages: [{id: item.kind, ...(quote.language ? {language: quote.language} : {})}]};
+    const [open] = MemberRules.openRules(data, item.kind, item.label);
+    if (open === undefined) {
+      return null;
+    }
+    const others = MemberRules.labelLanguages(item.label, item.kind).some((name) => !open.languages.includes(name));
+    const language = open.languages.length === 1 && !others ? open.languages[0] : undefined;
+    const said = open.rule ? `“${open.rule}”` : `Their site gives this work in ${language}.`;
     return {
+      rule: open.rule,
       language: language,
-      label: AskedLanguage.withLanguage(item.label, [language]),
-      note: said ? null : `The words will be in ${language}. ${why}`,
-      condition: said ? null : `the words of “${item.label}” will be in ${language}. ${why}`,
+      label: language ? AskedLanguage.withLanguage(item.label, [language]) : item.label,
+      condition: language ? `${said} So the words of “${item.label}” will be in ${language}.` : `${said} Check that this fits “${item.label}”.`,
     };
   }
 
   /**
-   * Where a package's language comes from: the member's own rule about it, word for word, or
-   * their site's facts about the package.
-   *
-   * :param member: The member, with siteRules.
-   * :param kind: The package's kind.
-   * :param language: Its language.
-   * :return: One sentence.
+   * Words that add nothing to a rule about the language of the words, when an agent puts the rule
+   * its own way: "Aiko writes copy in Japanese only, so the texts must be written in Japanese."
    */
-  static languageSource(member, kind, language) {
-    const rule = MemberRules.ruleOfLanguage(member.siteRules, kind, language);
-    return rule ? `Their site: “${rule}”` : `Their site gives this work in ${language}.`;
+  static RULE_WORDS = new Set((
+    "a an the so and as for of in into to by be is are was will would must should can i she he they her his their it its this that these all any only just "
+    + "write writes writing written wrote deliver delivers delivered provide provides provided produce produced come comes out "
+    + "copy copywriting text texts word words wording content translate translates translated translation translations language work working rule rules says states because which means"
+  ).split(" "));
+
+  /**
+   * Take out of the member's condition each sentence in which their agent only says again, in its
+   * own words, the rule the page shows from the member's site (wordsIn()): it is that one condition,
+   * not a second. A sentence with any word that is not the rule's, the label's, the member's name,
+   * the language or one of RULE_WORDS may be a condition of its own and stays, and so does one with
+   * a figure. The words are kept for "All their agent wrote".
+   *
+   * :param member: The member, read and checked.
+   * :param item: The package.
+   * :param words: What wordsIn() gave for it.
+   */
+  dropRetold(member, item, words) {
+    if (!member.condition || !words.language) {
+      return;
+    }
+    const split = (text) => MemberRules.labelWords(String(text).replace(/['’]s\b/g, "")).trim().split(" ");
+    const known = new Set([...split(words.rule || ""), ...split(item.label), ...split(member.name), ...split(words.language)]);
+    const retold = (sentence) => {
+      const said = split(sentence);
+      return said.includes(words.language.toLowerCase()) && said.every((word) => known.has(word) || MemberRound.RULE_WORDS.has(word));
+    };
+    const pieces = MemberAnswer.sentences(member.condition);
+    const gone = pieces.filter(retold);
+    if (gone.length) {
+      const kept = pieces.filter((piece) => !gone.includes(piece));
+      member.condition = kept.length ? MemberAnswer.joinSentences(kept) : null;
+      member.ruleRetold = [member.ruleRetold, MemberAnswer.joinSentences(gone)].filter(Boolean).join(" ");
+    }
   }
 
   /**
@@ -1040,6 +1074,16 @@ export class MemberRound {
   }
 
   /**
+   * What a package they take carries for a reader when a rule of theirs is open on it.
+   *
+   * :param words: What wordsIn() gave, or undefined.
+   * :return: {condition: true, rule, language}, each of the last two only when there is one, or {}.
+   */
+  static openState(words) {
+    return words === undefined ? {} : {condition: true, ...(words.rule ? {rule: words.rule} : {}), ...(words.language ? {language: words.language} : {})};
+  }
+
+  /**
    * Describe one member's answer for a reader, with the numbers from their site's quotes.
    *
    * :param member: The member.
@@ -1078,7 +1122,8 @@ export class MemberRound {
         kind: kind,
         label: this.packageOf(kind).label,
         quote: unchecked ? null : MemberRound.quoteState(member.quotes.get(kind)),
-        ...(member.wordsIn.has(kind) ? {language: member.wordsIn.get(kind).language, languageNote: member.wordsIn.get(kind).note} : {}),
+        // A rule of theirs the label leaves open, word for word from their site (wordsIn()).
+        ...MemberRound.openState(member.wordsIn.get(kind)),
       }));
       state.declines = member.declines.map((kind) => {
         const decline = {kind: kind, label: this.packageOf(kind).label};
@@ -1107,6 +1152,9 @@ export class MemberRound {
       state.agentNote = member.agentNote;
       if (member.agentAside) {
         state.agentAside = member.agentAside;
+      }
+      if (member.ruleRetold) {
+        state.ruleRetold = member.ruleRetold;
       }
       state.checked = !unchecked;
     }
@@ -1169,6 +1217,9 @@ export class MemberRound {
           finish: Figures.day(entry.finish),
           daysPastDeadline: entry.daysLate,
           rush: entry.rush ? `${entry.rushSurchargePct}% rush included` : null,
+          // The member's rule the client accepts with it (wordsIn()): the request to the arbiter
+          // names it, and the signed sheet holds it.
+          ...(entry.rule ? {rule: entry.rule} : {}),
           waitsFor: entry.waitsFor.map((wait) => ({kind: wait.kind, label: wait.label, because: [...wait.because]})),
           quoteArgs: quoteArgs,
         };
