@@ -7,9 +7,10 @@ Challenge, is a security scanner for agentic sites. It asked for a read of its c
 - 20 cases against its tag `v1.1.1` (commit `2f4e9feb`). **All are read, not run**: an AI coding
   agent read the files as text and none of AgentGuard's code was executed, so every result is a
   prediction with the line that decides it.
-- `cases.md` is for people, `cases.json` for a harness. They hold AG-01 to AG-09.
+- `cases.md` is for people, `cases.json` for a harness.
 - AG-10 to AG-20 are ways past the scanner or ways to stop it, so they went to AgentGuard
-  privately first. They are added here after the second read of the fixes (below).
+  privately first. They are here since its 1.2.0 was tagged, with its maker's agreement.
+  AG-01 to AG-09 were public from the start.
 
 ## What AgentGuard did with them
 
@@ -19,7 +20,7 @@ From its public record at tag `v1.2.0`, published the same day:
   1.2.0 as a security and hardening release "resolving all 20 code-audit cases" that Guild Street
   reported, and names two regression suites written for them:
   `tests/v120-audit-hardening.test.mjs` and `tests/v120-public-cases.test.mjs`.
-- One case it chose not to enforce strictly, and says why in its
+- One case, AG-11, it chose not to enforce strictly, and says why in its
   [docs/COMMUNITY_AUDITS.md](https://github.com/Ahmed-za55/agentguard/blob/v1.2.0/docs/COMMUNITY_AUDITS.md):
   the strict rule also marked down an honest bridge, Guild Street's own and one of the
   organizers' reference examples.
