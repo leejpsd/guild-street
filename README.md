@@ -351,7 +351,8 @@ and the line that decides it. An AI coding agent does the reading; nothing of th
   Agent Customs 1.5.1 were changed in 1.5.2, on 2026-12-24.
 - [Firm Offer](https://github.com/kovalov/firm-offer), at its request, on 2026-12-25: 14 public
   cases in [`interop/firm-offer-return-cases/`](interop/firm-offer-return-cases/). Its three
-  claims held in our reading.
+  claims held in our reading. Its maker checked all 14 against his code and reported every
+  prediction right, with five fixed and live the same day.
 - [Mendby](https://github.com/cognizant-ai-labs/agentic-web/discussions/375), on 2026-12-25:
   Mendby changed its offers after this read. They now say and sign how long the visit takes and
   whether that visit finishes the work.

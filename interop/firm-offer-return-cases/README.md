@@ -4,6 +4,21 @@ From Guild Street, 25 December 2026. Repository kovalov/firm-offer, commit `11e0
 
 **Read, not run.** An AI coding agent did the reading. We read the files as text and executed none of Firm Offer's code, so every result below is a prediction. Nothing was sent to the live sites, the ledger or the model proxy.
 
+## What Firm Offer found
+
+From its maker's replies of 2026-12-25 in
+[discussion #357](https://github.com/cognizant-ai-labs/agentic-web/discussions/357), where he ran or
+read each of the 14 cases against his own code:
+
+- All 14 predictions were right. For FO-08 the check still confirms the offer as predicted; the
+  ledger half no longer holds at his newer commit `8ecdcdd`, where the ledger refuses it.
+- FO-01, FO-02, FO-03, FO-05 and FO-14 are fixed and live since his commit `f7d46a9`. The other
+  nine were not fixed yet when he wrote. The predictions below describe the code before those
+  fixes.
+- He named the parts he only read and did not run: part of FO-10 and part of FO-13.
+- Three more cases are security-sensitive and went through his private reporting. They are not
+  in this folder.
+
 ## Your three claims
 
 **1. Changed or signed by another key, never "Confirmed": held.** We could not break it by reading. We tried, and each ended in "Not confirmed" or in the same signed value:
