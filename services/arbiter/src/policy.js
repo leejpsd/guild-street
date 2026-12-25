@@ -324,9 +324,10 @@ guided walk, or the parts of one job. The buyer has a budget cap and some terms 
 give. Each seller publishes its prices and may publish sealed terms: the lowest price it
 sets for each item and the discounts it would give for terms it values. This arbiter
 settles one price and one set of terms for every seller at once, all or nothing, or says
-there is no deal, without showing either side's limits to the other. POST /deal takes any
-seller and answers with receipt guild-arbiter-receipt/4. POST /settle takes a Guild Street
-team and answers with receipt guild-arbiter-receipt/3 (see GUILD STREET TEAMS).
+there is no deal. No receipt states either side's limit, except the budget when no ${step}
+step fits. POST /deal takes any seller and answers with receipt guild-arbiter-receipt/4.
+POST /settle takes a Guild Street team and answers with receipt guild-arbiter-receipt/3 (see
+GUILD STREET TEAMS).
 
 WHAT IT READS
 1. From the request (POST /deal): each seller by the address of its own folder, the items
@@ -458,7 +459,8 @@ A seller's lowest prices, minimum or discounts and their thresholds; the buyer's
 upfront limit or other allowances; the buyer's budget, except when no step fits and the
 total equals it. The discount is always a step of ${step}, and a changed term is always a public
 step (a whole week, one of the upfront steps above, or yes), so each tells a side only which
-step it was. Error messages name fields, never values.
+step it was. A no-deal hint can show that the buyer did not give an allowance (or gave less
+than 100% upfront), never how much the buyer offered. Error messages name fields, never values.
 
 QUOTES AND SELLER CHECKS
 POST /quote prices a request at the sellers' public prices and dates, with the terms that

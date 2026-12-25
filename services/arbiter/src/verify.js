@@ -139,7 +139,9 @@ function findKey(keySet, kid) {
  * :param signed: {receipt, signature: {alg, kid, value}}, as the arbiter returned it.
  * :param keySet: The arbiter's public keys: {keys: [...]}, a list of JWKs, or one JWK.
  * :param subtle: Optional SubtleCrypto; the global one by default.
- * :return: {ok: true, receipt} when the signature is good, or {ok: false, reason}.
+ * :return: {ok: true, receipt} when the signature is good, or {ok: false, reason}. The
+ *   receipt is a copy, parsed from the exact text the signature was checked over, so a
+ *   change to signed during or after the check does not reach it.
  */
 export async function verifyReceipt(signed, keySet, subtle = globalThis.crypto.subtle) {
   if (!signed || typeof signed !== "object" || !signed.receipt || typeof signed.receipt !== "object" || !signed.signature) {
@@ -187,5 +189,5 @@ export async function verifyReceipt(signed, keySet, subtle = globalThis.crypto.s
   if (!good) {
     return {ok: false, reason: "The signature does not match this receipt: it was changed, or another key signed it."};
   }
-  return {ok: true, receipt: signed.receipt};
+  return {ok: true, receipt: JSON.parse(text)};
 }

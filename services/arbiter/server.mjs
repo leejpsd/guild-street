@@ -67,6 +67,7 @@ import {
   ATTEMPT_LIMIT,
   ATTEMPT_WINDOW_HOURS,
   CALLER_LIMIT,
+  DISCOUNT_STEP_PCT,
   GLOBAL_LIMIT,
   HOST_FETCH_LIMIT,
   HOST_FETCH_WINDOW_SECONDS,
@@ -360,7 +361,7 @@ export function createArbiterHandler(deps) {
           ...(deps.site ? {site: deps.issuer} : {}),
           rulesVersion: RULES_VERSION_DEAL,
           rulesVersions: {deal: RULES_VERSION_DEAL, settle: RULES_VERSION},
-          about: "Settles one price and one set of terms between a buyer and one to four sellers, from each seller's own published offer and sealed terms, without showing either side's limits. Every settlement is a signed receipt. A Guild Street team settles through /settle.",
+          about: `Settles one price and one set of terms between a buyer and one to four sellers, from each seller's own published offer and sealed terms. No receipt states either side's limit, except the budget when no ${DISCOUNT_STEP_PCT}% step fits. Every settlement is a signed receipt. A Guild Street team settles through /settle.`,
           endpoints: {
             keys: `${deps.issuer}keys`,
             rules: `${deps.issuer}rules`,
@@ -389,7 +390,7 @@ export function createArbiterHandler(deps) {
           return;
         }
         const result = await verifyReceipt(body.value, keySet, deps.subtle);
-        send(response, 200, result.ok ? {ok: true} : {ok: false, reason: result.reason});
+        send(response, 200, result.ok ? {ok: true, id: result.receipt.id} : {ok: false, reason: result.reason});
         return;
       }
       // POST /settle, /deal, /quote and /check-seller. Per-address limits, checked before

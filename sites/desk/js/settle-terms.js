@@ -10,9 +10,10 @@
 // (proposal, section 3.6).
 //
 // Each request carries a nonce, random characters made for one press of Settle terms, and the
-// receipt must give it back (matchesRequest()): a receipt never shows the private cap or
-// allowances it was settled with, so without it an older one, signed for the same team,
-// packages and deadline, would pass as the answer to this request.
+// receipt must give it back (matchesRequest()): a receipt does not state the private cap or
+// allowances it was settled with, except the cap when no 2.5% step fits, so without it an
+// older one, signed for the same team, packages and deadline, would pass as the answer to
+// this request.
 //
 // Pure: no DOM, no network and no private value of its own. The settle step
 // (js/settle-step.js, a page-only module) passes in the client's private mandate and

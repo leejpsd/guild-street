@@ -1101,7 +1101,8 @@ export class SettleStep {
     if (!matches) {
       const other = signatureOk ? "Tally House signed this sheet, but for another request" : "This sheet does not answer the request sent";
       // The same deadline, packages and team, without this request's nonce: it may be an older
-      // answer, to another cap or other terms you could give, which no receipt shows.
+      // answer, to another cap or other terms you could give. No receipt states those, except
+      // the cap when no 2.5% step fits.
       const why = SettleTerms.settlesSame(receipt, this.answer.body)
         ? `${signatureOk ? "Tally House signed this sheet, but it" : "This sheet"} does not give back your request's code, so it may answer an earlier request. Do not rely on it. You can settle again.`
         : `${other}: its deadline, packages or team differ. Do not rely on it.`;

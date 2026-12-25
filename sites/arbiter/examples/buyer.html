@@ -67,7 +67,8 @@
           return;
         }
         const checked = await verifyReceipt(signed, PINNED_KEYS);
-        const receipt = signed.receipt;
+        // the checker's own copy of what was signed, not the object we handed in
+        const receipt = checked.ok ? checked.receipt : signed.receipt;
         // Check what was signed, not only that it was signed.
         const asked = JSON.stringify(receipt.request.sellers.map((seller) => ({site: seller.site, items: seller.items})));
         if (!checked.ok || receipt.format !== "guild-arbiter-receipt/4" || receipt.issuer !== ARBITER

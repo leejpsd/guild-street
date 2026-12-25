@@ -142,6 +142,10 @@ test("the endpoints answer, with CORS for pages on any origin", async (t) => {
   assert.match(text, /the step of 2\.5% nearest the point halfway/);
   assert.match(text, /within two steps \(5% of\s+the public total\)/);
   assert.match(text, /Myerson and Satterthwaite, 1983/);
+  // What a receipt states of a limit, with its one exception, here and at GET /api.
+  const states = "No receipt states either side's limit, except the budget when no 2.5% step fits.";
+  assert.ok(text.replace(/\s+/g, " ").includes(states));
+  assert.ok((await (await fetch(`${base}/api`)).json()).about.includes(states));
   // It states what a seller's files say and what follows, not what a person would accept.
   assert.doesNotMatch(text, /\baccept/i);
 });
@@ -156,10 +160,32 @@ test("POST /settle answers with a receipt that verifies with GET /keys, and POST
   assert.equal(signed.receipt.outcome, "deal");
   const keySet = await (await fetch(`${base}/keys`)).json();
   assert.equal((await verifyReceipt(signed, keySet)).ok, true);
-  assert.deepEqual(await (await post(`${base}/verify`, signed)).json(), {ok: true});
+  assert.deepEqual(await (await post(`${base}/verify`, signed)).json(), {ok: true, id: signed.receipt.id});
   signed.receipt.total.cents -= 100;
   const changed = await (await post(`${base}/verify`, signed)).json();
   assert.equal(changed.ok, false);
+  assert.deepEqual(Object.keys(changed), ["ok", "reason"]);
+});
+
+test("POST /verify names the receipt it checked, also when the body has a field twice", async (t) => {
+  const {base} = await start(t);
+  const [first, second] = await Promise.all([3000, 4000].map(async (cap) =>
+    (await post(`${base}/settle`, teamRequest("2026-12-31", cap, {extraDays: 14, upfrontUpToPct: 50}))).json()));
+  assert.notEqual(first.receipt.id, second.receipt.id);
+  // The answer to one raw body, which JSON.stringify could not write.
+  const verify = async (text) => (await fetch(`${base}/verify`, {method: "POST", headers: {"Content-Type": "application/json"}, body: text})).json();
+  // Another total before the genuine one: the last field counts, so the genuine receipt is
+  // what was checked.
+  const receipt = JSON.stringify(first.receipt);
+  const signature = JSON.stringify(first.signature);
+  const before = `{"receipt":{"total":{"cents":1},${receipt.slice(1)},"signature":${signature}}`;
+  assert.deepEqual(await verify(before), {ok: true, id: first.receipt.id});
+  // After the genuine one, the other total is what was checked, and it fails.
+  const after = `{"receipt":${receipt.slice(0, -1)},"total":{"cents":1}},"signature":${signature}}`;
+  assert.equal((await verify(after)).ok, false);
+  // Two whole receipts: the id says which one the answer is about.
+  const both = `{"receipt":${JSON.stringify(second.receipt)},"receipt":${receipt},"signature":${signature}}`;
+  assert.deepEqual(await verify(both), {ok: true, id: first.receipt.id});
 });
 
 test("errors: bad JSON, too large, wrong method, unknown path, and the per-address limit", async (t) => {
@@ -306,7 +332,7 @@ test("POST /deal answers with a receipt /4 that verifies with GET /keys; the log
   assert.equal(signed.receipt.total.display, "€302.60");
   const keySet = await (await fetch(`${base}/keys`)).json();
   assert.equal((await verifyReceipt(signed, keySet)).ok, true);
-  assert.deepEqual(await (await post(`${base}/verify`, signed)).json(), {ok: true});
+  assert.deepEqual(await (await post(`${base}/verify`, signed)).json(), {ok: true, id: signed.receipt.id});
   // One line per request, with the page's origin and never a body or an address.
   const line = log.find((entry) => entry.startsWith("POST /deal "));
   assert.match(line, /^POST \/deal 200 \d+ms origin=http:\/\/127\.0\.0\.1:8080$/);

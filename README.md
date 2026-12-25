@@ -175,7 +175,7 @@ Node.js 22 or later. There are no dependencies to install.
 npm run keys:arbiter   # first, on a fresh clone: your own development keys for the arbiter
 npm run build          # then: regenerates the sites and seals the sample terms to your key
 npm run check          # fails if a generated file differs from its source
-npm test               # the Node tests of every site and the arbiter (1,439 on 2026-12-26)
+npm test               # the Node tests of every site and the arbiter (1,441 on 2026-12-26)
 ```
 
 The committed generated files are sealed to the maker's development key, whose private half is
@@ -338,6 +338,24 @@ agreement, published the results and their limits in its
 
 The figures are from AgentGuard 1.1.1 and from before two later deploys here. A scanner read
 public files; nobody has audited Guild Street.
+
+On 2026-12-25 the maker of [Firm Offer](https://github.com/kovalov/firm-offer), another entry,
+read the receipt checker and the arbiter at this repository's commit `3889624` and sent 11
+ordinary settlements to the live arbiter
+([issue #1](https://github.com/leejpsd/guild-street/issues/1)). He read the checker and ran
+none of it, so his results on it are predictions:
+
+- He found no receipt with a changed signed value, and none signed by another key, that
+  verifies.
+- The checker returned the caller's own object, so a caller that changed it during the check got
+  the changed values back with `ok: true`. Fixed on 2026-12-26: the result is a copy of exactly
+  what was signed.
+- Three sentences here said more than is true: a receipt does state the budget when no 2.5% step
+  fits, a nonce does not name one receipt, and a no-deal hint shows which allowance the client
+  did not give. They are corrected, and `POST /verify` now answers with the id of the receipt it
+  checked.
+
+It is one reader's pass over one part of the code, not an audit.
 
 ## Read for other entries
 

@@ -82,6 +82,30 @@ test("a real receipt passes offline, and every kind of change makes it fail", as
   assert.equal((await verifyReceipt(Object.assign({}, signed, {signature: Object.assign({}, signed.signature, {kid: keys.sealing.kid})}), keys.keySet)).ok, false);
 });
 
+test("the result holds a copy of what was signed: a change made during the check does not reach it", async () => {
+  const keys = await makeKeys();
+  const {web} = await sampleWeb(keys);
+  const signed = (await settle(teamRequest("2026-12-31", 3000, {extraDays: 14, upfrontUpToPct: 50}), makeDeps(keys, web))).body;
+  const original = structuredClone(signed.receipt);
+  const pages = [await import("../../../sites/desk/js/verify-receipt.js"), await import("../../../sites/arbiter/js/verify.js"), await import("../../../sites/arbiter/examples/verify.js")];
+  for (const { verifyReceipt: check } of [{ verifyReceipt }, ...pages]) {
+    const mine = structuredClone(signed);
+    const pending = check(mine, keys.keySet);
+    // After the call, before the promise resolves (issue 1, FR-01).
+    mine.receipt.total.cents = 1;
+    mine.receipt.members[0].amount.display = "$1.00";
+    const result = await pending;
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.receipt, original);
+    assert.notEqual(result.receipt, mine.receipt);
+    // And after it, at any depth.
+    mine.receipt.members.length = 0;
+    assert.deepEqual(result.receipt, original);
+    // The changed receipt itself does not pass.
+    assert.equal((await check(mine, keys.keySet)).ok, false);
+  }
+});
+
 test("a no-deal answer is signed too, and its id is the hash of its content", async () => {
   const keys = await makeKeys();
   const {web} = await sampleWeb(keys);

@@ -3,11 +3,11 @@
 A buyer wants a bundle from one to four independent sellers, each on its own site: a room
 and a guided walk, or the parts of one job. This arbiter settles one price and one set of
 terms for every seller at once, trading price against the deadline, an upfront share,
-revisions, portfolio use and a non-refundable payment, without showing anyone's limit to
-the other side. It is small, deterministic and replaceable: pure functions
-(`src/deal.js` for any sellers, `src/settle.js` for a Guild Street team, both on
-`src/core.js`) with their clock, network, keys and attempt counters passed in, and a thin
-HTTP adapter (`server.mjs`) with no framework and no dependencies.
+revisions, portfolio use and a non-refundable payment. No receipt states either side's
+limit, except the budget when no 2.5% step fits. It is small, deterministic and
+replaceable: pure functions (`src/deal.js` for any sellers, `src/settle.js` for a Guild
+Street team, both on `src/core.js`) with their clock, network, keys and attempt counters
+passed in, and a thin HTTP adapter (`server.mjs`) with no framework and no dependencies.
 
 Two endpoints settle:
 
@@ -22,13 +22,13 @@ Two endpoints settle:
 Rules version 3 (`rulesVersion: "3"`, receipts `guild-arbiter-receipt/3`) sets a fair
 price: every member gets the same discount off their public quote, at the public step of
 2.5% nearest the point **halfway between the discount the budget needs and the most the
-team's own terms allow**. The client and the team split the room between them, and neither
-side's limit appears in the receipt (see "How the price is set, and why halfway"). The
-rest is version 2's: each package is quoted on its own and the team is dated with the same
-code Guild Street's board runs (`src/schedule.js`), so the board's dates and the signed
-dates agree, and a team may leave some packages out (`notCovered`). The contract is
-`docs/08-member-reply-protocol.md`, sections 6 and 7; the version 2 design and the worked
-scenes are in `planning/protocol-v2-proposal.md`.
+team's own terms allow**. The client and the team split the room between them. No receipt
+states either side's limit, except the budget when no 2.5% step fits (see "How the price is
+set, and why halfway"). The rest is version 2's: each package is quoted on its own and the
+team is dated with the same code Guild Street's board runs (`src/schedule.js`), so the
+board's dates and the signed dates agree, and a team may leave some packages out
+(`notCovered`). The contract is `docs/08-member-reply-protocol.md`, sections 6 and 7; the
+version 2 design and the worked scenes are in `planning/protocol-v2-proposal.md`.
 
 It keeps no seller data. Each member publishes their private terms **on their own site**,
 sealed to the arbiter's public key (`sealed-terms.json`, next to `member.json`). The
@@ -144,7 +144,7 @@ except the model relay under `/llm/v1`, which answers Guild Street's own pages o
 | `POST /quote` | The sellers' public prices and dates for a deal request. Reads no budget and opens no sealed terms. |
 | `POST /check-seller` | Whether a seller's folder is ready: its public file, and the state of its sealed terms. |
 | `POST /settle` | Settle terms for a Guild Street team. Answers with a signed receipt `/3`. |
-| `POST /verify` | Check a receipt's signature. The same check `src/verify.js` does offline. |
+| `POST /verify` | Check a receipt's signature. The same check `src/verify.js` does offline. Answers `{ok: true, id}`, with the `id` of the receipt it checked, or `{ok: false, reason}`. When a field is written twice in the body, only the last one is read and checked. |
 | `POST /llm/v1/chat/completions`, `GET /llm/v1/models` | The model relay Guild Street pays for, for Guild Street's own pages. See "Paying for visitors' model calls". |
 
 The server logs one line per request: method, path, status, time and the calling page's
@@ -495,7 +495,7 @@ This section and the sections after it, to "What it never returns", are about
 | `scope[].follows` | Optional (absent or `null` for none). The kind of another scope package this one starts after, as the board says. A package that follows itself or a kind not in the scope, or packages that wait for each other through `follows` alone, give `400`. |
 | `notCovered` | Optional, default `[]`. Package ids from `scope`, each once, that nobody on the team takes. Every scope package is taken by exactly one member or listed here, never both, and the team takes at least one. A listed package adds no money, hours or dates; the receipt lists it as not covered. |
 | `deadline` | `YYYY-MM-DD`. Refused only when it has passed everywhere on Earth (it is before today's date in UTC−12, the last time zone to reach each date, so a deadline that is still today for a client somewhere is quoted), or is more than two years away. |
-| `nonce` | Optional, by the same rule as `/deal`'s: 8 to 64 characters of `A-Z a-z 0-9 _ -`. Copied into the receipt's `request`, so a caller can tell the receipt of this request from an older one of the same team, packages and deadline, whose private cap or allowances were different (the receipt never shows those). It is not part of the question: a new nonce is not a new question for the attempt limits, and it changes no figure. Send fresh random characters, nothing about a person. |
+| `nonce` | Optional, by the same rule as `/deal`'s: 8 to 64 characters of `A-Z a-z 0-9 _ -`. Copied into the receipt's `request`, so a caller can tell the receipt of this request from an older one of the same team, packages and deadline, whose private cap or allowances were different (the receipt does not state those, except the cap when no 2.5% step fits). It is not part of the question: a new nonce is not a new question for the attempt limits, and it changes no figure. Send fresh random characters, nothing about a person. |
 | `team` | 1 to 4 members, each the address of their own site (the folder that holds `member.json`) and the package ids they take. Every package not in `notCovered` is taken by exactly one member; one member may take several. |
 | `mandate.budgetCap` | The client's cap: a positive amount with at most two decimals, and its currency. All members must quote in it; the arbiter does not convert. |
 | `mandate.canGive` | What the client could give, all optional: `extraDays` (0 to 90, default 0), `upfrontUpToPct` (0 to 100, default 0), `oneRevisionRound` and `showInPortfolio` (default false). |
@@ -652,6 +652,13 @@ the first 16 bytes of the SHA-256 of the canonical receipt without `id`, in hex.
 able to be `halfway`; `/deal` writes `/4`, `DEAL_RECEIPT_FORMAT`). The signature check is the
 same for all, so check the format yourself as well: accept only the ones your page expects,
 and check that `request.nonce` is the one you sent and `issuer` the arbiter you meant.
+A nonce ties an answer to the request that carried it; it does not name one receipt, because
+different requests sent with the same nonce get different receipts that all carry it.
+
+`receipt.id` is a receipt's identity; the signature text is not. More than one signature text
+passes the check for the same receipt: ECDSA accepts both `s` and `n - s`, and the last
+base64url character has spare bits. So compare and store receipts by `id`, once the check has
+passed.
 
 `/settle` takes a nonce since late December 2026, and the format is still `/3`: the field is in
 the receipt only when the request had it, a request without one gets the same bytes as before
@@ -676,6 +683,9 @@ import { verifyReceipt } from "./verify.js";
 const keys = await (await fetch("http://127.0.0.1:8090/keys")).json();  // or shared/arbiter-keys.json
 const result = await verifyReceipt(signed, keys);   // {ok: true, receipt} or {ok: false, reason}
 ```
+
+`result.receipt` is a copy, parsed from the exact text the signature was checked over: a change
+to `signed` during or after the check does not reach it.
 
 A receipt records terms. It is not a contract and not a payment, and says so.
 
@@ -838,7 +848,7 @@ stating the true limit the best choice for both sides (Myerson and Satterthwaite
 | `public-quotes`, a member unsealed | Nothing about the other members' terms. | The budget covers the public total. |
 | `public-quotes`, every member sealed | `room` is at most one step (2.5%). | The budget covers the public total. |
 | `budget-shared` | `room` is less than one step above its own `need`. | The budget, exactly: the total is the budget. |
-| No deal | That the team allows less than the budget needs under every combination allowed, and which single changes would help. | Nothing; they see no receipt unless the client shares it. |
+| No deal | That the team allows less than the budget needs under every combination allowed, and which single changes would help. | Nothing; they see no receipt unless the client shares it. Then its hints can show which allowance the client did not give: `one-revision-round`, `portfolio` and, on `/deal`, `non-refundable` are tried only when the client did not offer that one, and `more-upfront` only when the client offered less than 100% upfront. They never show how much the client offered. |
 | `422 member-refuses` by a label rule (`seller-refuses` on `/deal`) | Which member and package, and the working rule that refuses it: all public on the member's own page (`labelRules` and `workingRules`). Nothing about any sealed term or the budget: the refusal comes before any price is worked out. | Nothing; the arbiter sends them nothing. |
 | `POST /quote` | The public prices and dates the sellers' own files give. Nothing about sealed terms: none are read. | Nothing; and the request carries no budget. |
 | `POST /check-seller` | Whether the folder's public file is valid (which fields are not), and whether its sealed terms open for it with this key: never a value from them or a private field's name. | Nothing. |
@@ -891,10 +901,12 @@ makes the client's next request count as new.
 ### What it never returns
 
 A member's floor rate, minimum or discounts and thresholds; the client's extra days,
-upfront limit or other allowances; the client's cap, except when no step fits and the
-total equals it (members learn the cap in that case). The discount is always a whole number
-of 2.5% steps and a changed term is always a public step (a whole week, 25/50/75/100%), so
-each tells a side only which step it was. Error messages name fields, never values.
+upfront limit or other allowances, though a no-deal hint can show that the client did not give
+one (see the no-deal row of "What each side can learn"); the client's cap, except when no step
+fits and the total equals it (members learn the cap in that case). The discount is always a
+whole number of 2.5% steps and a changed term is always a public step (a whole week,
+25/50/75/100%), so each tells a side only which step it was. Error messages name fields,
+never values.
 
 ## Sealed terms
 
@@ -1232,7 +1244,9 @@ read every member's terms and every client's cap: the sealing protects terms fro
   with what the team gets and keeps everyone within their limits can prevent this
   (Myerson and Satterthwaite, 1983).
 - Which step was needed: a changed term tells each side the step, and a no-deal hint says
-  which kind of change would help.
+  which kind of change would help. If the client shares that receipt, the hint also shows
+  which yes-or-no allowance the client did not give, or that it offered less than 100%
+  upfront, but never the figure it offered.
 - Caller addresses behind a shared proxy share one count.
 
 ## Paying for visitors' model calls

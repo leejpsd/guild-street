@@ -57,7 +57,7 @@ export const ARBITER_SEALING_KEY = {
 /**
  * The SHA-256 of js/verify.js (and examples/verify.js, the same file), in hex.
  */
-export const VERIFY_JS_SHA256 = "54492a9cb5b97b19354d7e9e6c82a2e56c1bf848e45539f4124ee483b50ae19c";
+export const VERIFY_JS_SHA256 = "6985004336b754136308e5cece4caa41a3c4b23bfa4a14345f4f3ffc6b877567";
 
 /**
  * The two sample sellers of the worked example (design 2.8), each on its own site. Their

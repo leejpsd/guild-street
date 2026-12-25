@@ -96,8 +96,12 @@ console.log(await verifyReceipt(signed, keys));   // {ok: true, receipt} or {ok:
 ```
 
 Also check what a signature does not say: that `format` is one you expect, that `issuer` is the
-arbiter you meant, and, for `guild-arbiter-receipt/4`, that `request.nonce` is yours. Or send
-it to `POST /verify`.
+arbiter you meant, and that `request.nonce` is the one you sent (always in
+`guild-arbiter-receipt/4`, and in `/3` whenever you sent a nonce to `/settle`). A nonce ties an
+answer to your request; it does not name one receipt. A receipt's identity is its `id`, not its
+signature text: more than one signature text can pass for the same receipt. Use the `receipt`
+that `verifyReceipt` returns: it is a copy of exactly what was signed. Or send the receipt to
+`POST /verify`, which answers with the `id` of the receipt it checked.
 
 ## The relay's limits
 

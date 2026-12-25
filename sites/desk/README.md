@@ -1597,8 +1597,9 @@ packages or team differ. Do not rely on it.", and its signature line "Anyone
 can check the signature." A sheet for the same deadline, packages and team that does not
 give back this request's nonce is shown the same way, with the first line "Tally House signed
 this sheet, but it does not give back your request's code, so it may answer an earlier request.
-Do not rely on it. You can settle again.": the receipt never shows the cap or the terms it was
-settled with, so an older one, for another cap, would otherwise pass (`SettleTerms.matchesRequest`).
+Do not rely on it. You can settle again.": the receipt does not state the cap or the
+allowances it was settled with, except the cap when no 2.5% step fits, so an older one, for
+another cap, would otherwise pass (`SettleTerms.matchesRequest`).
 An arbiter from before `POST /settle` took a nonce signs such a sheet too. When the signature does
 not check, the letterhead reads "Not verified as from Tally House, the arbiter"; the title
 is "Not verified"; the id line reads "Unverified
