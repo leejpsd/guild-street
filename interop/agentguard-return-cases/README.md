@@ -29,8 +29,13 @@ The predictions in `cases.md` describe AgentGuard's code before 1.2.0.
 ## Second read, of the fixes
 
 We read the fixes again under the same terms, at AgentGuard's commit `a65211e`, and sent the
-result to its maker on 2026-12-25. What can be public of it is added here when both sides are
-done with it, including what we got wrong the first time.
+result to its maker on 2026-12-25. Its 1.2.1, tagged the same night, is described in its
+[CHANGELOG.md](https://github.com/Ahmed-za55/agentguard/blob/v1.2.1/CHANGELOG.md) as hardening
+from that second read, with a regression suite of its own (`tests/v121-second-pass.test.mjs`).
+We read 1.2.1 as well and sent what we still saw open.
+
+The cases of the second and third read stay with the maker for now. They are added here when
+the parts that are still open are closed, together with what we got wrong along the way.
 
 ## AgentGuard's check of Guild Street
 
