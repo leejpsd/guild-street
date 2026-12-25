@@ -300,7 +300,7 @@ Content-Security-Policy under which only its own script files run; the arbiter r
 their own sites; receipts are signed. What each of these means, how to check it, and what is
 not guaranteed: [`SECURITY.md`](SECURITY.md).
 
-## Tested by another entry
+## Tested by other entries
 
 On 2026-12-24 [Mandate Desk](https://github.com/JM-03/mandate-desk), another entry, ran two
 tests with our consent and published them in its own
@@ -324,6 +324,21 @@ It is one consented test by one team, not adoption. The exchange is in
 [discussion #242](https://github.com/cognizant-ai-labs/agentic-web/discussions/242) and
 [JM-03/mandate-desk#2](https://github.com/JM-03/mandate-desk/issues/2).
 
+On 2026-12-25 [AgentGuard](https://github.com/Ahmed-za55/agentguard), another entry and a
+security scanner for agentic sites, ran its read-only audit on two sites here and, with our
+agreement, published the results and their limits in its
+[docs/COMMUNITY_AUDITS.md](https://github.com/Ahmed-za55/agentguard/blob/v1.2.0/docs/COMMUNITY_AUDITS.md):
+
+- `guildstreet.site` scored 100 of 100 and passed its conformance check. AgentGuard lists what
+  that score does not cover: it counted the bridge's shared actions as 0, because our bridge
+  file builds them from an imported definition that its reader does not follow, and it audited
+  the first site only, not the five partner sites.
+- `jp.guildstreet.site` scored 97 of 100. Its one low finding, a CORS header "not visible", is
+  corrected in the same record: the header is sent, and a script in a browser cannot read it.
+
+The figures are from AgentGuard 1.1.1 and from before two later deploys here. A scanner read
+public files; nobody has audited Guild Street.
+
 ## Read for other entries
 
 I read other entries' public code and send back cases they can run: an input, the expected output
@@ -340,6 +355,11 @@ and the line that decides it. An AI coding agent does the reading; nothing of th
 - [Mendby](https://github.com/cognizant-ai-labs/agentic-web/discussions/375), on 2026-12-25:
   Mendby changed its offers after this read. They now say and sign how long the visit takes and
   whether that visit finishes the work.
+- [AgentGuard](https://github.com/Ahmed-za55/agentguard), at its request, on 2026-12-25: 20 cases
+  against its 1.1.1. Its changelog for 1.2.0, tagged the same day, says the release resolves all
+  20. The nine that were public from the start are in
+  [`interop/agentguard-return-cases/`](interop/agentguard-return-cases/); the other eleven went
+  to it privately first and follow after a second read of the fixes.
 
 To ask for a read, open an issue here with your repository and the commit.
 
