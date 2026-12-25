@@ -357,8 +357,9 @@ and the line that decides it. An AI coding agent does the reading; nothing of th
   whether that visit finishes the work.
 - [AgentGuard](https://github.com/Ahmed-za55/agentguard), at its request, on 2026-12-25: 20 cases
   against its 1.1.1. Its changelog for 1.2.0, tagged the same day, says the release resolves all
-  20. They are in [`interop/agentguard-return-cases/`](interop/agentguard-return-cases/); eleven
-  of them went to it privately first.
+  20. The nine that were public from the start are in
+  [`interop/agentguard-return-cases/`](interop/agentguard-return-cases/); the other eleven went
+  to it privately.
 
 To ask for a read, open an issue here with your repository and the commit.
 

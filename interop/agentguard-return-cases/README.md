@@ -8,9 +8,8 @@ Challenge, is a security scanner for agentic sites. It asked for a read of its c
   agent read the files as text and none of AgentGuard's code was executed, so every result is a
   prediction with the line that decides it.
 - `cases.md` is for people, `cases.json` for a harness.
-- AG-10 to AG-20 are ways past the scanner or ways to stop it, so they went to AgentGuard
-  privately first. They are here since its 1.2.0 was tagged, with its maker's agreement.
-  AG-01 to AG-09 were public from the start.
+- They hold AG-01 to AG-09. AG-10 to AG-20 are ways past the scanner or ways to stop it, so
+  they went to AgentGuard privately and are not in this folder.
 
 ## What AgentGuard did with them
 
@@ -29,8 +28,9 @@ The predictions in `cases.md` describe AgentGuard's code before 1.2.0.
 
 ## Second read, of the fixes
 
-We said we would read the fixes again under the same terms. That read is under way. Its results
-will be added here, including what we got wrong the first time.
+We read the fixes again under the same terms, at AgentGuard's commit `a65211e`, and sent the
+result to its maker on 2026-12-25. What can be public of it is added here when both sides are
+done with it, including what we got wrong the first time.
 
 ## AgentGuard's check of Guild Street
 
