@@ -1,4 +1,4 @@
-// Step 4b, second pass (design/quest-board/p2b2; blind review 12/16). What these check:
+// Step 4b, second pass (design/quest-board/p2b2). What these check:
 // - Next step brings what the step showed to the top of the window, under the band where it
 //   sticks, and moves focus to its heading; smoothly unless the visitor asked for less motion;
 // - the band is one line, with what is replayed and what is live in its fold;

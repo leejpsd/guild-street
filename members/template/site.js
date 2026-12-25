@@ -29,11 +29,11 @@ export class AssistantMount {
    * The note above the chat, by what the relay says now (relayState()). The first sentence
    * of "on" and of "off" is word for word the desk's (ModelAccess.RELAY_ON and RELAY_OFF in
    * the desk's js/model-access.js; a desk test checks), so the two sites never disagree
-   * (blind review 12/15: this page said Guild Street pays while the desk said no AI model is
-   * available). Each is true in its own state; the page reads the state as the desk does.
+   * (this page once said Guild Street pays while the desk said no AI model is available).
+   * Each is true in its own state; the page reads the state as the desk does.
    */
   static RELAY_NOTES = {
-    on: "Guild Street pays for this demo's AI during judging, up to a daily limit. Your messages pass through Guild Street's relay to the model provider; the relay keeps no copy. With your own AI account connected in the settings below, they go straight to your provider instead.",
+    on: "Guild Street pays for this demo's AI during judging, up to a daily limit. Your messages pass through Guild Street's relay to its AI provider, and may go to a second one when the first does not answer; the relay keeps no copy. With your own AI account connected in the settings below, they go straight to your provider instead.",
     off: "No AI model is available from Guild Street right now: its free AI is off. To chat with this agent, connect your own AI account in the settings below; your messages then go straight to your provider.",
     own: "Your own AI account is connected: your messages go straight to your provider, on your key.",
   };
@@ -41,7 +41,7 @@ export class AssistantMount {
   /**
    * The note at the top of AI model settings while the relay is off, in place of the
    * runtime's "In use" line, which would name the site's model as paid for by the site
-   * (blind QA 12/15). The first sentence is RELAY_NOTES.off's, word for word.
+   * while nobody does. The first sentence is RELAY_NOTES.off's, word for word.
    */
   static SETTINGS_OFF = "In use: no AI model. No AI model is available from Guild Street right now: its free AI is off. To chat with this agent, paste your own API key below, then choose Save and start.";
 

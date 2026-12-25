@@ -15,6 +15,12 @@
 //   from the same table as their addresses; a shop the visitor brings, by its address or kept
 //   in this browser, against peer_policy.visitor_brought (callerManifest()). An address that
 //   is neither is refused, whatever asked for it.
+// - A file of a member's site, or their bridge page, that does not come in time is asked for
+//   again by the runtime (runtime/more-tries.js), before anything is sent. When the network loses
+//   a member's agent in the middle of its answer (its model call got no reply at all, or a broken
+//   one), this connector asks that member once more by itself, when the visitor's 90 seconds have
+//   room for it (secondAsk()). An answer the AI service refused, an empty one, a decline and an
+//   answer this page cannot use are never asked again but by the visitor, with Ask again.
 // - When every call has answered, failed or run out of time, the round is over: a call still
 //   waiting for a slow site then stops, and nothing more is fetched for it.
 // - read() reads a member's shared reads (quote_work, get_profile) through that member's
@@ -38,9 +44,11 @@
 import { Figures } from "./figures.js";
 import { ModelAccess } from "./model-access.js";
 import { validateData } from "../runtime/actions.js";
+import { AnswerBrokeOff } from "../runtime/llm.js";
 import { dispatchToolCall } from "../runtime/runner.js";
 import { fetchManifest, RemoteRegistry } from "../runtime/remote.js";
 import { registerRemoteActions } from "../runtime/action-transport.js";
+import { MoreTries } from "../runtime/more-tries.js";
 import { randomUuid } from "../runtime/web-crypto.js";
 
 /**
@@ -58,6 +66,12 @@ export class MemberCalls {
    * runtime checks its limit only when a call starts, so the page keeps its own.
    */
   static TIME_LIMIT_MS = 90000;
+
+  /**
+   * The least time left of those 90 seconds worth asking a member a second time, in
+   * milliseconds: a member's agent answers in 6 to 15 seconds, and needs its model twice.
+   */
+  static SECOND_ASK_MS = 30000;
 
   /**
    * The longest answer kept from a member's agent.
@@ -242,6 +256,7 @@ export class MemberCalls {
     }
     const peer = RemoteRegistry.peerOf(networkUrl, new URL(networkUrl).origin);
     registry.cache.delete(peer.key);
+    MoreTries.dropFrames(`${peer.folder}/`);
   }
 
   /**
@@ -401,15 +416,8 @@ export class MemberCalls {
     const round = this.round;
     const engine = this.engine;
     const top = engine.top;
-    this.composition = {
-      remoteCalls: 0,
-      peerCalls: new Map(),
-      maxRemoteCalls: MemberCalls.LIMITS.maxRemoteCalls,
-      maxCallsPerPeer: MemberCalls.LIMITS.maxCallsPerPeer,
-      agentCalls: 0,
-      maxAgentCalls: MemberCalls.LIMITS.maxAgentCalls,
-      deadline: Date.now() + this.timeLimitMs,
-    };
+    const ends = Date.now() + this.timeLimitMs;
+    this.composition = MemberCalls.composition(ends);
     const chain = [`${top.base}::${top.network.name}`];
     // pageCode: this run is the page's own, not a visitor's message (js/visitor-words.js).
     const span = engine.trace.start("run", {
@@ -432,7 +440,6 @@ export class MemberCalls {
       history: [],
       composition: this.composition,
     });
-    const ends = Date.now() + this.timeLimitMs;
     const calls = list.map((given, index) => {
       const call = {...given, went: false};
       const place = MemberCalls.PLACES[index];
@@ -446,6 +453,24 @@ export class MemberCalls {
     });
     Promise.all(calls).then(this.endRound.bind(this, round, span));
     return calls;
+  }
+
+  /**
+   * The runtime's per-message limits, with nothing used yet.
+   *
+   * :param ends: When they end, in milliseconds.
+   * :return: The composition.
+   */
+  static composition(ends) {
+    return {
+      remoteCalls: 0,
+      peerCalls: new Map(),
+      maxRemoteCalls: MemberCalls.LIMITS.maxRemoteCalls,
+      maxCallsPerPeer: MemberCalls.LIMITS.maxCallsPerPeer,
+      agentCalls: 0,
+      maxAgentCalls: MemberCalls.LIMITS.maxAgentCalls,
+      deadline: ends,
+    };
   }
 
   /**
@@ -484,8 +509,10 @@ export class MemberCalls {
     const limit = new Promise((resolve) => {
       timer = setTimeout(resolve, Math.max(0, ends - Date.now()), {ok: false, problem: `No answer from ${host} within ${Math.round(this.timeLimitMs / 1000)} seconds.`});
     });
-    const work = dispatchToolCall(ctx, {kind: "remote", url: call.networkUrl, label: place}, {request: call.requestText}, span, chain)
-      .then((result) => MemberCalls.outcome(result, () => this.silence(host, span), call.yours === true), MemberCalls.failure.bind(null, host))
+    const ask = (context) => dispatchToolCall(context, {kind: "remote", url: call.networkUrl, label: place}, {request: call.requestText}, span, chain)
+      .then((result) => MemberCalls.outcome(result, () => this.silence(host, span), call.yours === true), MemberCalls.failure.bind(null, host));
+    const work = ask(ctx)
+      .then((outcome) => (this.secondAsk(outcome, place, call, span, ends, round) ? ask({...ctx, composition: MemberCalls.composition(ends)}) : outcome))
       .then((outcome) => {
         if (!call.went) {
           this.noteUnsent(call, outcome, round);
@@ -500,6 +527,43 @@ export class MemberCalls {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * Say whether to ask a member once more by itself: the network, not their agent or the AI
+   * service, lost the answer, and there is time. The visitor approved this sentence to this
+   * site, and a member's agent only reads, so nothing can happen twice; it costs the agent's
+   * two or three model calls again. The approval is made usable once more here.
+   *
+   * :param outcome: The first ask's outcome.
+   * :param place: The call's place in the round.
+   * :param call: The call.
+   * :param span: The round's trace span.
+   * :param ends: When the round stops waiting, in milliseconds.
+   * :param round: The round's number.
+   * :return: True to ask again.
+   */
+  secondAsk(outcome, place, call, span, ends, round) {
+    const entry = this.round === round ? this.approved.get(place) : undefined;
+    if (outcome.ok || !call.went || !entry || ends - Date.now() < MemberCalls.SECOND_ASK_MS || !this.lostCall(entry.host, span)) {
+      return false;
+    }
+    entry.used = false;
+    return true;
+  }
+
+  /**
+   * Say whether the last model call of a member's agent in a round got no reply at all, or one
+   * that broke off: it failed, and the runtime noted neither a status nor a relay limit for it.
+   *
+   * :param host: The member's site.
+   * :param span: The round's trace span.
+   * :return: True when the network lost it.
+   */
+  lostCall(host, span) {
+    const spans = this.engine.trace.spans;
+    const last = spans ? [...spans.values()].filter((each) => each.kind === "model_call" && this.isTheirs(each, host, span)).at(-1) : null;
+    return Boolean(last) && last.status === "error" && !last.httpStatus && !last.relayLimit;
   }
 
   /**
@@ -518,6 +582,9 @@ export class MemberCalls {
    * :return: The outcome, with its problem said so when Guild Street's AI refused or failed.
    */
   withoutBlame(outcome, host, span, yours = false) {
+    if (!outcome.ok && outcome.problem.includes(AnswerBrokeOff.MESSAGE)) {
+      return {ok: false, problem: `The AI's answer for ${yours ? "your" : "their"} agent broke off before its end, though this page asked again. Ask once more in a moment.`};
+    }
     const refused = outcome.ok ? null : this.refusedCall(host, span);
     if (!refused || !refused.error || !outcome.problem.includes(refused.error.trim().slice(0, 200))) {
       return outcome;
@@ -621,6 +688,10 @@ export class MemberCalls {
    */
   static failure(host, error) {
     const message = String((error && error.message) || error);
+    // Asked, and asked again, with no answer: slow, or stalled. That the site is down nobody knows.
+    if (/^No answer in time\b/.test(message)) {
+      return {ok: false, problem: `${host} did not answer in time, though this page asked more than once: their site or this connection is slow. Ask again in a moment.`};
+    }
     if (/failed to fetch|fetch failed|networkerror|load failed/i.test(message)) {
       return {ok: false, problem: `Could not reach ${host}: the site is down or does not let other sites read its files.`};
     }

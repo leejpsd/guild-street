@@ -821,6 +821,12 @@ class MemberSiteTest {
         // The agent judges the label against the rules itself; its quotes carry no label.
         "website_quote_work for each named kind",
         "Judge each package yourself: what work does its label describe, and does any working rule exclude it? Go by what the work is, not by single words.",
+        // A rule that leaves work out does not say who does it, and a rule that sets a term stays a
+        // condition: "so the text must come from you" stood beside the member who had taken it.
+        `A rule that sets a term, such as when ${MemberRules.shortName(MEMBER)} starts or how payment goes, is a condition. A rule that neither excludes a package named nor sets a term stays out of your answer.`,
+        "Assume the caller has others for all work and material the request does not name: never mention any of it, except in a rule that sets a term.",
+        // What the owner does not take, and every rule that applies, are for an ordinary question.
+        `with no TAKES, DECLINES or CONDITIONS lines. If it asks whether ${MemberRules.shortName(MEMBER)} can take work, apply`,
       ]) {
         assert.ok(prompt.includes(line), `${where}: the system prompt lacks "${line}".`);
       }
@@ -1010,7 +1016,7 @@ class MemberSiteTest {
     assert.ok(chained.start.date >= quoteA.nextStart.date);
     assert.equal(chained.earliestFinish.date, Harness.expectedQuote(MEMBER, chainedArgs).finish);
     assert.ok(chained.earliestFinish.date > alone.earliestFinish.date, "Quoting the second alone would give an earlier date than the job needs.");
-    assert.deepEqual(chained.notBefore, quoteA.nextStart);
+    assert.equal(chained.notBefore.date, quoteA.nextStart.date);
     const reply = MemberSiteTest.answer(`${first.id}, ${second.id}`, "none", `The deadline moves to ${chained.earliestFinish.date}.`, "The two run one after the other.");
     const request = MemberSiteTest.callerRequest([
       {size: first.size, kind: first.id, label: "Landing page design"},
@@ -1113,9 +1119,11 @@ class MemberSiteTest {
       // Every date the quote gives has the field the instructions name, and the deadline's is
       // the request's own date.
       assert.deepEqual(quote.deadline, {date: due, display: MemberRules.formatDate(due)});
-      for (const name of ["start", "earliestFinish", "nextStart", "today"]) {
+      for (const name of ["start", "earliestFinish", "today"]) {
         assert.equal(quote[name].display, MemberRules.formatDate(quote[name].date), name);
       }
+      // Not this one: the agent states a date by its display, and gave it as the work's start.
+      assert.deepEqual(quote.nextStart, {date: MemberRules.addDays(quote.earliestFinish.date, 1), use: MemberActions.NEXT_START_USE});
       assert.equal(quote.priceIsFor, `finishing ${quote.feasible ? `by the deadline, ${quote.deadline.display}` : `on the earliest finish date, ${quote.earliestFinish.display}`}`);
       // The agent has it before it writes, with no other day's name beside that date.
       const seen = JSON.stringify(model.calls[1].messages.filter((message) => message.role === "tool"));
@@ -1564,7 +1572,9 @@ class MemberSiteTest {
     const deadline = Harness.plusDays(TODAY, 28);
     // By size: the hours field is empty, so the member's own hours for the size are used.
     const bySize = await Harness.result("quote_work", {packageId: item.id, size: "standard", deadline: deadline});
-    assert.deepEqual(MemberPage.page.quote({packageId: item.id, size: "standard", deadline: deadline}), bySize);
+    // The agent's nextStart says what it is for, in place of a display; the rest is the same.
+    const onPage = MemberPage.page.quote({packageId: item.id, size: "standard", deadline: deadline});
+    assert.deepEqual({...onPage, nextStart: onPage.nextStart.date}, {...bySize, nextStart: bySize.nextStart.date});
     let shown = MemberSiteTest.submitQuote(item.id, "standard", "", deadline);
     for (const part of [bySize.priceDisplay, bySize.priceBasis, bySize.start.display, bySize.earliestFinish.display, `Working days ${bySize.daysNeeded}`, `Hours ${bySize.hours}, ${bySize.hoursFrom}`]) {
       assert.ok(shown.includes(part), `The form shows "${shown}", without "${part}".`);

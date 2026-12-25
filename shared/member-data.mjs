@@ -63,6 +63,11 @@ export class MemberData {
   };
 
   /**
+   * The kinds of work that are words, so their package may name the language they come out in.
+   */
+  static WORDS = ["copy", "translation"];
+
+  /**
    * The most entries labelRules may have, and the most words one entry may list.
    */
   static MAX_LABEL_RULES = 12;
@@ -156,7 +161,7 @@ export class MemberData {
       add("availableFrom", "date", "\"availableFrom\" must be a date, YYYY-MM-DD.");
     }
     check.integer("minHours", data.minHours, 1, rules.MAX_HOURS);
-    this.checkPackages(data.packages, add, check);
+    this.checkPackages(data.packages, add, check, data.workingRules);
     if (Array.isArray(data.workingRules)) {
       check.texts("workingRules", data.workingRules, 0, 12, 200);
     } else {
@@ -369,8 +374,9 @@ export class MemberData {
    * :param packages: The package list.
    * :param add: Adds a problem: add(field, kind, text).
    * :param check: The checks from checker().
+   * :param workingRules: The member's working rules, for a package with a language.
    */
-  checkPackages(packages, add, check) {
+  checkPackages(packages, add, check, workingRules) {
     const ids = this.rules.PACKAGE_IDS;
     if (!Array.isArray(packages) || !packages.length || packages.length > ids.length) {
       add("packages", "count", `"packages" must list 1 to ${ids.length} packages.`);
@@ -380,16 +386,19 @@ export class MemberData {
     packages.forEach((item, index) => {
       const where = `packages[${index}]`;
       if (item === null || typeof item !== "object" || Array.isArray(item)) {
-        add(where, "shape", `"${where}" must be {id, label, hours} and optionally startsAfter.`);
+        add(where, "shape", `"${where}" must be {id, label, hours} and optionally language and startsAfter.`);
         return;
       }
       for (const key of Object.keys(item)) {
-        if (!["id", "label", "hours", "startsAfter"].includes(key)) {
+        if (!["id", "label", "language", "hours", "startsAfter"].includes(key)) {
           add(where, "unknown", `"${where}" has an unknown field "${key}".`);
         }
       }
       if (item.startsAfter !== undefined && !this.isStartsAfter(item.startsAfter, item.id)) {
         add(`${where}.startsAfter`, "startsAfter", `"${where}.startsAfter" must list other kinds of work from ${ids.join(", ")}, each once, never the package's own id.`);
+      }
+      if (item.language !== undefined) {
+        this.checkLanguage(`${where}.language`, item, add, workingRules);
       }
       if (!ids.includes(item.id)) {
         add(`${where}.id`, "kind", `"${where}.id" must be one of ${ids.join(", ")}.`);
@@ -400,6 +409,27 @@ export class MemberData {
       check.text(`${where}.label`, item.label, 60);
       this.checkSizeHours(`${where}.hours`, item.hours, add);
     });
+  }
+
+  /**
+   * Check a package's language: the one language its words come out in, for work that is
+   * words. A member who works in several leaves it out. A working rule must say it too: it is
+   * what a client reads when their words are to be in another (MemberRules.languageRule()).
+   *
+   * :param where: The field's path, for the message.
+   * :param item: The package, with language given.
+   * :param add: Adds a problem: add(field, kind, text).
+   * :param workingRules: The member's working rules.
+   */
+  checkLanguage(where, item, add, workingRules) {
+    if (!MemberData.WORDS.includes(item.id)) {
+      add(where, "unknown", `"${where}" is only for ${MemberData.WORDS.join(" and ")} packages.`);
+    } else if (typeof item.language !== "string" || !/^\p{Lu}\p{L}{1,29}$/u.test(item.language)) {
+      add(where, "language", `"${where}" must be the English name of one language, such as "Japanese".`);
+    } else if (this.rules.ruleOfLanguage(Array.isArray(workingRules) ? workingRules.filter((rule) => typeof rule === "string") : [], item.id, item.language) === null) {
+      const does = item.id === "translation" ? "translate into" : "write copy in";
+      add(where, "language", `"${where}" needs a working rule that says so, such as "I ${does} ${item.language} only.".`);
+    }
   }
 
   /**

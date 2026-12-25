@@ -263,7 +263,8 @@ for (const old of [false, true]) {
     const entry = MemberCalls.findAction(engine.actions, {base: aiko.siteUrl.replace(/\/$/, ""), network: "aiko_agent"}, "quote_work");
     assert.deepEqual(Object.keys(entry.inputSchema.properties).sort(), ["deadline", "hours", "notBefore", "packageId", "size"]);
 
-    App.page.recordRequest({request: "Our privacy notice in Japanese.", deadline: ""});
+    // A date, since nobody is asked without one (js/ask-date.js); far off, since the site reads the real clock.
+    App.page.recordRequest({request: "Our privacy notice in Japanese.", deadline: "2030-01-18"});
     assert.equal(App.page.setWorkPackages([NOTICE]).ok, true);
     assert.equal(App.page.findCandidates().ok, true);
     for (const picked of [...App.page.selected]) {

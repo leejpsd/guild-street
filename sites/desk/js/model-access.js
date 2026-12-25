@@ -26,9 +26,11 @@ export class ModelAccess {
   static FORCE = "recorded";
 
   /**
-   * How long the relay's GET /models may take, in milliseconds.
+   * How long the relay's GET /models may take, in milliseconds: the first try, and the second one
+   * when the first got no answer. One lost request must not turn a whole visit into the
+   * recorded run. An answer, whatever it says, is not asked for twice.
    */
-  static PROBE_MS = 4000;
+  static PROBE_MS = [2500, 4000];
 
   /**
    * Say whether the address asks for the recorded run.
@@ -38,6 +40,22 @@ export class ModelAccess {
    */
   static forced(search) {
     return new URLSearchParams(String(search || "")).has(ModelAccess.FORCE);
+  }
+
+  /**
+   * The same page without ?recorded, where the page looks for an AI model.
+   *
+   * :param href: The page's address.
+   * :return: The address of its street, or "./" when there is none to read.
+   */
+  static liveAddress(href) {
+    if (!href) {
+      return "./";
+    }
+    const url = new URL(href);
+    url.searchParams.delete(ModelAccess.FORCE);
+    url.hash = "";
+    return url.href;
   }
 
   /**
@@ -87,17 +105,36 @@ export class ModelAccess {
     if (!base || typeof fetchFn !== "function") {
       return false;
     }
+    const url = `${base.replace(/\/+$/, "")}/models`;
+    for (const limit of ModelAccess.PROBE_MS) {
+      const on = await ModelAccess.probe(url, fetchFn, limit);
+      if (on !== null) {
+        return on;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Ask the relay once.
+   *
+   * :param url: Its GET /models.
+   * :param fetchFn: fetch.
+   * :param limit: How long it may take, in milliseconds.
+   * :return: A promise of what it says, true or false, or null when no answer came.
+   */
+  static async probe(url, fetchFn, limit) {
     const stop = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = stop ? setTimeout(() => stop.abort(), ModelAccess.PROBE_MS) : null;
+    const timer = stop ? setTimeout(() => stop.abort(), limit) : null;
     try {
-      const response = await fetchFn(`${base.replace(/\/+$/, "")}/models`, {method: "GET", cache: "no-store", signal: stop ? stop.signal : undefined});
+      const response = await fetchFn(url, {method: "GET", cache: "no-store", signal: stop ? stop.signal : undefined});
       if (!response || !response.ok) {
         return false;
       }
       const body = await response.json();
       return Boolean(body && body.relay && body.relay.available === true);
     } catch (error) {
-      return false;
+      return null;
     } finally {
       if (timer) {
         clearTimeout(timer);
@@ -118,7 +155,8 @@ export class ModelAccess {
    */
   static relayRefused(detail, decision) {
     return Boolean(decision && decision.mode === "live" && decision.reason === "relay"
-      && detail && detail.kind === "model_call" && detail.phase === "end" && detail.status === "error");
+      // An answer that broke off did come: the AI is there, and the chat or the card says it broke off.
+      && detail && detail.kind === "model_call" && detail.phase === "end" && detail.status === "error" && !detail.brokeOff);
   }
 
   /**
@@ -225,14 +263,14 @@ export class ModelAccess {
    * The first sentence of the note under "How your data moves" when Guild Street's relay
    * is on, and when it is off: word for word the member pages' (RELAY_NOTES in
    * members/template/site.js; a test checks), so the desk and the members' pages say the
-   * same thing about the relay, and it is true in both states (blind review 12/15).
+   * same thing about the relay, and it is true in both states.
    */
   static RELAY_ON = "Guild Street pays for this demo's AI during judging, up to a daily limit.";
   static RELAY_OFF = "No AI model is available from Guild Street right now: its free AI is off.";
 
   /**
    * The note at the top of AI model settings while the relay is off, in place of the
-   * runtime's "In use" line, which would say the site pays for the model (blind QA, 12/15).
+   * runtime's "In use" line, which would say the site pays for the model.
    */
   static SETTINGS_OFF = `In use: no AI model. ${ModelAccess.RELAY_OFF} To use the guildmaster, paste your own API key below, then choose Save and start.`;
 
@@ -279,7 +317,7 @@ export class ModelAccess {
       return null;
     }
     if (decision.reason === "relay") {
-      return `${ModelAccess.RELAY_ON} Your messages pass through our relay to the model provider; the relay keeps no copy.`;
+      return `${ModelAccess.RELAY_ON} Your messages pass through our relay to its AI provider, and may go to a second one when the first does not answer; the relay keeps no copy.`;
     }
     if (decision.reason === "own-key") {
       return "Your own AI account is connected: your messages and the board's data go straight to your provider, on your key.";

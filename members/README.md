@@ -114,7 +114,7 @@ page, the network file or both, and the build checks those.
 | `workDays` | list of `Mon` … `Sun` | The days the member works. Hours spread evenly over them. *(Added: so "I don't work weekends" shows in finish dates.)* |
 | `availableFrom` | `YYYY-MM-DD` | The first day the member can start. A past date means "now". |
 | `minHours` | whole number | The smallest piece of work the member takes. Quotes below it are refused with a reason. |
-| `packages` | list of `{id, label, hours, startsAfter}` | The kinds of work the member takes. `id` comes from the shared list below, once each. `label` is the member's own name for it. `hours` is the member's own whole-number hours for each size: `{"small": 10, "standard": 20, "large": 36}`, 1 to 1000, no size fewer than the one before it. A quote by size uses these hours. `startsAfter` is optional: see "When a package starts" below. |
+| `packages` | list of `{id, label, language, hours, startsAfter}` | The kinds of work the member takes. `id` comes from the shared list below, once each. `label` is the member's own name for it. `hours` is the member's own whole-number hours for each size: `{"small": 10, "standard": 20, "large": 36}`, 1 to 1000, no size fewer than the one before it. A quote by size uses these hours. `language` and `startsAfter` are optional: see "The language of the words" and "When a package starts" below. |
 | `workingRules` | list of text | The member's rules in their own words, such as "I don't write copy." The page shows them as written, and the agent applies them when asked whether the member can take a piece of work. |
 | `labelRules` | list of `{rule, kinds, words}`, optional | Working rules that rule out a package by the words of its label. A floor under the agent's own judgment. See "Rules read against a label" below. |
 | `portfolio` | list of `{title, url}` | Past work. `title` is required. `url` is optional: when given it is a full http or https address and the page shows a link; when absent the page shows the title as plain text. Sample profiles give no `url`, because their work is invented and no link may point at an address that is not real work. JP's one item is his blog, `https://www.eddy-dev.xyz/`. |
@@ -163,6 +163,34 @@ arbiter passes the label, whatever the agent said:
 
 Of the four members only Aiko has one, for her rule about legal and medical text, on her
 translation package only: a privacy notice to be written as copy is not ruled out.
+
+### The language of the words: `language`
+
+A `copy` or `translation` package may name the one language its words come out in:
+
+```json
+{"id": "copy", "label": "Japanese copywriting", "language": "Japanese",
+ "hours": {"small": 6, "standard": 12, "large": 24}}
+```
+
+- It is the English name of one language. A member who works in several leaves it out, and no
+  other kind of work may have it.
+- It is the structured form of a working rule ("I write copy in Japanese only."), which stays in
+  `workingRules` for the page and for the agent to judge by. Keep the two together.
+- A caller's `quote_work` gives it back as `language` when the package's `label` does not name that
+  language. A client who asked for "Menu and opening hours text" and named no language can then be
+  told, whatever the member's agent wrote: Guild Street's desk says it as the member's condition
+  and puts the language at the end of the label it settles with (`sites/desk/README.md`, "The
+  language of the words"). A quote without a label, as the member's own agent asks for it, never
+  carries it.
+- `member.json` carries it as written. It changes no figure. A quote whose label names another
+  language is refused with that working rule, on the member's site, at the arbiter and on the desk
+  (`MemberRules.languageRule()`): "in English", "(English)", "- EN", "English website copy",
+  "English/Portuguese", "bilingual". "French bakery website copy" names none for its words, and a
+  translation may name the language it is from beside the member's own. So a `language` needs a
+  working rule that names it; the generator checks that. `labelRules` is for everything else.
+
+Of the four members only Aiko has it, on both her packages.
 
 ### When a package starts: `startsAfter`
 
@@ -219,7 +247,7 @@ Their figures differ so that team options come out differently:
 | --- | --- | --- | --- | --- | --- | --- |
 | mina | Brand and web designer, Seoul | $70 | 20, Mon–Fri | Dec 3, 2026 | design (20), logo (10) | 50% paid upfront; no copy; two rounds of revisions |
 | tomas | Designer and front-end developer, Lisbon | $55 | 15, Mon–Fri | Dec 1, 2026 | design (24), frontend (40) | no weekends; projects of 20 hours or more |
-| aiko | English-to-Japanese translator and copywriter, Osaka | $45 | 25, Mon–Fri | Dec 4, 2026 | translation (16), copy (12) | English into Japanese only; no legal or medical text; delivers on weekdays |
+| aiko | English-to-Japanese translator and copywriter, Osaka | $45 | 25, Mon–Fri | Dec 4, 2026 | translation (16), copy (12) | English into Japanese only; copy in Japanese only; no legal or medical text; delivers on weekdays |
 | jp | Front-end developer, Seoul (Eddy Lee, the maker; a real member) | $72 | 35, Mon–Fri | Dec 7, 2026 | frontend (34), starts after design | starts once the design is final; one round of fixes after launch |
 
 Tomás is cheaper per hour but slower, and his 20-hour minimum refuses a small web design
@@ -248,8 +276,9 @@ form, the site's own actions and the reads shared through the bridge, so all thr
 - **`notBefore`** (docs/08, section 4): the work cannot start before that date. A caller
   uses it for a package that follows another, from the same request: it quotes the first
   package, then quotes the next with `notBefore` set to the day after the first's earliest
-  finish. Every quote gives that day as `nextStart` ({date, display}), so no one has to
-  add a day, and echoes `notBefore` ({date, display} or null). A `notBefore` in the past,
+  finish. Every quote gives that day as `nextStart` (the read gives it as
+  `{date, use}`: `use` says that it is only for a package that follows, and there is no `display`,
+  since an agent gave it as this work's own start, a day after its end), so no one has to add a day, and echoes `notBefore` ({date, display} or null). A `notBefore` in the past,
   or before the member's own start, changes nothing; one that is not a date is refused on
   the `notBefore` field. The page's quote form has the same optional field, "Start no
   earlier than". The arbiter imports this module, so its tests cover it too.
@@ -315,6 +344,13 @@ CONDITIONS: I start after 50% is paid upfront.
   or adds a condition because of a working rule, it quotes the rule as the owner wrote it.
   A rule that sets a term, such as when the member starts or how payment goes, is a
   condition.
+- The sentence names one member's packages of what may be a larger job, so the agent is told to
+  take it that the caller has others for the rest, and to say nothing of it: "I don't write copy."
+  does not mean that the caller has to bring the text. A rule that neither excludes a package named
+  nor sets a term stays out of the answer; one that waits for other work, such as "I start once the
+  design is final.", sets a term. The real model still names the text now and then, so the desk
+  also keeps the language of a page's words off a design's label (`sites/desk/README.md`, "The
+  language of the words").
 - **Only the deadline is in the way:** the agent takes the package, with the condition
   that the deadline moves to the earliest finish date the quote returned, and names the
   rule that causes it, if one does ("The deadline moves to 2026-12-21", and the rule "I

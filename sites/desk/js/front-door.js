@@ -34,6 +34,7 @@ import { PinMoment } from "./pin-moment.js";
 import { ShopHost } from "./shop-host.js";
 import { ShopView } from "./shop-view.js";
 import { StreetPanel } from "./street-panel.js";
+import { MoreTries } from "../runtime/more-tries.js";
 import { setKeptFiles } from "../runtime/remote.js";
 import { Lot } from "../street/lot.js";
 import { startStreet } from "../street/street.js";
@@ -71,6 +72,11 @@ export class FrontDoor {
    * The decision as a promise, while it is being made.
    */
   static decided = null;
+
+  /**
+   * A request the visitor pinned that a recorded run took the place of (notRun()), or "".
+   */
+  static unsent = "";
 
   /**
    * The shop view (js/shop-view.js), once started.
@@ -121,7 +127,8 @@ export class FrontDoor {
   static start() {
     FrontDoor.watchVisitor();
     BoardArt.whenIdle();
-    KeptRequest.watch(document.querySelector("#agent-app"), () => KeptRequest.of(App.page, FrontDoor.run ? FrontDoor.run.recording.request : ""));
+    KeptRequest.watch(document.querySelector("#agent-app"), () => KeptRequest.of(App.page, FrontDoor.run ? FrontDoor.run.recording.request : "")
+      || (FrontDoor.unsent ? {request: FrontDoor.unsent, deadline: ""} : null));
     FrontDoor.recording = RecordedRun.load(FrontDoor.fetchJson);
     FrontDoor.shopView = ShopView.start();
     const shop = MyShop.start();
@@ -209,13 +216,13 @@ export class FrontDoor {
   }
 
   /**
-   * Read a JSON file from this site.
+   * Read a JSON file from this site, asked for again when it does not come in time.
    *
    * :param url: Its address, relative to the page.
    * :return: A promise of the parsed file.
    */
   static async fetchJson(url) {
-    const response = await fetch(url, {cache: "no-cache"});
+    const response = await MoreTries.fetch(url, {cache: "no-cache"});
     if (!response.ok) {
       throw new Error(`${url}: HTTP ${response.status}`);
     }
@@ -383,11 +390,13 @@ export class FrontDoor {
    * :param text: The request in the field.
    */
   static async onFind(text) {
+    const waiting = FrontDoor.decision === null;
     const decision = FrontDoor.decision || await FrontDoor.decided;
     // the board's pictures are here by now, or nearly: never a bare board
     await BoardArt.soon(FrontDoor.ART_MS);
     if (decision.mode === "recorded") {
       const run = await FrontDoor.startRecorded();
+      FrontDoor.notRun(waiting && run ? text : "", run);
       await PinMoment.change(() => {
         FrontDoor.show("board", true);
         const title = document.querySelector(run ? "#replay-title" : "#request-heading");
@@ -410,6 +419,29 @@ export class FrontDoor {
     if (!again && !FrontDoor.sendToGuildmaster(text.trim())) {
       App.page.endTurn({reason: "unsent"});
     }
+  }
+
+  /**
+   * Say that the visitor's own request was not run: they pinned it before the page knew that no AI
+   * is on, and the board now replays the example's recording. Their words are kept for "Save and
+   * start", which reloads the page with their own AI.
+   *
+   * :param text: What they had written, or "" when there is nothing to say.
+   * :param run: The recorded run.
+   */
+  static notRun(text, run) {
+    const words = String(text || "").trim();
+    if (!words || words === run.recording.request.trim()) {
+      return;
+    }
+    FrontDoor.unsent = words;
+    const line = document.createElement("p");
+    line.id = "request-not-run";
+    line.className = "request-not-run";
+    line.textContent = `No AI is on now, so your own request was not run: “${words.length > 120 ? `${words.slice(0, 117)}…` : words}” This is the recording of the example. With “Use your own AI” yours runs, and your words are kept.`;
+    // On the request sheet, where their words were taken off for the example's; its notes are read
+    // out as they come.
+    document.querySelector("#request-summary .request-notes").prepend(line);
   }
 
   /**

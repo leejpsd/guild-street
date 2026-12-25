@@ -92,11 +92,11 @@ body[data-view="street"] { overflow-x: clip; }
 /* 12/23: the recorded request is read whole on the first screen, so the field's lines are closer and
    its type a step smaller (16px still at the least): four lines lie on the bare planks. Where the art
    pixel is small (data-fine, street.js) the lines keep 19px or more between them. */
-#street .stage { --u-note: 6.5; --u-line: 10; --u-type: 7; }
+#street .stage { --u-note: 9.5; --u-line: 10; --u-type: 7; }
 #street .stage[data-fine] { --u-line: 12; }
 #street .stage[data-mode="tall"] {
   min-height: 0;   /* D1 (pre-deploy QA 12/17): a desktop window's tall street ends where its picture does, as a phone's */
-  --u-note: 8.5; --u-line: 14; --u-type: 8.5;
+  --u-note: 10.5; --u-line: 14; --u-type: 8.5;
 }
 #street .stage[data-mode="tall"][data-fine] { --u-line: 20; }
 /* 12/23: the sheet's head and foot a step closer, so its four lines end above the example's nail */
@@ -114,13 +114,24 @@ body[data-view="street"] { overflow-x: clip; }
   padding: round(clamp(18px, 3.2vh, 34px), var(--px)) round(clamp(20px, 3.4vw, 52px), var(--px)) 0;
   pointer-events: none;
 }
-#street .title-block { display: inline-grid; gap: .3rem; transition: opacity .18s ease-out; }
+#street .title-block { display: inline-grid; gap: .45rem; transition: opacity .18s ease-out; }
 /* Blind review 12/15: while the lot's camera is in close (street/lot.js), the title and its line
    fade out, so they never sit over the zoomed grass. */
 #street .sky.is-away .title-block { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #street .title-block { transition: none; } }
-#street .title { margin: 0; font: 700 calc(27 * var(--px))/calc(21 * var(--px)) var(--name); color: var(--ink); }
-#street .line { margin: 0; font: 700 clamp(1.125rem, 1.55vw, 1.625rem)/1.15 var(--font); color: var(--ink-2); letter-spacing: -.003em; }
+#street .title { justify-self: start; margin: 0; font: 700 calc(27 * var(--px))/calc(21 * var(--px)) var(--name); color: var(--ink); }
+/* p20: who the street is for, on the sky under the name (ink-2 on the sky, 8.9:1) */
+#street .line { margin: 0; font: 700 clamp(1.125rem, min(1.6vw, 2.6vh), 1.75rem)/1.2 var(--font); color: var(--ink-2); letter-spacing: -.003em; text-wrap: balance; }
+#street .stage[data-open] .line { visibility: hidden; }   /* the panel hangs beside the name, over this line's place */
+/* The tall street (a phone's): the sky stands in the page's flow, over the picture's own sky. It is
+   the usual height and the picture starts at the stage's head, unless the reader's text is so large
+   that the name and its line need more: then the street starts under them, and the board never
+   covers the line. */
+#street .stage[data-mode="tall"] { height: auto; }
+#street .stage[data-mode="tall"] .sky { position: relative; height: auto; min-height: calc(var(--sky) + var(--px) * 6); margin-bottom: calc(-1 * var(--sky) - var(--px) * 6); }
+#street .stage[data-mode="tall"] .world { position: relative; inset: auto; height: var(--wh); }
+#street .stage[data-mode="tall"] .title-block { gap: round(.45rem, var(--px)); }
+#street .stage[data-mode="tall"] .line { line-height: round(up, 1.2em, var(--px)); }   /* whole art pixels: the picture under them stays on the grid */
 
 /* ------------------------------------------------------------ the quest board (p2street2)
    The visitor's sheet is a form, written on where it hangs: the board's newest paper, whiter than
@@ -177,6 +188,8 @@ body[data-view="street"] { overflow-x: clip; }
 #street .sheet-note { margin: calc(var(--px) * -1) 0 0; font: 500 max(12.5px, calc(var(--px) * 6.5))/1.3 var(--font); color: var(--ink-2); text-wrap: pretty; }
 #street .sheet-note a, #street .run a { color: #2f5a27; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 #street .sheet-note a:hover, #street .run a:hover { text-decoration-thickness: 2px; }
+/* under ?recorded: what the address does, then the way out on its own line, not a sentence broken mid-way */
+#street .sheet-note a[data-chosen], #street .run a[data-chosen] { display: block; width: fit-content; }
 #street .sheet-note a:focus-visible, #street .run a:focus-visible { box-shadow: none; outline: 3px solid var(--ink); outline-offset: 2px; }
 #street .sheet-note[data-hint] { color: var(--ink); font-weight: 600; }
 /* typed into a locked field: the line is marked with a stroke of the street's lamp yellow, held, then
@@ -272,7 +285,6 @@ body[data-view="street"] { overflow-x: clip; }
   text-wrap: pretty;
   pointer-events: none;
 }
-#street .note-how { padding-top: calc(var(--px) * 5); }
 #street .note-example {
   display: block;
   text-align: left;

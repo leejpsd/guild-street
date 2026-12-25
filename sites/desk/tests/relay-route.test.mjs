@@ -200,33 +200,36 @@ class RelayRouteTest {
    */
   static async testPageSaysWhoPays() {
     const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    // Blind review 12/15: the note is the relay's state, read as the street decides its run
+    // The note is the relay's state, read as the street decides its run
     // (ModelAccess.decide()), never a promise that is untrue while the relay is off.
     assert.ok(page.includes("<p id=\"relay-note\" class=\"assistant-note\">Checking whether Guild Street's free AI is on now…</p>"));
     assert.equal(page.split("Guild Street pays for this demo's AI").length, 1);
-    assert.equal(ModelAccess.relayNote({mode: "live", reason: "relay"}), "Guild Street pays for this demo's AI during judging, up to a daily limit. Your messages pass through our relay to the model provider; the relay keeps no copy.");
+    assert.equal(ModelAccess.relayNote({mode: "live", reason: "relay"}), "Guild Street pays for this demo's AI during judging, up to a daily limit. Your messages pass through our relay to its AI provider, and may go to a second one when the first does not answer; the relay keeps no copy.");
     for (const reason of ["relay-off", "no-key", "mock"]) {
       assert.equal(ModelAccess.relayNote({mode: "recorded", reason: reason}), "No AI model is available from Guild Street right now: its free AI is off. The board shows a recorded run instead; to run it live, connect your own AI account in AI model settings.", reason);
     }
     assert.equal(ModelAccess.relayNote({mode: "live", reason: "own-key"}), "Your own AI account is connected: your messages and the board's data go straight to your provider, on your key.");
     assert.equal(ModelAccess.relayNote({mode: "recorded", reason: "forced"}), null, "A recorded run asked for by the address says what moves in its own words.");
-    assert.match(page, /go through Guild Street's relay to its AI provider when you have added no key of your own, or straight to your own provider, on your key\./);
+    assert.match(page, /go straight to your own provider, on your key, or, when you have added none, through Guild Street's relay to its AI provider, and may go to a second one when the first does not answer\./);
   }
 
   /**
    * The member pages say the same thing about the relay as the desk, from the same read: the
    * first sentence for "on" and for "off" is the desk's word for word, in the template and in
    * every generated member site; each page reads GET /models as the desk does, and its note
-   * is untouched where no relay is set up (a copy hosted elsewhere). Blind review 12/15: a
+   * is untouched where no relay is set up (a copy hosted elsewhere). Once a
    * member page said Guild Street pays while the desk said no AI model was available.
    */
   static async testMemberPagesSayTheSame() {
     // A generated member site: the template itself imports the member's data module.
     const { AssistantMount: Member } = await import("../../members/mina/site.js");
     assert.ok(Member.RELAY_NOTES.on.startsWith(`${ModelAccess.RELAY_ON} `));
+    // Where the messages go, in the same words, true with one provider set and with two.
+    const goes = "relay to its AI provider, and may go to a second one when the first does not answer; the relay keeps no copy.";
+    assert.ok(Member.RELAY_NOTES.on.includes(goes) && ModelAccess.relayNote({mode: "live", reason: "relay"}).endsWith(goes));
     assert.ok(Member.RELAY_NOTES.off.startsWith(`${ModelAccess.RELAY_OFF} `));
     // With the relay off the settings' "In use" line is hidden and a true one stands in its
-    // place (blind QA 12/15: it said "paid for by this site"); with it on or own, untouched.
+    // place (it said "paid for by this site"); with it on or own, untouched.
     assert.equal(Member.SETTINGS_OFF, `In use: no AI model. ${ModelAccess.RELAY_OFF} To chat with this agent, paste your own API key below, then choose Save and start.`);
     {
       const page = {};

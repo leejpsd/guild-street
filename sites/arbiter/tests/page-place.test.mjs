@@ -2,7 +2,9 @@
 // its height, and a visitor who moves the page is left alone (QA 12/24: the heading of "What each
 // side can learn" ended above the window in Chromium and below it in WebKit). js/page-place.js runs
 // here as the browser runs it, a plain script, on a stand-in page with a real page's behaviour: the
-// height changes, the browser reports it, and the place moves with what is above it.
+// height changes, the browser reports it, and the place moves with what is above it. A reload is
+// a new page with the same entry in the tab's history: in Chromium it ended up to 2,387 pixels past
+// the section (QA 12/24), so a page that was at its place when it was left is held there again.
 // Run from the repository root: node --test "sites/arbiter/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -19,11 +21,12 @@ class Page {
   static WINDOW = 800;
 
   /**
-   * :param options: {hash, visit, learn, trust}: the address's "#" part, how the visitor came
-   *   (the navigation entry's type), and how far each place is below the part that grows (null:
-   *   not on the page yet).
+   * :param options: {hash, visit, state, learn, trust}: the address's "#" part, how the visitor
+   *   came (the navigation entry's type), the state this visit's entry in the tab's history has
+   *   (null for a new one), and how far each place is below the part that grows (null: not on the
+   *   page yet).
    */
-  constructor({hash = "", visit = "navigate", learn = 0, trust = 3900} = {}) {
+  constructor({hash = "", visit = "navigate", state = null, learn = 0, trust = 3900} = {}) {
     this.above = 2000;
     this.below = 4000;
     this.y = 0;
@@ -32,11 +35,19 @@ class Page {
     this.root = {style: {overflowAnchor: ""}};
     Object.defineProperty(this.root, "scrollHeight", {get: () => this.above + this.below});
     this.places = {learn: learn, trust: trust};
+    this.location = {hash: hash};
+    this.history = {
+      state: state,
+      replaceState: (value, title, url) => {
+        assert.equal(url, undefined, "The address stays as it is.");
+        this.history.state = structuredClone(value);
+      },
+    };
     const listen = (name, handler) => {
       (this.on[name] ||= []).push(handler);
     };
     const page = this;
-    new Function("window", "document", "location", "performance", "ResizeObserver", "requestAnimationFrame", SOURCE)(
+    new Function("window", "document", "location", "history", "performance", "ResizeObserver", "requestAnimationFrame", SOURCE)(
       {addEventListener: listen},
       {
         addEventListener: listen,
@@ -50,7 +61,8 @@ class Page {
           },
         } : null),
       },
-      {hash: hash},
+      this.location,
+      this.history,
       {getEntriesByType: () => [{type: visit}]},
       class {
         constructor(changed) {
@@ -102,6 +114,18 @@ class Page {
   }
 
   /**
+   * Leave the page and have it back: a reload, or back from another page. The browser brings back
+   * how far down it was, on a page whose parts have not got their height yet.
+   *
+   * :return: The new page.
+   */
+  comeBack() {
+    const page = new Page({hash: this.location.hash, visit: "reload", state: this.history.state});
+    page.scrollTo(this.y);
+    return page;
+  }
+
+  /**
    * Press a link to a place on the page: the press, the click, the browser's own jump.
    */
   press(hash, keys = {}) {
@@ -109,6 +133,9 @@ class Page {
     const link = {hash: hash};
     this.on.click.forEach((handler) => handler(Object.assign({target: {closest: () => link}, defaultPrevented: false}, keys)));
     if (!keys.ctrlKey) {
+      // the browser goes there: a new entry in the tab's history
+      this.location.hash = hash;
+      this.history.state = null;
       this.scrollTo(this.above + this.places[hash.slice(1)]);
     }
     this.frames.splice(0).forEach((frame) => frame());
@@ -190,11 +217,69 @@ test("a link pressed inside the page holds its place, also after an earlier one;
   assert.equal(other.y, 0);
 });
 
-test("without a place, on a reload and on the way back, the page is the browser's", () => {
-  for (const options of [{}, {hash: "#learn", visit: "reload"}, {hash: "#learn", visit: "back_forward"}, {hash: "#%E0%A4%A"}]) {
+test("without a place in the address the page is the browser's, and nothing is noted", () => {
+  for (const options of [{}, {hash: "#%E0%A4%A"}]) {
     const page = new Page(options);
     page.grow(1433);
     assert.equal(page.y, 0, JSON.stringify(options));
     assert.equal(page.root.style.overflowAnchor, "", JSON.stringify(options));
   }
+  const page = new Page();
+  page.act("wheel");
+  page.scrollTo(700);
+  assert.equal(page.history.state, null);
+});
+
+test("a reload, back or forward: a page left at its place is held there again, however it was left (QA 12/24: 1,457 to 2,387 pixels past it)", () => {
+  const opened = () => {
+    const page = new Page({hash: "#learn"});
+    page.grow(1433);
+    page.load();
+    return page;
+  };
+  const untouched = opened();
+  // the keys of a reload, or a press beside everything, move nothing
+  const keys = opened();
+  keys.act("keydown");
+  const pressed = opened();
+  pressed.act("pointerdown");
+  const linked = opened();
+  linked.press("#trust");
+  linked.press("#learn");
+  for (const [name, left] of Object.entries({untouched, keys, pressed, linked, again: untouched.comeBack()})) {
+    const page = left.comeBack();
+    for (const by of [1100, 333]) {
+      page.grow(by);
+      assert.equal(page.top("learn"), 0, name);
+    }
+    page.load();
+    assert.equal(page.top("learn"), 0, name);
+  }
+});
+
+test("a page the visitor moved comes back where the browser puts it, also after a second reload", () => {
+  const wheel = new Page({hash: "#learn"});
+  wheel.act("wheel");
+  wheel.scrollTo(500);
+  const bar = new Page({hash: "#learn"});
+  bar.load();
+  bar.scrollTo(500);
+  for (const left of [wheel, bar, bar.comeBack()]) {
+    const page = left.comeBack();
+    assert.equal(page.y, 500);
+    page.grow(1433);
+    assert.equal(page.y, 500);
+    assert.equal(page.root.style.overflowAnchor, "");
+    assert.deepEqual(page.history.state, {moved: true});
+  }
+  // what another script keeps in the entry stays
+  const kept = new Page({hash: "#learn", state: {step: 2}});
+  kept.act("wheel");
+  kept.scrollTo(500);
+  assert.deepEqual(kept.history.state, {step: 2, moved: true});
+  // a link inside the page is a new visit: its place is held, and held again after a reload
+  kept.press("#trust");
+  const page = kept.comeBack();
+  page.grow(1433);
+  assert.equal(page.top("trust"), Page.WINDOW - 100);
 });

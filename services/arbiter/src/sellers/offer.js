@@ -9,11 +9,11 @@
 //   without readyInDays is not dated.
 // - The lowest price is the sum of each item's floor times its quantity. An item with no
 //   floor has none below its public price, and a floor above the public price counts as
-//   the public price: a seller always accepts what it published.
+//   the public price, which is open to anyone.
 // - Concessions are keyed by term id already (terms.js), and only for terms the offer
 //   lists (offer-data.js checks that).
-// - A seller with no sealed terms, or with terms sealed to another arbiter, accepts only
-//   its public prices.
+// - With no sealed terms, or terms sealed to another arbiter, nothing comes off a seller's
+//   public prices.
 import { ArbiterError, readJsonFile } from "../core.js";
 import { checkOffer, checkOfferTerms } from "../offer-data.js";
 import { MemberRules } from "../rules.js";

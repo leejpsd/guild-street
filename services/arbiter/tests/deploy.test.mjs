@@ -227,7 +227,7 @@ test("each static site's vercel.json: CORS and JSON on the public files, the wor
   const bundle = (network) => ["/agent-manifest.json", `/${network}.network.json`, "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json"];
   const worker = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
   const pages = ["/", "/index.html", "/bridge/action-bridge.html", "/runtime/engine.js", "/runtime/sandbox.js"];
-  const desk = await checkVercel("sites/desk", bundle("guild_desk"), {noindex: true});
+  const desk = await checkVercel("sites/desk", [...bundle("guild_desk"), "/.well-known/ai-catalog.json", "/.well-known/agent-phonebook.json", "/sidereal-domain.json"], {noindex: true});
   assert.equal(desk("/runtime/sandbox-worker.js")["content-security-policy"], worker);
   for (const urlPath of [...pages, "/my-shop-sw.js"]) {
     assert.equal(desk(urlPath)["content-security-policy"], DESK_POLICY, `sites/desk: ${urlPath}`);

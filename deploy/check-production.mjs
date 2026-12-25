@@ -274,6 +274,33 @@ async function checkPolicies(checks, fail) {
 }
 
 /**
+ * Check the files that other entries' directories read from the desk and Tally House
+ * (tools/site-listings.mjs writes them): JSON, for this address, readable from any origin.
+ *
+ * :param checks: From plan().
+ * :param fail: Called with a message for each failure.
+ */
+async function checkListings(checks, fail) {
+  const lists = (endpoint) => (json) => json.agents?.length === 1 && json.agents[0].endpoint === endpoint;
+  const files = [
+    [`${checks.desk}.well-known/agent-phonebook.json`, lists(`${checks.desk}guild_desk.network.json`)],
+    [`${checks.site}.well-known/agent-phonebook.json`, lists(`${checks.site}guild_arbiter.network.json`)],
+    [`${checks.desk}sidereal-domain.json`, (json) => Boolean(json.mineral && json.colour && json.about) && json.about.length <= 140],
+  ];
+  for (const [url, good] of files) {
+    const answer = await get(url);
+    const json = await answer.json().catch(() => null);
+    const isJson = /^application\/json/.test(answer.headers.get("content-type") || "");
+    const open = answer.headers.get("access-control-allow-origin") === "*";
+    if (answer.status === 200 && isJson && open && json && good(json)) {
+      console.log(`ok   ${url}`);
+    } else {
+      fail(`${url}: status ${answer.status}, ${isJson ? "JSON" : "not JSON"}, ${open ? "open to any origin" : "no Access-Control-Allow-Origin: *"}, ${json && good(json) ? "right content" : "not the content this build wrote"}`);
+    }
+  }
+}
+
+/**
  * Run the script.
  *
  * :param argv: The arguments after the script name.
@@ -314,7 +341,7 @@ async function main(argv) {
     }
     console.log(`would check the model relay at ${checks.relay} (the desk's manifest, preflights, models; no model call)`);
     if (use === "production") {
-      console.log("would check the page policy each site sends against services/arbiter/src/page-policy.mjs");
+      console.log("would check the page policy each site sends against services/arbiter/src/page-policy.mjs, and the listing files other directories read");
     }
     return 0;
   }
@@ -348,8 +375,9 @@ async function main(argv) {
     console.log("\n== the page policy each site sends");
     try {
       await checkPolicies(checks, fail);
+      await checkListings(checks, fail);
     } catch (error) {
-      fail(`the page policies could not be read: ${error.message}`);
+      fail(`the page policies or the listing files could not be read: ${error.message}`);
     }
   }
   console.log("");

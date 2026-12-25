@@ -50,15 +50,20 @@ test("1. a free request's split ends: no repeated question and a clear state", a
   VisitorWords.clear();
   VisitorWords.heard(BAKERY);
   App.page.recordRequest({request: BAKERY});
-  // Over the cap: the refusal says what to do, so the splitter records once more.
+  // One over the cap, and the one too many is the copy, which only the page's rule adds: the
+  // four the visitor asked for are taken at once, with the same note as below.
   const over = await DeskHarness.call("set_work_packages", {packages: FIVE});
-  assert.deepEqual(over.result, {ok: false, field: "packages", reason: "A board holds at most 4 packages; this list has 5. Record 4 now, keeping design, frontend and copy for a page to build, and tell the visitor which part you left out: they can swap it in on the page."});
-  // The visitor (or the splitter) drops the copy from a full board: it has no room for the
-  // copy, so it is taken at once, never refused into a loop, with a note that says so.
+  assert.equal(over.result.ok, true, over.result.reason);
+  assert.deepEqual(over.result.packages.map((item) => item.kind).sort(), ["design", "frontend", "logo", "translation"]);
+  // Five they asked for: the refusal says what to do, so the splitter records once more.
+  const asked = await DeskHarness.call("set_work_packages", {packages: FIVE.map((item) => (item.kind === "copy" ? {kind: "illustration", size: "small", label: "Shop window drawing"} : item))});
+  assert.deepEqual(asked.result, {ok: false, field: "packages", reason: "A board holds at most 4 packages; this list has 5. Record 4 now, work the visitor asked for before copy they did not ask for, and give the rest in leftOut: the page tells the visitor, who can swap it in."});
+  // The splitter leaves the copy out of a full board itself: it has no room for the copy, so
+  // it is taken at once, never refused into a loop, with a note that says so.
   const full = FIVE.filter((item) => item.kind !== "copy");
   const taken = await DeskHarness.call("set_work_packages", {packages: full});
   assert.equal(taken.result.ok, true, taken.result.reason);
-  assert.equal(taken.result.note, "Not on the board: Copywriting. A page usually needs design, front-end and copy, and a board holds 4 packages: to add it, change or remove one under Add or change a package.");
+  assert.equal(taken.result.note, "A page usually needs copywriting too, but a board holds 4 packages. To include it, change or remove one under Add or change a package.");
   assert.equal(document.getElementById("packages-note").hidden, false);
   assert.equal(document.getElementById("packages-note-text").textContent, taken.result.note);
   assert.equal(App.page.splitCheck.refused, 0, "A full board was refused first.");
@@ -93,8 +98,8 @@ test("1. a free request's split ends: no repeated question and a clear state", a
 
   // The instructions say the same: record four at once without asking which to leave out,
   // never ask a question already answered, and one question per reply.
-  assert.match(HOCON, /If the project needs more kinds, record four at once, keeping design, frontend and copy for a page or site to build, and name the part you left out in your answer\. Do not ask which to leave out/);
-  assert.match(HOCON, /Never ask the visitor a question they already answered in this conversation/);
+  assert.match(HOCON, /If the project needs more kinds, record four at once: work the visitor asked for comes before copy they did not ask for\. Do not ask which to leave out/);
+  assert.match(HOCON, /Never ask the visitor a question they already answered/);
   assert.match(HOCON, /Ask one question per reply: one choice, or one form that holds every field you need\./);
   const network = JSON.parse(readFileSync(new URL("../guild_desk.network.json", import.meta.url), "utf8"));
   assert.ok(JSON.stringify(network).includes("Do not ask which to leave out"), "guild_desk.network.json is not built from the .hocon: run npm run build.");
@@ -138,7 +143,7 @@ test("2. \"N of M answered\" counts only finished answers", () => {
   aiko.status = "reading";
   eddy.status = "reading";
   const state = round.state();
-  // Blind review: "4 of 4 answered." while two cards said "Checking their own site".
+  // The status once said "4 of 4 answered." while two cards said "Checking their own site".
   assert.equal(state.answered, 2);
   assert.equal(state.finished, 2);
   assert.equal(App.answersStatus(state), "2 of 4 answered. Checking the answers of Aiko Tanaka and Eddy Lee against their own sites.");

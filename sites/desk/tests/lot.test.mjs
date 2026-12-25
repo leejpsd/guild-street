@@ -312,7 +312,7 @@ test("the card: live and recorded, just built and later; part B offers no job", 
   const W = LotControl.WORDS;
   assert.deepEqual([W.note, W.card, W.line, W.recorded, W.edit, W.where], [
     "Your shop is open in this browser", "Your shop", "Only in this browser. No address, not listed.",
-    "No AI model is available, so it can't be asked yet.", "Edit your shop", "only in this browser",
+    "No AI model runs here now, so it can't be asked yet.", "Edit your shop", "only in this browser",
   ]);
   // Part B: the shop is not a candidate on the board yet, so no job and no "Use your own AI".
   for (const recorded of [false, true]) {
@@ -539,7 +539,7 @@ test("the lot's markup: the sign is the one control; the plot is a pointer targe
   assert.ok(street.includes('<section class="lot-card" id="lot-card" aria-labelledby="lot-card-title" data-kind="card" hidden>'));
   assert.ok(street.includes('<h2 class="lot-card-title" id="lot-card-title" tabindex="-1">Your shop</h2>'));
   assert.ok(street.includes('<span class="pine-key" aria-hidden="true"></span>Only in this browser. No address, not listed.</p>'));
-  assert.ok(street.includes('<p class="lot-card-line" id="lot-card-recorded" hidden>No AI model is available, so it can\'t be asked yet.</p>'));
+  assert.ok(street.includes('<p class="lot-card-line" id="lot-card-recorded" hidden>No AI model runs here now, so it can\'t be asked yet.</p>'));
   assert.ok(street.includes('<button class="wood" id="lot-job" type="button" hidden>Put your shop on a job</button>'), "The job shows before part C.");
   assert.ok(street.includes('<a class="example" id="lot-edit" href="#shop">Edit your shop</a>'));
   assert.ok(street.includes('<button class="example" id="lot-own-ai" type="button" hidden>Use your own AI</button>'));

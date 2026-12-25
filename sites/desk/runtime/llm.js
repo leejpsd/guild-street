@@ -1,5 +1,6 @@
 // Changed for Guild Street (desk): a publisher-funded router's refusal keeps its Retry-After and Guild-Relay-Limit headers in the trace. See the desk's README, "Runtime changes".
 // Changed for Guild Street: the visitor's key is removed from a provider's error reply, as upstream PR #213 (merge be495ff2) does. See shared/runtime-fixes/README.md.
+// Changed for Guild Street: an answer that ends without its proper end broke off, and is a failed call. See shared/runtime-fixes/README.md.
 // Changed for Guild Street: a chat reply with a Guild-Relay-Limit header is the site-paid relay's refusal, never an answer. See shared/runtime-fixes/README.md.
 // llm.js — the LlmClient intrinsic: an OpenAI-compatible chat-completions client.
 // Changed by agentic-web. See README.md in this folder for what changed.
@@ -54,6 +55,13 @@ export function browserMockCompletion(messages = [], tools = []) {
 // OpenRouter, vLLM, Ollama, Docker Model Runner, or the demo mock router). The
 // BYOK key is never put in the URL and is sent only to the chosen router as
 // Authorization.
+
+// Guild Street: an answer that stops before its end is not an answer. It used to be taken as
+// whole: a card said "Answer stands" over half a sentence, and a tool ran with half its arguments.
+export class AnswerBrokeOff extends Error {
+  static MESSAGE = "The AI's answer broke off before its end.";
+  constructor() { super(AnswerBrokeOff.MESSAGE); this.name = "AnswerBrokeOff"; this.brokeOff = true; }
+}
 
 export class LlmClient {
   constructor({ baseUrl, apiKey, trace, mock, publisherFunded }) {
@@ -166,6 +174,8 @@ export class LlmClient {
 
       const routeKind = resp.headers.get("X-Nsdeploy-LLM-Route") || "";
       const result = await this._readSse(resp, onContentDelta, span, signal);
+      // Guild Street: see AnswerBrokeOff. Either sign of an end will do: some routers send no [DONE].
+      if (!result.ended) throw new AnswerBrokeOff();
       const respMock = isMockResponse(this.mock, routeKind, result.model);
       this.trace?.end(span, {
         finishReason: result.finishReason,
@@ -180,6 +190,7 @@ export class LlmClient {
       return result;
     } catch (err) {
       const friendlyError = ProviderError.friendly(err, this.baseUrl);
+      if (err?.brokeOff) this.trace?.update(span, { brokeOff: true });   // Guild Street
       if (err?.name === "AbortError" && signal?.aborted) {
         this.trace?.end(span, { status: "steered", interrupted: true });
       } else {
@@ -207,8 +218,12 @@ export class LlmClient {
     let finishReason = null;
     let usage = null;
     let model = null;
+    // Guild Street: whether the stream said that it is over, or that it failed.
+    let over = false;
+    let failed = false;
 
     const handleChunk = (json) => {
+      if (json.error || json.type === "error") failed = true;   // Guild Street
       if (json.model) model = json.model;
       if (json.usage) usage = json.usage;
       const choice = json.choices?.[0];
@@ -248,7 +263,7 @@ export class LlmClient {
           buf = buf.slice(nl + 1);
           if (!line || !line.startsWith("data:")) continue;
           const payload = line.slice(5).trim();
-          if (payload === "[DONE]") continue;
+          if (payload === "[DONE]") { over = true; continue; }   // Guild Street
           try {
             handleChunk(JSON.parse(payload));
           } catch {
@@ -256,6 +271,10 @@ export class LlmClient {
           }
         }
       }
+    } catch (error) {
+      // Guild Street: a connection lost in the middle of an answer, whatever the browser calls it.
+      if (signal?.aborted) throw error;
+      failed = true;
     } finally {
       signal?.removeEventListener("abort", cancel);
     }
@@ -263,7 +282,7 @@ export class LlmClient {
     // A call with no arguments can arrive as ""; send it back as valid JSON.
     for (const t of toolCalls) if (t && !t.function.arguments.trim()) t.function.arguments = "{}";
 
-    return { content, toolCalls: toolCalls.filter(Boolean), finishReason, usage, model };
+    return { content, toolCalls: toolCalls.filter(Boolean), finishReason, usage, model, ended: !failed && finishReason !== "error" && (over || finishReason !== null) };
   }
 
   /**

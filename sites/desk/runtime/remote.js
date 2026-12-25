@@ -1,4 +1,4 @@
-// Changed for Guild Street (desk): a site kept in this browser (the visitor's shop, under /my-shop/) is read by page code, not fetched. See sites/desk/README.md, "Runtime changes".
+// Changed for Guild Street (desk): a site kept in this browser (the visitor's shop, under /my-shop/) is read by page code, not fetched, and a file that does not come in time is asked for again (more-tries.js). See sites/desk/README.md, "Runtime changes".
 // remote.js — the RemoteNetworkLoader intrinsic: fetch a peer origin's published
 // Changed by agentic-web. See README.md in this folder for what changed.
 // agent network (manifest + HOCON + coded-tool bundle) and make it runnable
@@ -12,7 +12,8 @@
 let kept = null;
 export function setKeptFiles(folder, read) { kept = folder && typeof read === "function" ? { folder: String(folder), read } : null; }
 export function isKept(url) { return Boolean(kept) && String(url).startsWith(kept.folder); }
-export function keptFetch(url, init) { return isKept(url) ? kept.read(String(url)) : globalThis.fetch(url, init); }
+import { MoreTries } from "./more-tries.js";
+export function keptFetch(url, init) { return isKept(url) ? kept.read(String(url)) : MoreTries.fetch(url, init); }
 const fetch = keptFetch;
 
 export async function fetchManifest(originUrl) {

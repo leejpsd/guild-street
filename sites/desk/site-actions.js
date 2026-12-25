@@ -17,6 +17,7 @@
 // PRIVATE: nothing here imports js/private-budget.js or js/settle-step.js, so no action
 // can return the client's budget cap (tests/private-budget.test.mjs checks this).
 import { App } from "./js/board.js";
+import { AskedWork } from "./js/asked-work.js";
 import { MemberSearch } from "./js/member-search.js";
 import { Packages } from "./js/packages.js";
 
@@ -47,7 +48,7 @@ class SiteActions {
    * The most packages the schema lets through. Looser than the board's own limit
    * (Packages.MAX_PACKAGES), so a splitter that lists one kind too many gets the site's
    * refusal, which says to record four now and name the part left out, instead of a schema
-   * error it can only take to the visitor as a question (blind review 12/15).
+   * error it can only take to the visitor as a question.
    */
   static MAX_PACKAGES_SCHEMA = 8;
 
@@ -72,7 +73,7 @@ class SiteActions {
   static readBoardAction() {
     return {
       name: "get_board_state",
-      description: "Read the board on this page: today's date; ready-made dates (today and in one to four weeks, each as YYYY-MM-DD with its weekday); the client's request and deadline (with days left); the work packages (kind, size, label, the package each follows, and Guild Street's typical range of hours, a reference and never a quote); the members found for each package, with the exact sentence the page would send each if ticked for it or why their site would refuse that size; toAsk, the members the visitor ticked, each with only the packages ticked for them and the exact sentence; and round, the latest members asked: each answer's verdict, what their agent took and declined, its condition, the owner's rule it quoted, figures from the member's own site, and why an answer was left out; then the team options with ids, labels, price, finish date, days past the deadline, who does what, what each package waits for and why (your board, the member's own site, or the same member's previous package), the packages a team leaves out because nobody took them (notCovered), and the chosen one. Every figure there comes from members' sites through code. Never contains the client's private budget. Call it before answering about the request, packages, members, answers or teams, and again in each turn that needs it: the page changes.",
+      description: "Read the board on this page: today's date; ready-made dates (today and in one to four weeks, each as YYYY-MM-DD with its weekday); the client's request and deadline (with days left; deadlineNote says how it was read or what to ask); the work packages (kind, size, label, the package each follows, and Guild Street's typical range of hours, a reference and never a quote); notOnBoard, work asked for without a package, and why; summary, the board in one line; the members found for each package, with the exact sentence the page would send each if ticked for it or why their site would refuse that size; toAsk, the members the visitor ticked, each with only the packages ticked for them and the exact sentence; and round, the latest members asked: each answer's verdict, what their agent took and declined, its condition, the owner's rule it quoted, figures from the member's own site, and why an answer was left out; then the team options with ids, labels, price, finish date, days past the deadline, who does what, what each package waits for and why (your board, the member's own site, or the same member's previous package), the packages a team leaves out because nobody took them (notCovered), and the chosen one. Every figure there comes from members' sites through code. Never contains the client's private budget. Call it before answering about the request, packages, members, answers or teams, and again in each turn that needs it: the page changes.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -100,7 +101,7 @@ class SiteActions {
   static setRequestAction() {
     return {
       name: "set_request",
-      description: "Record the client's request and deadline in the request fields on this page. Call it only when the visitor asks for work, or gives or changes a deadline, in the chat. When they describe a project, call website_get_board_state first for its dates; then, in one reply, call this and ask scoper to split the project, in the visitor's words. Take the deadline from the board's ready-made dates or a full date the visitor gave; otherwise ask, and never work one out. Leave out what the visitor did not give. Give the request in the visitor's own words, unchanged (trim only): the site refuses wording that is not in their messages. Refuses a deadline before today. Returns the request, the deadline with days left and the new version, or ok false with a reason. The visitor can edit both fields on the page.",
+      description: "Record the client's request and deadline in the request fields on this page. Call it only when the visitor asks for work, or gives or changes a deadline, in the chat. When they describe a project, call website_get_board_state first for its dates; then, in one reply, call this and ask scoper to split the project, in the visitor's words. Give deadline only as a ready-made date from the board or a full date the visitor gave; the site reads any other wording from their messages itself: never work one out. Leave out what the visitor did not give. Give the request in the visitor's own words, unchanged (trim only): the site refuses wording that is not in their messages. Returns the request, the deadline with days left, the new version and any note on the deadline to pass on, or ok false with a reason. The visitor can edit both fields on the page.",
       // "write" runs at once. The visitor can edit both fields on the page.
       effect: "write",
       inputSchema: {
@@ -115,7 +116,7 @@ class SiteActions {
           deadline: {
             type: "string",
             maxLength: 10,
-            description: "The deadline as YYYY-MM-DD, from the board's dates or a full date the visitor gave. An empty string clears it. Leave out to keep the board's deadline.",
+            description: "YYYY-MM-DD, from the board's dates or a full date the visitor gave. Leave out otherwise.",
           },
         },
       },
@@ -141,7 +142,7 @@ class SiteActions {
   static setWorkPackagesAction() {
     return {
       name: "set_work_packages",
-      description: "Call it only when the visitor asks to split a project into work packages or to change them. Replaces all packages on the board with this list, at most one per kind: two pieces of one kind are one package whose label names both; send the whole list in one call. To change packages already on the board, call website_get_board_state first. Give each package a kind and a size, never hours: each member quotes from their own hours for the size. The site checks the whole list before changing anything: a page or site to build needs design, frontend and copy unless the visitor said one is already done (in the request or in the chat), and a list without them is refused with what is missing, except a full list of four, which is taken with a note naming the missing part. Returns the packages, each with Guild Street's typical range of hours (a reference, not a quote), and the new version, or ok false with a reason. Members found for kinds no longer listed are cleared. The visitor can edit or remove packages on the page.",
+      description: "Call it only when the visitor asks to split a project into work packages or to change them. Replaces all packages on the board with this list, at most one per kind: two pieces of one kind are one package whose label names both; send the whole list in one call. To change packages already on the board, call website_get_board_state first. Give each package a kind and a size, never hours: each member quotes from their own hours for the size. The site checks the whole list before changing anything, and refuses it with what to change: a page or site to build needs design, frontend and copy unless the visitor said one is already done (in the request or in the chat). A full list of four may lack one: a note names it. Name work the visitor asked for that has no package here in leftOut: the page tells the visitor why. Returns the packages, each with Guild Street's typical range of hours (a reference, not a quote), the new version and summary, the board in one line, or ok false with a reason. Members found for kinds no longer listed are cleared. The visitor can edit or remove packages on the page.",
       // "write" runs at once. The visitor can edit or remove each package on the page.
       effect: "write",
       inputSchema: {
@@ -181,6 +182,28 @@ class SiteActions {
               },
             },
           },
+          leftOut: {
+            type: "array",
+            maxItems: SiteActions.MAX_PACKAGES_SCHEMA,
+            description: "Work the visitor asked for that this list leaves out, if any.",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["words", "kind"],
+              properties: {
+                words: {
+                  type: "string",
+                  maxLength: SiteActions.MAX_REQUEST_SCHEMA,
+                  description: "The visitor's own words for it, such as \"a 30-second video for the opening\".",
+                },
+                kind: {
+                  type: "string",
+                  enum: [...Packages.ids(), AskedWork.OTHER],
+                  description: `Its kind, or "${AskedWork.OTHER}" for none of these.`,
+                },
+              },
+            },
+          },
         },
       },
       execute: SiteActions.setWorkPackages,
@@ -190,11 +213,11 @@ class SiteActions {
   /**
    * Record the packages through the page's own operation.
    *
-   * :param args: The validated arguments with packages.
-   * :return: The new packages and version, or a refusal.
+   * :param args: The validated arguments with packages and, optionally, leftOut.
+   * :return: The new packages, version and summary, or a refusal.
    */
   static setWorkPackages(args) {
-    return App.page.recordWorkPackages(args.packages);
+    return App.page.recordWorkPackages(args.packages, args.leftOut);
   }
 
   /**

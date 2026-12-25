@@ -36,6 +36,7 @@
         <header class="sky" id="sky">
           <div class="title-block">
             <h1 class="title">Guild Street</h1>
+            <p class="line">Find freelancers whose own websites say yes, no and how much.</p>
           </div>
         </header>
 
@@ -50,11 +51,11 @@
                  form written on where it hangs: the question, the field on its ruled lines, and
                  "Pin it", which nails the sheet to the board and starts the run (js/street-panel.js).
                  When no AI model is on, the field holds the recorded run's request, locked, and the
-                 line under it says why and what to do instead. Three notes have words: the recorded
+                 line under it says why and what to do instead. One note has words: the recorded
                  run's request, by a short name (a button: the panel opens with the whole request in
-                 its field), how it works, and Tally House, both from the first visit (12/24: a
-                 stranger saw blank paper there). The rest of the board is paper with no words
-                 (street/world.js questBoard()). The form takes focus only to hand it to its field. -->
+                 its field). p20: how it works is the line under the name now, not two notes here, so
+                 the example is larger. The rest of the board is a drawn poster, a tally stick and
+                 torn scraps (street/world.js questBoard()). The form takes focus only to hand it to its field. -->
             <form method="dialog" class="pinboard" id="pinboard" tabindex="-1" novalidate>
               <span class="paper" id="paper" aria-hidden="true"></span>
               <label class="q" id="sheet-q" for="sheet-job">What needs doing?</label>
@@ -65,8 +66,6 @@
               <p class="visually-hidden" id="sheet-status" role="status"></p>
             </form>
             <button class="note note-example" id="note-example" type="button" aria-controls="pin" data-request="A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.">Example: a Japanese landing page</button>
-            <p class="note note-how" id="note-how">Each shop’s own site answers.</p>
-            <p class="note note-tally" id="note-tally">Tally House splits the difference.</p>
             <!-- T28, part B: the empty lot (street/lot.js). The plot is a pointer target like Tally
                  House's (tabindex -1, hidden from assistive tech): its sign, "Open a shop", is the one
                  control for the keyboard and for screen readers. lot.js moves the tag, the touch
@@ -81,7 +80,7 @@
               </div>
               <p class="lot-card-line" id="lot-card-line"><span class="pine-key" aria-hidden="true"></span>Only in this browser. No address, not listed.</p>
               <p class="lot-card-line" id="lot-card-how" hidden>On a job, its agent answers beside the other shops, by your rate and rules.</p>
-              <p class="lot-card-line" id="lot-card-recorded" hidden>No AI model is available, so it can't be asked yet.</p>
+              <p class="lot-card-line" id="lot-card-recorded" hidden>No AI model runs here now, so it can't be asked yet.</p>
               <div class="lot-card-foot">
                 <p class="lot-card-line lot-card-cant" id="lot-card-cant" hidden>This browser can't run your shop's agent, so it can't be asked here.</p>
                 <button class="wood" id="lot-job" type="button" hidden>Put your shop on a job</button>
@@ -171,7 +170,7 @@
         </div>
         <div class="request-row">
           <div class="field">
-            <label for="deadline">Deadline <span class="optional">(optional)</span></label>
+            <label for="deadline">Deadline <span class="optional">(needed before members are asked)</span></label>
             <input id="deadline" name="deadline" type="date" aria-describedby="deadline-text">
             <p id="deadline-text" class="field-note"></p>
           </div>
@@ -181,7 +180,14 @@
         <div class="request-summary" id="request-summary">
           <p class="request-summary-text"><span class="visually-hidden">Your request: </span><span id="request-summary-text"></span></p>
           <p id="request-summary-due" class="request-summary-due"></p>
+          <p id="request-summary-from" class="request-summary-from" hidden></p>
           <button class="request-edit" id="request-edit" type="button" aria-expanded="false" aria-controls="request">Edit</button>
+          <!-- What the board could not take from the request (js/board.js renderDeadlineWords(),
+               renderNotOnBoard()): a deadline that names no single day, and work with no package. -->
+          <div class="request-notes" aria-live="polite">
+            <p id="request-summary-ask" class="request-summary-ask" hidden><span id="request-summary-ask-text"></span> <button id="set-date" class="linkish" type="button">Set the date</button></p>
+            <ul id="request-left-out" class="request-left-out" hidden></ul>
+          </div>
           <!-- Step 4b: the packages as slips along the quest's foot (js/board.js renderQuestTabs()):
                a slip a member took leaves its stub; one nobody took stays and says so. -->
           <ol class="quest-tabs" id="quest-tabs" aria-label="Work packages on this request" hidden></ol>
@@ -203,17 +209,21 @@
           <p id="step-reason" class="field-note step-reason" aria-live="polite"></p>
         </nav>
         <p id="split-line" class="step-status" hidden><span id="split-status"></span> <span id="split-elapsed" class="elapsed"></span></p>
-        <div aria-live="polite"><p id="packages-note" class="packages-note" hidden><strong>Check:</strong> <span id="packages-note-text"></span></p></div>
+        <div aria-live="polite"><p id="packages-note" class="packages-note" hidden><strong>Tip:</strong> <span id="packages-note-text"></span></p></div>
         <div class="board-columns">
           <section id="scope" class="board-column step-panel" aria-labelledby="scope-heading">
-            <h3 id="scope-heading" tabindex="-1">1. Scope</h3>
+            <!-- p20: the step's one action stands beside its name, over the packages, so it is in the
+                 first window on a laptop; it stood under them, at 960px of the document. -->
+            <div class="scope-head">
+              <h3 id="scope-heading" tabindex="-1">1. Scope</h3>
+              <div class="step-actions">
+                <button id="find-members" type="button" disabled>Find members for each package</button>
+              </div>
+            </div>
+            <p id="members-message" class="field-message" aria-live="polite"></p>
             <p id="packages-empty" class="empty">No work packages yet. Ask the assistant to split your request, or add one below.</p>
             <ol id="package-list" class="package-list"></ol>
             <p class="column-note">Typical ranges, not quotes: each member quotes from their own hours.</p>
-            <div class="step-actions">
-              <button id="find-members" type="button" disabled>Find members for each package</button>
-            </div>
-            <p id="members-message" class="field-message" aria-live="polite"></p>
             <details id="package-more" class="package-more">
             <summary id="package-more-summary">Add or change a package</summary>
             <form method="dialog" id="package-form" class="package-form">
@@ -224,7 +234,7 @@
                 <label for="package-size">Size</label>
                 <select id="package-size" name="size"></select>
                 <label for="package-label">Label <span class="optional">(optional)</span></label>
-                <input id="package-label" name="label" maxlength="40" placeholder="Such as: Landing page design" aria-describedby="package-label-note">
+                <input id="package-label" name="label" maxlength="60" placeholder="Such as: Landing page design" aria-describedby="package-label-note">
                 <p id="package-label-note" class="field-note">Members see the label. Up to 6 words, with no digits, amounts, names or emails.</p>
                 <label for="package-follows">Starts after</label>
                 <select id="package-follows" name="follows"></select>
@@ -265,13 +275,21 @@
             </section>
 
             <section id="ask-panel" class="ask-panel" aria-labelledby="ask-heading" hidden>
-              <h4 id="ask-heading">Who will be asked</h4>
+              <h4 id="ask-heading" tabindex="-1">Who will be asked</h4>
+              <!-- What changed since the answers (js/board.js renderAskAgain()). -->
+              <p id="ask-changed" class="ask-changed" aria-live="polite" hidden></p>
               <p class="column-note ask-default">Nothing goes to any member's site until you press the button.</p>
               <p id="ask-why" class="column-note ask-why" hidden>Ticked for you: one member per package, a different one where possible, at the lowest total public price. Change any tick above.</p>
               <p id="ask-empty" class="empty">No member ticked yet.</p>
               <ul id="ask-list" class="ask-list"></ul>
+              <!-- No date, no asking: Tally House settles against one (js/ask-date.js). -->
+              <div id="ask-deadline" class="ask-deadline" role="group" aria-labelledby="ask-deadline-title" aria-describedby="ask-deadline-text" hidden>
+                <p aria-live="polite"><strong id="ask-deadline-title"></strong> <span id="ask-deadline-text"></span></p>
+                <div class="ask-date-choices"><span id="ask-dates" class="ask-dates"></span> <span id="ask-date-other" class="ask-date-other"><label for="ask-date">Another date</label> <input id="ask-date" type="date" aria-describedby="ask-date-message"></span></div>
+                <p id="ask-date-message" class="field-message" aria-live="polite"></p>
+              </div>
               <p id="ask-note" class="ask-note">The button is your approval for the members listed here, and only them. Each one's agent runs in this browser, on the same AI model as the assistant, with only the sentence shown; then their site gives their working rules and a quote for each package.</p>
-              <button id="ask-button" type="button" disabled>Ask 0 agents</button>
+              <button id="ask-button" type="button" aria-describedby="ask-deadline-title ask-deadline-text" disabled>Ask 0 agents</button>
               <p id="ask-message" class="field-message" aria-live="polite"></p>
             </section>
             </details>
@@ -400,6 +418,9 @@
               <button id="agreement-back" class="step-back" type="button">Back to your terms</button>
             </div>
           </section>
+          <!-- The board's own note, on its own paper: work the visitor asked for that no package
+               held, which the signed sheet therefore does not name (js/settle-step.js leftOutParts()). -->
+          <div id="settle-left-out" class="packages-note settle-left-out"></div>
         </div>
       </section>
 
@@ -412,7 +433,7 @@
           </summary>
           <div class="activity-log">
             <p class="column-note">Every request this page's own code sent on this visit, with exactly what it carried: each sentence to a member's agent, each read of a member's site and each request to the arbiter.</p>
-            <p id="activity-not-listed" class="column-note">Not listed: while each asked member's agent decides, it runs in this browser and reads its own site through that site's bridge (its profile and quotes); the runtime loads each asked member's agent files from their site; and the model calls of the assistant and of members' agents go through Guild Street's relay to its AI provider when you have added no key of your own, or straight to your own provider, on your key. None of them carries your budget cap or what you can give.</p>
+            <p id="activity-not-listed" class="column-note">Not listed: while each asked member's agent decides, it runs in this browser and reads its own site through that site's bridge (its profile and quotes); the runtime loads each asked member's agent files from their site; and the model calls of the assistant and of members' agents go straight to your own provider, on your key, or, when you have added none, through Guild Street's relay to its AI provider, and may go to a second one when the first does not answer. None of them carries your budget cap or what you can give.</p>
             <section id="activity-replayed" class="replayed-log" aria-labelledby="replayed-heading" hidden>
               <h3 id="replayed-heading" class="replayed-heading">Replayed from the recording, not sent</h3>
               <p id="replayed-note" class="column-note"></p>
@@ -441,6 +462,7 @@
           </div>
           <div data-ns-slot="settings"></div>
         </div>
+        <p id="chat-ask-again" class="chat-ask-again" hidden>The board changed after the answers. <button id="go-ask-again" class="linkish" type="button">Go to Ask again</button></p>
         <p id="model-in-use" class="assistant-note model-line" hidden></p>
         <div id="chat-off" class="chat-off" hidden>
           <p id="chat-off-text" class="assistant-note"></p>

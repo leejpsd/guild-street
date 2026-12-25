@@ -448,6 +448,62 @@ test("sending the very same request again is not counted, and gets the same answ
   assert.deepEqual([...attempts.attempts.values()].map((entries) => entries.length), [3]);
 });
 
+test("the nonce is echoed inside the signed receipt, changes nothing else, and is not a new question", async () => {
+  const keys = await makeKeys();
+  const {web} = await sampleWeb(keys, REAL_MEMBERS);
+  const attempts = new MemoryAttemptCounter({limit: 3, windowMs: 24 * 3600000});
+  const run = (request) => settle(request, makeDeps(keys, web, {attempts: attempts}), {caller: "client-a"});
+  const withNonce = (cap, nonce) => Object.assign(teamRequest("2026-12-31", cap), {nonce: nonce});
+  const plain = await run(teamRequest("2026-12-31", 3800));
+  assert.equal(plain.body.receipt.outcome, "deal");
+  assert.equal(Object.hasOwn(plain.body.receipt.request, "nonce"), false, "A request without a nonce gets the receipt it always got.");
+  const first = await run(withNonce(3800, "first-nonce-1"));
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.receipt.request.nonce, "first-nonce-1");
+  assert.equal(first.body.receipt.format, "guild-arbiter-receipt/3");
+  // Signed with the rest: nobody can put another nonce on a receipt.
+  assert.equal((await verifyReceipt(first.body, keys.keySet)).ok, true);
+  const moved = structuredClone(first.body);
+  moved.receipt.request.nonce = "second-nonce-2";
+  assert.equal((await verifyReceipt(moved, keys.keySet)).ok, false);
+  // Every other field but the id, so every price and date, is what it is without one.
+  const rest = (receipt) => {
+    const copy = structuredClone(receipt);
+    delete copy.id;
+    delete copy.request.nonce;
+    return copy;
+  };
+  assert.deepEqual(rest(first.body.receipt), rest(plain.body.receipt));
+  // Any number of fresh nonces is still one question.
+  for (let index = 0; index < 5; index += 1) {
+    assert.equal((await run(withNonce(3800, `fresh-nonce-${index}`))).status, 200, `nonce ${index}`);
+  }
+  assert.deepEqual([...attempts.attempts.values()].map((entries) => entries.length), [1]);
+  // And one nonce kept does not make another question the same.
+  assert.equal((await run(withNonce(3790, "first-nonce-1"))).status, 200);
+  assert.equal((await run(withNonce(3780, "first-nonce-1"))).status, 200);
+  assert.equal((await run(withNonce(3770, "first-nonce-1"))).status, 429);
+  // A no-deal answer carries it too.
+  const none = (await settle(withNonce(1000, "no-deal-nonce"), makeDeps(keys, web))).body.receipt;
+  assert.deepEqual([none.outcome, none.request.nonce], ["no-deal", "no-deal-nonce"]);
+});
+
+test("a nonce is 8 to 64 letters, digits, dashes and underscores, as on POST /deal", async () => {
+  const keys = await makeKeys();
+  const {web} = await sampleWeb(keys);
+  const ask = (nonce) => settle(Object.assign(teamRequest("2026-12-31", 3800), {nonce: nonce}), makeDeps(keys, web));
+  for (const nonce of ["short77", "x".repeat(65), "has space in it", "accent-é-here", "", 12345678, {}, ["abcdefgh"], false]) {
+    const answer = await ask(nonce);
+    assert.equal(answer.status, 400, JSON.stringify(nonce));
+    assert.deepEqual(answer.body.error, {code: "bad-request", message: "\"nonce\" must be 8 to 64 letters, digits, \"-\" and \"_\"."});
+  }
+  for (const nonce of ["eight_-8", "x".repeat(64)]) {
+    assert.equal((await ask(nonce)).body.receipt.request.nonce, nonce);
+  }
+  // null is the same as none, as for the other optional fields.
+  assert.equal(Object.hasOwn((await ask(null)).body.receipt.request, "nonce"), false);
+});
+
 test("the same request is a new question when a member's day or files change", async () => {
   const keys = await makeKeys();
   const {web, mina} = await sampleWeb(keys, REAL_MEMBERS);
@@ -1031,6 +1087,12 @@ test("a package one of the member's labelRules rules out by its label is refused
   assert.equal(own.reason, "Aiko's working rule \"I don't translate legal or medical text.\" rules out this work: its label names \"privacy\".");
   // Any case and any of the rule's words: "Terms of use" names "terms".
   assert.equal((await settle(request("Terms of use in Japanese"), deps, {caller: "client"})).body.error.rule, LEGAL);
+  // Her copy is in Japanese only, however a label writes another language: her word list has no
+  // brackets, and a sheet for "One-page gym site copy (English) in Japanese" was once signed.
+  for (const label of ["One-page gym site copy (English)", "One-page gym site copy (English) in Japanese", "Bilingual website copy", "Website copy - EN"]) {
+    const other = await settle(request("Product page in Japanese", label), deps, {caller: "client"});
+    assert.deepEqual([other.status, other.body.error.code, other.body.error.rule], [422, "member-refuses", "I write copy in Japanese only."], label);
+  }
   // The refusals counted as no attempt. The same request with another label settles,
   // and so does one with no label: nothing is refused for a label not given.
   const settled = await settle(request("Product page in Japanese"), deps, {caller: "client"});

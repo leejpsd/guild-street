@@ -2,6 +2,18 @@
   "about": "Runtime files that Guild Street's sites take from runtime/ here instead of tools/agentify/runtime/. Each is the vendored file with an upstream fix laid on, and in llm.js one change of Guild Street's own, described under own; runner.js and ui.js carry only changes of Guild Street's own. base_sha256 is the SHA-256 of the vendored file it was made from: the generators refuse to build when the vendored file changes, so a newer upstream copy is never overwritten by an old patched one. See README.md.",
   "fixes": [
     {
+      "file": "action-bridge.js",
+      "base_sha256": "c6446e47af1ccefa3e4e9a99f0fcd142081ad31202de7289bf38714d3a4d0dbc",
+      "upstream": "none: Guild Street's own.",
+      "why": "The bridge page loaded its files one after another, nine deep, so on a slow connection a caller gave up before it was ready. It now asks for the runtime's modules, the manifest and bridge-actions.js at once."
+    },
+    {
+      "file": "action-transport.js",
+      "base_sha256": "9069e5345b22d99db0b3f3624aa771ab314e5fc7f4c7d66c1cabdef9504cbd57",
+      "upstream": "none: Guild Street's own.",
+      "why": "serveActionBridge() takes the manifest that action-bridge.js has asked for already, instead of asking after its modules came."
+    },
+    {
       "file": "engine.js",
       "base_sha256": "bdd389d80cf48456f44edd4e44f96b4d91d37176e042257b3a35f5a79da51ddc",
       "upstream": "cognizant-ai-labs/agentic-web PR #293, merge efa895f06791b88423f8b880e98f5e64975fc872 (2026-12-22), and PR #175, merge b760bd04baf1cd9bea08883f1d22763149583e6e (2026-12-22)",
@@ -12,7 +24,7 @@
       "base_sha256": "ac335272a4de8bdcb70c9b72827e6e46b18d40cf56588aa182274a852c4033a0",
       "upstream": "cognizant-ai-labs/agentic-web PR #213, merge be495ff20bb06af2034dd466513d21cba6d7f4e5 (2026-12-14)",
       "why": "Passes the visitor's key to ProviderHttpError.fromReply, so a provider that repeats the key in its error reply does not put it in the chat or in agent-trace.json.",
-      "own": "A chat reply from the router the site pays for that carries a Guild-Relay-Limit header is Guild Street's relay declining the call (services/arbiter/src/llm-relay.mjs), so it is treated as a refusal, never as an agent's answer. Not upstream's: keep it when upstream's fix arrives."
+      "own": "A chat reply from the router the site pays for that carries a Guild-Relay-Limit header is Guild Street's relay declining the call (services/arbiter/src/llm-relay.mjs), so it is treated as a refusal, never as an agent's answer. Not upstream's: keep it when upstream's fix arrives. And an answer that ends with neither a finish_reason nor [DONE], with an error event, or with its connection lost, is a failed call (AnswerBrokeOff), never a whole answer."
     },
     {
       "file": "provider-http-error.js",
@@ -24,7 +36,7 @@
       "file": "runner.js",
       "base_sha256": "9b141f9abd46aef506c169d08296c4169cf892961fefef84b4b8fbecb2443217",
       "upstream": "main fails such a turn since cognizant-ai-labs/agentic-web PR #200 (merged 2026-12-16), after the vendored copy, with a message that names the agent; nothing to send.",
-      "why": "An agent that calls a tool at every step stops at max_steps with no answer, and a model can send back an empty message with steps left. For a visitor's own message the turn now fails with a sentence that says which, so the chat shows a notice instead of nothing; the trace gets a step_limit or empty_answer note for any agent, and the turn's span the reason (noAnswer)."
+      "why": "An agent that calls a tool at every step stops at max_steps with no answer, and a model can send back an empty message with steps left. For a visitor's own message the turn now fails with a sentence that says which, so the chat shows a notice instead of nothing; the trace gets a step_limit or empty_answer note for any agent, and the turn's span the reason (noAnswer). A visitor's own message whose answer broke off says that, and that what it changed stays."
     },
     {
       "file": "ui.js",

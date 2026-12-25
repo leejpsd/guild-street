@@ -10,8 +10,8 @@
 // - defaults() is what code fills in from the browser: today, Monday to Friday, the time
 //   zone, the browser's languages, no rush fee, a smallest job of 1 hour. None is a claim
 //   about the person: each is read from the browser, derived from what they typed, or the
-//   weakest neutral setting, and each is shown and editable. Pre-deploy QA 12/17 (a reviewer's
-//   "Seoul"): the location is no longer the city part of the time zone, which is a guess (a time
+//   weakest neutral setting, and each is shown and editable. The location
+//   is no longer the city part of the time zone, which is a guess (a time
 //   zone spans a whole country or more: Asia/Seoul gave "Seoul" in Busan too); it starts empty,
 //   the preview marks it "Your location", and the visitor writes it.
 // No DOM, no storage: js/shop-view.js reads the form into the shape below, and tests use it

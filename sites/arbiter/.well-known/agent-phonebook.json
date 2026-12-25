@@ -1,0 +1,16 @@
+{
+  "agents": [
+    {
+      "name": "Tally House",
+      "description": "Guild Street's arbiter: code, not a model, settles one price and set of terms from each side's private limits by published rules, and signs the result. Its assistant quotes sellers' public prices and checks whether a seller's folder is ready.",
+      "endpoint": "http://127.0.0.1:8090/guild_arbiter.network.json",
+      "protocol": "nsweb",
+      "homepage": "http://127.0.0.1:8090/",
+      "tags": [
+        "open-agentic-web",
+        "arbiter",
+        "signed-receipts"
+      ]
+    }
+  ]
+}

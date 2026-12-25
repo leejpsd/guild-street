@@ -1,0 +1,161 @@
+{
+  "about": "What the real model wrote as each member's agent on production on 2026-12-24, word for word (qa/p14-prod/logs, runs L1 to L4), with the sentence each was asked and the packages the splitter recorded. Copied by code; do not edit.",
+  "asked": "2026-12-24",
+  "runs": {
+    "L1": {
+      "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+      "packages": [
+        {
+          "kind": "design",
+          "size": "standard",
+          "label": "Landing page design"
+        },
+        {
+          "kind": "frontend",
+          "size": "standard",
+          "label": "Japanese landing page build",
+          "follows": "design"
+        },
+        {
+          "kind": "copy",
+          "size": "standard",
+          "label": "Japanese landing page copy"
+        },
+        {
+          "kind": "translation",
+          "size": "standard",
+          "label": "Privacy notice in Japanese"
+        }
+      ],
+      "members": {
+        "tomas": {
+          "asked": "Can you take a standard frontend package (Japanese landing page build) due 2027-01-21?",
+          "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: Standard front-end development is 40 hours at $55/hour, so $2,200, finishing by Thu, Jan 21, 2027. Tomás does not work weekends. The earliest finish is Tue, Jan 12, 2027, and no rush surcharge applies."
+        },
+        "mina": {
+          "asked": "Can you take a standard design package (Landing page design) due 2027-01-21?",
+          "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Mina starts after 50% is paid upfront. The standard package is 20 hours at $70/hour, $1,400, and Mina can finish by Thu, Jan 21, 2027 (earliest finish Wed, Dec 30, 2026, no rush surcharge). Two rounds of revisions are included, and Mina doesn't write copy."
+        },
+        "aiko": {
+          "asked": "Can you take these, due 2027-01-21: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+          "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Copy is $540 (12 hours at $45/hour), finishing by Thu, Jan 21, 2027, with an earliest finish of Mon, Dec 28, 2026. Aiko's rule says \"I don't translate legal or medical text,\" and a privacy notice falls under that, so the translation is declined."
+        }
+      }
+    },
+    "L2": {
+      "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+      "packages": [
+        {
+          "kind": "design",
+          "size": "standard",
+          "label": "Landing page design"
+        },
+        {
+          "kind": "frontend",
+          "size": "standard",
+          "label": "Landing page build",
+          "follows": "design"
+        },
+        {
+          "kind": "copy",
+          "size": "standard",
+          "label": "Japanese landing page copy"
+        },
+        {
+          "kind": "translation",
+          "size": "standard",
+          "label": "Privacy notice in Japanese"
+        }
+      ],
+      "members": {
+        "mina": {
+          "asked": "Can you take a standard design package (Landing page design) due 2027-01-21?",
+          "answer": "TAKES: brand and web design\nDECLINES: none\nCONDITIONS: Mina starts only after 50% is paid upfront, and two rounds of revisions are included.\n\nThe standard package is $1,400 (20 hours at $70/hour). It can finish by the deadline, Thu, Jan 21, 2027, with the earliest finish on Wed, Dec 30, 2026. The rush surcharge does not apply."
+        },
+        "tomas": {
+          "asked": "Can you take a standard frontend package (Landing page build) due 2027-01-21?",
+          "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: Tomás doesn't work weekends, so the 40-hour standard build finishes by Tue, Jan 12, 2027 (earliest finish), well before your Thu, Jan 21, 2027 deadline.\n\n- **Price:** $2,200 (40 hours at $55/hour)\n- **Start:** Thu, Dec 24, 2026\n- **Rush surcharge:** None, since the deadline is more than 10 days away.\n\nTomás's page is https://tomas.guildstreet.site/. This site cannot book dates or hold a slot."
+        },
+        "aiko": {
+          "asked": "Can you take these, due 2027-01-21: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+          "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: Japanese copywriting (standard, 12 hours) is $540, due by Thu, Jan 21, 2027, with an earliest finish of Mon, Dec 28, 2026 and no rush surcharge. The privacy notice is declined because Aiko's rule says \"I don't translate legal or medical text.\" A privacy notice is likely legal text, so I treated it as excluded."
+        }
+      }
+    },
+    "L3": {
+      "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+      "packages": [
+        {
+          "kind": "design",
+          "size": "standard",
+          "label": "Landing page design"
+        },
+        {
+          "kind": "frontend",
+          "size": "standard",
+          "label": "Landing page build",
+          "follows": "design"
+        },
+        {
+          "kind": "copy",
+          "size": "standard",
+          "label": "Japanese landing page copy"
+        },
+        {
+          "kind": "translation",
+          "size": "standard",
+          "label": "Privacy notice in Japanese"
+        }
+      ],
+      "members": {
+        "tomas": {
+          "asked": "Can you take a standard frontend package (Landing page build) due 2027-01-21?",
+          "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: Tomás doesn't work weekends. The quote is $2,200 (40 hours at $55/hour) for finishing by Thu, Jan 21, 2027. Earliest finish is Tue, Jan 12, 2027, with no rush surcharge."
+        },
+        "mina": {
+          "asked": "Can you take a standard design package (Landing page design) due 2027-01-21?",
+          "answer": "TAKES: brand and web design\nDECLINES: none\nCONDITIONS: Mina starts only after 50% is paid upfront (\"I start after 50% is paid upfront.\"). The standard package is 20 hours at $70/hour, $1,400, and it can finish by Thu, Jan 21, 2027. The earliest finish is Wed, Dec 30, 2026, and no rush surcharge applies."
+        },
+        "aiko": {
+          "asked": "Can you take these, due 2027-01-21: standard copy (Japanese landing page copy); standard translation (Privacy notice in Japanese)?",
+          "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nStandard Japanese copywriting (12 hours) is $540 and can finish by Thu, Jan 21, 2027, with no rush surcharge. I can't take the privacy notice translation because it falls under your rule \"I don't translate legal or medical text.\" Aiko's page is at https://aiko.guildstreet.site/ if you want to check other options."
+        }
+      }
+    },
+    "L4": {
+      "request": "I run a small bakery in Lisbon. I need a simple one-page website with our menu and opening hours, ready in two weeks.",
+      "packages": [
+        {
+          "kind": "design",
+          "size": "standard",
+          "label": "Bakery one-page design"
+        },
+        {
+          "kind": "frontend",
+          "size": "standard",
+          "label": "Bakery one-page build",
+          "follows": "design"
+        },
+        {
+          "kind": "copy",
+          "size": "standard",
+          "label": "Menu and opening hours copy"
+        }
+      ],
+      "members": {
+        "tomas": {
+          "asked": "Can you take a standard frontend package (Bakery one-page build) due 2027-01-07?",
+          "answer": "TAKES: front-end development\nDECLINES: none\nCONDITIONS: The deadline must move to Tue, Jan 12, 2027, the earliest finish, because \"I don't work weekends.\" pushes 40 hours past Thu, Jan 7, 2027. The price is $2,200 (40 hours at $55/hour), with no rush surcharge, for finishing on Jan 12."
+        },
+        "aiko": {
+          "asked": "Can you take a standard copy package (Menu and opening hours copy) due 2027-01-07?",
+          "answer": "TAKES: copy\nDECLINES: none\nCONDITIONS: none\n\nMenu and opening hours copy fits Japanese copywriting. The standard package is 12 hours, priced at $540 (12 hours at $45/hour), for finishing by Thu, Jan 7, 2027. The earliest finish is Mon, Dec 28, 2026, and no rush surcharge applies."
+        },
+        "mina": {
+          "asked": "Can you take a standard design package (Bakery one-page design) due 2027-01-07?",
+          "answer": "TAKES: brand and web design\nDECLINES: none\nCONDITIONS: Mina starts after 50% is paid upfront (\"I start after 50% is paid upfront.\"), so the work begins once that payment is made.\n\nThe standard package is 20 hours at $70/hour, priced at $1,400, and it can finish by Thu, Jan 7, 2027. The earliest finish is Wed, Dec 30, 2026, and no rush surcharge applies. Two rounds of revisions are included. Mina doesn't write copy, so the bakery text would need to come from you."
+        }
+      }
+    }
+  }
+}

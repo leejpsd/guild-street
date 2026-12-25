@@ -5,6 +5,8 @@
 // request, a name, an email, a phone number, a price or the budget.
 // This file has no page code, so the action bridge could load it too.
 
+import { Languages } from "./languages.js";
+
 /**
  * Writes the request for one package, or one sentence for several packages that go to the
  * same member.
@@ -53,7 +55,8 @@ export class RequestText {
    *
    * The member's agent reads the kind as its packageId, the size as its size and the due
    * date as its deadline, so the sentence names each one exactly as the actions take it.
-   * The label is cut short, with an ellipsis, only if the whole would pass MAX_LENGTH.
+   * The label is cut short, with an ellipsis, only if the whole would pass MAX_LENGTH; the
+   * language at its end (" in English") is never cut.
    *
    * :param item: A package from the board, with kind, size and label.
    * :param deadline: The board's deadline as YYYY-MM-DD, or "" for none.
@@ -66,7 +69,8 @@ export class RequestText {
     const room = RequestText.MAX_LENGTH - start.length - end.length;
     let label = item.label;
     if (label.length > room) {
-      label = `${label.slice(0, room - 1).trimEnd()}…`;
+      const {tail} = Languages.split(label);
+      label = `${label.slice(0, room - tail.length - 1).trimEnd()}…${tail}`;
     }
     return `${start}${label}${end}`;
   }
@@ -83,7 +87,8 @@ export class RequestText {
    * A label that names legal text (isLegal()) is kept whole the longest: every other
    * label is cut and then dropped first; only then is a legal label cut, down to its
    * floor, and dropped last. So a member can still see that a package is legal text and
-   * decline it.
+   * decline it. The language at a label's end (" in Japanese") is the last to go: a
+   * member may write in one language only.
    *
    * :param items: The packages, each with kind, size and label, in board order.
    * :param deadline: The board's deadline as YYYY-MM-DD, or "" for none.
@@ -96,12 +101,14 @@ export class RequestText {
     const head = deadline ? `Can you take these, due ${deadline}: ` : "Can you take these, with no deadline: ";
     const parts = [];
     for (const item of items) {
+      const {base, tail} = Languages.split(item.label);
       parts.push({
         name: `${item.size} ${item.kind}`,
-        full: item.label,
-        label: item.label,
-        floor: RequestText.floor(item.label),
-        legal: RequestText.isLegal(item.label),
+        full: base,
+        label: base,
+        tail: tail,
+        floor: RequestText.floor(base),
+        legal: RequestText.isLegal(base),
       });
     }
     const others = parts.filter((part) => !part.legal);
@@ -124,6 +131,13 @@ export class RequestText {
         }
         longest.label = null;
         longest.full = "";
+        text = RequestText.joined(head, parts);
+      }
+    }
+    // Four packages of the longest kinds leave no room even for two languages.
+    for (const part of [...parts].sort((one, other) => other.tail.length - one.tail.length)) {
+      if (text.length > RequestText.MAX_LENGTH) {
+        part.tail = "";
         text = RequestText.joined(head, parts);
       }
     }
@@ -174,13 +188,15 @@ export class RequestText {
    * Join the head and the parts into the sentence.
    *
    * :param head: The start, such as "Can you take these, due 2026-12-16: ".
-   * :param parts: The parts, each with its name and its label, or null for none.
+   * :param parts: The parts, each with its name, its label, or null for none, and the
+   *   language at the label's end, or "".
    * :return: The sentence.
    */
   static joined(head, parts) {
     const pieces = [];
     for (const part of parts) {
-      pieces.push(part.label === null ? part.name : `${part.name} (${part.label})`);
+      const label = `${part.label === null ? "" : part.label}${part.tail}`.trim();
+      pieces.push(label ? `${part.name} (${label})` : part.name);
     }
     return `${head}${pieces.join("; ")}?`;
   }

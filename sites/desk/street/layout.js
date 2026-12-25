@@ -75,13 +75,12 @@ const LAYOUTS = {
       inner: [192, 140], legs: 24,
       front: [74, 6, 116, 128],
       room: 6,               // 12/23: art pixels the sheet may grow down, on the planks, for its words
-      notes: { example: [4, 26, 68, 38], how: [0, 66, 60, 26, 'left'], tally: [8, 90, 64, 28] },
+      notes: { example: [2, 30, 70, 52] },   // p20: the one note with words, larger
       hung: 'example',
-      aged: ['how'],
       posters: [[0, 0, 30, 40]],
       old: [[28, 0, 34, 15]],
-      scraps: [[62, 17, 12, 11], [150, 0, 26, 9], [0, 112, 20, 26], [30, 120, 22, 18], [56, 116, 17, 22]],
-      stick: [63, 60, 24],
+      scraps: [[62, 17, 12, 11], [150, 0, 26, 9], [4, 112, 24, 22], [42, 122, 22, 14]],
+      stick: [46, 90, 26],
       stubs: [[186, 132]],
       flap: 0,
     } },
@@ -149,13 +148,12 @@ const LAYOUTS = {
       inner: [200, 206], legs: 30,
       front: [4, 4, 192, 122],
       room: 28,              // 12/23: the recorded request's four lines; the notes lie lower for it
-      notes: { example: [4, 166, 98, 40], how: [105, 155, 83, 26, 'left'], tally: [103, 178, 94, 28] },   // 12/24: wide enough for their words on the smallest art pixel
+      notes: { example: [4, 166, 124, 38] },   // p20: the one note with words, larger
       hung: 'example',
-      aged: ['tally'],
-      posters: [],
-      old: [[150, 194, 46, 12]],
-      scraps: [[0, 128, 24, 12], [104, 180, 10, 22], [88, 128, 18, 10], [40, 190, 30, 14]],
-      stick: [190, 158, 22],
+      posters: [[138, 160, 34, 44]],
+      old: [[174, 189, 24, 15]],
+      scraps: [[0, 128, 24, 12], [88, 128, 18, 10], [128, 190, 14, 12]],
+      stick: [182, 158, 26],
       stubs: [[2, 200]],
       flap: 0,
     } },

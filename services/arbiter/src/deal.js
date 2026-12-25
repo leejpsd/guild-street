@@ -32,6 +32,7 @@ import {
   money,
   normaliseSite,
   parseCap,
+  parseNonce,
   questionsIn,
   sellerCountKeys,
   readJsonFile,
@@ -210,10 +211,7 @@ export function parseDeal(input, nowMs, withMandate = true) {
   if (deadline !== null) {
     checkDeadline(deadline, nowMs);
   }
-  const nonce = input.nonce === undefined || input.nonce === null ? null : input.nonce;
-  if (nonce !== null && (typeof nonce !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(nonce))) {
-    throw bad("\"nonce\" must be 8 to 64 letters, digits, \"-\" and \"_\".");
-  }
+  const nonce = parseNonce(input.nonce);
   const request = {sellers: sellers, deadline: deadline, nonce: nonce, cap: null, give: null};
   if (withMandate) {
     request.cap = parseCap(input.mandate);
@@ -953,12 +951,13 @@ export async function quoteSellers(input, deps, context = {}) {
 }
 
 /**
- * The states of a seller's sealed terms, in words.
+ * The states of a seller's sealed terms, in words: what the folder has and what follows from it
+ * here, never what the seller would accept. Nobody asked them.
  */
 const SEALED_TEXTS = {
   "used": "sealed-terms.json opens with this arbiter's key, for {file} as it is now. The arbiter uses it.",
-  "none": "There is no sealed-terms.json, so the seller accepts only its public prices.",
-  "other-arbiter": "sealed-terms.json is sealed to another arbiter's key, so this arbiter treats the seller as accepting only its public prices.",
+  "none": "There is no sealed-terms.json in the folder, so nothing comes off the public prices.",
+  "other-arbiter": "sealed-terms.json is sealed to another arbiter's key, so nothing comes off the public prices here.",
   "stale": "sealed-terms.json was sealed with another version of {file}. Seal again after any edit to {file}.",
   "refused": "sealed-terms.json does not open as valid terms for {file} with this arbiter's key. Seal it again.",
   "not-checked": "Not checked, because {file} is not usable yet.",

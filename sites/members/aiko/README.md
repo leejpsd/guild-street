@@ -29,7 +29,8 @@ To try the agent, ask it, for example, "What kinds of work does Aiko take, and w
 Guild Street's model relay (`llm_router.base_url` in `agent-manifest.json`,
 `publisher_funded: true`; `services/arbiter/README.md`, "Paying for visitors' model
 calls"): Guild Street pays, up to a daily limit, the relay passes your messages and the
-page data the agent reads to its model provider and stores neither, and the first line of
+page data the agent reads to its AI provider, or to a second one, when one is set and the
+first does not answer, and stores neither, and the first line of
 **⚙ AI model settings** says "paid for by this site, no key needed". Locally the relay
 needs the arbiter running (`npm run serve:arbiter`) with a provider key; without one it
 answers that it is not set up. The note above the chat (`#ai-note`) says which it is now:
@@ -66,7 +67,7 @@ first working day on or after it.
     a `deadline` and a `notBefore` (`YYYY-MM-DD`). `notBefore` is for a package that
     follows another one in the same request: the work cannot start before it, and each
     quote gives `nextStart`, the day after its earliest finish, to use for the next
-    package. With `size` it uses Aiko's own hours for that kind
+    package only (it says so in `use`): this work itself starts on `start`. With `size` it uses Aiko's own hours for that kind
     and size. With no deadline it gives the earliest finish, with no rush. The result says
     how many hours it used and where they came from (`hours`, `size`, `hoursFrom`). The
     deadline's description lists ready-made dates from today; the agent takes a date from
@@ -74,8 +75,9 @@ first working day on or after it.
     takes an optional `label`, the package's label from the request, for that site's own
     code: when one of Aiko's `labelRules` (`members/README.md`) covers the kind and a
     word of the label, the quote is refused with `field: "label"` and the working rule as
-    written in `rule` and in the reason. The agent leaves the label out, and judges the
-    working rules itself.
+    written in `rule` and in the reason. When the package has a `language` (copy or a translation
+    done in one language only) and the label does not name it, the quote gives it back as
+    `language`. The agent leaves the label out, and judges the working rules itself.
 - A request from Guild Street's desk names a kind, a size and a due date, such as "Can you
   take a standard design package (Landing page design) due 2026-12-15?", or several
   packages in one sentence (`docs/08-member-reply-protocol.md`). The agent answers it in two
@@ -84,7 +86,8 @@ first working day on or after it.
   at most three short sentences. `TAKES:` and `DECLINES:` name each kind by its kind word
   only, such as `copy`, never its size or label. The agent reads each package's label
   against Aiko's working rules itself; no quote tells it the outcome. A package a
-  working rule excludes, or whose quote has `ok: false`, is declined, and the agent quotes the rule word for word, in quotation marks, as Aiko wrote it. A quote with `feasible: false` (the deadline is in the way) is
+  working rule excludes, or whose quote has `ok: false`, is declined, and the agent quotes the rule word for word, in quotation marks, as Aiko wrote it. The desk names only the packages Aiko is asked about, so the agent takes it that
+  others have the rest of the job, and names it only in a rule that sets a term, such as when work starts. A quote with `feasible: false` (the deadline is in the way) is
   not a refusal: the package is taken, with the condition that the deadline moves to the
   quote's earliest finish date. A quote with `ok: false` is a refusal. Packages the agent takes run one after another: each later one is quoted
   again with `notBefore`, which takes one more model call for each. A visitor's own question

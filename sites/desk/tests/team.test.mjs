@@ -165,7 +165,17 @@ class TeamTest {
       {kind: "frontend", size: "standard", label: "Landing page build"},
       {kind: "backend", size: "standard", label: "Landing page API and forms"},
     ];
-    assert.equal(RequestText.forPackages(terms, ""), "Can you take these, with no deadline: standard illustration; large translation (Terms of service in…); standard frontend; standard backend?");
+    assert.equal(RequestText.forPackages(terms, ""), "Can you take these, with no deadline: standard illustration; large translation (Terms of… in Japanese); standard frontend; standard backend?");
+    // The language a member would write in is cut last of all: before it, every other word.
+    const words = [
+      {kind: "copy", size: "standard", label: "Menu, opening hours and allergy page in English"},
+      {kind: "translation", size: "standard", label: "Privacy notice and cookie policy in Japanese"},
+    ];
+    assert.equal(RequestText.forPackages(words, "2026-12-16"), "Can you take these, due 2026-12-16: standard copy (in English); standard translation (Privacy notice and cookie policy in Japanese)?");
+    assert.equal(RequestText.forPackages([words[0], {...words[1], label: "Privacy notice in Japanese"}], "2026-12-16"), "Can you take these, due 2026-12-16: standard copy (Menu, opening hours and… in English); standard translation (Privacy notice in Japanese)?");
+    assert.equal(RequestText.build({...words[1], label: `${"W".repeat(Packages.MAX_LABEL)} in English, French, German and Spanish`}, ""), `Can you take a standard translation package (${"W".repeat(36)}… in English, French, German and Spanish) with no deadline?`);
+    const all = ["illustration", "frontend", "translation", "copy"].map((kind) => ({kind: kind, size: "standard", label: "Landing page in English"}));
+    assert.ok(RequestText.forPackages(all, "").length <= RequestText.MAX_LENGTH);
     // With the longest kinds and the longest other labels, a legal label still keeps more
     // than its floor.
     const policy = four.map((item) => (item.kind === "translation" ? {...item, label: "Privacy policy and terms of use page"} : item));
@@ -1078,7 +1088,7 @@ class TeamTest {
     assert.equal(App.page.getState().round.upToDate, false);
     assert.deepEqual(App.page.chooseTeamOption("team-1"), {ok: false, reason: "The board changed after these answers, so these teams are for the old board. Ask the members again.", field: "option"});
     assert.equal(document.getElementById("team-options").children.length, 0);
-    assert.equal(document.getElementById("teams-summary").textContent, "The board changed after these answers, so these teams are for the old board. Find members and ask again.");
+    assert.equal(document.getElementById("teams-summary").textContent, "The board changed after these answers, so these teams are for the old board. Ask the members again.");
     App.page.recordRequest({deadline: MemberFixtures.DEADLINE});
     assert.equal(App.page.getState().round.upToDate, true);
   }
@@ -1247,7 +1257,7 @@ function testSampleNoticeOnce() {
   const street = PAGE_HTML.slice(PAGE_HTML.indexOf('<section id="street"'), PAGE_HTML.indexOf('<header class="site-header">'));
   assert.equal(street.match(/sample profile/gi).length, 1);
   assert.ok(street.includes('<footer class="foot">\n        <p>Mina, Tomás and Aiko are sample profiles I made up to show how Guild Street works: their names, work and prices are invented, and no one has hired them. The fourth shop, Eddy\'s, is mine: I made Guild Street, and my rate and rules are real.</p>'));
-  // One person speaks in both feet, Eddy Lee, in the first person (blind review 12/15).
+  // One person speaks in both feet, Eddy Lee, in the first person.
   assert.doesNotMatch(PAGE_HTML, /\b(?:he|his) (?:made|rate|runs)\b/);
   assert.equal(footer.match(/sample profile/gi).length, 1);
   assert.doesNotMatch(PAGE_HTML, /marked Sample|word for word/);

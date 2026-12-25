@@ -9,7 +9,7 @@
 // this browser has no files at an address yet; the view says "No address yet" above it.
 // A field the visitor has not filled yet shows as a marked placeholder (class "ph": "Your
 // name", "Your rate"), never as a made-up value.
-// Pre-deploy QA 12/17 (a reviewer's "Eddy's key"): the trade sign under the shop's name. The
+// The trade sign under the shop's name (it once was "Eddy's key" on every shop). The
 // template picks it from the quote form's first kind of work, and the preview leaves the quote
 // form out, so every preview fell back to the template's default, the key on Eddy's own house.
 // The preview now names the trade itself (data-trade, from the first kind of work, as the

@@ -343,7 +343,7 @@ class AskPackageTest {
     }
     const third = await DeskHarness.call("set_work_packages", {packages: short});
     assert.equal(third.result.ok, true);
-    assert.equal(third.result.note, "Not on the board: Copywriting, which a page usually needs. Add it under Add or change a package if you need it.");
+    assert.equal(third.result.note, "A page usually needs copywriting too, and there is none on this board. To include it, use Add or change a package.");
     assert.equal(App.page.getState().packagesNote, third.result.note);
     assert.equal(document.getElementById("packages-note-text").textContent, third.result.note);
     assert.equal(document.getElementById("packages-note").hidden, false);
@@ -500,8 +500,8 @@ class AskPackageTest {
    */
   static async testInstructionsNameTheChecks() {
     const loaded = await DeskHarness.load();
-    assert.ok(loaded.network.getAgentSpec("desk").instructions.includes("- When you record the visitor's request, record it in their own words, unchanged (trim only)."));
-    assert.ok(loaded.network.getAgentSpec("scoper").instructions.includes("The board checks this rule and refuses an incomplete list; fix the list and record again."));
+    assert.ok(loaded.network.getAgentSpec("desk").instructions.includes("- When you record the visitor's request, record it in their own words, unchanged."));
+    assert.ok(loaded.network.getAgentSpec("scoper").instructions.includes("The board checks your list. If it refuses, record again at once as its reason says;"));
     for (const agent of ["desk", "scoper"]) {
       assert.ok(loaded.network.getAgentSpec(agent).instructions.length <= 5000, agent);
     }

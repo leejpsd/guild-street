@@ -1,5 +1,5 @@
 // Checks the v3 polish bundle's rules on the desk (design/v3/README.md, section 3, with the
-// harness's decisions in docs/11 section 4-2), each with numbers from code only:
+// decisions made on it), each with numbers from code only:
 // - the default ticks: one member per package, different members where possible, the lowest
 //   total public price (hours times the public rate from the directory); on the video's data
 //   Mina's design, Tomás's build, Aiko's copy and translation;
@@ -228,7 +228,7 @@ function testAgentWordsAndConditions() {
   assert.doesNotMatch(cut, /[\s,;:(]…$/);
   assert.match(long.charAt(cut.length - 1), /[ ,;.]/, "The cut is not at the end of a word.");
   // It ends where a sentence or a clause of theirs does, and never before the end of what its date
-  // means: the card beside it has the site's own date (production walk 12/24, Tomás's card).
+  // means: the card beside it has the site's own date (as on Tomás's card in a real run of 12/24).
   for (const [said, shown] of [
     ["Standard front-end development (40 hours) is $2,200 at $55/hour, finishing by Thu, Jan 21, 2027. The earliest finish is Tue, Jan 12, 2027.", "Standard front-end development (40 hours) is $2,200 at $55/hour…"],
     ["Standard Japanese copywriting for your landing page is $540 (12 hours at $45/hour), and it can finish by Mon, Dec 28, 2026.", "Standard Japanese copywriting for your landing page is $540 (12 hours at $45/hour)…"],

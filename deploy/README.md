@@ -145,14 +145,40 @@ The relay stops at $5 of model calls a UTC day (and $1 per caller address), coun
 the usage the provider reports. Those counts live in the process's memory, so a restart
 (every deploy) starts the day again.
 
-A call the provider leaves unanswered is tried once more: the relay waits 25 seconds for
-the first byte, pauses half a second, and asks again, and both tries together end within
-75 seconds (a member's card on the desk waits 90). It does so only before any byte has gone
-to the visitor, and also after a dropped connection or a 5xx; never after a 4xx or one of
-its own limits. A try that gave no answer still counts against both caps, at the most the
-call could have cost, so a long outage uses the caps up faster than it spends money. The log
-line of such a call carries `retry=<reason>` (or `no-retry=daily-cap` / `address-cap`), and
-the answer carries `Guild-Relay-Attempts: 2`.
+A call the provider does not answer is tried again, up to three tries in all, and only
+before any byte has gone to the visitor. After an error that comes at once (a 5xx, a dropped
+connection, an empty answer, an error inside a 200) the tries are sent 0, 2 and 12 seconds
+into the call, so about 12 seconds of provider trouble are outlasted. A provider that stays
+silent gets two tries of 25 seconds, and the relay gives up at 52. An answer must have begun
+within 55 seconds and the whole call ends within 75 (a member's card on the desk waits 90).
+There is no retry after a 4xx, a redirect, or one of the relay's own limits. Every read from
+the provider ends at those limits, also when it has sent its headers and then gone quiet.
+
+What a failed try counts against the caps: nothing when the provider refused it before any
+byte (a 5xx, a 4xx, a redirect, a call that never connected), up to 30 such tries per caller
+address in 10 minutes; past that, and always for silence, a dropped connection, an empty
+answer or an error inside a 200, the most the call could have cost. The log line of such a
+call carries `fault=provider|account|relay` and `retry=<every earlier try's reason>` (or
+`no-retry=daily-cap` / `address-cap`), and the answer carries `Guild-Relay-Attempts: 2` or
+`3`. One `fault=account` or `fault=relay` line needs a person to look; `fault=provider` is
+the provider's trouble. `reason=stream-broken` is an answer the
+provider broke off in the middle; the page asks again by itself.
+
+A second provider can be set and is off: `LLM_RELAY_BACKUP_URL`,
+`LLM_RELAY_BACKUP_KEY_VARIABLE`, `LLM_RELAY_BACKUP_MODEL`, `LLM_RELAY_BACKUP_INPUT_PRICE`
+and `LLM_RELAY_BACKUP_OUTPUT_PRICE` (`services/arbiter/README.md`, "A second provider").
+With none of them set the relay behaves exactly as without the feature. When they are set, the relay turns to the second provider at once after an error, or after
+8 seconds without a first event, and calls begin with it for the next 60 seconds; then one call
+tries the first provider again. All tries together stay within the limits above. Before setting
+them, decide what the pages say about the model: they name the first provider's model, and
+visitors' messages would then go to the second provider too.
+
+The organizers' Stage 1 check and a failing relay: for a page that takes a visitor's key
+(ours do), the check falls back to its own key when the site's router fails, and passes
+with a warning. Checked on 2026-12-25 with a real Otari key against a relay whose provider
+always answered 500 (`qa/p17-relay/keyed-run-2026-12-25.txt`). Run without a key, the same
+outage ends a single-site run in FAIL, so run the production check with
+`CONFORMANCE_OTARI_API_KEY` set when the result matters.
 
 Tally House's own pages get their page policy from this server
 (`services/arbiter/src/static-site.mjs`), the same text the Vercel sites send

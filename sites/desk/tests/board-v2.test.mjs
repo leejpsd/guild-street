@@ -405,6 +405,7 @@ class BoardV2Test {
     };
     const body = {
       deadline: "2027-01-14",
+      nonce: "a-nonce-for-this-press",
       team: [{site: "http://localhost:8081/", packages: ["design", "poster"]}, {site: "http://localhost:8084/", packages: ["copy"]}],
       notCovered: ["translation", "legal"],
       mandate: {budgetCap: {amount: 12500, currency: "USD"}, canGive: {extraDays: 14, upfrontUpToPct: 50, oneRevisionRound: true, showInPortfolio: true}},
@@ -419,12 +420,13 @@ class BoardV2Test {
       ["Revisions", "one round instead of each member's usual"],
       ["Portfolio", "members may show this work"],
       ["Settle without", "Notice and Terms"],
+      ["Request code", "a-nonce-for-this-press: random, for this press only. The signed sheet must give it back"],
     ]);
     // The one sentence, from the same body: what is left out, the deadline, the cap and
     // what is given, in that order.
     assert.equal(SettleStep.sendsSentence(body, option), "your team, its packages (without Notice and Terms), the deadline Thu, Jan 14, 2027, your $12,500 cap and what you can give: up to 50% upfront, up to 14 days more, one round of revisions and portfolio use.");
     // In a recorded run the sentence is the same: the body carries the one deadline the board
-    // shows, and the recording's own date is only under "How it was recorded" (blind review 12/15).
+    // shows, and the recording's own date is only under "How it was recorded".
     assert.equal(SettleStep.sendsSentence(body, option, {deadlineDays: 28}), "your team, its packages (without Notice and Terms), the deadline Thu, Jan 14, 2027, your $12,500 cap and what you can give: up to 50% upfront, up to 14 days more, one round of revisions and portfolio use.");
     // Nothing left out and nothing given: the lines say so, in words.
     const bare = {...body, notCovered: [], mandate: {budgetCap: {amount: 900, currency: "USD"}, canGive: {extraDays: 0, upfrontUpToPct: 0, oneRevisionRound: false, showInPortfolio: false}}};

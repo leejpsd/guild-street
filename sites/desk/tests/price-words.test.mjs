@@ -282,7 +282,8 @@ test("the sheet's deadline row says who allowed it, and only on a sheet that can
     return said(parts.find((part) => part.className === "traded").children[0]);
   };
   const dates = `was ${sheet.deadline.requested}, now ${sheet.deadline.agreed}`;
-  assert.equal(row(() => true), `DeadlineYou allowed this: ${dates}`);
+  // the date moved further than the work needs here, so the row says why (deadline-why.test.mjs)
+  assert.equal(row(() => true), `DeadlineYou allowed this: ${dates}. ${SettleTerms.EARLIER}`);
   // render() passes no leave for a sheet whose signature does not check or that answers another request
   assert.equal(row(() => false), `Deadline${dates}`);
 });

@@ -60,6 +60,7 @@ Options:
 | `--client-ip-header <name>` | `ARBITER_CLIENT_IP_HEADER` | Behind a proxy that puts the visitor's address in a header (Fly.io: `Fly-Client-IP`), count the per-address limits by it. Never without such a proxy: a visitor could set the header themselves. |
 | | `OTARI_API_KEY` | The model relay's provider key, a server secret. Without it the relay answers a chat by saying it is not set up, and the rest runs as usual. See "Paying for visitors' model calls". |
 | | `LLM_RELAY_UPSTREAM_URL`, `LLM_RELAY_KEY_VARIABLE`, `LLM_RELAY_ORIGINS`, `LLM_RELAY_DEBUG_ERRORS` | The relay's provider, the variable its key is in, its page origins, and logging a provider's error reply. Same section. |
+| | `LLM_RELAY_BACKUP_URL`, `LLM_RELAY_BACKUP_KEY_VARIABLE`, `LLM_RELAY_BACKUP_MODEL`, `LLM_RELAY_BACKUP_INPUT_PRICE`, `LLM_RELAY_BACKUP_OUTPUT_PRICE` | A second provider for the relay, asked when the first fails or stays silent for 8 seconds. None by default. See "A second provider". |
 
 The private keys come from the environment or files (see "Keys"). Without them it does not
 start.
@@ -75,7 +76,9 @@ and the issuer that receipts name are one address, `https://arbiter.guildstreet.
 
 - `Access-Control-Allow-Origin: *` on the public bundle files only (`agent-manifest.json`,
   `guild_arbiter.network.json`, `links.json`, `agent-mcp.json`, `.well-known/nsdeploy.json`,
-  `.well-known/nsdeploy-agent.json`), read from the site's manifest;
+  `.well-known/nsdeploy-agent.json`), read from the site's manifest, and on
+  `.well-known/agent-phonebook.json`, the site's listing file for other directories
+  (`tools/site-listings.mjs`);
 - `runtime/sandbox-worker.js` with its `Content-Security-Policy`;
 - every other file with the pages' own policy (`src/page-policy.mjs`): only this site's script
   files run, and nothing is framed. `examples/buyer.html` is one file to copy, so its script stays
@@ -259,8 +262,8 @@ see "Sealed terms"), bound to the offer's `id` (as `handle`) and the digest of `
 - The seller's minimum is the sum of floor times quantity, less the discounts its concessions
   give for the agreed terms, rounded up to the cent.
 
-A seller with no `sealed-terms.json`, or one sealed to another arbiter's key, accepts only
-its public prices.
+With no `sealed-terms.json`, or one sealed to another arbiter's key, nothing comes off a
+seller's public prices.
 
 **A Guild Street member** is a seller whose folder has `member.json` and no `offer.json`:
 
@@ -454,6 +457,7 @@ This section and the sections after it, to "What it never returns", are about
   ],
   "notCovered": ["translation"],
   "deadline": "2027-01-14",
+  "nonce": "5vQ0mWc8TtK1yHn2dRzX4A",
   "team": [
     {"site": "http://localhost:8081/", "packages": ["design"]},
     {"site": "http://[::1]:8085/", "packages": ["frontend"]},
@@ -473,6 +477,7 @@ This section and the sections after it, to "What it never returns", are about
 | `scope[].follows` | Optional (absent or `null` for none). The kind of another scope package this one starts after, as the board says. A package that follows itself or a kind not in the scope, or packages that wait for each other through `follows` alone, give `400`. |
 | `notCovered` | Optional, default `[]`. Package ids from `scope`, each once, that nobody on the team takes. Every scope package is taken by exactly one member or listed here, never both, and the team takes at least one. A listed package adds no money, hours or dates; the receipt lists it as not covered. |
 | `deadline` | `YYYY-MM-DD`. Refused only when it has passed everywhere on Earth (it is before today's date in UTC−12, the last time zone to reach each date, so a deadline that is still today for a client somewhere is quoted), or is more than two years away. |
+| `nonce` | Optional, by the same rule as `/deal`'s: 8 to 64 characters of `A-Z a-z 0-9 _ -`. Copied into the receipt's `request`, so a caller can tell the receipt of this request from an older one of the same team, packages and deadline, whose private cap or allowances were different (the receipt never shows those). It is not part of the question: a new nonce is not a new question for the attempt limits, and it changes no figure. Send fresh random characters, nothing about a person. |
 | `team` | 1 to 4 members, each the address of their own site (the folder that holds `member.json`) and the package ids they take. Every package not in `notCovered` is taken by exactly one member; one member may take several. |
 | `mandate.budgetCap` | The client's cap: a positive amount with at most two decimals, and its currency. All members must quote in it; the arbiter does not convert. |
 | `mandate.canGive` | What the client could give, all optional: `extraDays` (0 to 90, default 0), `upfrontUpToPct` (0 to 100, default 0), `oneRevisionRound` and `showInPortfolio` (default false). |
@@ -531,6 +536,7 @@ which nobody asked him. Abridged; the test `settle.test.mjs` pins every field:
     "rules": "http://127.0.0.1:8090/rules",
     "request": {
       "deadline": "2027-01-14",
+      "nonce": "5vQ0mWc8TtK1yHn2dRzX4A",
       "scope": [{"packageId": "design", "size": "standard", "label": "Landing page design", "follows": null}, ...],
       "notCovered": ["translation"],
       "team": [{"site": "http://localhost:8081/", "handle": "mina", "packages": ["design"]}, ...]
@@ -576,7 +582,7 @@ which nobody asked him. Abridged; the test `settle.test.mjs` pins every field:
 
 | Field | Meaning |
 | --- | --- |
-| `request` | What was asked: `scope` (each `{packageId, size, label, follows}`, `null` when not given), `notCovered` (ids, `[]` when none), `deadline` and `team`. |
+| `request` | What was asked: `scope` (each `{packageId, size, label, follows}`, `null` when not given), `notCovered` (ids, `[]` when none), `deadline`, `team`, and `nonce` only when the request had one. |
 | `notCovered` | Deal and no deal: each package nobody on the team takes, with its size, the request's label (or `null`) and a sentence. `[]` when none. |
 | `terms.deadline` | The agreed date, and `requested`: the request's deadline, so a page can strike the old one through. |
 | `members[].packages[]` | Each package the member takes: `hours`, `waitsFor` (each `{packageId, because}`, where `because` lists `request` for the request's `follows`, `member-rule` for the member's own `startsAfter`, `same-member` for the member's previous package), `start`, `earliestFinish`, `rush` and `publicQuote`. |
@@ -626,7 +632,15 @@ the first 16 bytes of the SHA-256 of the canonical receipt without `id`, in hex.
 (`RECEIPT_FORMATS`; `/settle` writes `/3`, which is `/2` with `discount` added and `basis`
 able to be `halfway`; `/deal` writes `/4`, `DEAL_RECEIPT_FORMAT`). The signature check is the
 same for all, so check the format yourself as well: accept only the ones your page expects,
-and for `/4` check that `request.nonce` is the one you sent and `issuer` the arbiter you meant.
+and check that `request.nonce` is the one you sent and `issuer` the arbiter you meant.
+
+`/settle` takes a nonce since late December 2026, and the format is still `/3`: the field is in
+the receipt only when the request had it, a request without one gets the same bytes as before
+(`tests/fixtures/receipt-v3-pinned.json`), and the signature covers the whole receipt, so
+every earlier copy of `verify.js` checks a receipt with a nonce, and this one checks every
+earlier receipt. An earlier copy does not say whether the nonce is yours: that is a comparison
+the caller makes. An arbiter from before this drops the field unread and signs a receipt without
+it, which a caller that sent one must not take as its answer.
 It has no imports and runs in Node 22 and in browsers;
 `tools/gen-shared.mjs` copies it into the desk as `sites/desk/js/verify-receipt.js`, so the
 settle step checks a receipt in the visitor's browser with this same file:
@@ -660,9 +674,9 @@ A receipt records terms. It is not a contract and not a payment, and says so.
    each member's minimum: for each of their packages, their floor rate times its hours
    plus the rush surcharge when it applies; less the discounts their concessions give for
    those terms, with the spare days counted from their last package's finish; rounded up
-   to the cent (for one package, version 1's minimum exactly). A member always accepts
-   their own public quote, so a minimum above it counts as the public quote; a member
-   with no sealed terms accepts only their public quote.
+   to the cent (for one package, version 1's minimum exactly). A public quote is
+   open to anyone, so a minimum above it counts as the public quote; with no sealed terms
+   a member's minimum is their public quote.
 2. **The price, for each combination** (`splitPrice` in `src/settle.js`). With public
    total `P`, budget `C`, and each member's public quote `q` and minimum `f`:
    - the discount the budget needs, `need = max(0, 1 - C/P)`;
@@ -970,7 +984,8 @@ The fingerprint (`requestFingerprint` in `src/settle.js`) is HMAC-SHA-256 over e
 the answer depends on:
 
 - the whole request as the arbiter read it: scope (kinds, sizes, labels, follows, order),
-  `notCovered`, deadline, team (addresses and who takes what), cap and allowances;
+  `notCovered`, deadline, team (addresses and who takes what), cap and allowances, but not
+  its nonce;
 - each member's public data and opened private terms, as read for this settlement;
 - the dates the rules count from: each member's today in their time zone, and the earliest
   today on Earth.
@@ -1017,8 +1032,8 @@ hour, not the answer.
 sealed terms, so they look only at *guarded* sellers (`guardedSeller` in `src/core.js`): a
 seller, offer or Guild Street member alike, that is not marked `"sample": true` in its own
 public file (an `offer.json` or a `member.json`) and whose sealed terms open with this
-arbiter's key. A seller with no `sealed-terms.json`, or with terms sealed to another
-arbiter's key, accepts only its public prices, so asking about it again and again finds
+arbiter's key. With no `sealed-terms.json`, or terms sealed to another arbiter's key,
+nothing comes off a seller's public prices, so asking about it again and again finds
 nothing its public file does not say; a sample's limits are made up for the demo.
 
 - **Per address** (this limit): `POST /deal` and `POST /settle` skip it, and record
@@ -1197,7 +1212,7 @@ read every member's terms and every client's cap: the sealing protects terms fro
 ## Paying for visitors' model calls
 
 The desk and the member pages chat through the agentify runtime, which calls an
-OpenAI-compatible router from the visitor's browser. So that a visitor (a judge, say) can
+OpenAI-compatible router from the visitor's browser. So that a visitor can
 try them without a key, Guild Street pays for those calls during judging, up to a daily
 limit, through a small relay on this server: `src/llm-relay.mjs`, at `/llm/v1` on the
 arbiter's origin (`http://127.0.0.1:8090/llm/v1` locally,
@@ -1256,8 +1271,10 @@ Limits, all in `src/policy.js`:
 | Calls per address | 300 in 10 minutes, 600 in 24 hours | a chat reply with `Retry-After` |
 | Calls at once | 16 | a chat reply, "busy", `Retry-After: 5` |
 | Body size | 256 KB | 413 |
-| The provider's silence, before the first byte of an answer | 25 seconds (`RELAY_SILENCE_TIMEOUT_MS`) | one more try, then 502 (below) |
-| One call in all, both tries and the streaming | 75 seconds (`RELAY_UPSTREAM_TIMEOUT_MS`) | the stream ends, or 502 when none began |
+| The provider's silence, before the first byte of an answer | 25 seconds a try (`RELAY_SILENCE_TIMEOUT_MS`) | another try while there is time, then 502 (below) |
+| The first byte of an answer, whichever try brings it | 55 seconds (`RELAY_FIRST_BYTE_MS`) | 502 |
+| One call in all, every try and the streaming | 75 seconds (`RELAY_UPSTREAM_TIMEOUT_MS`) | the stream ends, or 502 when none began |
+| Tries answered 5xx that count nothing, per caller address | 30 in 10 minutes (`RELAY_FAILED_TRY_LIMIT`) | each further one counts at the estimate, and a call gets one try only |
 
 **What it says when it cannot serve a chat.** A valid request past one of the first four
 limits, or while the relay has no key, gets status 200 and an ordinary streamed chat
@@ -1273,34 +1290,138 @@ a chat request, another model, `stream` not true, no messages), 403 (another pag
 404, 405 and 413. These checks come first, so a malformed request gets its 4xx whatever the
 allowance is.
 
-**One more try.** Now and then a call to the provider hangs. When the first try brings no byte
-of an answer within 25 seconds, ends without one, loses its connection, or is answered 5xx,
-the relay hangs up on it, waits half a second and asks once more, once only. The rules:
+**Up to three tries.** Now and then a call to the provider hangs, and now and then the provider
+is down for some seconds. When a try is answered 5xx, brings no byte within 25 seconds, ends
+without an answer or loses its connection, the relay hangs up on it, waits and asks again, up to
+three times in all. The rules:
 
-- Only while the visitor has been sent nothing. The relay waits for the first byte of the
+- Only while the visitor has been sent nothing. The relay waits for the first event of the
   answer before it sends even its own headers. Once a byte is on its way the call is never
   repeated, however it ends, so an answer is never doubled or stitched from two.
-- Not for a 4xx, 429 included (the provider refused the request, and would again), not for
-  anything the relay itself declines or refuses, and not when the visitor has left.
-- Two silent tries take 50.5 seconds with the pause: under the 90 seconds a card on the desk
-  waits for its member, and under a minute of silence, at which proxies commonly hang up. The
-  25 seconds come from the QA rounds of December 2026: of 277 calls, 273 were over, whole,
-  within 5 seconds (median about 2.5), and the others took 20, 29, 61 and 66 seconds.
-- Both tries count towards the day's money. The provider reports a call's tokens only at the
-  end of its answer, so nobody can say what a dropped try cost. It counts at the estimate below,
-  which is never under its cost, also for a 5xx. The two that cannot be billed count nothing:
-  a 4xx, and a try that never reached the provider (no connection was made). The second try
-  must fit under both money limits beside the first; when it does not, it is not made and the
-  visitor gets the first one's failure.
+- **An answer that breaks off says so.** When the provider hangs up in the middle, runs into the
+  75 seconds or closes with neither a `finish_reason` nor `[DONE]`, the relay ends the stream with an
+  error event in its own format, `data: {"error":{"message":"The AI provider's answer broke off before
+  its end.","type":"upstream_error","code":502}}`, and no `[DONE]` (`brokenEvent()`). It used to close
+  it like a finished one, and a card then said "Answer stands" over half a sentence. The pages' runtime
+  takes such an answer for a failed call. An older page ignores the event, as before.
+- Not for a 4xx, 429 included (the provider refused the request, and would again), not for a
+  redirect, not for anything the relay itself declines or refuses, and not when the visitor has
+  left.
+- **The schedule.** The pauses are 2 and 10 seconds (`RELAY_RETRY_PAUSES_MS`). After errors that
+  come at once the tries are sent 0, 2 and 12 seconds into the call: far enough apart to outlast
+  a restart or a moment's overload, and a visitor still reads that the AI did not answer after
+  some 12 seconds. A silent provider gets two whole tries, at 0 and 27 seconds, and the relay
+  gives up at 52. No try starts with less than 5 seconds left (`RELAY_MIN_TRY_MS`).
+- **Why 55 seconds for the first byte, of the 75 for a call.** The organizers' Stage 1 check
+  gives an answer 60 seconds to begin, and proxies commonly hang up after 60 seconds of silence.
+  An answer that begins at the last moment still has 20 seconds to stream, and all of it is under
+  the 90 seconds a card on the desk waits for its member. The 25 seconds come from the QA rounds
+  of December 2026: of 277 calls, 273 were over, whole, within 5 seconds (median about 2.5), and
+  the others took 20, 29, 61 and 66 seconds.
+- **An error inside a 200** is no answer. A router in front of a model may send status 200 and
+  only then find that the model does not answer; it says so in the first event, or in a JSON
+  body, or sends a web page. The relay reads that far (`firstEvent()`), and treats it as a failed
+  try. Comments that a router sends to keep the line open are no answer either: with nothing
+  else in 25 seconds, the provider is silent.
+- **A redirect** is not followed. Guild Street's key and the visitor's words go to the address the
+  relay is set to and nowhere else. It is the provider's fault, answered 502 at once.
 - It stays one call of the visitor's for the limits on calls (10 minutes, 24 hours, at once).
 
-It shows in the log (`retry=<why>`, below) and on the answer, as `Guild-Relay-Attempts: 2`, which
-Guild Street's pages can read. An answer from the first try has no such header.
+It shows in the log (`retry=<why>`, below) and on the answer, as `Guild-Relay-Attempts: 2` or `3`,
+which Guild Street's pages can read. An answer from the first try has no such header.
 
-**When the provider fails** (no answer, or an error status, and again on the second try where
-there is one) the relay answers 502, or 429 when the provider said 429, with `text/plain` and
-no `Guild-Relay-Limit`. That is an error, not an allowance: the relay cannot say when it ends,
-and a 200 would hide an outage from whoever watches the relay or would try again.
+**A provider that goes quiet is cut off, whenever it does.** Every wait of the relay's ends by
+itself when the 25 or the 75 seconds are over or the visitor leaves, and the relay then closes the
+provider's connection. It does not leave that to `fetch`: after the headers Node ties a read to
+its signal only weakly, and once garbage had been collected neither limit fired, so a call kept
+its place among the 16 for 301 seconds (QA, 24 December 2026).
+
+**What a failed try counts towards the day's money.** The provider reports a call's tokens only at
+the end of its answer, so nobody can say what a dropped try cost.
+
+- Nothing: a 4xx and a redirect (the provider refused the request), a try that never reached the
+  provider (no connection was made), and a 5xx in place of an answer, which has no token in it
+  and reports none. A provider's outage then does not use up what a visitor may spend today: until
+  24 December every call in one counted twice whole, some $0.016 for a call of 40 KB, so about 60
+  calls took an address's whole dollar and 300 the day's five for everyone.
+- The whole estimate (below, never under the cost): silence, a connection lost after it was made,
+  an empty answer (nothing, or `data: [DONE]` alone), an error inside a 200.
+- **So that nobody can hammer for free**, one address may have 30 such 5xx tries in 10 minutes, ten
+  calls of three. Past that each is counted at the estimate, `no-retry=failed-tries` is in the
+  log, and a call gets no second try. Whoever goes on is then stopped by the $1 of an address, as
+  for answered calls. Whether some provider does bill for a 5xx cannot be known from here; if one
+  did, at most 30 estimates an address in 10 minutes ($0.25 at 40 KB) would go uncounted, and the
+  limit on the provider key itself is the backstop (`deploy/README.md`).
+- Each later try must fit under both money limits by itself; when it does not, it is not made and
+  the visitor gets the last one's failure.
+
+**When the provider fails** and no try is left the relay answers 502, or 429 when the provider
+said 429, with `text/plain` and no `Guild-Relay-Limit`. That is an error, not an allowance: the
+relay cannot say when it ends, and a 200 would hide an outage from whoever watches the relay or
+would try again. The organizers' check reads a 429 and every 5xx alike, as a router that is down
+(not as a page that is broken), and then goes on with a visitor's key of its own.
+
+**A second provider** (none by default). With these set, a call the first provider does not begin to
+answer goes to another one, before the visitor is told anything:
+
+| Variable | What it is |
+| --- | --- |
+| `LLM_RELAY_BACKUP_URL` | Its chat completions URL, in the OpenAI format; https only, except on this machine. |
+| `LLM_RELAY_BACKUP_KEY_VARIABLE` | The name of the variable that holds its key, itself a server secret. |
+| `LLM_RELAY_BACKUP_MODEL` | The model to ask it for, by its own name for it. |
+| `LLM_RELAY_BACKUP_INPUT_PRICE`, `LLM_RELAY_BACKUP_OUTPUT_PRICE` | That model's prices in US dollars per million tokens, such as `0.10`. The day's limits count its calls by them, and a prompt past 100,000 tokens by five times them, as Claude Haiku 5.5 costs; without them they would count at another model's. |
+
+On 25 December the first provider gave no byte to any call for 48 seconds: three visitors' calls
+waited out 25 seconds, then a second try there was as silent. So with a second provider the relay
+does not use up its tries at the first:
+
+- **It turns to the other early**: at once after an error, and after 8 seconds without a first event
+  (`RELAY_SWITCH_MS`; 98 in 100 whole calls are over within 5). Not when the first refused the
+  request itself (400, 413, 422): the other would too. Never after a byte of an answer.
+- **When the other fails as well**, the one asked first gets one more try after 2 seconds, unless what
+  was wrong there will not pass (a 4xx, a redirect). So three tries at most, in 55 seconds:
+  silent all round, they begin at 0, 8 and 35.
+- **For the next minute calls begin with the second** (`RELAY_AWAY_MS`), so that the 13 to 15 calls of
+  a desk round do not each wait 8 seconds. The rule, held in memory: a call the first provider failed
+  and the second served starts the minute; calls the second serves meanwhile do not make it longer.
+  After it, one call tries the first again while the others stay with the second. If the first serves
+  it, calls begin with the first again; if not, another minute. When the second fails while it is
+  asked first, that call goes to the first at once, and if it is served there the first leads again.
+- The request is the same but for the model, with its own key and none of the browser's headers.
+- Every answer then says whose it is: `Guild-Relay-Provider: <host>`, which Guild Street's pages can
+  read, and `provider=<host>` in the log, with the model that ran. A call that began with the second
+  and was answered there has no `retry=`: it was one try.
+- A try given up after 8 seconds counts whole towards the day's money, as every silent one does.
+- **None of them set is no second provider**, and nothing about the relay changes: no header, no log
+  field, no different time (a test pins the bytes). Some but not all of them set stops the server at
+  the start, naming the missing ones; a key variable with nothing in it leaves the second provider
+  out, and the start-up line says so.
+- **Before setting it**: the pages name the model their network files name (Claude Haiku 5.5), in the
+  settings and the trace. An answer from another model would run under that name there; only the
+  header and the log would say otherwise. The visitor's messages would go to that provider too.
+- **Claude Haiku 5.5 at its maker** keeps what the pages say true. Anthropic's endpoint in the OpenAI
+  format takes what the relay sends, by its documentation
+  (<https://platform.claude.com/docs/en/api/openai-sdk>, read 2026-12-25; no call was made):
+  `stream`, `stream_options` (the usage at the end), `max_tokens`, `tools` with their schemas,
+  `tool_choice: "auto"`, a tool's result by `tool_call_id`, and `Authorization: Bearer`. It ignores
+  the `name` on a tool's result, and it puts system messages together at the start, where the pages'
+  only one is. It refuses `temperature` or `top_p` below their defaults and `n` over 1, none of
+  which the relay passes on. So only the model's name differs, which the relay changes. The key must
+  belong to one workspace: a personal or service account key of the whole organization needs a header
+  the relay does not send. Anthropic calls this endpoint one for testing and comparing models, not a
+  long-term one, which is a reason to have it second. The settings, for `$0.10` and `$0.50` a
+  million tokens (<https://platform.claude.com/docs/en/about-claude/pricing>):
+
+  ```
+  LLM_RELAY_BACKUP_URL=https://api.anthropic.com/v1/chat/completions
+  LLM_RELAY_BACKUP_KEY_VARIABLE=ANTHROPIC_API_KEY
+  LLM_RELAY_BACKUP_MODEL=claude-haiku-5-5
+  LLM_RELAY_BACKUP_INPUT_PRICE=0.10
+  LLM_RELAY_BACKUP_OUTPUT_PRICE=0.50
+  ```
+
+  with the key itself in `ANTHROPIC_API_KEY`, a server secret. To switch it off, unset the key or all
+  five; four of the five stop the server at the start.
 
 **What one address is**: the same as for the settlement limits, by the same function
 (`callerNetwork` in `src/address-guard.mjs`). An IPv4 address, or the first 64 bits of an
@@ -1327,8 +1448,8 @@ $0.50 per million output tokens, $0.50 and $2.50 past a 100,000-token prompt), f
 usage the provider reports at the end of the stream. While a call runs it holds an
 estimate that is never below its cost (the body's bytes as input tokens plus 1,000, as it
 came in or as it goes on, whichever is longer, and the whole `max_tokens` as output), so calls running at once cannot pass the cap together; an
-answer with no usage line is counted at that estimate, and so is a try that brought no answer
-("One more try", above). A refusal from the provider (4xx) costs nothing. The chat shows each of the relay's sentences as written. Behind Fly's
+answer with no usage line is counted at that estimate; for a try that brought no answer see
+"What a failed try counts", above. The chat shows each of the relay's sentences as written. Behind Fly's
 proxy, the address is `Fly-Client-IP` (`--client-ip-header`), as for the other limits.
 
 **The counts live in memory.** A restart (every deploy) starts the day's money and the
@@ -1354,13 +1475,33 @@ dollars and the `max_tokens`. `deploy/check-production.mjs` reads it, and so doe
 settings panel when it checks the model.
 
 **What it logs.** One line per call: `relay <time> caller=<hash> model=<model> in=<tokens>
-out=<tokens> status=<status> [reason=<why>] [retry=<why>] [no-retry=<limit>] <ms>`. A declined
-chat is logged with status 200 and its reason, such as `status=200 reason=daily-cap`. `retry`
-says that the provider was asked twice and what was wrong with the first try:
-`upstream-timeout` (silent), `upstream-unreachable` (no connection, or lost before any answer),
-`upstream-broken` (lost after the headers), `upstream-empty`, or `upstream-<status>`; the tokens
-on the line are the second try's. `no-retry` names the money limit that had no room for a second
-try. `reason=stopped` is a visitor who left, or the 75 seconds. The caller is the first 12 hex digits of
+out=<tokens> status=<status> [reason=<why>] [fault=<whose>] [retry=<why>] [no-retry=<limit>]
+[provider=<host>] <ms>`. A declined chat is logged with status 200 and its reason, such as
+`status=200 reason=daily-cap`.
+
+- `fault` is on every call the provider did not finish, and on no other. `fault=provider`: it
+  answered 5xx or 408, redirected, stayed silent or broke off. That is an outage of theirs: wait, or
+  set a second provider. `fault=account`: it refused Guild Street's key, credit or rate (401, 402,
+  403, 429); somebody has to look at the account. `fault=relay`: it refused what the relay sent (any
+  other 4xx); the relay or its settings are wrong. A line without `fault` is an answer, a visitor who
+  left (`reason=stopped`) or something the relay itself declined.
+- `retry` says that the provider was asked again, and what was wrong with each try before the last,
+  in order: `upstream-timeout` (silent), `upstream-unreachable` (no connection, or lost before any
+  answer), `upstream-broken` (lost after the headers), `upstream-empty`, `upstream-error-event` (an
+  error, or no chat at all, inside a 200, with the error's status where it names one), or `upstream-<status>`. `reason` is the
+  last try's; the tokens on the line are too.
+- `no-retry` names the limit that had no room for another try: `daily-cap`, `address-cap` or
+  `failed-tries`.
+- `reason=stopped fault=provider` with status 200 is an answer that ran into the 75 seconds;
+  `reason=stream-broken` one the provider broke off or closed before its end.
+- `(estimated)` after the tokens: counted at the estimate. Without it a failed try counted nothing.
+
+To watch it: a few `retry=` with status 200 are what the tries are for; `status=502
+fault=provider` is what a visitor saw as "did not answer"; with a second provider, `provider=` its host
+for a minute or more is the first one's outage; one `fault=account` or `fault=relay` is
+enough to look.
+
+The caller is the first 12 hex digits of
 a SHA-256 of the address (an IPv6 one's network) with a random salt made at start, so the log never holds an
 address and the hash changes with each restart. Never a message, a tool result, a key or a
 header. With `LLM_RELAY_DEBUG_ERRORS=1` it also logs the first 300 characters of a
@@ -1376,9 +1517,10 @@ machine), and `LLM_RELAY_KEY_VARIABLE` names the variable that holds its key (de
 differently needs `RELAY_MODELS` and the networks' `model_name` changed together.
 
 **What the page says.** The desk says, beside the assistant: "Guild Street pays for this
-demo's AI during judging, up to a daily limit. Your messages pass through our relay to the
-model provider and are not stored." Each member page says the same. The relay stores
-nothing; the provider's own retention is the provider's.
+demo's AI during judging, up to a daily limit. Your messages pass through our relay to its
+AI provider, and may go to a second one when the first does not answer; the relay keeps no
+copy." Each member page says the same. The relay stores nothing; each provider's own
+retention is the provider's.
 
 ## Honest limits
 

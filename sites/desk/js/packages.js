@@ -3,6 +3,7 @@
 // generated copy of shared/package-kinds.json, the same table the member sites use. This
 // file keeps no list of its own.
 // This file has no page code, so the action bridge (bridge/bridge-actions.js) can load it.
+import { Languages } from "./languages.js";
 import { PACKAGE_KINDS } from "./package-kinds.js";
 
 /**
@@ -41,6 +42,13 @@ export class Packages {
    * The most words a label may have.
    */
   static MAX_LABEL_WORDS = 6;
+
+  /**
+   * The longest label with the language of its words at its end (" in English"), which the
+   * page may add (js/asked-language.js) and the two limits above do not count. The arbiter
+   * takes no longer one (SettleTerms.MAX_LABEL).
+   */
+  static MAX_WITH_LANGUAGE = 60;
 
   /**
    * Both limits in words, for every refusal that asks for a label: a model that is told only
@@ -204,7 +212,7 @@ export class Packages {
       return null;
     }
     // The visitor may say a part is done in the request or in any later message, such as
-    // their answer to the assistant's question "Is the copy done?" (blind review 12/15: "Yes,
+    // their answer to the assistant's question "Is the copy done?" (once "Yes,
     // the copy is done" in the chat was not read, and the same question came back).
     const words = [request, ...(Array.isArray(said) ? said : [])].map((text) => String(text || "")).join("\n");
     const kinds = list.map((item) => item && item.kind);
@@ -380,7 +388,7 @@ export class Packages {
    * "①" or "²"), no currency symbol, no word that only states a budget or a currency, no
    * amount in words with a currency, nothing shaped like an email address, no tab, line
    * break or other control character, and at most MAX_LABEL characters and
-   * MAX_LABEL_WORDS words. It cannot tell a person's name from a word, so the visitor
+   * MAX_LABEL_WORDS words, without the language of its words at its end (js/languages.js). It cannot tell a person's name from a word, so the visitor
    * still checks the exact sentence for each member before approving the contact.
    *
    * A label also goes to the arbiter when the client settles terms, so every character
@@ -415,7 +423,8 @@ export class Packages {
         return `Remove the email address from ${where}`;
       }
     }
-    if (label.length > Packages.MAX_LABEL || label.split(/\s+/).length > Packages.MAX_LABEL_WORDS) {
+    const {base} = Languages.split(label);
+    if (base.length > Packages.MAX_LABEL || base.split(/\s+/).length > Packages.MAX_LABEL_WORDS || label.length > Packages.MAX_WITH_LANGUAGE) {
       return `Keep the ${kindLabel} package's label to ${Packages.LABEL_LIMIT}: members see it.`;
     }
     return null;
@@ -442,8 +451,9 @@ export class Packages {
 
   /**
    * Say whether a package's label names a piece of work: whether it has a word of the piece's
-   * own label that the other pieces' labels do not have. A piece with no word of its own
-   * cannot be told apart, and counts as named.
+   * own label that the other pieces' labels do not have. A language counts only when it is the
+   * piece's one own word: "Website copy in English" does not name "our menu in English". A
+   * piece with no word of its own cannot be told apart, and counts as named.
    *
    * :param label: The package's label.
    * :param piece: The piece's label.
@@ -454,8 +464,9 @@ export class Packages {
     const words = (text) => text.toLowerCase().match(/\p{L}{3,}/gu) || [];
     const known = new Set(["and", "the", "for", "our", "your", ...others.flatMap(words)]);
     const own = words(piece).filter((word) => !known.has(word));
+    const things = own.filter((word) => !Languages.named(word).length);
     const held = words(label);
-    return !own.length || own.some((word) => held.includes(word));
+    return !own.length || (things.length ? things : own).some((word) => held.includes(word));
   }
 
   /**
@@ -480,8 +491,8 @@ export class Packages {
     }
     if (list.length > Packages.MAX_PACKAGES) {
       // Say what to do, so the splitter records once more instead of asking the visitor
-      // (blind review 12/15: the cap and the page's kinds made a loop of questions).
-      return Packages.refusal(`A board holds at most ${Packages.MAX_PACKAGES} packages; this list has ${list.length}. Record ${Packages.MAX_PACKAGES} now, keeping design, frontend and copy for a page to build, and tell the visitor which part you left out: they can swap it in on the page.`, "packages");
+      // (the cap and the page's kinds once made a loop of questions).
+      return Packages.refusal(`A board holds at most ${Packages.MAX_PACKAGES} packages; this list has ${list.length}. Record ${Packages.MAX_PACKAGES} now, work the visitor asked for before copy they did not ask for, and give the rest in leftOut: the page tells the visitor, who can swap it in.`, "packages");
     }
     const packages = [];
     for (const item of list) {

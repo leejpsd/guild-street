@@ -172,6 +172,19 @@ export function modeFor(o) {
 }
 
 /**
+ * Whether the window outgrew the picture drawn for it: the picture is shorter than the street's box,
+ * which is never less than the window (street.css, .stage min-height), so an empty band shows under
+ * the scene. Drawn again, it fits.
+ *
+ * :param box: The height of the street's box, in CSS pixels.
+ * :param picture: The height of the picture, in CSS pixels, or 0 before the first is drawn.
+ * :return: True when it is to be drawn again.
+ */
+export function outgrown(box, picture) {
+  return picture > 0 && box - picture > 1;
+}
+
+/**
  * The scale and the picture for a window.
  *
  * :param o: {vw, vh, dpr, mode, core, focus, top, keep, head}: the window in CSS pixels and its

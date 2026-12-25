@@ -1,7 +1,7 @@
 # Runtime fixes
 
 Upstream fixes to the browser runtime that came after the vendored copy in
-`tools/agentify/` (`tools/agentify/VENDORED.md`), and two changes of Guild Street's own.
+`tools/agentify/` (`tools/agentify/VENDORED.md`), and changes of Guild Street's own.
 `tools/agentify/` is never edited, so a change that every Guild Street site needs goes here
 instead:
 
@@ -100,6 +100,41 @@ a member's agent that was declined would seem to have answered.
 A reply with no such header, and every reply on the visitor's own key, is read as before.
 The desk's and each member site's `tests/relay-refusal.test.mjs` fail without it. (The
 arbiter's site runs on the visitor's own key, so it never calls the relay.)
+
+### Guild Street's own: the bridge page asks for its files at once
+
+A caller loads a site's bridge page in a hidden frame and waits until it says it is ready. Its script
+imported `action-transport.js`, that one the next, then came the manifest, the site's
+`bridge-actions.js` and what that imports: nine files, one after another. A connection that takes a
+second for a file took nine for the page, and a caller waits ten (QA 12/25: with every file a second
+late, the desk lost all three members it had asked).
+
+| File | Change |
+| --- | --- |
+| `runtime/action-bridge.js` | The page's one script imports nothing. It asks at once for the runtime's modules, the manifest beside the page and `bridge-actions.js`, the only name the build accepts; the modules' own imports then find them there. `bridge-actions.js` is still used only when the manifest names it. A site without that file gets one 404 for it: every site here has one |
+| `runtime/action-transport.js` | `serveActionBridge(started)` takes the manifest's request the page has made already |
+
+The page itself (`bridge/action-bridge.html`) is the skill's, byte for byte: its build writes and
+checks it, so the list is here and not in `<link rel="modulepreload">` lines. A site's
+`bridge-actions.js` should import all it needs by itself, not through another module
+(`members/template/bridge/bridge-actions.js`), so that a member's page is ready after four files in a
+row. An old caller gains from it too, and nothing in the protocol between the two changed.
+`sites/desk/tests/more-tries.test.mjs` counts the steps.
+
+### Guild Street's own: an answer that breaks off is not an answer
+
+The client took whatever had come when a stream ended for the whole answer. When a provider or the
+connection broke in the middle, a member's card said "Answer stands" over half a sentence, and a tool
+ran with half its arguments, read as none (QA 12/25).
+
+| File | Change |
+| --- | --- |
+| `runtime/llm.js` | A stream is over when it says so: a `finish_reason`, or `[DONE]`. One that ends with neither, holds an error event, or loses its connection fails the call with `AnswerBrokeOff`, "The AI's answer broke off before its end.", and `brokeOff` in the call's trace |
+| `runtime/runner.js` | When it was the answer to the visitor's own message, the turn ends with that sentence in the chat's notice ("Answer broke off"), under the words that did come, and "so send your message again." After a write in the same turn it says instead that what it changed on this page stays, "so look at that before you send your message again." |
+
+Nothing is sent again by itself in the chat. The desk asks a member's agent once more
+(`MemberCalls.secondAsk()`), since an agent only reads. Every site's `tests/broken-answer.test.mjs`
+fails without it.
 
 ### Guild Street's own: a message that ends without an answer
 

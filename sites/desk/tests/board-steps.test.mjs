@@ -353,7 +353,7 @@ class BoardStepsTest {
     assert.equal(document.getElementById("split-elapsed").textContent, "7 s");
     AssistantMount.onSplitTrace({phase: "end", kind: "tool", id: "s1", tool: "scoper", origin: host}, host);
     // The split recorded nothing (the assistant asks the visitor something): the Scope step
-    // says so, and where the answer is, never "Splitting…" (blind review 12/15).
+    // says so, and where the answer is, never "Splitting…".
     assert.equal(document.getElementById("split-line").hidden, false);
     assert.equal(document.getElementById("split-status").textContent, "Nothing changed on the board: the guildmaster's answer is in the chat.");
     assert.equal(document.getElementById("split-elapsed").textContent, "");
@@ -386,7 +386,7 @@ class BoardStepsTest {
    * From "Pin it" to the packages the board says, where the visitor is looking, that the
    * request is being split: the request is the pinned paper, the working line stands under the
    * steps with its seconds, and nothing tells them to ask for what is already happening
-   * (production walk 12/24: six seconds of an empty form on a phone).
+   * (on a phone it was six seconds of an empty form).
    */
   static testRequestIsWithTheGuildmaster() {
     DeskHarness.clearBoard();
@@ -689,9 +689,9 @@ class BoardStepsTest {
     } finally {
       Directory.findMembers = everybody;
     }
-    // The board changed after the answers: the old round's next steps are not offered.
+    // The board changed after the answers: of the next steps only asking again is offered.
     App.page.setDeadline("2026-12-22");
-    assert.equal(next.hidden, true);
+    assert.deepEqual(next.children[1].children.map((button) => button.textContent), ["Go to Ask again"]);
     App.page.setDeadline(MemberFixtures.DEADLINE);
   }
 

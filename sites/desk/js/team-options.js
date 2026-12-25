@@ -32,6 +32,7 @@
 //   as one nobody took is. A team is never said to beat one that covers more packages.
 // Pure: no DOM and no network; quotes come from the function the caller gives.
 import { Figures } from "./figures.js";
+import { Languages } from "./languages.js";
 import { Packages } from "./packages.js";
 import { TeamSchedule } from "./team-schedule.js";
 
@@ -89,7 +90,8 @@ export class TeamOptions {
    * :return: {ok: true, cents, currency, hours, start, finish, nextStart, feasible, rush,
    *   rushSurchargePct}, or {ok: false, reason}, with rule when the site refused by one
    *   of the member's working rules. nextStart is the site's own, or the day after the
-   *   finish.
+   *   finish. With language when the site names the one language the words come out in, and
+   *   this page knows it by name (js/languages.js).
    */
   static readQuote(result) {
     if (!result || typeof result !== "object") {
@@ -113,6 +115,7 @@ export class TeamOptions {
       return {ok: false, reason: "The site's quote is missing a price, hours or dates."};
     }
     const next = result.nextStart && result.nextStart.date;
+    const [language, ...more] = typeof result.language === "string" ? Languages.named(result.language) : [];
     return {
       ok: true,
       cents: Figures.cents(result.price),
@@ -124,6 +127,7 @@ export class TeamOptions {
       feasible: result.feasible,
       rush: result.rush === true,
       rushSurchargePct: typeof result.rushSurchargePct === "number" ? result.rushSurchargePct : 0,
+      ...(language && !more.length ? {language: language} : {}),
     };
   }
 
@@ -132,9 +136,10 @@ export class TeamOptions {
    *
    * :param input: {packages, members, quote, deadline}: the board's packages in board
    *   order (kind, size, label, follows); the members whose answers stand, each {handle,
-   *   name, takes, condition, startsAfter, yours}, where startsAfter is a Map (or an object) from
+   *   name, takes, condition, startsAfter, yours, wordsIn}, where startsAfter is a Map (or an object) from
    *   kind to the kinds that member's package of that kind starts after, from their site,
-   *   or absent for none; an async quote(handle, item, notBefore) that returns
+   *   or absent for none, and wordsIn a Map from kind to {label, condition} for a package whose
+   *   words come out in the member's one language (MemberRound.wordsIn()), or absent; an async quote(handle, item, notBefore) that returns
    *   readQuote()'s form; and the board's deadline as YYYY-MM-DD, or "".
    * :return: {uncovered, yoursOnly, combinations, labels, yoursLabels, options, problems,
    *   noneOnTime}: the packages nobody took, each {kind, label}; those only the visitor's shop
@@ -267,7 +272,9 @@ export class TeamOptions {
     if (!plan.ok) {
       return {problem: TeamOptions.planProblem(plan, input.packages, who, byHandle)};
     }
-    const labelOf = (kind) => input.packages.find((item) => item.kind === kind).label;
+    // A package whose words come out in the member's one language says so in its label.
+    const wordsOf = (kind) => (who.has(kind) && byHandle.get(who.get(kind)).wordsIn ? byHandle.get(who.get(kind)).wordsIn.get(kind) : undefined);
+    const labelOf = (kind) => (wordsOf(kind) || input.packages.find((item) => item.kind === kind)).label;
     // Board order for people; working order only decided the dates.
     const list = plan.steps.map((step) => ({
       kind: step.kind,
@@ -294,6 +301,12 @@ export class TeamOptions {
       const condition = byHandle.get(handle).condition;
       if (condition) {
         conditions.push({handle: handle, name: byHandle.get(handle).name, text: condition});
+      }
+      for (const entry of list) {
+        const words = entry.handle === handle ? wordsOf(entry.kind) : undefined;
+        if (words && words.condition) {
+          conditions.push({handle: handle, name: byHandle.get(handle).name, text: words.condition, site: true});
+        }
       }
     }
     let cents = 0;

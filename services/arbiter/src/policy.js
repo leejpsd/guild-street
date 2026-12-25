@@ -237,22 +237,63 @@ export const RELAY_MAX_CONCURRENT = 16;
 
 /**
  * How long the relay lets the provider stay silent, in milliseconds: from sending a call to
- * the first byte of its answer. Past it the relay drops the call and asks once more, if it has
- * not done so yet. Of 277 calls in the QA rounds of December 2026, 273 were over within 5
- * seconds; the rest took 20, 29, 61 and 66. So 25 seconds is five times an ordinary whole
- * call, and two silent tries and the pause between them (50.5 seconds) still end well before
- * the 90 seconds a card on the desk waits for its member, and before 60 seconds of silence, at
- * which proxies on the way commonly give up.
+ * the first byte of its answer. Past it the relay drops the call. Of 277 calls in the QA rounds
+ * of December 2026, 273 were over within 5 seconds; the rest took 20, 29, 61 and 66. So 25
+ * seconds is five times an ordinary whole call. A later try may get less: see
+ * RELAY_FIRST_BYTE_MS.
  */
 export const RELAY_SILENCE_TIMEOUT_MS = 25000;
 
 /**
- * How long the relay waits before it asks again, in milliseconds.
+ * The pauses before the relay's second and third try, in milliseconds; there is no fourth.
+ * After an error that comes at once, the three tries are sent 0, 2 and 12 seconds into the
+ * call: far enough apart to outlast a restart or a moment's overload at the provider, and still
+ * an answer, or a plain "it did not answer", within about 12 seconds.
  */
-export const RELAY_RETRY_PAUSE_MS = 500;
+export const RELAY_RETRY_PAUSES_MS = [2000, 10000];
 
 /**
- * How long one visitor's call may take in all, in milliseconds: both tries and the streaming
+ * When an answer must have begun, in milliseconds from the first try: every try and pause
+ * fits in this, and past it the relay says that the provider did not answer. The
+ * organizers' Stage 1 check waits 60 seconds for the start of an answer, and proxies on the way
+ * commonly give up after 60 seconds of silence, so this leaves 5 for the way there and back. Two
+ * silent tries and their pause take 52.
+ */
+export const RELAY_FIRST_BYTE_MS = 55000;
+
+/**
+ * The least time worth another try, in milliseconds: what 273 of those 277 calls needed whole.
+ */
+export const RELAY_MIN_TRY_MS = 5000;
+
+/**
+ * With a second provider set, how long the one asked first may stay silent before the other is
+ * asked, in milliseconds (services/arbiter/README.md, "A second provider"). 273 of the 277 calls
+ * above, and 98 in 100 of the 472 in the real runs of 25 December, were over, whole, within 5
+ * seconds: at 8 an ordinary call is never taken from the first provider, and a visitor has not
+ * waited long. On that day the first provider was silent to every call for 48 seconds, so that a
+ * second try there, at once or later, brought nothing.
+ */
+export const RELAY_SWITCH_MS = 8000;
+
+/**
+ * How long the second provider is asked first after it had to stand in, in milliseconds. Then one
+ * call tries the first provider again. A desk round is 13 to 15 calls in about a minute: without
+ * this each of them would wait out RELAY_SWITCH_MS.
+ */
+export const RELAY_AWAY_MS = 60000;
+
+/**
+ * How many failed tries of one caller address in RELAY_FAILED_TRY_WINDOW_MINUTES count nothing
+ * when the provider answered them 5xx: ten calls of three tries. Past it such a try is counted
+ * at the estimate, as a silent one always is, and a call gets no second try, so nobody can go on
+ * asking a failing provider for nothing.
+ */
+export const RELAY_FAILED_TRY_LIMIT = 30;
+export const RELAY_FAILED_TRY_WINDOW_MINUTES = 10;
+
+/**
+ * How long one visitor's call may take in all, in milliseconds: every try and the streaming
  * of the answer. Under the desk's 90 seconds, so the relay's own answer comes first.
  */
 export const RELAY_UPSTREAM_TIMEOUT_MS = 75000;
@@ -274,7 +315,7 @@ WHAT IT IS FOR
 A buyer wants a bundle from one to ${MAX_SELLERS} independent sellers, each on its own site: a room and a
 guided walk, or the parts of one job. The buyer has a budget cap and some terms they could
 give. Each seller publishes its prices and may publish sealed terms: the lowest price it
-accepts for each item and the discounts it would give for terms it values. This arbiter
+sets for each item and the discounts it would give for terms it values. This arbiter
 settles one price and one set of terms for every seller at once, all or nothing, or says
 there is no deal, without showing either side's limits to the other. POST /deal takes any
 seller and answers with receipt guild-arbiter-receipt/4. POST /settle takes a Guild Street
@@ -294,10 +335,10 @@ WHAT IT READS
      rules out by its label is refused, quoting the rule. A kind appears once in a deal.
 2. From each seller's own folder, every time: offer.json, or member.json when the folder has
    no offer.json (the public part), and sealed-terms.json (the private part, sealed to this
-   arbiter's key and bound to that exact public file). It stores neither. A seller with no
-   sealed terms accepts only its public prices, and so does one whose terms are sealed to
-   another arbiter's key. Terms sealed with another version of the public file are refused:
-   the seller seals again after any edit.
+   arbiter's key and bound to that exact public file). It stores neither. With no sealed
+   terms, or terms sealed to another arbiter's key, nothing comes off a seller's public
+   prices. Terms sealed with another version of the public file are refused: the seller
+   seals again after any edit.
 It ignores any price, hours or date in the request other than the deadline. It works out
 every price and date itself: an offer's from its offer.json, a member's with the same rules
 module the member sites run.
@@ -346,9 +387,9 @@ HOW IT DECIDES
    their lowest price is, for each package, their lowest rate times its hours, plus the rush
    surcharge when it applies. A seller's minimum is its lowest price less the discounts its
    concessions give for the terms in that combination, with spare days counted from its
-   latest ready date, rounded up to the cent. A seller always accepts its own public price,
-   so a minimum above it counts as the public price. A seller with no sealed terms accepts
-   only its public price.
+   latest ready date, rounded up to the cent. A public price is open to anyone, so a
+   minimum above it counts as the public price. With no sealed terms here, a seller's
+   minimum is its public price.
 2. The price, for each combination. Every seller gets the same discount off its public
    price. Two discounts bound it:
    - the discount the budget needs: none when the public prices add up to no more than the
@@ -359,7 +400,7 @@ HOW IT DECIDES
    Otherwise the discount is the step of ${step} nearest the point halfway between the two,
    among the steps that lie between them (on a tie, the smaller discount). So the buyer and
    the sellers split the room between the budget and the sellers' limits about equally, and
-   every seller gives up the same share of its price. With a seller who accepts only its
+   every seller gives up the same share of its price. With a seller whose minimum is its
    public price, the sellers allow no discount, and the price is the public prices.
    If no step lies between the two, the budget is shared in proportion to the public
    prices, and the total is the budget.
@@ -396,7 +437,7 @@ The discount is a public step, so a deal tells each side the other's limit only 
 - At a step: the buyer can work out the most the sellers allow to within two steps (${DISCOUNT_STEP_PCT * 2}% of
   the public total), and never which seller it comes from. The sellers, if they pooled
   their own terms, could work out what the budget needed to within two steps.
-- At the public prices with a seller who accepts only its public price: nothing about the
+- At the public prices with a seller who has no sealed terms here: nothing about the
   other sellers' terms, and only that the budget covers the public total.
 - When no step fits: the total is the budget, so the sellers learn the budget; the buyer
   learns that the sellers allow less than one step more than the budget needed.
@@ -434,7 +475,7 @@ LIMITS
   count only a seller whose sealed terms open with this arbiter's key and that is not a
   sample ("sample": true in its own offer.json or member.json, made up for a demo). A
   request with no such seller is not held to this limit, on POST /deal and POST /settle
-  alike: a seller with no sealed terms here accepts only its public prices, so the answer
+  alike: with no sealed terms here nothing comes off a seller's public prices, so the answer
   depends on nothing private but samples' made-up terms, and nobody can use up a demo or
   a public-price seller for others. One such seller in the deal, or one such member on
   the team, and this limit applies to the whole request, and that seller's own count
@@ -481,7 +522,9 @@ request names the packages once, in a scope, with the package each follows on th
 ("follows": a package then waits for it too, because of "the request"), and lists the
 packages nobody on the team takes ("notCovered": they add no money, hours or dates, and the
 receipt lists them as not covered; a package that waits for one of them cannot be dated).
-The deadline is required. The client can give the first four terms only. Its receipt calls
+The deadline is required. The request may carry a nonce by the same rule as POST /deal's: it
+is copied into the receipt's request when it was sent, and a request without one gets a
+receipt without one. The client can give the first four terms only. Its receipt calls
 the buyer the client and the sellers the members, gives each member's packages with their
 start, finish and what each waited for, and says so in its own words: ${RECEIPT_NOTE}
 The search, the price, the hints and the limits are the same code as POST /deal's. A team

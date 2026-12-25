@@ -15,6 +15,9 @@
 // - for each package declined, who decided is recorded (decision()): "agent" when their
 //   agent declined it and quoted, word for word, a rule that is on the member's own site;
 //   "agent-no-rule" when it quoted none; "site" when only the site's word list refused it;
+// - copy or a translation whose question named no language, taken by a member whose site gives
+//   one language for that work (quote_work, language): that is the member's condition, said by
+//   code, and the package's label says the language from there on (wordsIn());
 // - a member who takes two or more packages is quoted again for each later one, in the
 //   request's order, with notBefore set to the previous quote's nextStart, as their agent
 //   is told to (members/template/network.hocon): those dates are the site's too;
@@ -43,8 +46,12 @@
 // withYours), so the board can say where it answered from and that Tally House cannot settle
 // a team with it; state({assistant: true}) leaves it out, so the assistant's read of the board
 // says nothing about it.
+import { AskedLanguage } from "./asked-language.js";
 import { Figures } from "./figures.js";
+import { Languages } from "./languages.js";
 import { MemberAnswer } from "./member-answer.js";
+import { MemberRules } from "./member-rules.js";
+import { Packages } from "./packages.js";
 import { TeamOptions } from "./team-options.js";
 import { TeamSchedule } from "./team-schedule.js";
 
@@ -76,8 +83,7 @@ export class MemberRound {
    * The statuses of a member whose answer is finished: their agent answered and the page has
    * read their site, whatever the checks found. "reading" (their agent answered, the page
    * still reads their site, and the card says "Checking their own site") is not counted yet,
-   * so "4 of 4 answered" never shows while a card still says it is checking (blind review
-   * 12/15).
+   * so "4 of 4 answered" never shows while a card still says it is checking.
    */
   static ANSWERED = ["stands", "unclear", "rejected", "unchecked"];
 
@@ -104,12 +110,6 @@ export class MemberRound {
     noRule: "agent-no-rule",
     site: "site",
   };
-
-  /**
-   * Words with which a sentence of the CONDITIONS line says work is declined rather than
-   * taken on a term, so a rule quoted in it is the reason for a decline.
-   */
-  static DECLINE_WORDS = /\b(?:declin\w*|refus\w*|rul(?:es|ed) (?:it |this |that )?out|exclud\w*|(?:can(?:no|['’])t|can not|won['’]t|will not|do(?:es)?(?:n['’]t| not)|not able to|unable to) (?:take|do|accept|cover)|not take[ns]?)\b/i;
 
   /**
    * Start a round. Nothing is sent until run().
@@ -151,6 +151,9 @@ export class MemberRound {
       weekdaySlips: [],
       // Those of them in the condition, for the teams, which quote it again.
       conditionSlips: [],
+      // By kind, the packages whose words come out in the member's one language, which the
+      // question did not name (wordsIn()).
+      wordsIn: new Map(),
       // The replay facts when the connector replayed this answer from a recording
       // (js/recorded-run.js): {recordedOn}. null for an answer asked live.
       replayed: null,
@@ -237,6 +240,7 @@ export class MemberRound {
           condition: member.condition,
           startsAfter: member.startsAfter,
           yours: member.yours === true,
+          wordsIn: member.wordsIn,
         })),
         quote: this.quote.bind(this, calls),
         deadline: this.deadline,
@@ -333,14 +337,15 @@ export class MemberRound {
       labels[item.kind] = item.label;
     }
     // Their site's profile comes first: it gives the member's own name for each of their
-    // packages, which their agent may write for a kind ("Web design"). An answer that
-    // cannot be read is "Unclear answer" whether or not the profile could be read.
+    // packages, which their agent may write for a kind ("Web design"). So an answer that
+    // cannot be read is "Unclear answer" only once the profile was read: without it the page
+    // does not know those names, and what it could not read is their site (docs/08, section 3).
     const profileRead = await calls.read(member, "get_profile", {});
     const profile = MemberRound.readProfile(profileRead);
     const parsed = MemberAnswer.parse(text, member.packages, labels, profile.ok ? profile.names : {});
     if (!parsed.ok) {
-      member.status = "unclear";
-      member.problem = parsed.problem;
+      member.status = profile.ok ? "unclear" : "unchecked";
+      member.problem = profile.ok ? parsed.problem : profile.problem;
       return;
     }
     member.takes = parsed.takes;
@@ -373,7 +378,7 @@ export class MemberRound {
         return;
       }
       raw.push(read.result);
-      const quote = TeamOptions.readQuote(read.result);
+      const quote = MemberRound.inTheirLanguage(TeamOptions.readQuote(read.result), item, member.siteRules);
       member.quotes.set(kind, quote);
       // Their site refused this package by a working rule read against its label. Its
       // quote for the same work without the label is still the site's own figures, the ones
@@ -447,8 +452,83 @@ export class MemberRound {
     mismatches.push(...MemberAnswer.mismatches(text, site, member.rulesQuoted, echoes));
     member.mismatches = mismatches;
     member.weekdaySlips = MemberAnswer.weekdaySlips(text, site, member.rulesQuoted, echoes);
+    // Every figure is the site's by now; a start after the work's own end is still none of it.
+    member.condition = MemberAnswer.withoutLateStart(member.condition, raw);
+    member.agentNote = MemberAnswer.withoutLateStart(member.agentNote, raw) || "";
+    member.agentAside = MemberAnswer.withoutLateStart(member.agentAside, raw) || "";
+    this.splitReasons(member);
     member.conditionSlips = MemberAnswer.weekdaySlips(member.condition || "", site, member.rulesQuoted, echoes);
+    for (const kind of member.takes) {
+      const words = MemberRound.wordsIn(member, this.packageOf(kind));
+      if (words !== null) {
+        member.wordsIn.set(kind, words);
+      }
+    }
     member.status = mismatches.length ? "rejected" : "stands";
+  }
+
+  /**
+   * Hold a quote for words against the one language the member's site says they come out in: a
+   * package whose label names another ("Website copy (English)") is refused by the member's own
+   * rule about it, as their site itself does (MemberRules.languageRule()). A site made from an
+   * older template quotes it, since its list of words does not hold every spelling.
+   *
+   * :param quote: The quote, in TeamOptions.readQuote()'s form.
+   * :param item: The package.
+   * :param rules: The member's working rules, from their site.
+   * :return: The quote, or the refusal in its place.
+   */
+  static inTheirLanguage(quote, item, rules) {
+    const ruled = quote.ok && quote.language
+      ? MemberRules.languageRule({workingRules: rules}, {id: item.kind, language: quote.language}, item.label)
+      : null;
+    return ruled === null ? quote : {ok: false, reason: `Their rule “${ruled.rule}” rules out this work: its label names ${ruled.word}.`, rule: ruled.rule};
+  }
+
+  /**
+   * Say that a package's words will come out in the member's one language, when the question
+   * did not name it. Their site gives the language with the quote; an agent asked for "Menu and
+   * opening hours text" mostly takes it without a word about the language, and the client of
+   * an English or Portuguese site would settle for Japanese copy without having read so.
+   *
+   * :param member: The member, read and checked.
+   * :param item: A package they take.
+   * :return: {language, label, note, condition}: the language; the package's label with it at the
+   *   end, for the teams and the arbiter; what the card says beside the package, and the teams
+   *   among the conditions, both null when their agent's own condition says the language already.
+   *   null when there is nothing to say.
+   */
+  static wordsIn(member, item) {
+    const quote = member.quotes.get(item.kind);
+    const language = AskedLanguage.KINDS.includes(item.kind) && quote && quote.ok ? quote.language : undefined;
+    const named = Languages.named(item.label);
+    // Words the label says are in another language are not hers to take (siteRule()), and a label
+    // never names two that it does not mean.
+    if (!language || named.includes(language) || MemberRules.labelLanguages(item.label, item.kind).length) {
+      return null;
+    }
+    const why = `${MemberRound.languageSource(member, item.kind, language)} The question named no language.`;
+    const said = new RegExp(`\\b(?:in|into)\\s+${language}\\b`, "i").test(member.condition || "");
+    return {
+      language: language,
+      label: AskedLanguage.withLanguage(item.label, [language]),
+      note: said ? null : `The words will be in ${language}. ${why}`,
+      condition: said ? null : `the words of “${item.label}” will be in ${language}. ${why}`,
+    };
+  }
+
+  /**
+   * Where a package's language comes from: the member's own rule about it, word for word, or
+   * their site's facts about the package.
+   *
+   * :param member: The member, with siteRules.
+   * :param kind: The package's kind.
+   * :param language: Its language.
+   * :return: One sentence.
+   */
+  static languageSource(member, kind, language) {
+    const rule = MemberRules.ruleOfLanguage(member.siteRules, kind, language);
+    return rule ? `Their site: “${rule}”` : `Their site gives this work in ${language}.`;
   }
 
   /**
@@ -787,6 +867,26 @@ export class MemberRound {
    * :return: The rules, as the member's site writes them; empty when the answer gives none.
    */
   static declineRules(member, kind) {
+    // A rule that names another piece of work they declined, and not this one, is why that one is
+    // declined: "I don't translate legal text." is no reason against the copy.
+    const others = member.declines.filter((other) => other !== kind);
+    return MemberRound.declineRulesOf(member, kind)
+      .filter((rule) => !others.some((other) => MemberRound.rulesOn(rule, other)) || MemberRound.rulesOn(rule, kind));
+  }
+
+  /**
+   * Say whether a working rule names a kind of work by its own word: "translate" for a
+   * translation, "copy" or "write" for copy, and so on.
+   */
+  static rulesOn(rule, kind) {
+    const words = {translation: "translat\\w*", copy: "copy\\w*|writ(?:e|es|ing)", design: "design\\w*", logo: "logos?", frontend: "front[- ]?end|build\\w*|develop\\w*|cod(?:e|ing)", illustration: "illustrat\\w*|draw\\w*"}[kind];
+    return words !== undefined && new RegExp(`\\b(?:${words})\\b`, "i").test(rule);
+  }
+
+  /**
+   * declineRules(), whatever other work the answer declines.
+   */
+  static declineRulesOf(member, kind) {
     const floor = MemberRound.siteRule(member, kind);
     if (floor !== null && member.rulesQuoted.includes(floor)) {
       return [floor];
@@ -808,23 +908,72 @@ export class MemberRound {
     if (reasons.length) {
       return apart.length ? apart : reasons;
     }
-    return !member.takes.length || MemberRound.DECLINE_WORDS.test(MemberRound.withoutRules(conditions.join("\n"), terms)) ? terms : [];
+    if (!member.takes.length) {
+      return terms;
+    }
+    // The sentences there that say it: a rule in another one is a term of the work taken.
+    const says = MemberAnswer.sentences(conditions.join("\n")).filter((piece) => MemberAnswer.DECLINE_WORDS.test(MemberAnswer.withoutRules(piece, terms)));
+    const said = quotedIn(says.join("\n"));
+    return !says.length || said.length ? said : terms;
   }
 
   /**
-   * A text without the working rules it quotes, so words of a rule ("I don't take …") are
-   * not read as the agent's own.
+   * Take the reasons for what their agent declined out of the member's condition, once their
+   * site has been read (MemberAnswer.declineParts()): the card, the teams and their count of
+   * conditions all read member.condition. An agent that took nothing has no condition at all.
+   * The words are kept: with the aside when the decline shows its rule, and as the agent's own
+   * words on the card when it gives none, since they are then the only reason there is.
    *
-   * :param text: The text.
-   * :param rules: The rules quoted in it.
-   * :return: The rest, normalized.
+   * :param member: The member, read and checked.
    */
-  static withoutRules(text, rules) {
-    let rest = MemberAnswer.normalize(text);
-    for (const rule of rules) {
-      rest = rest.split(MemberAnswer.ruleCore(rule)).join(" ");
+  splitReasons(member) {
+    this.dropRefused(member);
+    const declined = member.declines.filter((kind) => !member.refusedBySite.includes(kind));
+    if (!declined.length || !member.condition) {
+      return;
     }
-    return rest;
+    const taken = [...member.takes, ...member.refusedBySite];
+    const texts = (kinds) => kinds.flatMap((kind) => [this.packageOf(kind).label, (Packages.kind(kind) || {label: kind}).label]);
+    const reasons = [...new Set(declined.flatMap((kind) => [...MemberRound.declineRules(member, kind), MemberRound.siteRule(member, kind)]).filter(Boolean))];
+    const others = member.siteRules.filter((rule) => !reasons.includes(rule));
+    const split = taken.length ? MemberAnswer.declineParts(member.condition, {
+      declined: MemberAnswer.workWords(declined, [...texts(declined), ...reasons], [...texts(taken), ...others]),
+      taken: MemberAnswer.workWords(taken, texts(taken), texts(declined)),
+      rules: member.siteRules,
+      reasons: reasons,
+    }) : {condition: null, reason: member.condition};
+    member.condition = split.condition;
+    const join = (...texts) => texts.filter(Boolean).join(" ");
+    if (declined.every((kind) => MemberRound.decision(member, kind).rules.length)) {
+      member.agentAside = join(member.agentAside, split.reason);
+    } else {
+      member.agentNote = join(split.reason, member.agentNote);
+    }
+  }
+
+  /**
+   * Take out of the member's condition what it says of a package their agent took and their site
+   * then refused: "so the bakery copy will be delivered in Japanese" is no condition of anything
+   * once that copy is declined. With no other package taken, the whole of it goes. The words are
+   * kept with the aside.
+   *
+   * :param member: The member, read and checked.
+   */
+  dropRefused(member) {
+    if (!member.refusedBySite.length || !member.condition) {
+      return;
+    }
+    const texts = (kinds) => kinds.flatMap((kind) => [this.packageOf(kind).label, (Packages.kind(kind) || {label: kind}).label]);
+    // A language in a label tells no package from another.
+    const refused = MemberAnswer.workWords(member.refusedBySite, texts(member.refusedBySite), [...texts(member.takes), ...Languages.NAMES]);
+    const taken = MemberAnswer.workWords(member.takes, texts(member.takes), [...texts(member.refusedBySite), ...Languages.NAMES]);
+    const pieces = MemberAnswer.sentences(member.condition);
+    const gone = pieces.filter((piece) => !member.takes.length || (refused.test(piece) && !taken.test(piece)));
+    if (gone.length) {
+      const kept = pieces.filter((piece) => !gone.includes(piece));
+      member.condition = kept.length ? MemberAnswer.joinSentences(kept) : null;
+      member.agentAside = [member.agentAside, MemberAnswer.joinSentences(gone)].filter(Boolean).join(" ");
+    }
   }
 
   /**
@@ -910,6 +1059,7 @@ export class MemberRound {
         kind: kind,
         label: this.packageOf(kind).label,
         quote: unchecked ? null : MemberRound.quoteState(member.quotes.get(kind)),
+        ...(member.wordsIn.has(kind) ? {language: member.wordsIn.get(kind).language, languageNote: member.wordsIn.get(kind).note} : {}),
       }));
       state.declines = member.declines.map((kind) => {
         const decline = {kind: kind, label: this.packageOf(kind).label};
@@ -941,7 +1091,9 @@ export class MemberRound {
       }
       state.checked = !unchecked;
     }
-    if (member.status === "unclear") {
+    if (member.status === "unclear" || (member.status === "unchecked" && !member.parsed && member.agentText)) {
+      // What their agent wrote, where the page could not read it as an answer: unclear, or not
+      // read because their site was not.
       // As plain text: a Markdown table or marks in it never show raw (MemberAnswer.plainText()).
       state.agentText = MemberAnswer.plainText(member.agentText);
     }
@@ -978,7 +1130,8 @@ export class MemberRound {
       meetsDeadline: !combination.late,
       daysPastDeadline: combination.daysLate,
       members: combination.members,
-      conditions: combination.conditionList.map((entry) => ({member: entry.name, condition: entry.text})),
+      // site: said by code from the member's site, not in their agent's words.
+      conditions: combination.conditionList.map((entry) => ({member: entry.name, condition: entry.text, ...(entry.site ? {site: true} : {})})),
       notCovered: combination.notCovered.map((item) => ({kind: item.kind, label: item.label})),
       work: combination.work.map((entry) => {
         const member = this.memberOf(entry.handle);

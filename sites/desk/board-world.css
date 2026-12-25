@@ -369,9 +369,16 @@ body[data-view] #shop-view :where(button:not(.linkish, [data-day], .add-more)) {
 @media (max-width: 640px) {
   body[data-view] #desk :where(a.btn-sm) { font-size: .9375rem; padding: 0 calc(3 * var(--u)); }
 }
-body[data-view] #desk :where(button:not(.step-link, .step-back, [class*="ns-"])):hover { border-image-source: url("assets/qb/plank-hover.png"); }
+/* Only a plank takes a plank's pictures: these two leave out what the base above leaves out. On a
+   button of words or paper (a date's slip, "Set the date", a day of the shop's week) a plank's
+   picture lies dark under the ink or cuts its border off, and js/board-grid.js paints a slip with
+   the picture it has at that moment, so the dark one would stay after the pointer left. */
+body[data-view] #desk :where(button:not(.step-link, .request-edit, .linkish, .replay-own, .gm-fold, [class*="ns-"], #ns-send, #ns-newchat, .pin-close, .step-back)):hover { border-image-source: url("assets/qb/plank-hover.png"); }
+body[data-view] #desk :where(button:not(.step-link, .request-edit, .linkish, .replay-own, .gm-fold, [class*="ns-"], #ns-send, #ns-newchat, .pin-close, .step-back)):active,
+body[data-view] #shop-view :where(button:not(.linkish, [data-day], .add-more)):active { border-image-source: url("assets/qb/plank-down.png"); }
+/* planks or words, a button goes down one art pixel while pressed */
 body[data-view] #desk :where(button:not(.step-link, .step-back, [class*="ns-"])):active,
-body[data-view] #shop-view :where(button):active { border-image-source: url("assets/qb/plank-down.png"); transform: translateY(var(--u)); }
+body[data-view] #shop-view :where(button):active { transform: translateY(var(--u)); }
 /* the way on, one per step: madder, a size up */
 body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .replay-next, .option-foot > button),
 body[data-view] #shop-view :is(#shop-submit, #move-button) {
@@ -475,13 +482,13 @@ body[data-view] #desk, body[data-view] #shop-view { color: var(--qb-cream); font
 /* A step's heading, painted on the oak itself, and the two that title a sheet as the first screen does ("What
    needs doing?", "Open a shop"), are lettering, on the art pixels of the wood; every other heading,
    one inside a step ("Answers") or on parchment, is written, like the words under it. */
-#desk .board-column > h3, #desk #settle > .page-title, #desk .teams > h3,
+#desk .board-column > h3, #desk #scope-heading, #desk #settle > .page-title, #desk .teams > h3,
 #desk #request-heading, #shop-view .shop-form #shop-title {
   font: 700 calc(16 * var(--px))/calc(16 * var(--px)) var(--qb-lettering);
   letter-spacing: 0;
 }
-#desk .board-column > h3, #desk #settle > .page-title { color: var(--qb-cream); margin: 0 0 calc(6 * var(--u)); }
-#desk .board-column > h3:focus-visible, #desk #settle > .page-title:focus-visible { outline-color: var(--qb-cream); }
+#desk .board-column > h3, #desk #scope-heading, #desk #settle > .page-title { color: var(--qb-cream); margin: 0 0 calc(6 * var(--u)); }
+#desk .board-column > h3:focus-visible, #desk #scope-heading:focus-visible, #desk #settle > .page-title:focus-visible { outline-color: var(--qb-cream); }
 #desk .column-note, #desk .field-note, #desk .page-lede, #desk .section-sub, #desk .placeholder, #desk .empty {
   color: var(--qb-cream-2);
   font-size: .9375rem;
@@ -625,6 +632,85 @@ body[data-view] #desk .request-panel {
 #desk .request-summary::after { right: calc(8 * var(--u)); top: calc(-3 * var(--u)); }
 #desk .request-summary-text { font-size: 1.125rem; line-height: 1.35; color: var(--qb-ink); font-weight: 500; margin: 0; }
 #desk .request-summary-due { color: var(--qb-ink); font-weight: 700; white-space: nowrap; }
+/* the visitor's words the date was read from stand right under it, as one block with it; and what the
+   board could not take from the request comes under both, across the sheet: a deadline that is no
+   single day, and the work that has no package (js/board.js) */
+#desk .request-summary-from { grid-column: 2; margin: 0; max-width: 22ch; font-size: .875rem; line-height: 1.3; color: var(--qb-ink-2); text-wrap: balance; }
+#desk .request-summary-from[hidden] { display: none; }
+#desk .request-summary:has(> .request-summary-from:not([hidden])) > :is(.request-summary-text, .request-edit) { grid-row: 1 / span 2; }
+#desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-summary-due { grid-column: 2; align-self: end; }
+#desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-summary-from { grid-row: 2; align-self: start; }
+#desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-edit { grid-column: 3; }
+#desk .request-notes { grid-column: 1 / -1; font-size: .9375rem; line-height: 1.4; color: var(--qb-ink); }
+/* with nothing to say it takes no row (and so no gap), but stays a live region */
+#desk .request-notes:not(:has(> :not([hidden]))) { position: absolute; }
+#desk .request-notes > :not([hidden]) { margin: calc(1 * var(--u)) 0 0; padding: 0; list-style: none; }
+/* the visitor's words above, the board's answer below a ruled line; the line takes the room of
+   the paper's own foot, so the note grows by one art pixel */
+#desk .request-notes:has(> :not([hidden])) { margin-top: var(--u); padding-top: var(--u); border-top: var(--u) solid var(--qb-paper-old); }
+#desk .request-notes:has(> :not([hidden])) > :not([hidden]) { margin-top: 0; }
+#desk .request-summary:has(> .request-notes > :not([hidden])) { padding-bottom: calc(2 * var(--u)); }
+/* "Set the date" is something to press: a small raised tag, pushed down while pressed */
+#desk .request-summary-ask .linkish {
+  display: inline-block; vertical-align: baseline; min-height: 28px; margin-left: calc(2 * var(--u)); padding: 0 calc(4 * var(--u));
+  background: var(--qb-paper); border: var(--u) solid var(--qb-oak-dark); border-bottom-width: calc(2 * var(--u)); border-radius: 0;
+  color: var(--qb-ink); font: 700 .875rem/1.2 var(--qb-font); text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+#desk .request-summary-ask .linkish:hover { background: var(--qb-paper-fresh); }
+#desk .request-summary-ask .linkish:active { border-bottom-width: var(--u); transform: translateY(var(--u)); }
+#desk :is(.request-summary-ask, .ask-deadline) .linkish:focus-visible { outline: 3px solid var(--qb-ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--qb-flame); }
+#desk .ask-deadline { margin: 0; font-size: .9375rem; line-height: 1.4; }
+/* The dates to press where Ask waits for one (js/ask-date.js): the board's slips (tab.png, on
+   its own art pixel), all one width, the other-date field on a slip of its own. The chosen one
+   is pinned and ringed, as a day is on a calendar, and the rest go old: two shapes say it, not
+   a colour alone. */
+#desk .ask-deadline p { margin: 0; }
+#desk .ask-date-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: calc(5 * var(--u)) calc(4 * var(--u)); margin-top: calc(6 * var(--u)); }
+#desk .ask-dates { display: contents; }
+#desk .ask-date-choices :is(.linkish, .ask-date-other) {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: calc(1 * var(--u));
+  box-sizing: border-box; min-width: 0; min-height: 56px; margin: 0; padding: 0 calc(2 * var(--u));
+  border: solid transparent; border-width: calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
+  border-image: url("assets/qb/tab.png") 5 6 6 4 fill / calc(5 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) repeat;
+  border-radius: 0; background: none; box-shadow: none; color: var(--qb-ink); text-align: left; text-decoration: none; white-space: normal;
+}
+#desk .ask-date-choices .linkish { cursor: pointer; font: 600 .875rem/1.25 var(--qb-font); }
+#desk .ask-date-choices .ask-day { font-size: 1rem; font-weight: 700; }
+#desk .ask-date-choices .linkish:hover { transform: translateY(calc(-1 * var(--u))); }
+#desk .ask-date-choices .linkish:active { transform: translateY(var(--u)); }
+#desk .ask-date-choices:has([aria-pressed="true"], [data-chosen="true"]) :is(.linkish[aria-pressed="false"], .ask-date-other[data-chosen="false"]) { border-image-source: url("assets/qb/tab-old.png"); }
+#desk .ask-date-choices :is(.linkish[aria-pressed="true"], .ask-date-other[data-chosen="true"])::before {
+  content: ""; position: absolute; left: 50%; top: calc(-3 * var(--u));
+  width: calc(9 * var(--u)); height: calc(9 * var(--u)); margin-left: calc(-4 * var(--u));
+  background: url("assets/qb/pin-red.png") 0 0 / 100% 100%; image-rendering: pixelated;
+}
+/* the ring lies inside the paper: clear of the torn top and of the slip's own shadow */
+#desk .ask-date-choices :is(.linkish[aria-pressed="true"], .ask-date-other[data-chosen="true"])::after {
+  content: ""; position: absolute; inset: calc(4 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u));
+  border: var(--u) solid var(--qb-wax); pointer-events: none;
+}
+#desk .ask-date-choices .linkish[aria-pressed="true"] { cursor: default; transform: none; }
+#desk .ask-date-other[hidden] { display: none; }
+#desk .ask-date-other > label { margin: 0; white-space: nowrap; font: 600 .875rem/1.25 var(--qb-font); }
+#desk .ask-date-other > input { width: 100%; min-width: 0; min-height: 44px; margin: 0; box-sizing: border-box; }
+
+/* While a recorded run is playing, "Next step" is the one red plank; the board's own step
+   buttons are ordinary oak ones, as usable as before. The live run, and a recorded run once it
+   is over, keep theirs. */
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button) {
+  min-height: 44px; padding: 0 calc(6 * var(--u)); justify-content: center; white-space: normal;
+  font: 600 1rem/1.15 var(--qb-font);
+}
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button):not(:disabled, [aria-disabled="true"]) { border-image-source: url("assets/qb/plank.png"); }
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button):not(:disabled, [aria-disabled="true"]):hover { border-image-source: url("assets/qb/plank-hover.png"); }
+body[data-view] #desk:has(> #replay:not([hidden], .is-done)) :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, .option-foot > button):not(:disabled, [aria-disabled="true"]):active { border-image-source: url("assets/qb/plank-down.png"); }
+@media (max-width: 640px) {
+  #desk .request-summary-from { grid-column: 1; max-width: none; }
+  #desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-summary-text { grid-row: 1; }
+  #desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-summary-due { grid-column: 1; grid-row: 2; }
+  #desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-summary-from { grid-row: 3; }
+  #desk .request-summary:has(> .request-summary-from:not([hidden])) > .request-edit { grid-column: 2; grid-row: 2 / span 2; }
+}
 #desk .request-edit {
   background: none; border: 0; padding: 0 calc(2 * var(--u)); min-height: 44px;
   color: var(--qb-ink); font: 600 .9375rem/1 var(--qb-font); text-decoration: underline; text-underline-offset: .2em; cursor: pointer;
@@ -685,7 +771,7 @@ body[data-view] #desk[data-started] .request-panel.is-editing {
   color: var(--qb-ink-2);
 }
 #desk .quest-tabs > li[data-state="taken"] .tab-label { font-weight: 400; color: var(--qb-ink-3); }
-#desk .quest-tabs > li[data-state="nobody"] .tab-state { color: var(--qb-madder); font-weight: 700; font-style: italic; }
+#desk .quest-tabs > li:is([data-state="nobody"], [data-state="changed"]) .tab-state { color: var(--qb-madder); font-weight: 700; font-style: italic; }
 
 /* ------------------------------------------------------------------ the steps: five notes, pinned or not */
 body[data-view] #board-steps { margin: calc(2 * var(--u)) 0 calc(6 * var(--u)); border: 0; }
@@ -792,6 +878,11 @@ body[data-view] #desk .board-columns { gap: 0; }
 @media (min-width: 1100px) { #desk .step-status.is-working::before { content: none; } }
 
 /* ---- 1 Scope: the slips, each a package */
+/* p20: the step's name and its one action on one line, over the slips; on a phone the action takes
+   the line under the name */
+#desk .scope-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(3 * var(--u)) calc(8 * var(--u)); }
+#desk .scope-head :is(#scope-heading, .step-actions) { margin-block: 0; }
+@media (max-width: 640px) { #desk .scope-head .step-actions { flex: 1 1 100%; } }
 #desk .package-list { display: grid; grid-template-columns: repeat(auto-fill, calc(132 * var(--u))); gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: 0; border: 0; }
 /* no package, no range to explain, and no room held for one */
 #desk .package-list:empty { margin: 0; }
@@ -827,16 +918,19 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .package-form fieldset { border: 0; padding: 0; margin: 0; }
 #desk .package-form label { color: var(--qb-ink); font-weight: 700; }
 #desk .packages-note { padding: calc(3 * var(--u)) calc(5 * var(--u)); margin: 0 0 calc(6 * var(--u)); color: var(--qb-ink); }
+/* under the agreement, on its own paper; shown only with the sheet and only with something to say */
+#desk #settle-result[hidden] + .settle-left-out, #desk .settle-left-out:empty, #desk[data-step="settle"] .settle-left-out { display: none; }
 
 /* ---- 2 Members: bills under each package's slip */
 #desk .who-asked > summary { color: var(--qb-cream); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 #desk .who-asked > summary[hidden] { display: none; }
 #desk .candidate-list { display: grid; grid-template-columns: repeat(auto-fill, calc(150 * var(--u))); gap: calc(10 * var(--u)) calc(8 * var(--u)); margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); padding: 0; list-style: none; }
-#desk .candidate-group { display: grid; align-content: start; gap: calc(4 * var(--u)); padding-top: calc(5 * var(--u)); }
+#desk .candidate-group { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: calc(4 * var(--u)); padding-top: calc(5 * var(--u)); }
 #desk .candidate-package {
   position: relative;
   justify-self: start;
-  white-space: nowrap;
+  max-width: 100%;   /* a long name takes a second line: held to one, it pushed its column, and the page, sideways */
+  text-wrap: balance;
   margin: 0;
   padding: calc(1 * var(--u)) calc(4 * var(--u)) 0;
   font: 700 1rem/1.25 var(--qb-font);
@@ -950,6 +1044,18 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .ask-panel > h4 { color: var(--qb-ink); margin: 0 0 calc(2 * var(--u)); font-size: 1.375rem; }
 #desk .ask-list > li { border-color: var(--qb-paper-old); }
 #desk .ask-note, #desk .ask-default { color: var(--qb-ink); }
+/* the board changed after the answers: what changed, first on the approval that stands over them */
+#desk .ask-changed { margin: 0 0 calc(2 * var(--u)); max-width: 72ch; color: var(--qb-ink); font-weight: 600; line-height: 1.4; }
+#desk .ask-changed[hidden] { display: none; }
+/* over the answers on a phone, four members' sentences and the button are more than the window: closer
+   rows, and one line less, since the note over the button says that it is the approval */
+@media (max-width: 759px) {
+  #desk #members-heading + .ask-panel .ask-default { display: none; }
+  #desk #members-heading + .ask-panel .ask-item { padding: 7px 0; }
+  #desk #members-heading + .ask-panel .ask-label { margin-top: 2px; }
+  #desk #members-heading + .ask-panel .ask-list { margin: 6px 0; }
+}
+#desk .shop[data-earlier] .verdict { color: var(--qb-cream-2); font-style: italic; }
 
 /* ---- the answers: each member's bill (portrait, name, the address of their own site on a brass
    plate), the slip they tore from the quest pinned on it, their answer's slip under it. Bills hang
@@ -1405,6 +1511,10 @@ body[data-view] #desk .assistant > .chat-off {
 }
 body[data-view] #desk .assistant > .chat-off p { color: var(--qb-ink); }
 body[data-view] #desk .assistant > .model-line { color: var(--qb-cream); }
+/* the board changed after the answers, said beside the chat where the change was asked for */
+body[data-view] #desk .assistant > .chat-ask-again { margin: 0 0 calc(4 * var(--u)); font-size: .9375rem; line-height: 1.4; color: var(--qb-cream); }
+body[data-view] #desk .assistant > .chat-ask-again[hidden] { display: none; }
+#desk .chat-ask-again .linkish { min-height: 28px; color: inherit; font-weight: 700; }
 #desk #agent-app {
   --ns-font: var(--qb-font);
   --ns-bg: var(--qb-paper-fresh);
@@ -1427,6 +1537,8 @@ body[data-view] #desk .assistant > .model-line { color: var(--qb-cream); }
 }
 #desk #agent-app .ns-msgs { padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); }
 #desk #agent-app .ns-msg { color: var(--qb-ink); }
+/* the board's own count under a reply (site.js markCount()): a footnote under a rule, not his words */
+#desk #agent-app .ns-msg.bot > p.gm-board-count { border-top: var(--u) solid var(--qb-paper-old); padding-top: calc(2 * var(--u)); font-size: .8125rem; color: var(--qb-ink-2); }
 #desk #agent-app .ns-msg.user { background: var(--qb-paper); box-shadow: none; border-left: calc(2 * var(--u)) solid var(--qb-paper-old); }
 /* A turn that ended without an answer (runtime/ui.js): an entry ruled off in the ledger's own
    red, over and under, so it does not read as the guildmaster's words, which have no rules. */
@@ -1642,8 +1754,9 @@ body[data-view] .site-footer a, body[data-view] .site-footer summary { color: va
 @media (max-width: 640px) {
   body[data-view] .cast:has([data-house="sign"]) .cast-state { font-size: .6875rem; }
 }
-/* the last name, "Tally House" or "Your shop", stays on one line */
-body[data-view] .cast [data-handle="arbiter"] .cast-name { white-space: nowrap; }
+/* The last name, "Tally House" or "Your shop", stays on one line while it fits its slab and a
+   little over; made large, it breaks between its words instead of pushing the page sideways. */
+body[data-view] .cast li:is([data-handle="arbiter"], [data-handle="lot"], [data-handle="yours"]) .cast-name { white-space: normal; width: max-content; max-width: calc(100% + 12px); }
 @media (max-width: 374px) {
   body[data-view] .cast .cast-name { font-size: .75rem; }
 }
@@ -1662,7 +1775,6 @@ body[data-view] .cast [data-handle="arbiter"] .cast-name { white-space: nowrap; 
   body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel { margin-left: calc(10 * var(--u)); margin-right: calc(10 * var(--u)); }
   #desk .candidate-list { grid-template-columns: minmax(0, 1fr); }
   #desk .team-options > li.option { padding-left: calc(14 * var(--u)); }
-  #desk .candidate-package { white-space: normal; max-width: 100%; }
 }
 @media (forced-colors: active) {
   #desk .is-painted, #shop-view .is-painted { background: Canvas !important; border: 1px solid CanvasText !important; }
@@ -1677,7 +1789,7 @@ body[data-view] .cast [data-handle="arbiter"] .cast-name { white-space: nowrap; 
 #desk #board-steps .step-link, #desk #board-steps .step-link[aria-current="step"] { background-color: transparent; }
 #desk #board-steps .step-link[aria-current="step"]::after { display: none; }
 /* a heading that takes focus after a step: its ring hugs its words */
-#desk :is(.board-column > h3, .answers > h4, .ask-panel > h4, #settle > .page-title, .replay-title) { width: fit-content; }
+#desk :is(.board-column > h3, #scope-heading, .answers > h4, .ask-panel > h4, #settle > .page-title, .replay-title) { width: fit-content; }
 /* on the agreement it is only heard (skin.css): with its whole width it made the narrowest window scroll sideways */
 #desk[data-step="agreement"] #settle > .page-title { width: 1px; }
 
@@ -1802,6 +1914,17 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .option-schedule tr:not(.head-row) { grid-template-columns: minmax(0, 1fr) 10.25em 8.75em 5.25em; }
 }
 #desk :is(.site-address, .shop-sign .addr, .bill-address) { white-space: nowrap; overflow-wrap: normal; font-size: .8125rem; letter-spacing: 0; }
+/* on a member's card it takes a second line at any width before it leaves the card */
+#desk .member-card .site-address { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+/* A phone's: an address or a name is whole on its line wherever it fits; text made large takes a
+   second line rather than pushing the page sideways. */
+@media (max-width: 640px) {
+  #desk :is(.site-address, .shop-sign .addr, .bill-address) { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+  /* the sign takes its column whole, so an address wraps only where the column is too narrow for it */
+  #desk .answers-board .shop-sign { justify-self: stretch; grid-template-columns: minmax(0, 1fr); }
+  #desk .answers-board .shop-name { white-space: normal; overflow-wrap: break-word; max-width: 100%; }
+  #desk .request-summary-due { white-space: normal; }
+}
 @media (max-width: 640px) {
   #desk .result .term-amounts { display: table; }
   #desk .result .term-amounts tbody { display: table-row-group; }
@@ -1824,8 +1947,8 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   }
 }
 @media (max-width: 760px) {
+  /* each date on its own row: one line each, and a second only where text made large needs it */
   #desk .option-schedule tr:not(.head-row) { grid-template-areas: "work work price" "member member price" "start start start" "done done done" "waits waits waits"; }
-  #desk .option-schedule td:nth-child(4), #desk .option-schedule td:nth-child(5) { white-space: nowrap; }
 }
 /* the chat's Send, off while there is no model: the plank taken down, like every off button */
 #desk #agent-app #ns-send:disabled { border-image-source: url("assets/qb/plank-off.png"); color: var(--qb-ink-3); cursor: not-allowed; }

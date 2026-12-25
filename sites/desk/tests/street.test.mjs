@@ -44,8 +44,10 @@ function testMarkup() {
   const street = PAGE_HTML.slice(PAGE_HTML.indexOf('<section id="street"'), PAGE_HTML.indexOf('<header class="site-header">'));
   assert.ok(street.includes('<h1 class="title">Guild Street</h1>'));
   assert.equal(PAGE_HTML.match(/<h1\b/g).length, 1, "the page has more than one h1");
-  // 12/16: the sky carries the name alone; "A street, not a mall." stays in the meta description and the foot
-  assert.ok(!street.includes('A street, not a mall.'), 'the line under the title is back');
+  // 12/16: "A street, not a mall." stays in the meta description and the foot. p20: the sky says, under
+  // the name, who the street is for
+  assert.ok(!street.includes('A street, not a mall.'), 'the old line under the title is back');
+  assert.ok(street.includes('<p class="line">Find freelancers whose own websites say yes, no and how much.</p>'));
   // p2street2: the sheet is the form: its question labels its field, "Pin it" sends it, the line under
   // the field says why it is locked when no AI model is on; the guildmaster's bubble went, and #say
   // stays empty for the panel's code.
@@ -56,9 +58,6 @@ function testMarkup() {
   assert.ok(street.includes('<button class="pin-it" id="pin-it" type="submit">Pin it</button>'));
   assert.ok(street.includes('<p class="visually-hidden" id="sheet-status" role="status"></p>'));
   assert.ok(street.includes('<p class="say" id="say" aria-hidden="true"></p>'));
-  // the two slips that say how it works are there from the first visit (12/24, a design review of 12/23, item 2)
-  assert.ok(street.includes('<p class="note note-how" id="note-how">Each shop’s own site answers.</p>'));
-  assert.ok(street.includes('<p class="note note-tally" id="note-tally">Tally House splits the difference.</p>'));
   assert.ok(street.includes('<section class="pin" id="pin" aria-labelledby="pin-q" hidden>'));
   assert.ok(street.includes('<label class="pin-q" id="pin-q" for="job">What needs doing?</label>'));
   assert.ok(street.includes('<button class="pin-close" id="pin-close" type="button">Close</button>'));
@@ -119,7 +118,7 @@ function testSigns() {
   for (const entry of signs.slice(0, 4)) {
     const member = MEMBERS.find((candidate) => candidate.handle === entry.handle);
     assert.equal(entry.href, member.siteUrl);
-    // The name people call them by, then the site's whole address (blind review 12/15).
+    // The name people call them by, then the site's whole address.
     assert.equal(entry.who, member.name.split(" ")[0]);
     assert.equal(entry.dom, new URL(member.siteUrl).host);
   }

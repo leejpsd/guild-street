@@ -54,6 +54,16 @@ export class StreetPanel {
   static LOCKED_KEPT = "No AI is on, so this can't run here.";
 
   /**
+   * The same two lines where the address asks for the recorded run (?recorded). An AI may well
+   * be on: this address does not look, so the line says only what the address does ("No AI is
+   * on" stood here once with Guild Street's own AI on). TRY_LIVE follows it, a link to the same
+   * page without ?recorded, which looks.
+   */
+  static CHOSEN = "This link replays a recording.";
+  static CHOSEN_KEPT = "This link replays a recording, so this can't run here.";
+  static TRY_LIVE = "Try\u00a0it\u00a0live";
+
+  /**
    * The start of the same line when the assistant itself could not load, by cause
    * (ModelAccess.decide()): a mistake of this page's, not an AI that is off. "Use your own AI"
    * does not follow it: a key does not help an assistant that is not there.
@@ -79,6 +89,11 @@ export class StreetPanel {
   static KEPT = "No AI model is available now, so this page cannot run your request. The recorded run replays one real run of its own request only. Choose “Use the recorded request” to see it, or “Use your own AI” to run yours live.";
 
   /**
+   * The same where the address asks for the recorded run.
+   */
+  static KEPT_CHOSEN = "This link replays one real run of its own request only, so it cannot run yours. Choose “Use the recorded request” to see it, or “Try it live” to run yours.";
+
+  /**
    * The same when the assistant could not load.
    */
   static KEPT_NOT_LOADED = "The assistant could not load, so this page cannot run your request. The recorded run replays one real run of its own request only. Choose “Use the recorded request” to see it.";
@@ -93,8 +108,7 @@ export class StreetPanel {
    * Tally House's sign: its name and what it does. "splits the difference" is the fact the
    * agreement states ("Settled halfway between the discount the budget needed and the most
    * the team's own terms allow"): each shop sets its own price, and Tally House only finds the
-   * point between two limits. "sets the price" read as a central price-setter (a review;
-   * docs/11, 4-2).
+   * point between two limits. "sets the price" read as a central price-setter.
    */
   static TALLY_SIGN = "Tally House · splits the difference";
 
@@ -180,7 +194,7 @@ export class StreetPanel {
    * The address boards on the street: each shop's own site, Tally House's, and the lot's. A
    * shop's board shows the name people call them by, as the cast over the board does
    * ("Tomás", "Eddy"), and under it their site's whole address ("jp.guildstreet.site"), so
-   * a visitor can tell whose house it is (blind review 12/15: the boards read "tomas" and
+   * a visitor can tell whose house it is (the boards once read "tomas" and
    * "jp" while the words under them said "Tomás" and "Eddy").
    *
    * :param members: The directory's members.
@@ -516,7 +530,8 @@ export class StreetPanel {
   showKept() {
     this.panel.dataset.typed = "kept";
     this.example.textContent = StreetPanel.USE_RECORDED;
-    this.message.textContent = this.decision && this.decision.reason === "no-runtime" ? StreetPanel.KEPT_NOT_LOADED : StreetPanel.KEPT;
+    const kept = {"no-runtime": StreetPanel.KEPT_NOT_LOADED, "forced": StreetPanel.KEPT_CHOSEN};
+    this.message.textContent = (this.decision && kept[this.decision.reason]) || StreetPanel.KEPT;
     this.message.hidden = false;
   }
 
@@ -562,7 +577,7 @@ export class StreetPanel {
 
   /**
    * The line under a locked field: why, and "Use your own AI"; or, when the assistant could not
-   * load, the cause alone.
+   * load, the cause alone; or, where the address asks for the recording, that and "Try it live".
    *
    * :param words: The sentence before the link (LOCKED or LOCKED_KEPT).
    * :return: The nodes.
@@ -572,6 +587,13 @@ export class StreetPanel {
       return [words.replace(/^No AI is on/, StreetPanel.NOT_LOADED[this.decision.cause] || StreetPanel.NOT_LOADED.error)];
     }
     const link = document.createElement("a");
+    if (this.decision.reason === "forced") {
+      link.textContent = StreetPanel.TRY_LIVE;
+      link.setAttribute("href", ModelAccess.liveAddress(typeof location === "undefined" ? "" : location.href));
+      link.className = "own-ai";
+      link.setAttribute("data-chosen", "");
+      return [`${words === StreetPanel.LOCKED ? StreetPanel.CHOSEN : StreetPanel.CHOSEN_KEPT} `, link];
+    }
     link.textContent = StreetPanel.OWN_AI;
     link.setAttribute("href", "#board");
     link.className = "own-ai";

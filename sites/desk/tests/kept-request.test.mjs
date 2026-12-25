@@ -139,3 +139,31 @@ test("the page puts the request back when it runs live, and drops it when it doe
     freshBoard();
   }
 });
+
+test("a request pinned before the page knew that no AI is on is said not to have run, and is kept", async () => {
+  const was = [globalThis.location, document.body.dataset, document.createElement];
+  const placed = [];
+  document.provide("#request-summary .request-notes", [{prepend: (line) => placed.push(line)}]);
+  const run = {recording: {request: "The example."}};
+  try {
+    const door = await frontDoor({App: App, KeptRequest: KeptRequest, PinMoment: {}, BoardArt: {}});
+    door.notRun("", run);
+    door.notRun(" The example. ", run);
+    assert.equal(placed.length, 0);
+    assert.equal(door.unsent, "");
+    door.notRun("A logo for my bakery in Porto, by January 20.", run);
+    assert.equal(placed.length, 1);
+    assert.match(placed[0].textContent, /your own request was not run: “A logo for my bakery in Porto, by January 20\.” This is the recording of the example\./);
+    assert.equal(door.unsent, "A logo for my bakery in Porto, by January 20.");
+    door.notRun("x".repeat(500), run);
+    assert.ok(placed[1].textContent.length < 330);
+  } finally {
+    [globalThis.location, document.body.dataset, document.createElement] = was;
+    delete globalThis.frontDoorParts;
+    freshBoard();
+  }
+  // Only a request pinned while the page was still deciding: one pinned later is the example.
+  const source = readFileSync(new URL("../js/front-door.js", import.meta.url), "utf8");
+  assert.match(source, /const waiting = FrontDoor\.decision === null;/);
+  assert.match(source, /FrontDoor\.notRun\(waiting && run \? text : "", run\);/);
+});

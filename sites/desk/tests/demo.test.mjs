@@ -45,7 +45,7 @@ class DemoTest {
     const scoper = loaded.network.getAgentSpec("scoper").instructions;
     assert.ok(scoper.includes("- Legal text, such as a privacy notice or terms, is a package of its own, never part of another except as the next rule says: translation if it is put into another language, otherwise copy. A privacy notice the visitor already has, put into Japanese, is translation. Start its label with the document's name, such as \"Privacy notice in Japanese\". Words for the pages are then copy.\n- A board holds one package of each kind. When the project has two pieces of one kind, such as two documents to translate, record one package for both: name both in its label, a legal document first, such as \"Privacy notice and app store page\", choose the size for all of that work, and say in your answer that they are one package, which a member takes or declines whole."));
     // A page to build needs its three kinds, and only these orders are set (T42).
-    assert.ok(scoper.includes("- A page or site that must be built needs design, frontend and copy, unless the visitor says one of them is already done. The board checks this rule and refuses an incomplete list; fix the list and record again."));
+    assert.ok(scoper.includes("- A page or site that must be built needs design, frontend and copy, unless the visitor says one of them is already done. When they name a part only, such as \"a landing page design\", record that part alone.\n- The board checks your list. If it refuses, record again at once as its reason says;"));
     assert.ok(scoper.includes("- Order: frontend follows design; a translation of text written in this project follows that copy; a translation of a document the visitor already has follows nothing. Set no other order unless the visitor gives one."));
     for (const agent of ["desk", "scoper"]) {
       const length = loaded.network.getAgentSpec(agent).instructions.length;
@@ -413,7 +413,10 @@ class DemoTest {
       assert.deepEqual(DemoTest.arbiterCalls, []);
       assert.equal(document.getElementById("settle-target").textContent, "POST http://127.0.0.1:8090/settle");
       const shown = document.getElementById("settle-body").textContent;
-      assert.deepEqual(JSON.parse(shown), {
+      // The nonce was made for the next press; the rest is what the client asks.
+      const {nonce, ...asked} = JSON.parse(shown);
+      assert.match(nonce, /^[A-Za-z0-9_-]{22}$/);
+      assert.deepEqual(asked, {
         scope: [
           {packageId: "design", size: "standard", label: "Landing page design", follows: null},
           {packageId: "frontend", size: "standard", label: "Landing page build", follows: "design"},
@@ -450,6 +453,7 @@ class DemoTest {
         ["Revisions:", "each member's usual"],
         ["Portfolio:", "members may not show this work"],
         ["Settle without:", "Privacy notice in Japanese"],
+        ["Request code:", `${nonce}: random, for this press only. The signed sheet must give it back`],
       ]);
       const fetchedBefore = FakeWeb.fetched.length;
       const seen = await DemoTest.watchSheet(() => DemoTest.pressSettle());
@@ -512,7 +516,7 @@ class DemoTest {
         "You pay $4,388, the public quotes with nothing off. The team never saw your cap.",
         "Eddy Lee's site has no terms sealed for Tally House, so the public quotes are the price.",
         "How Tally House put it: “At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price.”",
-        "The last package finishes Fri, Jan 15, 2027, after your deadline, Thu, Jan 14, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed.",
+        "The work needs until Fri, Jan 15, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed.",
         "Not covered: Privacy notice in Japanese.",
         " Nobody on this team takes the Translation package. It is not part of these terms.",
         "Signed by Tally House.",
@@ -542,9 +546,12 @@ class DemoTest {
       // The same request is not sent twice: Settle stays off until the terms change.
       assert.equal(button.disabled, true);
       assert.equal(document.getElementById("settle-needs").textContent, "The arbiter has already answered exactly this request. Change your terms, or choose another team, to settle again.");
+      assert.equal(document.getElementById("settle-body").textContent, shown, "\"exactly as sent\" shows another request than the one that went.");
       DemoTest.set("settle-cap", "4501", "input");
       assert.equal(button.disabled, false);
       assert.equal(document.getElementById("settle-needs").textContent, "");
+      assert.notEqual(JSON.parse(document.getElementById("settle-body").textContent).nonce, nonce, "The next press would send a nonce that was sent before.");
+      // Going back to the answered terms is the same question, though its nonce is new.
       DemoTest.set("settle-cap", "4500", "input");
       assert.equal(button.disabled, true);
       assert.equal(DemoTest.find(body, (node) => node.className === "verify-keys").length, 0, "The published keys match the pinned ones, yet the sheet says they differ.");
@@ -637,7 +644,7 @@ class DemoTest {
   /**
    * A sheet Tally House signed, but for another request. Its signature is checked and it checks,
    * so the page says both: whose sheet it is, from the letterhead to the signature line, and that
-   * it is not to be relied on here. Nothing calls it unverified (first readers 12/24: the head said
+   * it is not to be relied on here. Nothing calls it unverified (once the head said
    * "Unverified sheet, said to be issued by" and the foot "Signed by Tally House").
    */
   static async testSheetForAnotherRequest() {
@@ -668,6 +675,95 @@ class DemoTest {
     } finally {
       restore();
     }
+  }
+
+  /**
+   * An older sheet for the same team, packages and deadline, which Tally House signed for a lower
+   * cap, does not pass as the answer to this request, nor does a sheet with no nonce, as an
+   * arbiter from before /settle took one signs. The page says why, shows nothing settled, and the
+   * same terms can be sent again, with another nonce.
+   */
+  static async testAnOlderSheetForTheSameTeam() {
+    let older = null;
+    const answers = [
+      // Its own request, answered for another cap an hour ago.
+      {change: () => older},
+      // An arbiter that drops the field unread.
+      {ask: ({nonce, ...rest}) => rest},
+    ];
+    let restore = await DemoTest.serveArbiter({change: (signed) => {
+      older = signed;
+      return signed;
+    }});
+    const pinned = SettleStep.pinnedKeys;
+    try {
+      await DemoTest.pressSettle();
+      assert.equal(SettleStep.step.outcome, "deal");
+    } finally {
+      restore();
+    }
+    for (const [index, options] of answers.entries()) {
+      restore = await DemoTest.serveArbiter(index === 0 ? {...options, pinned: pinned} : options);
+      try {
+        DemoTest.arbiterCalls.length = 0;
+        await DemoTest.pressSettle();
+        const step = SettleStep.step;
+        const receipt = step.answer.answer.signed.receipt;
+        assert.equal(step.answer.check.ok, true, "The signature did not check, so this test would prove nothing.");
+        assert.equal(receipt.outcome, "deal");
+        assert.equal(SettleTerms.settlesSame(receipt, step.answer.body), true);
+        assert.equal(SettleTerms.matchesRequest(receipt, step.answer.body), false);
+        assert.equal(step.outcome, "other-request");
+        assert.equal(document.getElementById("settle-result-title").textContent, "Not this request");
+        assert.equal(document.getElementById("settle-result").className, "sheet result is-unverified");
+        const body = document.getElementById("settle-result-body");
+        assert.equal(DemoTest.text(body.children[0]), "Tally House signed this sheet, but it does not give back your request's code, so it may answer an earlier request. Do not rely on it. You can settle again.");
+        const texts = DeskHarness.allTexts(body);
+        for (const gone of [SettleTerms.NO_FEE, /You pay/, /You allowed this/]) {
+          assert.ok(!texts.some((text) => (gone instanceof RegExp ? gone.test(text) : text === gone)), String(gone));
+        }
+        // The same terms again, with a nonce of their own.
+        assert.equal(document.getElementById("settle-button").disabled, false, document.getElementById("settle-needs").textContent);
+        const sent = JSON.parse(DemoTest.arbiterCalls[0].body);
+        const next = JSON.parse(document.getElementById("settle-body").textContent);
+        assert.notEqual(next.nonce, sent.nonce);
+        assert.equal(SettleTerms.questionText(next), SettleTerms.questionText(sent));
+      } finally {
+        restore();
+      }
+    }
+    restore = await DemoTest.serveArbiter();
+    try {
+      document.getElementById("settle-button").dispatch("click");
+      await SettleStep.step.finished;
+      assert.equal(SettleStep.step.outcome, "deal");
+    } finally {
+      restore();
+    }
+  }
+
+  /**
+   * Every press sends another nonce, also with the same terms after no answer.
+   */
+  static async testEveryPressHasItsOwnNonce() {
+    const restore = await DemoTest.serveArbiter({down: true});
+    try {
+      DemoTest.arbiterCalls.length = 0;
+      await DemoTest.pressSettle();
+      for (let index = 0; index < 3; index += 1) {
+        document.getElementById("settle-button").dispatch("click");
+        await SettleStep.step.finished;
+      }
+      const sent = DemoTest.arbiterCalls.map((call) => JSON.parse(call.body));
+      assert.equal(sent.length, 4);
+      assert.equal(new Set(sent.map((body) => body.nonce)).size, 4);
+      assert.equal(new Set(sent.map((body) => SettleTerms.questionText(body))).size, 1);
+    } finally {
+      restore();
+    }
+    const made = Array.from({length: 500}, () => SettleTerms.nonce());
+    assert.equal(new Set(made).size, 500);
+    assert.ok(made.every((nonce) => /^[A-Za-z0-9_-]{22}$/.test(nonce)));
   }
 
   /**
@@ -963,6 +1059,8 @@ test("the sheet says in one line when its dates differ from the option's", DemoT
 test("a sheet changed after signing fails the check in this browser", DemoTest.testChangedSheetFailsTheCheck);
 test("a sheet signed for another request: Tally House's from head to foot, and not to be relied on", DemoTest.testSheetForAnotherRequest);
 test("no deal shows only the arbiter's hints", DemoTest.testNoDealShowsOnlyHints);
+test("an older sheet for the same team, packages and deadline does not answer this request, nor does one with no nonce; the same terms can be sent again", DemoTest.testAnOlderSheetForTheSameTeam);
+test("every press of Settle terms sends its own nonce", DemoTest.testEveryPressHasItsOwnNonce);
 test("a sheet signed with a key this site was not built with fails the check", DemoTest.testOtherKeyFailsTheCheck);
 test("the arbiter's published keys only inform: a different or unreadable set leaves the check", DemoTest.testPublishedKeysOnlyInform);
 test("what is left of Tally House's limits shows only when its answer says so", DemoTest.testAttemptsLeftFromTheArbiter);

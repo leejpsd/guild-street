@@ -20,6 +20,58 @@ export class VisitorWords {
   static messages = [];
 
   /**
+   * How many messages were ever kept, so a reader can ask for those after its last look
+   * (since()), whatever MAX_MESSAGES let go.
+   */
+  static count = 0;
+
+  /**
+   * What the guildmaster's latest reply offered to add, as the chat shows it, until the visitor
+   * writes again; "" for no such question.
+   */
+  static asked = "";
+
+  /**
+   * The offers the visitor said yes to, oldest first. "Yes, please." names no work itself: with
+   * "Do you want me to add the pricing page copy?" before it, they asked for that copy. Both
+   * halves are read by code, the question from the reply the visitor saw and the answer from
+   * the visitor's own message, so the assistant cannot claim a yes it was not given.
+   */
+  static agreed = [];
+
+  /**
+   * A question that offers to put work on the board, and one that is about taking it off or
+   * about work that is done.
+   */
+  static OFFER = /\b(?:add|adding|include|including|record|recording|put|swap|keep|want|need|like|write|bring)\b/i;
+  static NO_OFFER = /\b(?:remove|removing|drop|dropping|leave|leaving|skip|skipping|without|take\s+(?:it|them|that|the\s+[\w-]+)?\s*(?:out|off)|already|done|finished)\b/i;
+
+  /**
+   * How a message says yes, and what takes it back in the same breath.
+   */
+  static YES = /^\W*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go\s+ahead|do\s+(?:it|that|so)|add\s+(?:it|that)|sounds\s+good|of\s+course|absolutely|definitely|certainly|why\s+not|try\s+(?:it\s+)?again)\b/i;
+  static BUT_NO = /\b(?:no|not|don't|don\u2019t|never|without|instead)\b/i;
+
+  /**
+   * Take in the guildmaster's reply as the chat shows it: the questions in it that offer to add
+   * work. One that says "it" ("Should I try adding it again?") is kept with the rest of its
+   * paragraph, which says what "it" is.
+   *
+   * :param text: The reply.
+   */
+  static replied(text) {
+    const offers = [];
+    for (const line of String(text ?? "").split(/\n+/)) {
+      for (const question of line.match(/[^.!?]*\?/g) || []) {
+        if (VisitorWords.OFFER.test(question) && !VisitorWords.NO_OFFER.test(question)) {
+          offers.push((/\b(?:it|that|one|them|this)\b/i.test(question) ? line : question).trim());
+        }
+      }
+    }
+    VisitorWords.asked = offers.join(" ");
+  }
+
+  /**
    * Keep one message the visitor sent.
    *
    * :param text: The message.
@@ -29,10 +81,26 @@ export class VisitorWords {
     if (!message) {
       return;
     }
+    if (VisitorWords.asked && VisitorWords.YES.test(message) && !VisitorWords.BUT_NO.test(message)) {
+      VisitorWords.agreed = [...VisitorWords.agreed, VisitorWords.asked].slice(-VisitorWords.MAX_MESSAGES);
+    }
+    VisitorWords.asked = "";
     VisitorWords.messages.push(message);
+    VisitorWords.count += 1;
     if (VisitorWords.messages.length > VisitorWords.MAX_MESSAGES) {
       VisitorWords.messages.splice(0, VisitorWords.messages.length - VisitorWords.MAX_MESSAGES);
     }
+  }
+
+  /**
+   * The messages kept after a reader's last look.
+   *
+   * :param mark: The count at that look.
+   * :return: The messages, oldest first.
+   */
+  static since(mark) {
+    const fresh = VisitorWords.count - mark;
+    return fresh > 0 ? VisitorWords.messages.slice(-fresh) : [];
   }
 
   /**
@@ -40,6 +108,8 @@ export class VisitorWords {
    */
   static clear() {
     VisitorWords.messages = [];
+    VisitorWords.agreed = [];
+    VisitorWords.asked = "";
   }
 
   /**

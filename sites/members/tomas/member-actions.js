@@ -34,6 +34,11 @@ export class MemberActions {
   static NAMES = ["get_profile", "get_availability", "quote_work"];
 
   /**
+   * What a quote's nextStart is for, said beside it for the agent that reads the quote.
+   */
+  static NEXT_START_USE = "only the notBefore of another package that follows this one; this work itself starts on start";
+
+  /**
    * Describe every action, as this member's agent gets them. Descriptions that give today's
    * date work it out now, so call this when the actions are registered.
    *
@@ -173,7 +178,7 @@ export class MemberActions {
     }
     return {
       name: "quote_work",
-      description: `Price a piece of work with ${name}'s public rate: by size, with ${name}'s own hours for that kind and size, or by hours. Give packageId and either size or hours (not both). Returns the hours used and where they came from, the working days needed, the earliest finish date, whether the rush surcharge applies, and the price. With a deadline, also whether it can be done in time and, if not, why not; the price is then for finishing on the earliest finish date. Refuses work below the minimum hours, with a reason. It does not check ${name}'s working rules: apply them yourself. For work that follows another package from the same quote request, give notBefore: the nextStart of the previous quote. Changes nothing. Call it in the same reply as website_get_profile.`,
+      description: `Price a piece of work with ${name}'s public rate: by size, with ${name}'s own hours for that kind and size, or by hours. Give packageId and either size or hours (not both). Returns the hours used and where they came from, the working days needed, the earliest finish date, whether the rush surcharge applies, and the price. With a deadline, also whether it can be done in time and, if not, why not; the price is then for finishing on the earliest finish date. Refuses work below the minimum hours, with a reason. It does not check ${name}'s working rules: apply them yourself. For work that follows another package from the same quote request, give notBefore: the nextStart of the previous quote, the day after it ends. This work begins on start, never on nextStart. Changes nothing. Call it in the same reply as website_get_profile.`,
       effect: "read",
       inputSchema: {
         type: "object",
@@ -213,9 +218,12 @@ export class MemberActions {
    * :param args: The validated arguments: packageId, size or hours, any deadline and
    *   notBefore, and from a calling site's code (callerDefinitions()) any label.
    * :return: The quote, or {ok: false, reason, field}, with rule when one of the member's
-   *   labelRules rules out the label.
+   *   labelRules, or the language they work in, rules out the label. nextStart is {date, use} here:
+   *   an agent states a date by its display, and gave this one as the work's own start, a day
+   *   after its end. A caller that chains packages reads its date, as ever.
    */
   static quoteWork(args) {
-    return MemberRules.quote(MEMBER, args);
+    const quote = MemberRules.quote(MEMBER, args);
+    return quote.ok ? {...quote, nextStart: {date: quote.nextStart.date, use: MemberActions.NEXT_START_USE}} : quote;
   }
 }

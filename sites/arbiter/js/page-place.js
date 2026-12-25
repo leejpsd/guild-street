@@ -3,7 +3,10 @@
 // gone there: the sellers' prices, the frames sized to the pixel grid, the assistant. The browser
 // goes to the place once, so its heading ended above the window in Chromium and below it in WebKit
 // (QA 12/24). Here the place is put back at the window's top each time the page's height changes,
-// until the visitor moves the page or presses anything; from then on it is left alone.
+// until the visitor moves the page or presses anything; from then on it is left alone. A page
+// that comes back (a reload, back or forward) is held at its address's place again if it was
+// there when it was left, and is the browser's otherwise: bringing back a place while the parts
+// above it grow is what Chromium did wrong, by up to 2,387 pixels (QA 12/24).
 //
 // A plain script near the top of <body>, so it hears a visitor who moves the page before the
 // modules have loaded. It imports nothing and needs nothing else. Without scripts the browser's
@@ -35,12 +38,11 @@ class PagePlace {
   static loaded = false;
 
   /**
-   * Hold the address's place, unless the browser is bringing back an earlier visit's place (a
-   * reload, back or forward), and hold each place a link on the page goes to.
+   * Hold the address's place, unless the browser is bringing back a page that was moved away
+   * from it (sayMoved()), and hold each place a link on the page goes to.
    */
   static start() {
-    const visit = performance.getEntriesByType("navigation")[0];
-    if (!visit || visit.type === "navigate") {
+    if (!history.state || !history.state.moved) {
       PagePlace.hold(location.hash);
     }
     for (const act of PagePlace.ACTS) {
@@ -75,6 +77,16 @@ class PagePlace {
   static letGo() {
     if (PagePlace.id) {
       PagePlace.hold("");
+    }
+  }
+
+  /**
+   * The page is no longer at its address's place. This visit's own entry in the tab's history
+   * keeps that, so a reload, back or forward brings back where the page was, and not the place.
+   */
+  static sayMoved() {
+    if (location.hash && !(history.state && history.state.moved)) {
+      history.replaceState(Object.assign({}, history.state, {moved: true}), "");
     }
   }
 
@@ -117,7 +129,8 @@ class PagePlace {
   }
 
   /**
-   * The page moved, its height is what it was, and the place is no longer where it was put. Until
+   * The page moved. With no place held, that is noted (sayMoved()). With one held, its height is
+   * what it was, and the place is no longer where it was put. Until
    * the page has loaded that is the browser: it goes to the address's place again whenever the
    * page is laid out, also while a part is only being measured (FirstScreen in js/pixel-scale.js),
    * which is what left the place 97 pixels above the window. Put it back. Later it is the visitor,
@@ -125,12 +138,17 @@ class PagePlace {
    * to follow.
    */
   static onScroll() {
-    const place = PagePlace.id && PagePlace.height ? document.getElementById(PagePlace.id) : null;
+    if (!PagePlace.id) {
+      PagePlace.sayMoved();
+      return;
+    }
+    const place = PagePlace.height ? document.getElementById(PagePlace.id) : null;
     if (!place || document.documentElement.scrollHeight !== PagePlace.height || Math.abs(place.getBoundingClientRect().top - PagePlace.top) <= PagePlace.SLACK) {
       return;
     }
     if (PagePlace.loaded) {
       PagePlace.letGo();
+      PagePlace.sayMoved();
     } else {
       PagePlace.put();
     }

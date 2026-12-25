@@ -250,7 +250,7 @@ export class FrameSnap {
     // the sealed letter
     ["#desk .private-box, #shop-view .shop-confirm", "fill", 9, 11, 9, 12, 12, 12, true],
     // slips: the quest's slips, the steps' notes, packages, answers' slips, the colophon
-    ["#desk :is(.quest-tabs > li, .step-link, .package-card, .claims > li, .replay, .assistant > .chat-off, .option-schedule tr:not(.head-row))", "fill", 4, 6, 5, 6, 20, 13, true],
+    ["#desk :is(.quest-tabs > li, .step-link, .package-card, .claims > li, .replay, .assistant > .chat-off, .option-schedule tr:not(.head-row), .ask-date-choices .linkish, .ask-date-other)", "fill", 4, 6, 5, 6, 20, 13, true],
     // a slip sized by its words grows to whole art pixels instead
     ["#desk .candidate-package", "fit", 4, 6, 5, 6, 20, 13, true],
     // the guildmaster's ledger and his counter
@@ -421,13 +421,18 @@ export class FrameSnap {
   }
 
   static snapOne(element, spec) {
-    const [, mode, left, right, top, bottom, tileW, tileH, paint] = spec;
+    const [, how, left, right, top, bottom, tileW, tileH, paint] = spec;
     const { unit } = BoardGrid.grid();
+    let mode = how;
     element.style.minHeight = "";
-    if (mode === "fill") {
+    element.style.minWidth = "";
+    if (mode !== "centre") {
       element.style.maxWidth = "";
-    } else {
-      element.style.minWidth = "";
+    }
+    // an address plate as wide as its words (a phone's bill) grows to whole art pixels: shrunk
+    // by one, its address would break in two
+    if (mode === "fill" && element.matches(".addr") && getComputedStyle(element).justifySelf === "start") {
+      mode = "fit";
     }
     const box = element.getBoundingClientRect();
     if (!box.width || !box.height) {

@@ -115,7 +115,7 @@ class Contract {
    * :return: {body, receipt}.
    */
   static async settleOption(round, option, mandate, deps) {
-    const built = SettleTerms.buildRequest({packages: round.packages, deadline: round.deadline, option: option, mandate: mandate});
+    const built = SettleTerms.buildRequest({packages: round.packages, deadline: round.deadline, option: option, mandate: mandate, nonce: SettleTerms.nonce()});
     assert.equal(built.ok, true, built.reason);
     // The page sends the text it shows; the arbiter parses that text.
     const sent = JSON.parse(SettleTerms.requestText(built.body));
@@ -123,6 +123,13 @@ class Contract {
     assert.equal(result.status, 200, JSON.stringify(result.body));
     assert.equal((await verifyReceipt(result.body, deps.keys.keySet)).ok, true);
     assert.equal(SettleTerms.matchesRequest(result.body.receipt, built.body), true);
+    // The receipt of the same request, sent another time or with no nonce, does not answer it.
+    for (const nonce of [SettleTerms.nonce(), undefined]) {
+      const other = await settle(JSON.parse(JSON.stringify({...sent, nonce: nonce})), deps, {caller: "contract"});
+      assert.equal(SettleTerms.settlesSame(other.body.receipt, built.body), true);
+      assert.equal(SettleTerms.matchesRequest(other.body.receipt, built.body), false);
+      assert.equal(SettleTerms.matchesRequest(other.body.receipt, {...built.body, nonce: undefined}), false);
+    }
     return {body: built.body, receipt: result.body.receipt};
   }
 

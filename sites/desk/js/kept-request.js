@@ -121,6 +121,9 @@ export class KeptRequest {
     }
     // A deadline that has passed since (the page left before midnight) is left out.
     const put = page.recordRequest(kept).ok || page.recordRequest({request: kept.request}).ok;
+    if (put && typeof page.readKept === "function") {
+      page.readKept();
+    }
     if (put && input && !input.disabled && !input.value) {
       input.value = page.request;
     }

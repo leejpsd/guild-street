@@ -13,16 +13,16 @@ import { LotControl } from "../js/lot-control.js";
 import { layoutFor } from "../street/layout.js";
 import { StreetPanel } from "../js/street-panel.js";
 import { MEMBERS } from "../js/directory-data.js";
+import { dayWords, RECORDED, RECORDING } from "./recording.mjs";
 
 const { RecordedRun } = await import("../js/recorded-run.js");
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const RECORDING = JSON.parse(read("../recordings/scene-one.json"));
 
 test("the band says the recorded run's three facts once: a recording, its day, what is live", () => {
   const live = {deal: /member sites and Tally House answered live, just now/, "other-request": /Tally House signed this sheet for another request/, unverified: /this sheet is not verified as from Tally House/};
   for (const outcome of [null, "deal", "no-deal", "unverified", "other-request"]) {
     const band = RecordedRun.whatText(RECORDING, outcome);
-    for (const fact of [/words were recorded on/, /Thu, Dec 10, 2026/, outcome === null ? /member sites and Tally House answer live, today/ : live[outcome] || live.deal]) {
+    for (const fact of [/words were recorded on/, new RegExp(dayWords(RECORDED.day)), outcome === null ? /member sites and Tally House answer live, today/ : live[outcome] || live.deal]) {
       assert.equal((band.match(new RegExp(fact, "g")) || []).length, 1, `${fact} in "${band}"`);
     }
     // one sentence, short enough for two lines on a 390 px phone
@@ -61,14 +61,14 @@ test("no step repeats the band, and no fact a step used to say is lost", () => {
   // where each fact is now
   const fold = RecordedRun.howText(RECORDING);
   for (const fact of [
-    "Two real runs on Thu, Dec 10, 2026",                                        // when the sentences were sent
-    "in the sentences shown at Members",                                         // whose sentences they are
+    `One real run on ${dayWords(RECORDED.day)}`,                                 // when the sentences were sent
+    "answered the sentence shown at Members",                                    // whose sentences they are
     "replayed here word for word",                                               // the answers are unchanged
-    "Thu, Jan 7, 2027: that date is in the sentences its members were asked",    // the recording's due date
-    "This run's deadline is the same 28 days from today",                        // and this run's
+    `${dayWords(RECORDED.due)}: that date is in the sentences its members were asked`, // the recording's due date
+    "The deadline on this page is the same 28 days from today",                  // and this page's
     "The answers' and the teams' dates count from the recording's day",          // the dates on Answers, Teams, Settle
     "Tally House dates its sheet from today",                                    // the dates on the agreement
-    "on anthropic/claude-haiku-5.5",                                             // the model
+    `on ${RECORDING.model}`,                                                     // the model
   ]) {
     assert.ok(fold.includes(fact), `The fold lost "${fact}": ${fold}`);
   }

@@ -27,6 +27,10 @@
 // Tally House, each at its agent-manifest.json. A sample member's description starts with
 // the sentence their own page has.
 //
+// And from the same facts it writes the short listing files other directories read from our own
+// hosts (tools/site-listings.mjs): .well-known/agent-phonebook.json on the desk and on Tally
+// House's site, and the desk's sidereal-domain.json.
+//
 // shared/site-addresses.json says which addresses to use: "local" maps each handle to a
 // site on this machine, and "production" puts the handle into a pattern such as
 // https://{handle}.guildstreet.site/. GUILD_USE in the environment overrides "use" for one
@@ -43,6 +47,7 @@ import { AiCatalog } from "./ai-catalog.mjs";
 import { GeneratedFiles } from "./generated-files.mjs";
 import { MemberGenerator } from "./gen-member.mjs";
 import { SharedTables } from "./gen-shared.mjs";
+import { SiteListings } from "./site-listings.mjs";
 import { MemberData } from "../shared/member-data.mjs";
 import { StreetRow } from "./street-row.mjs";
 
@@ -79,6 +84,14 @@ export class DirectoryGenerator {
    * The desk's AI Catalog.
    */
   static CATALOG = path.join(ROOT, "sites/desk/.well-known/ai-catalog.json");
+
+  /**
+   * The Agent Phonebook files of the desk and of Tally House, and the desk's Sidereal Domain
+   * file (tools/site-listings.mjs).
+   */
+  static DESK_PHONEBOOK = path.join(ROOT, "sites/desk/.well-known/agent-phonebook.json");
+  static ARBITER_PHONEBOOK = path.join(ROOT, "sites/arbiter/.well-known/agent-phonebook.json");
+  static SIDEREAL_DOMAIN = path.join(ROOT, "sites/desk/sidereal-domain.json");
 
   /**
    * The member sites, whose manifests name their networks.
@@ -137,8 +150,12 @@ export class DirectoryGenerator {
       return 1;
     }
     console.log("== members/data/*.json + shared/site-addresses.json + the manifests -> sites/desk/.well-known/ai-catalog.json");
+    console.log("== the same sources -> .well-known/agent-phonebook.json on sites/desk and sites/arbiter, and sites/desk/sidereal-domain.json");
     const result = await GeneratedFiles.sync(ROOT, [
       {file: DirectoryGenerator.CATALOG, content: AiCatalog.text(built.catalog)},
+      {file: DirectoryGenerator.DESK_PHONEBOOK, content: SiteListings.text(built.listings.desk)},
+      {file: DirectoryGenerator.ARBITER_PHONEBOOK, content: SiteListings.text(built.listings.arbiter)},
+      {file: DirectoryGenerator.SIDEREAL_DOMAIN, content: SiteListings.text(built.listings.star)},
       {file: DirectoryGenerator.TARGET, content: DirectoryGenerator.moduleText(built.members)},
       {file: DirectoryGenerator.DESK_MANIFEST, content: DirectoryGenerator.manifestText(deskManifest, built.partnerSites)},
       ...await StreetRow.files(built.members),
@@ -152,11 +169,11 @@ export class DirectoryGenerator {
 
   /**
    * Read the data files, the addresses and the sites' manifests, and work out each member's
-   * directory entry, the desk's list of partner sites and its AI Catalog.
+   * directory entry, the desk's list of partner sites, its AI Catalog and the listing files.
    *
    * :param env: The environment, whose GUILD_USE overrides "use". process.env by default.
-   * :return: {members, partnerSites, catalog, errors, warnings}. partnerSites and catalog are
-   *   null with an error.
+   * :return: {members, partnerSites, catalog, listings, errors, warnings}. partnerSites, catalog
+   *   and listings ({desk, arbiter, star}) are null with an error.
    */
   static async build(env = process.env) {
     const errors = [];
@@ -253,6 +270,11 @@ export class DirectoryGenerator {
       members: members,
       partnerSites: errors.length ? null : DirectoryGenerator.partnerSites(partners, arbiter),
       catalog: errors.length ? null : DirectoryGenerator.catalog(addresses, desk, listed, arbiter),
+      listings: errors.length ? null : {
+        desk: SiteListings.deskPhonebook(desk, members),
+        arbiter: SiteListings.arbiterPhonebook({...DirectoryGenerator.ARBITER, url: arbiter.url, network: arbiter.network}),
+        star: SiteListings.siderealDomain(members),
+      },
       errors: errors,
       warnings: warnings,
     };

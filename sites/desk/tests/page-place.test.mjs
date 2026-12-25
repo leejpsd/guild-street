@@ -65,6 +65,16 @@ test("a redraw leaves the page where it is, though its new parts have no height 
       assert.equal(page.place(), start, `${name}() moved the page`);
       assert.equal(page.root.style.minHeight, "", `${name}() left the page held at a height`);
     }
+    // a date set from the page redraws the members' cards, the approval and the request at once
+    const cards = [...document.getElementById("candidate-list").children];
+    assert.ok(cards.length > 1);
+    const members = webkitPage(["candidate-list"], 700 + 200 * cards.length - 600);
+    Object.defineProperty(document, "documentElement", {value: members.root, configurable: true});
+    const place = members.place();
+    assert.equal(App.page.setDeadline("2026-12-29").ok, true);
+    assert.ok(!document.getElementById("candidate-list").children.includes(cards[0]), "a date did not redraw the cards");
+    assert.equal(members.place(), place, "a date moved the page");
+    assert.equal(members.root.style.minHeight, "");
     // a redraw that fails lets go of the page too
     const page = webkitPage(["quest-tabs"], 100);
     Object.defineProperty(document, "documentElement", {value: page.root, configurable: true});

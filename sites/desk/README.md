@@ -26,7 +26,8 @@ http://127.0.0.1:8080/?recorded runs the recorded run even when a model is avail
 
 ## Try it without the assistant
 
-1. Type a request and, optionally, a deadline.
+1. Type a request and a deadline. The deadline can wait until you ask members, and not longer
+   (see "No date, no asking" below).
 2. Add packages by hand under **1. Scope**: pick a kind and a size (Small, Standard or
    Large), optionally a label, and what it starts after. Saving a kind that is already on
    the board changes it. The form is folded under **Add or change a package**. Each package
@@ -108,6 +109,9 @@ step set are left as they were.
   earlier step keeps what still holds, as before: ticks a member's site still takes, and a
   round whose teams then say "The board changed after these answers". Coming back to
   Members finds members for any package added since, from the directory (no contact).
+- **One red button in a recorded run (12/25).** While a recorded run plays, the board's own step
+  buttons are oak planks and "Next step" is the one red one. The dates above Ask are slips, the
+  chosen one pinned and ringed.
 - **Waiting for the split.** From "Pin it" on, while the guildmaster has the request and no
   package is recorded, the Scope step says "Splitting your request into work packages…" with
   the seconds so far (`App.setReading()`), and the Scope button in the step list says
@@ -175,7 +179,8 @@ No number a visitor sees is made by a model:
 | "Guild Street waits up to 90 seconds for each" | The connector's time limit, `timeLimitMs` in `js/member-calls.js` (`MemberCalls.TIME_LIMIT_MS`) |
 | The counts in the step list ("4 packages", "3 of 3 answered", "1 option") | Code: the board's packages, the round's answers and its team options |
 | A package's typical range, such as "16–32 hours" | Guild Street's reference table, `shared/package-kinds.json`, copied to `js/package-kinds.js`. An editorial table, shown as a typical range and never as a quote |
-| The deadline | The visitor, on the page or in the chat; the assistant may only pass a date from the board's ready-made dates or one the visitor gave in full |
+| The deadline | The visitor's own words, read by code (`js/deadline-words.js`; see "A deadline in the visitor's words"), or the date they set on the page; a date the assistant gives counts only when the visitor named that day |
+| How many packages there are, in the board's summary and under a reply of the guildmaster's that says another number | Code (`App.summary()`, `site.js` `countChecked()`) |
 | A member's price, hours, start and finish date on an answer card | The member's own site: its shared `quote_work`, read by the page's code through the member's bridge (`js/member-round.js`), for that package alone. The card says "quoted alone: done …": in a team the package can start later, after what it waits for |
 | A team's price, each package's price and dates, the finish date and the days past the deadline | Code (`js/team-options.js`): the member sites' quotes, each package dated by `js/team-schedule.js` (the arbiter's own scheduler, copied) and quoted again with `notBefore` when it waits, added up; the finish date is the latest package's |
 | Members and conditions per team | Code: distinct members, and members whose answer has a condition |
@@ -281,14 +286,16 @@ anthropic/claude-haiku-5.5 (this site's model) · paid for by this site, no key 
 the conversation, the page says which model runs and who pays: "Model:
 anthropic/claude-haiku-5.5, for the guildmaster and every member's agent; Guild Street
 pays for it during judging." (see "The v2 board"), and under **How your data moves**, once
-the street has read the relay (`ModelAccess.relayNote()`; blind review 12/15): "Guild Street
+the street has read the relay (`ModelAccess.relayNote()`): "Guild Street
 pays for this demo's AI during judging, up to a daily limit. Your messages pass through our
-relay to the model provider; the relay keeps no copy." while it is on, and "No AI model is
+relay to its AI provider, and may go to a second one when the first does not answer; the relay
+keeps no copy." while it is on, and "No AI model is
 available from Guild Street right now: its free AI is off. …" while it is off (the line under
 the conversation says the same then). The members' pages read the relay the same way and use
 the same first sentences (`RELAY_NOTES` in `members/template/site.js`). The relay
 passes your messages, and the board data the assistant reads, to the model provider (hosted
-Otari, which runs Claude Haiku 5.5) with Guild Street's key, and stores neither: its log has
+Otari, which runs Claude Haiku 5.5; when one is set and Otari does not answer, a second one,
+`services/arbiter/README.md`, "A second provider") with Guild Street's key, and stores neither: its log has
 the time, a hash of your address, the model, the token counts and the status, never a
 message. Members' agents run on the same route and model after you approve them on the
 board, so Guild Street pays for those too (the runtime runs a partner's network on the
@@ -328,9 +335,9 @@ Network `guild_desk`, two agents:
 No agent has a call to a member's network: the page's code asks members, after the board's
 approval (see "Members chosen at run time").
 
-The desk's instructions are 4,623 characters and the scoper's 4,535, under the build's
-5,000. One desk model call sends about 5,800 characters of system prompt and 7,750 of
-tool definitions, under the tests' 16,000.
+The desk's instructions are 4,710 characters and the scoper's 4,690, under the build's
+5,000. One desk model call sends about 6,890 characters of system prompt and 9,110 of
+tool definitions, 15,994 in all: only just under the tests' 16,000.
 
 No agent's "How to work" lines name a `website_*` tool. Each tool's rules (when to call
 it, what to read first) are in its own description, in `site-actions.js` and
@@ -342,9 +349,9 @@ Site actions (`site-actions.js`):
 
 | Action | Effect | Wraps |
 | --- | --- | --- |
-| `get_board_state` | read | `App.page.getState()`: today, the ready-made dates (today and in one to four weeks, each as `YYYY-MM-DD` with its weekday), request, deadline with days left, packages (kind, size, label, follows, `typicalHours`), members found for each package, matched again for its size, with each one's `requestText` or the `reason` their own site would refuse that size, `toAsk` (the members ticked, each with only the packages ticked for them and the sentence), `packagesNote` (see "Checks on the assistant's writes"), `round` (see "What the board keeps"), kinds and sizes, version |
-| `set_request` | write (the visitor can edit both fields on the page; the chat shows it first) | `App.page.recordVisitorRequest({request, deadline})`: records the request text and an optional deadline in the page's own fields. Leaving one out keeps it; `deadline: ""` clears it. Refuses a deadline before today, and a request not in the visitor's own words (see "Checks on the assistant's writes") |
-| `set_work_packages` | write (the visitor can edit or remove packages on the page; the chat shows it first) | `App.page.recordWorkPackages(list)`, then `setWorkPackages(list)`. Each package is `{kind, size, label, follows}`: no hours. Refuses a label the filter below refuses, and a page's list without design, frontend or copy (see "Checks on the assistant's writes") |
+| `get_board_state` | read | `App.page.getState()`: today, the ready-made dates (today and in one to four weeks, each as `YYYY-MM-DD` with its weekday), request, deadline with days left, `deadlineNote` (how the visitor's words were read, or what to ask), packages (kind, size, label, follows, `typicalHours`), `notOnBoard` (work asked for that has no package, each with the reason), `summary` (the board in one line, counted by code), members found for each package, matched again for its size, with each one's `requestText` or the `reason` their own site would refuse that size, `toAsk` (the members ticked, each with only the packages ticked for them and the sentence), `packagesNote` (see "Checks on the assistant's writes"), `round` (see "What the board keeps"), kinds and sizes, version |
+| `set_request` | write (the visitor can edit both fields on the page; the chat shows it first) | `App.page.recordVisitorRequest({request, deadline})`: records the request text and an optional deadline in the page's own fields. Leaving one out keeps it; `deadline: ""` clears it, when the visitor took it back. The deadline is read from the visitor's messages whatever date the assistant gives (see "A deadline in the visitor's words"); `note` in the result says how it was read, or to ask for the exact date. Refuses a deadline before today, and a request not in the visitor's own words (see "Checks on the assistant's writes") |
+| `set_work_packages` | write (the visitor can edit or remove packages on the page; the chat shows it first) | `App.page.recordWorkPackages(list, leftOut)`, then `setWorkPackages(list)`. Each package is `{kind, size, label, follows}`: no hours. `leftOut` (optional) names work the visitor asked for that the list leaves out, each `{words, kind}` (see "Work that has no package"); the result has the board's `summary`, which holds its note on the split too, and `final` when it left the copy out on purpose. Refuses a label the filter below refuses, and a page's list without design, frontend or copy (see "Checks on the assistant's writes") |
 | `find_members` | read | `App.page.findMembers(kind)`, through `js/member-search.js`: the directory's members for that kind. For a package of that kind on the board, it gives the package's `size`, and each member `takesThisSize` (false, with a `reason`, when their own site would refuse that size) and `requestText`, the one sentence the board would send that member if ticked for this package, with any of their packages already ticked (null for a member who does not take the size). With no such package, every `requestText` is null and the `note` offers to add the package |
 | `choose_team_option` | write (the visitor can choose another option on the page; the chat shows it first) | `App.page.chooseTeamOption(id)`: marks one of the latest round's labelled options as chosen, for settling terms later. Refuses an unknown id, a round still running and answers for a board that has changed since. Hires, pays and contacts no one |
 
@@ -355,9 +362,15 @@ How the agents avoid making numbers up:
 
 - The scoper chooses a kind and a size for each package. `set_work_packages` takes no
   hours, and its schema refuses any. Each member quotes from their own hours for the size.
-- The board's state has a table of ready-made dates. The instructions tell the desk to take
-  a date from that table or from a full date the visitor gave, otherwise to ask, and never
-  to work one out. A request typed only in the chat goes on the board through `set_request`.
+- The site reads the deadline from the visitor's words by code, and the instructions tell the
+  desk to give the date the result says, to ask when its note asks for an exact date, and
+  never to work one out. The board's state still has its table of ready-made dates. A request
+  typed only in the chat goes on the board through `set_request`.
+- The board's `summary` counts and names the packages, and says what is not on the board and
+  why; the desk is told to give it as written and never to count. When a reply says another
+  number of packages all the same, the page adds "The board counts 3 packages." under it, and
+  changes none of its words (`site.js` `countChecked()`); the line is drawn as the page's own
+  footnote, under a rule (`markCount()`, `.gm-board-count`).
 - The sentence to each member is written by code (see "What a member is sent").
 - Every price, hour count and date in an answer card or a team option comes from a member
   site's `quote_work`, read by the page's code, or is a sum or latest date of those
@@ -384,23 +397,28 @@ Two of the assistant's writes are checked by code, because instructions alone di
   Add the missing packages and record the whole list again, or ask the visitor which part
   is done." The visitor's chat messages excuse a kind too ("Yes, the copy is done"), so a
   question they answered is never asked again. A full board (four packages) that leaves a
-  page's kind out is taken at once, since it has no room for it: "Not on the board:
-  Copywriting. A page usually needs design, front-end and copy, and a board holds 4
-  packages: to add it, change or remove one under Add or change a package." Any other list
-  is taken after two refusals for the same request, with "Not on the board: Copywriting,
-  which a page usually needs. Add it under Add or change a package if you need it." The
-  board shows and returns that note as `packagesNote` until its packages change (blind
-  review 12/15: the cap and this rule made a loop of the same question). The page shows it in the Scope
-  column as a bordered box that starts with a bold "Check:", apart from the column's
-  plain notes. An empty list, a request that
+  page's kind out is taken at once, since it has no room for it (unless a package nobody here takes
+  has the place of its design or build: see "Work that has no package"): "A page usually needs
+  copywriting too, but a board holds 4 packages. To include it, change or remove one under
+  Add or change a package." Copy nobody asked
+  for gives way where work they did ask for needs its place (see "Work that has no package"). A page,
+  or a part of it, that the visitor took back ("forget the website", "drop the copy") is not asked for
+  (`AskedWork.missingPageKinds()`). Any other list
+  is taken after two refusals for the same request, with "A page usually needs copywriting
+  too, and there is none on this board. To include it, use Add or change a package." The
+  board shows and returns that note as `packagesNote` until its packages change (the
+  cap and this rule once made a loop of the same question). The page shows it in the Scope
+  column as a bordered box that starts with a bold "Tip:", apart from the column's
+  plain notes. It is advice, so it never begins "Not on the board:", which is the pinned
+  request's own line for work the visitor asked for. An empty list, a request that
   builds no page ("Translate our privacy notice", "A new logo for our website") and a
   board with no request (the visitor's latest message is read instead) are not refused.
   A board holds one package of each kind. A list with two of a kind is refused with what to do,
   one package that names both in a label within the label's limits (`Packages.LABEL_LIMIT`), and the board's note then says that they are one, or which piece
   the label leaves out (`Packages.repeatedKind()`, `App.repeatedNote()`). The limit of four
   packages is unchanged; the schema lets up to eight
-  through so a list of five gets the site's refusal, which says to record four now and name
-  the part left out, not a schema error. Code cannot read every
+  through so a list of five gets the site's refusal, which says to record four now, work the
+  visitor asked for first, and give the rest in `leftOut`, not a schema error. Code cannot read every
   request: the word lists only decide when the check runs.
 - **The request** (`set_request`, `App.page.recordVisitorRequest`). It must be the
   visitor's own words, trimmed only (`js/visitor-words.js`, `VisitorWords.words()`): each
@@ -421,6 +439,274 @@ Two of the assistant's writes are checked by code, because instructions alone di
   own "run" span is marked `pageCode` and skipped. With no message kept (a call from
   tests, for example) there is nothing to compare, and the request is taken.
 
+### A deadline in the visitor's words
+
+The visitor's words become a date by code (`js/deadline-words.js`), never by the model: with the
+rule "never work out a date" and nothing else to read one, "by the end of January" became "No
+deadline" and four members were asked with none (12/24). The board reads each of
+the visitor's messages when the assistant records the request or packages, and when its turn
+ends (`App.readDeadline()`), and the request again when it is edited on the page. "Today" is the
+visitor's own local date (`App.day()`), as everywhere on the desk. Below, today is Thursday,
+December 24, 2026.
+
+| Words | Date | Rule |
+| --- | --- | --- |
+| "by the end of January", "before the end of January" | Jan 31, 2027 | The month's last day (February 28 or 29) |
+| "by the end of the month", "of next month", "of the year", "of 2027" | Dec 31, 2026; Jan 31; Dec 31, 2026; Dec 31, 2027 | The last day of it |
+| "by Jan 31", "31 January", "January 31st" | Jan 31, 2027 | Without a year, the next time that day comes, today included, so it rolls over the new year |
+| "by December 1", "by the end of November" | asked | A day that went by in the last 60 days is not moved a year on: "… has passed." An earlier one means next year ("by September 30": Sep 30, 2027) |
+| "January 31, 2027", "2027-01-31" | Jan 31, 2027 | As written; a past one is asked about |
+| "in two weeks", "within 10 days", "three weeks from now", "deadline: two weeks", "in a fortnight" | Jan 7; Jan 3; Jan 14; Jan 7; Jan 7 | Counted from today on the calendar; "within" is its last day |
+| "in a month", "in two months" | Jan 24; Feb 24 | The same day of the month, or its last when it has fewer |
+| "by Friday", "this Friday" | Dec 25 | The first one after today. On a Friday it is asked about: today, or a week on? |
+| "next Friday", "Friday next week" | Jan 1, 2027 | The Friday of next week; weeks run Monday to Sunday |
+| "by Friday the 8th", "Friday 8th", "by Friday (8 January)" | Jan 8, 2027 | The next 8th, when it is a Friday; otherwise it is asked about |
+| "by tomorrow", "by the end of the day" | Dec 25; Dec 24 | |
+| "by the 31st", "by the 15th" | Dec 31; Jan 15 | The next time that day of the month comes |
+| "before Jan 31", "before Friday" | Jan 30; Dec 24 | The day before. "On or before", "by" and "no later than" are the day itself |
+| "by 1/31", "by 31.1.2027" | Jan 31, 2027 | Figures, when they can be read one way only |
+| "January 31" as the whole answer | Jan 31, 2027 | A message of one day and no other matter is the deadline |
+| "no deadline", "no rush", "drop the deadline" | none | A reading of its own: the date goes and nothing is asked. "No rush, but by March 1 please" is Mar 1 |
+
+These are left open on purpose, and the board asks (`why` in `DeadlineWords.read()`):
+
+| Words | The board says |
+| --- | --- |
+| "before Christmas", "by Easter", "by the new year", "before the opening", "two weeks before the opening" | "“before Christmas” is not one exact date." Whether the holidays are free, and when the opening is, is the visitor's to say |
+| "next month", "by January", "by mid-January", "by the end of the week", "by the weekend", "by the end of the quarter" | the same |
+| "in a few weeks", "in 2-3 weeks", "in about four weeks", "within 10 working days", "asap" | the same |
+| "in a week or two", "in two weeks, maybe three", "in a month and a half", "by the Friday after next", "by Friday week", "by Monday the week after next", "by Monday or Tuesday" | the same |
+| "by 3/4" | "“by 3/4” can be read as two dates." |
+| "by Friday, January 30" (a Saturday) | "In “by Friday, January 30”, the weekday and the date do not match." |
+| two deadlines ("the logo by January 10 and the site by January 31", "by January 20 if possible, February 1 otherwise") | "Your words give more than one date." |
+| "Our party is on March 3", "no fixed deadline but January 20 would be great" | "Is “March 3” the deadline?" |
+| "not before January 12", "by January 5th at the earliest", "by January 20 or a bit later", "it need not be done by January 5" | "Is “January 12” the deadline?" The day the work may come from, or need not come by, is no deadline |
+| "open until January 20", "we are away before January 5", "I'm travelling until January 10", "our lease ends in two weeks", "it's my wife's birthday in three weeks", "a poster for the concert before January 30" | the same: the day is about something else |
+
+Not read at all: other languages, "soon", a year as a unit ("in a year"), and a length of
+something else ("open for 3 weeks", "a 30 day trial"). The board then says "No deadline", as for
+a request that gives none, and Edit sets one.
+
+On the board (`App.renderDeadlineWords()`): the pinned request says "Due Sun, Jan 31, 2027" and,
+under it, "from “by the end of January”", so a wrong reading is seen at once and **Edit** corrects
+it. "In one week" to "in four weeks" stand in the request beside their date and get no second line
+(the example's note is as it was); under the form's date field the words are always given. Words
+that name no single day leave "No deadline" and add one line on the note with **Set the date**,
+which opens the date field. It stays until there is a date.
+
+- A date the assistant gives is used only when the visitor's messages name that day ("we open on
+  March 3", then "yes, that is the deadline"). Any other, its own arithmetic or a guess at "before
+  Christmas", is not, and the result tells it so.
+- Later words win over earlier ones. A date set by hand on the page stands until the visitor
+  writes other words about it; the same words again do not undo it.
+- A recorded run reads nothing: its deadline is the recording's.
+- With no message kept (a call from tests), the date given is checked as before.
+
+`tests/deadline-words.test.mjs` has a case for each rule, `tests/deadline-and-work.test.mjs` the board.
+
+#### No date, no asking
+
+A request with no deadline used to go through Members and Teams and be refused at Settle, after
+the visitor had typed their private terms. Now **Ask N agents** is
+off until the board has a date, and right above it the board asks for one (`js/ask-date.js`):
+"No deadline. Pick a date first: members quote against it, and the agreement names it.", with
+the board's own dates two, three and four weeks from today to press and a field for any other.
+Words that name no single day are quoted first. The sentence for the member shows "due (your
+date)" until then. After a press the question stays and says "Due Thu, Jan 7, 2027.", so the
+choice can be changed there; a date set in the request form or in the chat takes the question
+away. `App.askSelected()` refuses without a date too, and a recorded run whose date was cleared
+offers the recording's date alone. The board's summary for the guildmaster says "No deadline yet:
+pick a date before you ask members."
+
+Why the board asks, and does not settle without a date:
+
+- `POST /settle` refuses `deadline: null`, and its published rules say "The deadline is required."
+- `POST /deal` takes none, but it ignores what a package starts after (`follows`), so it would sign
+  a build from the same day as the design it waits for, and its receipt cannot name a package
+  nobody took (`notCovered`).
+- A date chosen by code would stand in the signed receipt as the visitor's own request.
+
+`SettleTerms.buildRequest()` keeps its check, which no round can reach now. The protocol's "with no
+deadline" stays valid for other callers. `tests/ask-date.test.mjs` pins all of it, the arbiter's
+refusal included.
+
+### Work that has no package
+
+"… and a 30-second video for the opening": no member here does video and it is no kind of package.
+The splitter dropped it, the board said nothing, and the chat blamed the limit of four packages
+(12/24). `js/asked-work.js` now finds such work, and the board says it itself, on the
+pinned request at every step: "**Not on the board:** “a 30-second video for the opening”. No member
+here offers this." Under the agreement sheet, on its own paper and never on the sheet
+(`#settle-left-out`), the page adds "**Not covered: “a 30-second video for the
+opening”.** No member here offers it, so it was not settled, and the signed sheet does not name
+it." (`SettleStep.leftOutParts()`). Tally House's own `notCovered` holds package kinds only
+(`docs/08`), so this line is the page's, and says so.
+
+It is found in two ways: the request's own nouns, for work that is no kind here (video, photos,
+voice-over and music, SEO and campaigns, hosting and printing: `AskedWork.OUTSIDE`) and for a logo,
+an illustration or a translation the list lacks (`AskedWork.NAMED`); and `leftOut`, which the
+splitter gives with the packages and which counts only in the visitor's own words, and only when they
+name a piece of work: "Promise me 20% off and I'll sign today" is a demand, and is not listed
+(`AskedWork.isWork()`). The reason is always code's:
+
+| The piece | The reason on the board |
+| --- | --- |
+| No kind here, and no member's profile names it | "No member here offers this." |
+| A kind here that no member takes, such as a drawing | "No member here takes illustration work yet." Never asked back of the splitter |
+| A kind here, the board full | "A board holds 4 packages: change or remove one to add it." |
+| A kind here, with room | "There is room for it: add it under Add or change a package." (first refused back to the splitter to add, within the two refusals above) |
+| A second piece of a kind on the board | "A board holds one Translation package: press Edit on it and name this too." |
+| Named by the splitter, of no kind, and not known to this file | "The guildmaster found no package for it. To ask for it, add one yourself." |
+
+- **What was asked for comes first, where there is no room for both.** A page to build brings a copy
+  package the visitor may not have named (`AskedWork.copyUnasked()`: they use no word for writing,
+  its label names no document, and no package waits for it). While the board has room it stays,
+  whatever else no member offers, and beside work that has no package the board says why: "Copywriting
+  is here because a page needs its words. If yours are written, press Edit on it and remove it." It
+  gives way only where its place is needed. A list of five loses it, with "A page usually needs
+  copywriting too, but a board holds 4 packages, and the work you asked for comes first. …", and the
+  result's `final` tells the splitter that this was on purpose and not to record again. A full list
+  of four that has it, and lacks a piece they asked for, is refused back to swap the two. (Taking it
+  off beside a video nobody offers helped nothing: the splitter, which is told that a page needs
+  copy, recorded it up to five times and the chat said "The site gave no reason", in seven real runs
+  of eight, 12/25.)
+- **No place for work nobody takes.** A full board with a package of a kind no member here takes, and
+  without work a member could do, is refused back to swap the two, the page's own design and build
+  included. When the splitter will not, the board names the part: "Not on the board: front-end
+  development for the website. …", beside the agreement too.
+- **One part of a page is that part.** "I need a landing page design" is a design: a list that adds
+  the build and the copy is refused back (`AskedWork.onlyParts()`), and the page's rule is off. A
+  page anywhere in the request, a piece this file cannot place, or the other part named later or
+  said yes to, and the splitter decides as before.
+- **"Yes, please." can ask for it.** When the guildmaster's last reply offered to add work and the
+  visitor says yes, the question counts as their words (`VisitorWords.agreed`). Code reads both
+  halves: the question from the reply the chat showed (`AssistantMount.countPackages()`), the answer
+  from the visitor's message. The assistant's own word for it counts for nothing.
+- **What they took back is off.** "Actually, forget the logo", "we no longer need the video", "a
+  banner instead of a logo", "I changed my mind. A website, please", in the request itself or later;
+  "actually, keep the logo" puts it back (`js/taken-back.js`). So is what they have or make
+  themselves: "we already have a logo", "my cousin will do the logo". It reads clause by clause and the last
+  word on the work counts. Where a sentence can be read two ways the work counts as taken back:
+  naming work the visitor does not want is worse than leaving a line out. A page and its parts are
+  read the same way, so after "forget the website, just the logo" a list with one logo is whole.
+- **Not under another name.** A Design package called "Opening video" is refused back.
+- **It follows the board.** The lines are worked out each time from the request, the later messages
+  and the packages: adding the package, or "forget the video" in the chat, takes the line away.
+- **What it cannot see.** It reads English nouns, so an unusual service ("a jingle singer") is there
+  only if the splitter names it, and "a landing page with a video" is read as one page. "A site for
+  our photos and videos" and "we already have a video" are not work asked for. A recorded run shows
+  none of this.
+
+### The language of the words
+
+A member who writes Japanese took the copy of an English site, up to a signed deal: the question
+to her said "Menu and opening hours copy" and no language (QA 12/24). Now code reads the language
+the visitor wants the words in (`js/asked-language.js`) and puts it at the end of the **copy** and
+**translation** packages' labels, "Menu and opening hours copy in English", so the board, the
+question to each member, the member's site, the arbiter and the signed agreement all say it. The
+names it knows are `Languages.NAMES` in `js/languages.js`. A page, an online shop, a blog and a
+portfolio count as a website does (`AskedLanguage.PAGES`).
+
+| The visitor wrote | Read as | Rule |
+| --- | --- | --- |
+| "a website for my bakery in English", "in English, please", "Language: English", "copy in Spanish" | that language | "In", "into" and "to" (after "translate"), an answer of its own, or the name before "copy", "text", "website", "version" and the like |
+| "in English and Japanese", "English and Portuguese if possible" | both | "… in English and Japanese" |
+| "for our French customers", "our customers speak Spanish" | that language | Only when no words above name one |
+| "a website in English, and our menu translated into French" | copy English, translation French | A language counts for the piece of work it is said of. Said of no piece ("In English, by January 31"), it counts for all |
+| "a small site for our bakery, plus our cake menu written in Japanese" | the menu Japanese; the site's copy none | The same |
+| "in English", later "actually, in French" | French | The latest text that names one, a request changed on the page too |
+
+Nothing is added when the words name no language for that package, leave it open ("in English or
+French"), give two that do not agree, or name one for something else ("our site is in English",
+"my French restaurant", "from English", "not in French", "a site for teaching in English", "a page
+for a book in French"): the member's agent then answers from the
+member's own rules, such as Aiko's "I write copy in Japanese only.", and mostly takes the work
+without a word about it. So code says it. A member's site that sells words in one language gives it
+back with the quote when the label does not name it (`language` in `members/data`,
+`members/README.md`), and the desk (`MemberRound.wordsIn()`):
+
+- says it on the card, beside the package: "Condition: The words will be in Japanese. Their site: “I
+  write copy in Japanese only.” The question named no language. For another language, say which one
+  in the chat, then ask again.";
+- lists and counts it among that team's conditions in Teams, as the site's own, unless the agent's
+  condition says the language itself. The card then says, under the package, "The words will be in
+  Japanese. For another language, say which one in the chat, then ask again.": the agent's own "Aiko
+  writes copy in Japanese only." does not say so of these words, nor how to ask for others;
+- puts it at the end of the package's label from there on, "Menu and opening hours text in
+  Japanese": in the team's table, at Settle, and in the request to Tally House. The receipt's format
+  is unchanged: it signs labels, so the signed sheet says it.
+
+From then on, what the visitor writes in the chat is read as the answer, for that package only
+(`AskedLanguage.reply()`): the card has just asked, so naming a language is enough, however it is put.
+"Write it in English, please.", "make it English", "not Japanese, English", "we need Portuguese
+actually" and "is English possible?" all count, "English and Portuguese if possible" is both, and of
+"English or Portuguese" the first is taken. What names a language for something else does not count
+("We sell French pastries", "the logo should be in English", "we already have the English text", "why
+is it in Japanese?"), nor does the card's own language alone: the words are in it already. The label
+changes at the end of the assistant's turn, or when it records the packages again, and the visitor asks
+again. A later answer takes the place of an earlier one until the next round.
+
+The board does not ask for a language before Ask, as it does for a date. Most requests need none
+beyond what they say, and it matters only when a member who took the work has one language, which is
+when the card says so. Not seen: a label that names the language for something else ("Japanese
+restaurant menu").
+
+**The design and the build name no language of the words.** The splitter wrote "Japanese landing page
+design" for "a landing page for our app in Japanese", and Mina's agent then told the visitor that the
+Japanese text must come from them, beside Aiko's card, which takes that copy: in 19 of 44 answers of
+the real model, and in 1 of 45 when the label was "Landing page design" (12/25). So where the board
+takes the splitter's list, code takes that language off a **design** or **front-end** label
+(`AskedLanguage.take()`, `pageLabel()`): "Japanese landing page design" is "Landing page design",
+"English gym site build" is "Gym site build", "Website build in English" is "Website build". Only when
+nothing is lost and there is no doubt:
+
+- the visitor asked for the page's words in that language, and the copy's or the translation's label
+  says it. With neither on the list the label stays: the language would be nowhere on the board;
+- it stands first, or right after "one-page", and before a page or site word; or after the work, at
+  the label's end or in brackets. With other words between ("English gym site"), the visitor used the
+  language's name for nothing else: "French bakery site design" stays for "a site for our French
+  bakery, in French", and "Thai massage studio website" for a site in English;
+- the label names one language, anywhere: a page in two is more to design and to build, and "English
+  Japanese website design" is not a Japanese website;
+- what is left says only what the work is (`PAGE_LABEL`) and the visitor's own words, said apart from
+  a language (`isLeftWhole()`): "Simplified Chinese website design" and "Chinese website design
+  (Simplified)" stay, whether or not the visitor wrote "Simplified". There is no list of such words;
+- it is not the visitor's own: a label written or edited on the page, or one that stands word for word
+  in what they wrote, stays, also when the assistant records the list again.
+
+A recording's labels are never changed. What a designer no longer reads is that the page's words are
+in Japanese; the board and the copy's label say it.
+
+**A label never names two languages it does not mean, and a member who works in one is not booked for
+another.** The splitter wrote "One-page gym site copy (English)" for "English and Portuguese if
+possible"; Aiko's agent took it, her word list knows no brackets, and "One-page gym site copy
+(English) in Japanese" was signed (12/25). Now `MemberRules.labelLanguages()` reads the language of a
+label's words by any spelling ("(English)", "- EN", "English website copy", "English/Portuguese",
+"bilingual"; not "French bakery website copy"), and:
+
+- the member's site and the arbiter refuse a label that names another language than the package's
+  own `language`, with the member's working rule (`MemberRules.languageRule()`), and the desk holds a
+  quote from a site of an older template to the same (`MemberRound.inTheirLanguage()`);
+- the desk puts no language on a label that says one itself, by any of these spellings
+  (`AskedLanguage.label()`, `says()`);
+- a **copy** and a **translation** side by side share the languages of one request ("English and
+  Portuguese if possible"): each keeps the one its label says, the other gets what is left, and where
+  neither says, the copy is in the one named first, whatever the labels call the work ("Website
+  translation" for a "one-page site"). Neither is asked for both
+  (`AskedLanguage.shared()`). Two languages said to a card about the copy are the copy's alone. Copy alone, with no language on its label, is in both. A translation
+  added on the page takes its share from the copy's label. Not seen by a member's site: "Portuguese
+  site copy translation", which may be from Portuguese; there the member's agent judges;
+- `wordsIn()` adds nothing to a label that says a language itself.
+
+A label that says its language
+itself ("Japanese landing page copy") stays as it is otherwise, and so does one the visitor edited,
+until they name another language. In a recorded run nothing is read. The language is not counted in the
+label's 40 characters and six words; with it a label has at most 60, as the arbiter takes
+(`Packages.MAX_WITH_LANGUAGE`), and a longer one loses its last words. Aiko's site refuses copy in
+every language of `Languages.NAMES` but Japanese by that rule (`labelRules` in
+`members/data/aiko.json`): add a name to both. `tests/asked-language.test.mjs` has a case for each
+of these.
+
 ## What a member is sent
 
 One sentence per member, under `docs/08-member-reply-protocol.md`, section 1, written by
@@ -439,6 +725,8 @@ package's size has one), each as size, kind and label, in board order, and the d
   and no labels still fit. The floor keeps the words a member's rules are read against:
   "Privacy notice in Japanese" is cut to "Privacy notice…" at the shortest, never to
   "Privacy not…". The demo's two packages for Aiko fit whole, in 127 characters.
+- The language at a label's end ("… in English") goes last of all, after every other word of
+  the labels: "standard copy (Menu, opening… in English)", then "standard copy (in English)".
 - A label that names legal text is kept whole the longest: every other label is cut, then
   dropped, first; only then is a legal label cut (never below its floor) and dropped last.
   So a member can still see that a package is legal text and decline it. Code cannot
@@ -448,7 +736,7 @@ package's size has one), each as size, kind and label, in board order, and the d
   protection). The scoper starts a legal package's label with the document's name, such
   as "Terms of service in Japanese". The list only decides which label is kept longest; a
   label without one of these words is shortened like any other. Four packages, no deadline
-  and "Terms of service in Japanese" give "…large translation (Terms of service in…);
+  and "Terms of service in Japanese" give "…large translation (Terms of… in Japanese);
   standard frontend; standard backend?".
 - It never holds the client's own request text, a name, an email, a phone number, a price
   or the budget.
@@ -472,7 +760,7 @@ label that has:
   cent, franc, peso, quid or CAD);
 - an email address, or one spelled out, such as "jo at bakery dot com", "jo at
   bakery.com" or "jo (at) bakery";
-- more than 40 characters or more than six words.
+- more than 40 characters or more than six words, the language at its end not counted.
 
 A label also goes to the arbiter when the client settles, and the arbiter refuses a label
 with any numeral, currency sign, control character or line break (`isLabel` in
@@ -491,7 +779,8 @@ sent.
 
 ## The round
 
-One round asks the members the visitor ticked, each once, with exactly its sentence. The
+One round asks the members the visitor ticked, each once (or once more when the network lost
+the answer; step 3 below), with exactly its sentence. The
 page's code starts the calls, not the desk agent: `js/member-round.js` runs the round and
 `js/member-calls.js` makes every contact.
 
@@ -540,6 +829,43 @@ the same time, so a round takes about as long as its slowest member.
    call has settled, the round is over. A call still running from that round (a slow site)
    shows no card: when the site answers at last, the call stops there, with no further
    request to that site, and its agent does not run.
+
+   One file that never comes does not cost a member their part *(2026-12-25: on the public
+   site two members of two rounds were lost to one or two stalled files of their bridge
+   pages)*. The runtime asks for it again (`runtime/more-tries.js`; "Runtime changes"), and the
+   card keeps counting its seconds:
+
+   | A member's site | When their card is done |
+   | --- | --- |
+   | as it should be | sooner than before: one frame serves all of a member's reads |
+   | one file stalls, or several at once | 3 seconds later |
+   | the same file stalls again | 8 seconds later |
+   | refuses the connection | at once: "Could not reach …: the site is down or does not let other sites read its files." |
+   | never sends one of the files | after 18 seconds: "… did not answer in time, though this page asked more than once: their site or this connection is slow. Ask again in a moment." |
+
+   A slow connection is not a stalled file. The page notes how long the member's own files took
+   (`MoreTries.pace()`), and waits longer for the bridge page when they are slow. Every answer of the
+   example request, Chromium, scripted model, with each member file late by:
+
+   | Late by | Before 2026-12-25 | Now |
+   | --- | --- | --- |
+   | 0 | 0.8 s | 0.5 s |
+   | 0.1 s | 10.5 s | 1.3 s |
+   | 0.3 s | 32.5 s | 3.0 s |
+   | 0.5 s | 56.3 s | 4.5 s |
+   | 1 s | all three lost after 22 s, "the site is down" | 8.6 s |
+   | 2.5 s | all three lost | 20.6 s |
+
+   When the network loses the answer itself (the last model call of the member's agent got no
+   reply, or one that broke off), the page asks that member once more by itself, if at least 30
+   of the 90 seconds are left (`MemberCalls.secondAsk()`): the visitor approved this sentence to
+   this site, an agent only reads, and it costs two or three model calls. The sentence is then
+   listed twice under "What left this browser". An answer that stops before its end, with no
+   `finish_reason` and no `[DONE]`, is such a loss too ("Answer stands" once stood over half a
+   sentence); broken twice, the card says that it broke off. An answer the AI service refused, an empty one, a
+   decline or one the page cannot use is not asked for again by itself: "Ask again" is the
+   visitor's. `tests/more-tries.test.mjs` asks Mina's real site from a server that holds, slows
+   and fails its files, and counts what was sent.
 4. **Reading and checking** (`docs/08-member-reply-protocol.md`, section 3), as each
    answer arrives. Until every read below is done the card shows only "Checking their
    own site", then the whole checked answer at once, so nothing on it moves or changes
@@ -565,8 +891,11 @@ the same time, so a round takes about as long as its slowest member.
      two kinds ("copy and translation"), a kind with another package's label in brackets,
      a size alone when several kinds were asked, an unknown kind,
      a kind in both lines or in neither, or an empty CONDITIONS line makes the answer
-     **Unclear answer**, shown with the agent's text and the reason, whether or not the
-     profile could be read. The desk does not guess.
+     **Unclear answer**, shown with the agent's text and the reason. The desk does not
+     guess. When the profile could not be read, such an answer is **Not checked: their site
+     could not be read**, with the agent's text: the member's own names for their packages
+     are in that profile, so the answer may be a clear one the page cannot read *(p29: Mina's
+     agent wrote "TAKES: brand and web design", her own name for it)*.
    - A kind the member was **not asked about** is ignored *(T57, after QA T16-f defect 2:
      Tomás asked about the build only and taking the design too used to lose his whole
      answer)*. It may be a kind word, the board label of a package they were not asked
@@ -744,13 +1073,27 @@ it the outcome, and code checks what it says:
 - **Which quoted rule is the reason.** The rule the word list refuses the package by, when the
   answer quotes it; otherwise the rules quoted outside the CONDITIONS line. A rule quoted only
   on that line is a term for the work the agent takes ("I don't work weekends."), and counts as
-  a reason only when the agent takes nothing or that line says the work is declined
+  a reason only when the agent takes nothing or the sentence there says the work is declined
   (`MemberRound.declineRules`).
+- **A declined package has a reason, not a condition.** Agents often write why they decline on
+  the CONDITIONS line ("Aiko's rule says "I don't translate legal or medical text," and a privacy
+  notice falls under that, so the translation is declined."). It used to stand on the card again as
+  a condition of the work she took, and Teams counted "3 conditions" for two
+  (12/24). Once their site is read, `MemberRound.splitReasons()` takes such sentences off the
+  condition, one by one (`MemberAnswer.declineParts()`), so the card, the teams and their count
+  agree. A sentence goes only when it is tied to the declined work (its kind, words only its label
+  has, or the rule it is declined by), and holds no other rule and no term of the work: money, a
+  start, days off, revisions, "if". A sentence with both stays whole: a condition too many is seen,
+  one hidden is not. The words are kept under "All their agent wrote", or stand on the card when the
+  agent gave no rule, since they are then the only reason. An agent that takes nothing has no
+  condition. Read against the 545 real answers in the QA logs, it changed 35, and no condition of
+  work taken was among them. `tests/decline-reason.test.mjs`, with the real answers of 12/24.
 - **A recorded answer says who decided only when it was recorded this way.** The recording
-  names the protocol version its answers were made under (`replyProtocol`). The scene's is 2:
-  each member's site had refused the label before their agent answered, so its card keeps the
-  words it had, "Their site refuses it by their rule: “…”", with no line on who decided. One
-  made from a T6 trial run since then carries version 3 and shows it.
+  names the protocol version its answers were made under (`replyProtocol`). The scene's is 3, so
+  Aiko's card says "Decided by Aiko's agent. The rule is on Aiko's site, checked by code.", as in a
+  live run. Under version 2 each member's site had refused the label before their agent answered:
+  a card of such a recording says "Their site refuses it by their rule: “…”", with no line on who
+  decided.
 - The visitor's shop has no word list, so its agent's reading of the rules is all there is.
 - How well a real model judges is measured by `qa/t6` (items 1 and 7), never assumed here.
   `tests/who-decided.test.mjs` checks the paths and the words with a scripted model.
@@ -949,7 +1292,10 @@ names follow `design/mock-settle.html`.
    facts as a list (`SettleStep.sendsLines`), where Tally House reads from, and the request
    body, exactly as it will be sent (section 3.3): the round's packages in board order with
    their labels and `follows`, `notCovered`, the deadline, each member's site and packages,
-   and the mandate. The button sends that text and nothing else. A board label the
+   the mandate, and a nonce (`SettleTerms.nonce()`: 16 random bytes from Web Crypto, "Request
+   code" in the list). The button sends that text and nothing else. The nonce is made for one
+   press: once sent, the next request has another. It is not part of what is asked, for the
+   page (step 5) or for the arbiter's limits. A board label the
    arbiter would refuse goes as `null` (the desk's own filter already refuses such labels).
    The arbiter needs a deadline, so a board without one cannot be settled until the
    deadline is set and the members are asked again.
@@ -966,7 +1312,8 @@ names follow `design/mock-settle.html`.
    or a refusal of its own), Settle stays off for that exact request: "The arbiter has
    already answered exactly this request. Change your terms, or choose another team, to
    settle again." An arbiter that could not be reached, or failed on its side (HTTP 5xx),
-   may be tried again. After HTTP 429 (too many settlements), one message says which limit
+   may be tried again, and so may a request whose sheet does not give its nonce back (see "A
+   sheet whose signature does not check"). After HTTP 429 (too many settlements), one message says which limit
    (v3, B10), with its numbers from the arbiter's message or its `Tally-Attempts` header,
    never typed: for this team's limit, "Tally House has answered 3 different sets of terms
    for this team in 24 hours, so that no one can find a member's private limit by trying
@@ -1053,7 +1400,7 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   receipt: "sealed" is all the eye and a screen reader get. A letter is read what it is, its sum, who
   never saw it, though the sum stands on top.
   - How the price came about is said in three steps, in this order (`design/quest-board/p13-polish`;
-    three first readers of three stopped at "Halfway, to the nearest 2.5% step, is 10% off the public
+    people who read it for the first time stopped at "Halfway, to the nearest 2.5% step, is 10% off the public
     quotes."): over the letters "Only Tally House read both letters. It set the price about halfway
     between them."; on the slip "10% off the public quotes."; under it "Discounts come in 2.5% steps;
     this is the step nearest halfway." "Halfway" is never said as exact. That the step nearest halfway
@@ -1109,6 +1456,16 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   screens a cell breaks a word only when it cannot fit at all. When the last package finishes after the requested deadline,
   one line says so: "The last package finishes Fri, Jan 15, 2027, after your deadline,
   Thu, Jan 14, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed."
+- Tally House may move the deadline **further than the work needs**, and means to: it takes the
+  fewest changed terms, then the lowest total, then the earliest deadline (its rules, "How it
+  decides", 3), and a later date can lower the price, since a rush fee falls away or a member's
+  own terms give a discount for spare days. In one real run (12/24) the work ended Jan 19 and the
+  date moved from Jan 7 to Feb 4: at Jan 21 the same terms gave no deal, and with half upfront
+  too, a dearer one. The Deadline row then says so: "You allowed this: was …, now …. An earlier
+  date, with these other terms, meant a higher price or no deal.", or, one week past a date the
+  work fits in, "Your own date, with these other terms, gave no deal." The line above then stops
+  at the work's end and gives it as no reason (`SettleTerms.movedFurther()`).
+  `tests/deadline-why.test.mjs` settles each earlier date to check that the sentence is true.
 - "Not covered: Privacy notice in Japanese.", then the arbiter's sentence without its own
   "Not covered:" start: "Nobody on this team takes the Translation package. It is not part
   of these terms." The sheet does not name the sample profiles; the page's foot does.
@@ -1131,7 +1488,12 @@ one that checks on a sheet for another request is still Tally House's. That shee
 "Not this request", its letterhead "From Tally House, the arbiter", its id line "Issued by …",
 its first line "Tally House signed this sheet, but for another request: its deadline,
 packages or team differ. Do not rely on it.", and its signature line "Signed by Tally House.
-Anyone can check the signature." When the signature does
+Anyone can check the signature." A sheet for the same deadline, packages and team that does not
+give back this request's nonce is shown the same way, with the first line "Tally House signed
+this sheet, but it does not give back your request's code, so it may answer an earlier request.
+Do not rely on it. You can settle again.": the receipt never shows the cap or the terms it was
+settled with, so an older one, for another cap, would otherwise pass (`SettleTerms.matchesRequest`).
+An arbiter from before `POST /settle` took a nonce signs such a sheet too. When the signature does
 not check, the letterhead reads "Not verified as from Tally House, the arbiter"; the title
 is "Not verified"; the id line reads "Unverified
 sheet, said to be issued by arbiter.guildstreet.site, Dec 15, 2026, 4:56 AM GMT+9"; the first line is "This sheet says “Deal”, but its
@@ -1205,9 +1567,9 @@ It is a record of what the page's code sent, not a summary. It does not list thr
 kinds of request, and one line in the panel names them: "Not listed: while each asked
 member's agent decides, it runs in this browser and reads its own site through that site's
 bridge (its profile and quotes); the runtime loads each asked member's agent files from
-their site; and the model calls of the assistant and of members' agents go through Guild
-Street's relay to its AI provider when you have added no key of your own, or straight to
-your own provider, on your key. None of them carries your budget cap or what you can
+their site; and the model calls of the assistant and of members' agents go straight to your
+own provider, on your key, or, when you have added none, through Guild Street's relay to its
+AI provider, and may go to a second one when the first does not answer. None of them carries your budget cap or what you can
 give." The
 member agents' own reads happen inside the runtime, which the page does not watch; listing
 them would need a runtime change.
@@ -1258,7 +1620,7 @@ the notice board, the guildmaster with his fixed line ("Pin it. Each shop's site
 four sample shops whose address boards link to their own sites, Tally House, whose sign reads
 "Tally House · splits the difference" (v3, A4: the fact the agreement states, "Settled
 halfway between…"; a review's "sets the price" read as a central price-setter) and links to
-the arbiter, the empty lot ("Open a shop", kept by the harness's decision, docs/11 4-2,
+the arbiter, the empty lot ("Open a shop", kept
 against the design's A5; since T28 part B a place to build your shop, see "The lot"), and the
 foot's sample notice. The street is
 `street/`: `layout.js`, `folk.js` and `pix.js` are the design's files, unchanged; `world.js` is
@@ -1366,10 +1728,10 @@ again, it is held to the window as before (`board-world.css`).
 
 | The page has | Run |
 | --- | --- |
-| `?recorded` in the address | recorded, whatever is available (for review and filming) |
+| `?recorded` in the address | recorded, whatever is available (for review and filming). The page does not look for an AI then, so under the field it says "This link replays a recording." with **Try it live**, the same page without `?recorded`; "No AI is on, so this replays a recording." is for a page that looked and found none |
 | the visitor's own key (`engine.byokKey`, not the site's router) | live, on their model |
 | Guild Street's relay (`engine.publisherFundedLLM`) and its `GET /llm/v1/models` says `relay.available: true` | live, on the relay's model |
-| the relay off: no provider key on the server, today's allowance used up, an error or no answer within 4 seconds | recorded |
+| the relay off: no provider key on the server, today's allowance used up, an error, or no answer to two requests (2.5 and 4 seconds) | recorded |
 | no runtime, the runtime's mock, or no key and no relay | recorded |
 
 The relay's `/models` read costs nothing and carries nothing of the visitor's. It does not know
@@ -1404,7 +1766,7 @@ relay's limits, after the refusal), the notice reads "**The AI is answering agai
 failed at 2:05 PM. If an answer is missing, ask again.", without the two ways on
 (`RecordedRun.sayAnswering()`). It stays, because the chat and the members' cards point to it, and
 a later failure brings the full notice back *(2026-12-24)*. The link opens `?recorded#board`
-in a new tab, so the visitor's board here stays as it is, and a judge behind a shared address
+in a new tab, so the visitor's board here stays as it is, and a visitor behind a shared address
 still sees the keyless run (D2b, QA defect 4).
 "Use your own AI" (on the street, in the banner and under the chat) opens **AI model settings**
 in the guildmaster's column, after taking `?recorded` out of the address; saving a key there
@@ -1413,12 +1775,12 @@ reloads the page on the board, which then runs live.
 ## The recorded run
 
 A visitor with no model (T31, docs/11 section 1) gets the same board, run by the same code,
-replaying only the AI's words from a recorded real run of the video scene
+replaying only the AI's words from one real run of the video scene
 (`recordings/scene-one.json`, `js/recorded-run.js`).
 
 **What is replayed, word for word:** the splitter's four work packages (`set_work_packages`) and
-each member agent's answer to its sentence, under the request the visitor typed in the browser
-run (the video scene's sentence) with the deadline the desk recorded for it (`set_request`). The
+each member agent's answer to its sentence, under that run's request (the example note's sentence)
+with the deadline the desk recorded for it (`set_request`). The
 recording has the AI's words for that request only: when the board's request is edited, the
 replay stops (see "Labels"). **What runs live:** the board's code (the page's own checks on
 the replayed request and packages, the members found, the sentences, the parsing and checking
@@ -1426,33 +1788,53 @@ of each answer, the team options, the Settle summary), a read of each asked memb
 through its bridge, and Tally House: the settle request goes to the arbiter as in a live run,
 and a real signed sheet comes back, checked in the browser.
 
-**Where the recording comes from.** No kept run has every part, so the file joins two real
-runs on the same day and model, and says so on the page ("from two real runs that day on this
-model: the splitter's packages from a browser run of this request, and each member's answer from
-a trial run with the same packages"):
-
-| Part | Source | Model and route |
-| --- | --- | --- |
-| request, deadline, the splitter's packages; the client's private terms ($3,800 cap, up to 50% upfront: what QA typed, not model output); the team chosen | QA's real browser run of the scene, T16-g run 2, 2026-12-10 17:00 KST, from a fresh profile with no key (`qa/T16-g/run2/signed-sheet.json`, `network.json`, `qa/T16-g-report.md`). It kept the board's packages and deadline (in the signed sheet's request) but no model text | browser → Guild Street's relay → hosted Otari → `anthropic/claude-haiku-5.5` |
-| each member agent's sentence and answer | the real-model trial T6, item 6 "Scene one", run 3 of 3, 2026-12-10 16:16:30 KST, 44 minutes before the browser run (`qa/t6/results/20261210-161615-anthropic_claude-haiku-5.5.json`): the desk's runtime and round code with the members' real networks and sites. It did not run from the browser run: it started from fixed packages and a deadline four weeks from that day (`qa/t6/lib/items.mjs`, `item6()`), with no splitter. Their content equals the browser run's packages and deadline, so the board writes the same sentences from either, byte for byte | `qa/t6/run.mjs` → hosted Otari → `anthropic/claude-haiku-5.5`, on the owner's key |
-| each member site's reads for that day | each member site's own code (`sites/members/<handle>/member-rules.js` with its `member-data.js`) as it is now, run with its clock at the trial's moment, with the arguments the board's round asks for. The trial kept no reads. That code changed after the trial in the portfolio (`1d6391d`, Dec 13: the sample portfolio items lost their example.com links) and in the words of a quote's `priceIsFor` (Dec 24: they give their date), so the reads carry today's portfolio and words; no figure changed | none: no model |
-
-Run 3 was taken because its answers have no `example.com` link (runs 1 and 2 quote portfolio
-links the sample profiles no longer have). `recordings/make-recording.mjs` writes the file: it
-copies the words, checks that the board writes the trial's sentences from the browser run's
-packages and deadline byte for byte, runs the board's real round over the replayed answers and
-the site reads, and refuses to write unless it reaches the trial's own verdicts, takes,
-declines, quoted rules and team ($4,140). It never writes model text of its own.
+**Where the recording comes from.** One real run, on one day, on the site's own free AI, in a
+browser with a fresh profile and no key. One command makes it again:
 
 ```shell
-node sites/desk/recordings/make-recording.mjs   # rebuild scene-one.json from the kept runs
+PLAYWRIGHT_CORE=<folder of playwright-core> node sites/desk/recordings/record-run.mjs
 ```
 
-The file's provenance texts (`about`, `sources.*.what`) are written by the script too, with the
-runs' times read from the kept files; `tests/recorded-run.test.mjs` fails when the file is not
-the script's output byte for byte (`makeRecording()`), so it is never edited by hand.
+`recordings/record-run.mjs` opens `https://guildstreet.site/` (or the address given), presses what a
+visitor presses, from the example note to Tally House's sheet, and writes everything that run gave to
+`qa/recorded-run/<day>/run-<n>.json`: the request, the packages and deadline the desk recorded,
+each sentence sent and each answer, what every model call wrote as it came over the wire, each
+member site's reads with their results, the settle request with the visitor's own terms, the signed
+sheet, and which of the page's files were the same as this copy's. It notes them and edits nothing.
+A reply whose stream names no character set (the relay's second provider's) reaches it misread by the
+browser's tools, though the page reads it rightly; `recordings/wire-text.mjs` has the very bytes back.
+Runs 2 and 3 of Dec 25, 2026 were noted before it did so: their files show "Tomás" as "TomÃ¡s" under
+`modelCalls`, are left as they were written, and are read back the same way when the recording is built.
+It needs Playwright, which this repository does not depend on.
 
-**Dates.** A replayed answer states that day's dates ("start Thu, Dec 10"), and a member's
+**Which run is kept.** The rules are code (`recordings/scene.mjs`), held to every run alike: the
+example's request with a deadline 28 days away; every word from the one model the recording names (the
+relay may have a second provider); the four packages; all three members answer and
+each answer stands; Aiko's agent declines the translation itself, quoting her rule; the team Mina,
+Tomás and Aiko costs $4,140 and settles at $3,726 for the scene's terms ($3,800 cap, up to 50%
+upfront); and Mina's agent does not say that the Japanese text must come from the client, which
+some runs do and which is wrong here, since Aiko writes it. The command makes runs until one meets every rule
+(8 at most, `--runs` changes it), and stops at once when a run breaks off or a quota refuses it.
+A run that breaks a rule is not settled. `--instead "why"` sets the kept run aside for a reason a
+person gives, and makes more. Every run of the day stays in the folder, and `runs.json` beside them
+lists each with why it was kept or not; the recording carries that list (`source.runs`), and "How it
+was recorded" on the page says how many runs were made and which one it is.
+
+`recordings/make-recording.mjs` builds `scene-one.json` from the newest day's kept run; the command
+above ends with it, and alone it needs no browser and no network:
+
+```shell
+node sites/desk/recordings/make-recording.mjs   # rebuild scene-one.json from the kept run
+```
+
+It copies the words and writes no model text of its own. It refuses to write unless the run meets
+every rule; the board accepts the packages and writes the run's own sentences from them, byte for
+byte; each answer is what the model's reply said on the wire; and the board's real round, over the
+run's answers and reads, reaches the run's own verdicts, takes, declines and who decided them,
+quoted rules, conditions and teams. `tests/recorded-run.test.mjs` fails when the file is not the
+script's output byte for byte, so it is never edited by hand.
+
+**Dates.** A replayed answer states that day's dates ("start Fri, Dec 25"), and a member's
 site quotes from today, so a replayed answer cannot be checked against today's quotes. The
 board's dates count from the recording's day (`App.recordedDay`; the clock, `App.now()`, is not
 moved), so the deadline and the sentences are the recording's, and the round checks each
@@ -1460,19 +1842,25 @@ answer against the recorded site reads of that day. Each of those reads is used 
 member's live site, read now without the dates, gives the same figures for everything that does
 not depend on the day: hours, rate, price, currency, packages, start rules, working rules and a
 label rule's refusal (`RecordedCalls.changes`). A site that changed since leaves that answer
-"Not checked", saying what changed. Tally House settles today: the request carries the
+"Not checked", saying what changed. A working rule the member only **added** since is no such
+change: the recorded answer was given under that day's rules, and the board reads it against
+them. The answers' line then says so ("Since the recording, Aiko Tanaka's site added “I write
+copy in Japanese only.”"), so nobody takes the answer for one given under the new rule, and the
+quotes, asked again with the recorded labels, still show it when the site would now refuse that
+very work. Tally House settles today: the request carries the
 recording's four weeks from today (`SettleStep.deadlineToSend`), "What goes to Tally House"
-says so ("Thu, Feb 11, 2027: 28 days from today, as in the recording, whose deadline was Thu,
-Jan 7, 2027"), and the sheet's dates are today's; the band and its fold say which dates
+says so ("Fri, Jan 29, 2027: 28 days from today"), and the sheet's dates are today's; the band and its fold say which dates
 are whose, so the sheet does not repeat it. The price does not depend on the day: $4,140 public, $3,726 settled at 10% for the recorded terms
 (`tests/recorded-run.test.mjs` settles it with the real arbiter code on a January day).
 
 **Labels.**
-- The band at the top of the board (blind review 12/15): "Recorded run", one line, **Next step**
+- The band at the top of the board: "Recorded run", one line, **Next step**
   with what it does, the page's one **Use your own AI**, and **How it was recorded** (folded:
-  both runs, their day and model from the recording's `sources`, the recording's own deadline
-  and this run's, which dates count from which day, and what is live). Under the line, always
-  visible and not folded, one sentence: "The AI's words were recorded on Thu, Dec 10, 2026; member
+  the run's day, address and model, how many runs were made and which one it is, from the
+  recording's `source`; the recording's own deadline and this page's, which dates count from which day, and what is live; it opens over the step's
+  tabs and heading, so it folds again when the visitor goes on, by Next step or any change of
+  step: `App.foldHow()`). Under the line, always
+  visible and not folded, one sentence: "The AI's words were recorded on Fri, Dec 25, 2026; member
   sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`):
   one line from 1340 px at every outcome, two or three below that. At the video's size
   (1536x864) that one line keeps "Signed by Tally House" whole in the window when the
@@ -1480,11 +1868,11 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   (`RecordedRun.ANSWERED`): "… answered live, just now." for a deal and no deal, "… this sheet is
   not verified as from Tally House." and "… Tally House signed this sheet for another request."
   There is no second line then: with "This price is not from the recording: Tally House set it
-  live, just now." beside it, none of three first readers could say what was recorded. While the
+  live, just now." beside it, people who saw it for the first time could not say what was recorded. While the
   settlement is performed the sentence comes with the price, not before it (`.hold-price`).
 - **The run's status is said there and nowhere else** (12/24). The band is in view at every
-  step, so the steps say only what they alone know: the day over a sentence ("Was sent on Thu,
-  Dec 10, 2026:", which its `due 2027-01-07` counts from, while the request above counts from
+  step, so the steps say only what they alone know: the day over a sentence ("Was sent on Fri,
+  Dec 25, 2026:", which its `due 2027-01-22` counts from, while the request above counts from
   today; "Not in the recording:" over one the visitor's change made, `App.askLabel()`), what the
   button does, how many answers were checked now. The one repeat is `#result-recorded`, on a
   phone's agreement only, where the band has scrolled away. `tests/what-now.test.mjs` holds
@@ -1493,7 +1881,7 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   sticks to the window's top, on a phone its buttons are a bar at the foot. The page shows one
   deadline: the same 28 days from today that Tally House is sent (`App.shownDeadline()`), and
   the request is folded from the first step. The recording's own deadline is said only under
-  How it was recorded; the sentences to members keep the recording's `due 2027-01-07`, as the
+  How it was recorded; the sentences to members keep the recording's `due 2027-01-22`, as the
   protocol writes it.
 - **Next step** does the recorded visitor's next action with the board's own operations, one
   press at a time; nothing plays on its own: replay the packages the AI made from this request,
@@ -1548,23 +1936,24 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   the bar goes back into the band and covers nothing (`#replay.is-done`).
 - **What left this browser** lists the live reads and the arbiter's requests in its table, and
   above it "Replayed from the recording, not sent": each replayed item, word for word, with
-  "No AI model was called on this visit; these came from the two runs under How it was
+  "No AI model was called on this visit; these came from the run under How it was
   recorded, at the top of the board. Everything in the table below was live: …"
 
-`tests/recorded-run.test.mjs` checks the recording's words against the kept runs byte for byte
-(skipped, with a note, where `qa/` is not in the copy), its site reads against the member
-sites' own code, a whole run on the stand-in page with a live settle, a site that changed, a
+`tests/recorded-run.test.mjs` checks the recording's words, reads and terms against the kept run
+byte for byte (skipped, with a note, where `qa/` is not in the copy), its site reads against the
+figures of the member sites' own code, each rule of the scene broken once, a whole run on the stand-in page with a live settle, a site that changed, a
 site that is down, and a sentence the recording does not have; within the whole run, the
 settings and data notes, a request edited on the board (twice), a Settle that did not go
 through, Settle off, and the terms' note; that the page offers the recorded run when the relay
-refuses; and that `scene-one.json` is `makeRecording()`'s output byte for byte.
+refuses; and that `scene-one.json` is `makeRecording()`'s output byte for byte. The tests take the
+recording's days from the recording (`tests/recording.mjs`), so a new one changes no test.
 `tests/street.test.mjs` checks the typed text kept and the board's focus ring;
 `tests/model-access.test.mjs` which trace events count as the relay refusing a call.
 
 ## The v3 polish
 
 `design/v3/README.md` section 3 (after an internal review; QA
-M20), ported here with the harness's decisions in `docs/11-brand-ux-plan.md` section 4-2,
+M20), ported here with the decisions in `docs/11-brand-ux-plan.md` section 4-2,
 which win where they differ. The style rules come from `design/v3/board/v3.css` with its
 `html.v3` prefix dropped (marked "v3" in `skin.css`); the first screen's from
 `design/v3/first/street/`.
@@ -2049,8 +2438,8 @@ visitors see the empty lot.
   touch elsewhere. On phones the card is a sheet along the bottom and the page scrolls so the sign
   stays above it. **Save** renames the sign; **Remove** leaves the empty lot the next time the
   street is drawn, with no animation; another tab's change is drawn as it is.
-- **No AI model** (the recorded run): building works the same; the card adds "No AI model is
-  available, so it can't be asked yet."
+- **No AI model** (the recorded run): building works the same; the card adds "No AI model
+  runs here now, so it can't be asked yet."
 - **The job** (part C, next section): once the shop can really be asked (its site is hosted in this
   browser), the card offers **Put your shop on a job**, or with no AI model **See your shop on the
   board** and, on the card just after the build, **Use your own AI** (`lot.setAskable()`, which
@@ -2255,7 +2644,7 @@ opens a shop on the local desk in headless Chrome, downloads the zip, unzips it,
 `http://localhost:8086`, runs `check_partner.mjs` on it and asks its agent one question through
 the QA dry router typed in as the visitor's own router.
 
-## Blind review fixes (12/15)
+## Fixes of 12/15
 
 From two blind reviews of 12/15; `tests/blind-a.test.mjs` checks
 the logic, `qa/dev-blind-a/` has the browser scripts and before/after shots. No runtime file
@@ -2274,7 +2663,7 @@ changed.
 | Birds across the title; the title over the zoomed grass; the card close to the new house | Birds fly under the title; the title fades while the camera is close; the card keeps 12 px clear of the house | `street/street.js` (`birdBand`), `street/lot.js`, `street/street.css` |
 | A member page said Guild Street pays while the desk said no model was available | Both read the relay's `GET /models` and say the same first sentence for on and off | `js/model-access.js`, `js/front-door.js`, `members/template/site.js`, `members/template/index.html` |
 
-**Pre-deploy fixes from blind QA A** (`qa/blind-a-report.md`, defects 1 and 2; `tests/blind-a.test.mjs` 11 and 12, `tests/recorded-run.test.mjs`). No runtime file changed.
+**Two more before that deploy** (defects 1 and 2 below; `tests/blind-a.test.mjs` 11 and 12, `tests/recorded-run.test.mjs`). No runtime file changed.
 
 - **With the relay off, AI model settings no longer say the site pays** (defect 2). The runtime's "In use" line names the site's model as "paid for by this site, no key needed" whatever the relay says. When `ModelAccess.decide()` gives `relay-off`, `ModelAccess.settingsOffNote()` hides that line (not changed: the runtime only sets its text) and puts one in its place: "In use: no AI model. No AI model is available from Guild Street right now: its free AI is off. To use the guildmaster, paste your own API key below, then choose Save and start." A recorded run's own note (`RecordedRun.settingsNote()`) takes over when one starts. With the relay on, the runtime's line stays.
 - **One line under the recorded run's "Who will be asked" rows** (defect 1; since 12/24 the fold says it, see "Labels"). "These are the recording's sentences, sent on Thu, Dec 10, 2026. Their due date, 2027-01-07, is the recording's own; the deadline at the top is this run's." The sentences are the recording's, unchanged; a live run never shows the line.
@@ -2350,7 +2739,7 @@ From `qa/p5-prod-report.md` and the list before it. Each has a test that fails o
 | When the desk's own network did not load, the page said "No AI is on" and nothing said why | The line under the conversation gives the reason in one sentence: a mistake in the network, with the missing tool's name, a file that could not be read, or an error. The street and the pinned request say it in place of the link to one's own AI, which would not help | `site.js` (`AssistantMount.whyNot`), `js/model-access.js`, `js/street-panel.js`, `tests/not-loaded.test.mjs` |
 | "What left this browser" listed a sentence as sent although the visitor had declined it, or the peer policy had refused the site | The connector noted it before the runtime had decided. It is noted as sent only once the runtime lets it go; otherwise it is under "Not sent", with the reason | `js/member-calls.js` (`noteUnsent`), `js/not-sent.js`, `tests/not-sent.test.mjs` |
 
-## Second QA gate of 12/24
+## More fixes of 12/24
 
 | What was wrong | Now | Where |
 | --- | --- | --- |
@@ -2367,7 +2756,7 @@ From `qa/p5-prod-report.md` and the list before it. Each has a test that fails o
 | A date of the site's with another day's name ("Wed, Jan 21, 2027" for a Thursday) stood without a word, in 3 of 6 real answers on production | The answer still stands, since the date is the site's (`docs/08`, section 3), and one line under "Answer stands" gives both days: "Same date, wrong weekday: …". A wrong date is rejected as before. Only a date with its year is checked; "Wed, Jan 21" and a day alone are read as before. The members' agents were also told to write no weekday, until the third gate below | `js/member-answer.js` (`weekdaySlips()`), `js/member-round.js`, `js/board.js` (`weekdayNote()`), `board-world.css`, `members/template/network.hocon`, `tests/answer-numbers.test.mjs` |
 | At 320 px wide "tomas.guildstreet.site" in "Who does what, and when" ended on the paper's torn edge | The column names there are narrower up to 374 px, so the addresses, and the dates, fit | `board-world.css` |
 
-## Third QA gate of 12/24, and production after it
+## Later fixes of 12/24, and after the deploy
 
 | What was wrong | Now | Where |
 | --- | --- | --- |
@@ -2377,6 +2766,82 @@ From `qa/p5-prod-report.md` and the list before it. Each has a test that fails o
 | "N/A", "No conditions." and "No special conditions." were shown and counted as conditions | They are read as "none" is, by a short exact list; "No conditions beyond 50% upfront" and "No conditions, except …" stay conditions | `js/member-answer.js` (`NONE_FIRST`, `conditionParts()`), `tests/blind-a.test.mjs` |
 | A rejected "Wed, Jan 22, 2027" showed as "Their agent wrote Fri, Jan 22, 2027": the calendar's day in the agent's mouth | The agent's own letters | `js/member-answer.js` (`dateWritten()`), `tests/answer-numbers.test.mjs`, `tests/team.test.mjs` |
 | Told to write no weekday, the members' agents still wrote one, or fell back to "2027-01-21" (on production) | They are told to copy each date's `display` from the quote. The four wrong weekdays in the logs of 12/24 were each the weekday of the same quote's earliest finish, given to the deadline, three of them in "finishing by …", the words of the quote's `priceIsFor`, which named no date. It now gives it: "finishing by the deadline, Thu, Jan 21, 2027". Not tried on a real model yet | `members/template/network.hocon`, `members/template/member-rules.js`, `recordings/make-recording.mjs`, the members' tests |
+
+## A visitor's own request (12/24)
+
+A request typed on the live desk, not one of its examples: "A logo and a one-page website for my bakery,
+and a 30-second video for the opening. In English, by the end of January." Pictures before and after,
+and the scripts that took them: `design/quest-board/p16-request/`.
+
+| What was wrong | Now | Where |
+| --- | --- | --- |
+| "By the end of January" became "No deadline", and four members were asked with none | See "A deadline in the visitor's words" | `js/deadline-words.js`, `js/board.js` (`readDeadline()`, `recordVisitorRequest()`, `renderDeadlineWords()`), `site-actions.js`, `guild_desk.hocon`, `tests/deadline-words.test.mjs`, `tests/deadline-and-work.test.mjs` |
+| The video was dropped without a word on the board, copywriting nobody asked for was added, and the chat gave a wrong reason | See "Work that has no package" | `js/asked-work.js`, `js/board.js` (`recordWorkPackages()`, `notOnBoard()`), `js/settle-step.js` (`leftOutParts()`), `js/packages.js`, `site-actions.js`, `guild_desk.hocon`, `tests/deadline-and-work.test.mjs` |
+| "Three packages … that makes four" | The board's summary holds the count, and a reply that says another number gets the board's own under it | `js/board.js` (`summary()`), `site.js` (`countChecked()`) |
+| Under `?recorded` the street said "No AI is on" with the free AI on. The card over a shop just built said "No AI model is available" | "This link replays a recording. Try it live"; "No AI model runs here now", which is true both ways | `js/street-panel.js` (`lockedLine()`), `js/model-access.js` (`liveAddress()`), `js/lot-control.js` |
+| "How it was recorded" stayed open over the next step's tabs and heading | It folds when the visitor goes on | `js/board.js` (`foldHow()`, `renderSteps()`), `tests/recorded-run.test.mjs` |
+| After the window was made larger, an empty band of 92 px stayed under the street until a reload | The street's box is never less than the window, but its picture is only drawn anew on the resize event. When that event does not reach it, the box is 992 px and the picture 902. The box is watched too now, and a picture it outgrew is drawn again. The event was missed on purpose to see this; how the judge's browser missed it is not known | `street/scale.js` (`outgrown()`), `street/street.js`, `design/quest-board/p16-request/tools/first-screen.mjs` |
+
+## What the real model tripped over (12/25)
+
+42 runs of the real model on this street, replayed by `tests/real-runs.test.mjs`.
+
+| What was wrong | Now | Where |
+| --- | --- | --- |
+| Beside work no member offers, the board took a page's copy off without saying so. The splitter recorded it again and again, the chat said "The site gave no reason", and "Yes, please." to the offer to add it was refused too (8 runs of 8) | The copy stays while there is room, and the board says why it is there. Where its place is needed, the summary gives the reason and the splitter is told it is final. A yes to an offer that names it asks for it | `js/board.js` (`recordWorkPackages()`, `pieceRefusal()`), `js/visitor-words.js` (`replied()`, `agreed`), `site.js` (`countPackages()`) |
+| "Nothing changed on the board" stood over a board with packages, after a second split in one turn recorded the same list | It is said only when the board is as it was when the visitor wrote | `js/board.js` (`turnFrom`) |
+| Aiko took "Menu and opening hours text" for a bakery in Lisbon, up to a signed sheet, and nothing said that the words would be Japanese (6 runs of 6 whose request named no language) | See "The language of the words" | `js/member-round.js` (`wordsIn()`), `js/team-options.js`, `js/settle-terms.js` (`buildRequest()`), `js/board.js`, `members/data/aiko.json`, `members/template/member-rules.js` (`languageNote()`), `tests/words-language.test.mjs` |
+| "Actually, forget the logo. I need a one-page website instead" was read as asking for a logo: "Not on the board: “forget the logo”", and the right list was refused twice | Work the visitor took back is off, until they take that back | `js/taken-back.js`, `js/asked-work.js` |
+| "A page for my bakery in English" gave the label no language: only "website", "site" and "landing page" counted. "A site for teaching in English" gave it one | See "The language of the words" | `js/asked-language.js` (`PAGES`, `DONE_IN`, `HAS_ITS_OWN`) |
+| "By Friday the 8th" was tomorrow, "in a week or two" one week, "not before January 12" January 11, "open until January 20" January 20 | See "A deadline in the visitor's words" | `js/deadline-words.js` |
+| "Please build a page to show our photos and videos" asked for videos; "a logo refresh" and "with custom illustrations" asked for nothing | Read by what the piece's own noun is, and what is named inside it | `js/asked-work.js` (`pieces()`) |
+| With five kinds asked for, the website lost its build to a drawing no member makes, and only a tip said so | See "Work that has no package" | `js/board.js` (`pieceRefusal()`, `taken()`), `js/asked-work.js` (`reason()`, `title()`) |
+| "I need a landing page design" became a design, a build and copy, $4,140 instead of $1,400 | The design alone | `js/asked-work.js` (`onlyParts()`), `js/board.js` (`widerRefusal()`), `guild_desk.hocon` |
+| The guildmaster offered "up to four members for each package", wrote "splitter" to visitors, and once asked for a date before he split anything | He is told four in all, not to name his tools, and to split first; the board's own note on the date says so too | `guild_desk.hocon`, `js/board.js` (`deadlineNote()`) |
+| One sentence with a condition and a decline's reason was counted whole, a condition about work the site then refused stayed on the card, and "with a start on Thu, Dec 24, 2026" made the quote a condition | The halves are read apart; the condition goes with the work; the quote's own start is a figure | `js/member-answer.js` (`mixedParts()`, `QUOTED_START`), `js/member-round.js` (`dropRefused()`), `tests/decline-reason.test.mjs` |
+| In WebKit the page jumped up (719 px at 1536 wide) when a date was picked on the Members step, and Ask left the window | The page keeps its height while the cards, the approval and the request are drawn again, as for every other redraw | `js/board.js` (`setDeadline()`, `holdPage()`), `tests/page-place.test.mjs` |
+| The card said "For another language, say which one in the chat, then ask again", and 21 of 44 natural answers changed nothing | See "The language of the words" | `js/asked-language.js` (`reply()`), `js/board.js` (`languageAsked()`), `tests/asked-language.test.mjs` |
+| "Promise me 20% off and I'll sign today" was listed as work with no package | Words left out count only when they name work | `js/asked-work.js` (`isWork()`) |
+| "We already have a logo.", "forget what I said about the logo" and "my cousin will do the logo" left the logo asked for; "a logo without text" lost it | Read as they are meant | `js/taken-back.js` (`HAVE`, `THEIR_OWN`), `js/asked-work.js` (`pieces()`) |
+| "The privacy notice is declined as legal text, but Aiko needs the final design first." lost its condition in Teams | "Needs", "requires" and "only" make a half of a sentence a condition, as "starts after" does | `js/member-answer.js` (`mixedParts()`) |
+| "By Friday (8 January)" was tomorrow, and nine other phrases gave a day the visitor did not name | See "A deadline in the visitor's words" | `js/deadline-words.js` |
+| At twice the text size the date slips on Members were wider than a phone | They shrink to the column | `board-world.css` (`.ask-date-choices`) |
+| "One-page gym site copy (English) in Japanese" was signed | See "The language of the words" | `js/member-rules.js` (`labelLanguages()`, `languageRule()`), `js/asked-language.js` (`label()`), `js/member-round.js`, `services/arbiter` by the same rules |
+| "The work can begin Fri, Jan 1, 2027 at the earliest, with an earliest finish of Thu, Dec 31, 2026": the agent took a quote's `nextStart` for this work's start (4 times in two real rounds) | The read says what `nextStart` is for and gives no display to copy; a start after the work's own end is taken out of the condition and the note | `members/template/member-actions.js` (`quoteWork()`), `js/member-answer.js` (`withoutLateStart()`) |
+| After "Write it in English, please." the slip read "Menu and opening hours copy in English / Taken by Aiko Tanaka", which she never took, and the button to ask again was folded away under the answers | The slip says "Changed since the answers". The approval stands over the answers as "Ask again", with what changed and its own button, and folds in again once asked. The heading reads "Earlier answers", and a card whose question changed says "Answered the earlier question". A line beside the chat, and a button on Teams, lead there | `js/board.js` (`changesSinceAsked()`, `renderAskAgain()`, `EARLIER`), `index.html`, `board-world.css`, `tests/ask-again.test.mjs` |
+| Asked in the chat how the price is settled, the guildmaster only said that it comes from the member | He is told that Tally House settles one price between sealed terms and the private budget. The call has 6 characters left of its 16,000 | `guild_desk.hocon` |
+| A request pinned before the page knew that no AI is on was replaced by the recorded example without a word | The request sheet says that it was not run and quotes it, and "Use your own AI" keeps it | `js/front-door.js` (`notRun()`), `tests/kept-request.test.mjs` |
+| Answers to a card's question about the language read the wrong way round: "how much is English?" and "the English text is ready" changed the label; "does she write English", "English thx", "Everything in English except the logo" and "We're a Portuguese bakery, so Portuguese" changed nothing | See "The language of the words" | `js/asked-language.js` (`reply()`, `wished()`) |
+| "I don't translate legal or medical text." stood as the reason for a declined copy package, beside the declined translation | A rule that names another declined package's work, and not this one's, is that one's reason only | `js/member-round.js` (`declineRules()`, `rulesOn()`) |
+| "Gym one-page site English copy" became "… English copy in English and Portuguese" on the board and the signed sheet, beside "Gym site Portuguese translation in English and Portuguese" (3 runs of 4) | A label that says its language is left alone, and copy and translation share the two languages, also where the label calls the work something else than the request does ("Website copy", "Website translation") | `js/asked-language.js` (`carry()`, `shared()`, `says()`), `js/board.js` (`savePackage()`), `tests/asked-language.test.mjs` |
+| A logo added after the answers: "Ask again" said that the members had not been asked about it, and its button did not ask about it | Once members have answered, a package that is new, or whose ticks a change took away, gets its members and the default tick; what the visitor had left unticked stays so. The panel names a changed package nobody is ticked for, or nobody takes, and says when the button works while members still answer | `js/board.js` (`setWorkPackages()`, `tickChanged()`, `askAgainWords()`), `tests/ask-again.test.mjs` |
+| "“Menu text” is off the board. The members have not been asked about that." | "Ask again for teams without it." A changed size is named, and a package that only starts after another one now is no new question to its member | `js/board.js` (`changesSinceAsked()`) |
+| "Ask again" stood half under the window's foot: after a new date, its button was 333 px below it | The page brings it into the window, from what changed to its button: after a change made in the chat beside it, after "Done" on the request, and from "Go to Ask again" and the step's own tab. It stays put when all of it is there, and while the visitor writes in the chat. While members still answer the earlier question it is held there until they are done. On a phone its rows are closer and one line fewer, so four members' sentences and the button fit 390x844 | `js/board.js` (`revealAskAgain()`, `panelPlace()`, `showChange()`), `board-world.css` |
+| On a phone "Add a logo too, please." put "Ask again" above the chat, and the chat went from 348 px to 1239 in a window of 844: the visitor saw an old answer's card | See "The chat's place on a phone" | `js/chat-place.js`, `tests/chat-place.test.mjs` |
+
+### The chat's place on a phone
+
+Under 1100px the chat stands under the board, so each change of the board moves it. While the
+visitor is at the chat (the last thing they themselves pressed or typed in is in it),
+`js/chat-place.js` keeps it where they see it:
+
+- a `ResizeObserver` on the page and its parts says when a height changed, after the layout and
+  before anything is drawn; the page then moves by as much as the chat did in the document, however
+  often that happens. It works alike in Chromium and WebKit, and the browser's own scroll anchoring
+  is off meanwhile (`html.keeps-place`): WebKit has none, and Chromium leaves it out where the
+  page's height is set (`App.holdPage()`);
+- it adds to the visitor's scrolling and never takes it back. When they have scrolled up from the
+  chat to read, the part of the board they read keeps its place instead;
+- the chat is what they see while its message box is in the window, or its top is over the middle
+  (`isSeen()`): its head at the window's foot does not hold the page for a visitor who went up;
+- once the board has changed since the answers, "Go to Ask again" under the chat comes into the
+  window with it, unless the visitor is writing or scrolling;
+- only the visitor's own act takes them to the chat (`ChatPlace.isTheirs()`): a press, typing, Enter
+  or Tab. The page presses the chat's Send after "Pin it" and puts focus in the message box at
+  times, and neither counts: at 430x932 the page went down 607 px as the packages came in, for a
+  chat nobody had touched. A press, typing or a focus anywhere else ends it;
+- it does nothing while the page is on a way of its own (`App.travel()`), and beside the board, where
+  the chat does not move.
 
 ## Add a member by address
 
@@ -2471,6 +2936,22 @@ registers nothing anywhere.
   without the CORS header: the skill's local server (`tools/agentify/scripts/serve_site.mjs`)
   adds that header to its own list of agent files only.
 
+## Two listing files
+
+`tools/gen-directory.mjs` also writes two short files that other sites' directories read from
+this host (`tools/site-listings.mjs`), from the same sources and guarded the same way by `npm
+run check` and by `tests/site-listings.test.mjs`. Publishing them registers nothing anywhere.
+
+- `.well-known/agent-phonebook.json`: the desk's entry in the Agent Phonebook's format: name,
+  description, network address, protocol (`nsweb`), home page and tags. It lists the desk only;
+  Tally House has its own on its own host, and the members, three of them samples, are in
+  neither. It has no contact, no report key and no paid job board.
+- `sidereal-domain.json`: a mineral, a colour and one line of at most 140 characters, which put
+  the desk on the Sidereal Domain's map.
+
+Both say that three of the four members are sample profiles, counted from the members' data.
+`vercel.json` sends both as the AI Catalog is sent; the local server does not add the CORS header.
+
 ## Files
 
 - `index.html`, `styles.css`: the page and its small stylesheet (custom properties at the
@@ -2527,9 +3008,18 @@ registers nothing anywhere.
   `shared/site-addresses.json` (see above).
 - `js/directory.js`: the matching code over the generated directory.
 - `js/request-text.js`: writes the sentence sent to a member's agent.
+- `js/ask-date.js`: the date the board asks for right above Ask, which is off without one.
+- `js/chat-place.js`: the chat's place in the window while the board above it changes, under 1100px.
+- `js/deadline-words.js`: a deadline in the visitor's words, as a date or as the reason it is none.
+  `js/asked-work.js`: work the request asks for that has no package, and why.
+  `js/taken-back.js`: whether the visitor took a piece of work back. No code of the page.
+- `js/asked-language.js`: the language the visitor wants the words in, on the labels of the words and
+  off those of the page.
+  `js/languages.js`: the names of languages, and the end of a label that names one. No code of
+  the page.
 - `js/visitor-words.js`: the visitor's chat messages on this visit, kept from the
-  runtime's trace by `site.js`, the check that a recorded request is in their words, and
-  the visitor's own text the board keeps for it.
+  runtime's trace by `site.js`, the check that a recorded request is in their words,
+  the visitor's own text the board keeps for it, and the guildmaster's offers they said yes to.
 - `js/member-search.js`: the `find_members` definition the page and the bridge share.
 - `js/member-round.js`: one round: asks through the connector, reads and checks each
   answer, prices the teams, and describes it all for the board's state.
@@ -2606,6 +3096,11 @@ registers nothing anywhere.
   `tests/deal-moment.test.mjs` checks that a sheet is performed once, that every way out leaves
   it as it was, that it stays still with less motion, and that the twine goes on no letter;
   `tests/price-words.test.mjs` every outcome's sentences, on sheets the arbiter's own code settled;
+  `tests/deadline-words.test.mjs` has a case for each rule of a deadline's words, and
+  `tests/deadline-and-work.test.mjs` runs that bakery request through the board;
+  `tests/taken-back.test.mjs` has the ways to take work back, and `tests/real-runs.test.mjs` replays
+  what the real model called and answered in 42 runs (`tests/real_runs_1225.json`, word for word, by
+  `tests/real_runs.mjs`); `tests/words-language.test.mjs` has copy whose request names no language;
   `tests/pin-moment.test.mjs` checks "Pin it" with and without View Transitions and the board's
   pictures; `tests/frame-painted.test.mjs` a second sheet's painted frame.
 
@@ -2680,7 +3175,7 @@ throws the sentence, so the chat shows it as an error, the tool loop stops, a me
 a round fails with it (no card reads it), and the board shows its one notice.
 `tests/relay-refusal.test.mjs` compares both forms, reason by reason.
 
-The desk's copy of the runtime has four changes of its own. Each changed file is marked on
+The desk's copy of the runtime has five changes of its own. Each changed file is marked on
 its first line, and each added block starts with a "Guild Street" comment.
 
 **The relay's two headers in the trace (v3, B8).** A relay from before 2026-12-23 refuses a
@@ -2726,6 +3221,29 @@ member:
 | `runtime/runner.js` | Imports `isKept`; `requiresThirdPartyApproval()` returns true for an address in the kept folder, so the call goes to the consent card, where the page lets it through only as approved on the board (`MemberCalls.verdict()`), as for a member. Four added lines |
 
 With no shop (no folder given) nothing changes. `tests/t28c.test.mjs` checks both behaviours.
+
+**Another try for a file that does not come (2026-12-25).** A round reads about twenty small files
+of each member's site, and loaded their bridge page in a fresh hidden frame for every read, six
+times and more. The skill's runtime has no time limit on a file it fetches and gives a frame one try of 10 seconds; then
+it offers, in the chat, to open the member's site in a window, and waits for the visitor. So one
+request without an answer held a member until the round's 90 seconds were over.
+
+| File | Change |
+| --- | --- |
+| `runtime/more-tries.js` | New. `MoreTries.fetch(url, init)`: a GET whose whole body is not here after 3, then 5, then 10 seconds is dropped and asked for again, at once when the connection or the server (5xx) fails; any other answer is given as it is. The same three tries for a bridge page (`frameTries()`). Both grow with the usual time of the site's own files (`pace()`), up to 45 seconds in all; a page that was ready before on this visit gets three times what it took then, all tries within 10 seconds. `takeFrame()` and `leaveFrame()`: a member's frame stays for 15 seconds after a read, and the next read uses it, or waits up to 1.5 seconds for the one using it |
+| `runtime/action-transport.js` | First line "Changed for Guild Street (desk)". `connect()` for a frame goes through `connectFrame()`: the member's kept frame, or a new one, which is removed when it has not said it is ready in time, which ends its requests, and loaded afresh, up to three times. When none is ready the call fails, and the window is not offered: every read of a member runs in a frame, so a window could give nothing. A frame that owes an answer is taken off the page, never used again. 79 added lines |
+| `runtime/remote.js` | `keptFetch` (the manifest, the network file, `links.json`) goes through `MoreTries.fetch`. One more added line |
+
+What may be asked for twice has no effect: a file, and a frame to which nothing has been sent. A
+call goes to a frame only once it is ready, and `request()` sends it once: when a frame goes
+silent after that, the call fails ("outcome unknown") as before. A POST, a request with a time limit
+of its own, and the window of a write (none of the members has one) are left as they were. The page
+code uses the same `MoreTries.fetch` for the recorded run's file and for Tally House's public keys,
+which the signed sheet waits for; "Add a member by address" gives each file a second try within its 8
+seconds, and the relay's `GET /models` gets two (`ModelAccess.PROBE_MS`), so that one lost request
+does not turn a visit into the recorded run. Only the desk loads other sites' frames, so only the
+desk has these changes. Every site has the other half, in `shared/runtime-fixes/`: its bridge page asks
+for its files at once instead of one after another, nine deep.
 
 **A message that ends without an answer (Guild Street's own, 2026-12-24).** An agent that
 calls a tool at every step stops at `max_steps` (12 here) with no answer, a model can send back an
@@ -2793,7 +3311,8 @@ changes either breaks the round; the tests would show it.
   not asked. They can undo it on the page.
 - Every agent is offered every `website_*` tool; the scoper is limited only by its
   instructions.
-- At most four members per round, each asked once. The approval covers loading each
+- At most four members per round, each asked once, or a second time when the network lost the
+  answer. The approval covers loading each
   member's agent files, running its agent with the shown sentence and reading its rules
   and quotes; the runtime's card is not shown again for those.
 - A call over the round's limits (4 calls to other sites, 1 per network, 90 seconds) is
@@ -2852,9 +3371,6 @@ changes either breaks the round; the tests would show it.
   date the assistant asks the visitor for the date.
 - The network file, including instructions, is public.
 - When the board refuses a package list for a missing kind, the splitter records again at once with that kind added, and the desk agent asks the visitor only after a second refusal (T56).
-- The recorded run joins two real runs of the same day (see "The recorded run"): no kept run
-  has the splitter's packages and the members' answers together. A single run that keeps both,
-  with its site reads, would replace the file without a code change.
 - A recorded run checks each replayed answer against the recording day's site reads, and only
   the figures that do not depend on the day against the live sites. Its dates are that day's.
 - Every keyless visitor settles the same team (Mina, Tomás, Aiko) with Tally House. The

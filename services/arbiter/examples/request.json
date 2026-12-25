@@ -7,6 +7,7 @@
   ],
   "notCovered": ["translation"],
   "deadline": "2027-01-14",
+  "nonce": "5vQ0mWc8TtK1yHn2dRzX4A",
   "team": [
     {"site": "http://localhost:8081/", "packages": ["design"]},
     {"site": "http://[::1]:8085/", "packages": ["frontend"]},

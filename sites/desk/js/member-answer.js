@@ -101,7 +101,7 @@ export class MemberAnswer {
    * Hours given under a label instead of a unit: "Hours: 28", "Hours = 28" and, at the
    * start of a clause or table cell, "Hours 28". A table row reads this way after
    * plainText() ("Package: Design, Hours: 28, Price: $1,400.") so a wrong figure in a table
-   * is checked like one in a sentence (blind QA 12/15). Dates are taken first, so "Hours:
+   * is checked like one in a sentence. Dates are taken first, so "Hours:
    * Dec 28" is a date, and a time or range of opening hours is no count.
    */
   static LABELLED_HOURS = new RegExp(String.raw`(?:(?<![\w'-])hours?\s?[:=]\s?|(?<=^|[.!?;,(]\s?)hours?\s)(\d+(?:\.\d+)?)` + MemberAnswer.NOT_A_COUNT, "g");
@@ -388,7 +388,7 @@ export class MemberAnswer {
     if (!condition) {
       return MemberAnswer.unclear("The CONDITIONS line is empty.");
     }
-    // The CONDITIONS line, less its sentences that only restate the quote (blind review 12/15:
+    // The CONDITIONS line, less its sentences that only restate the quote (a real answer's
     // "Condition: Standard English to Japanese translation is 16 hours at $45/hour, $720
     // total, …" was shown and counted as a condition). Those sentences are kept as aside.
     const split = MemberAnswer.conditionParts(MemberAnswer.plainLine(condition));
@@ -423,6 +423,12 @@ export class MemberAnswer {
   static QUOTE_WORDS = /[$€£¥]\s?\d|\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|h)\b|\b\d{4}-\d{2}-\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\d+(?:\.\d+)?\s?%|\b(?:fits?|meets?|within|well before|before your|no rush|on time|quoted?|price|priced|total)\b/i;
 
   /**
+   * The quote's own start, which CONDITION_WORDS would take for "starts on" a term: "with a start
+   * on Thu, Dec 24, 2026", "starts 2026-12-24". Its date is the site's, or the answer is rejected.
+   */
+  static QUOTED_START = /\bstart(?:s|ing)?\s+(?:(?:on|of|from)\s+)?(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}|\d{4}-\d{2}-\d{2})\b/gi;
+
+  /**
    * A sentence on the CONDITIONS line that says there is none, before anything that follows it:
    * "None.", "none - the date works", "None needed.", "N/A", "Not applicable.", "No conditions.",
    * "No special conditions apply." (QA 12/24, S5). The list is short and exact: the words must
@@ -451,32 +457,256 @@ export class MemberAnswer {
    */
   static conditionParts(line) {
     const text = String(line || "").trim();
-    const pieces = text.split(/(?<=[.!?…]["”’)\]]?)\s+(?=["“'‘(\[A-Z0-9$€£¥])|;\s+/).map((piece) => piece.trim()).filter(Boolean);
+    const pieces = MemberAnswer.sentences(text);
     const kept = [];
     const aside = [];
     const none = MemberAnswer.NONE_FIRST.exec(text);
     if (none !== null && none[0].length === text.length) {
       return {condition: null, aside: ""};
     }
+    const terms = (words) => MemberAnswer.CONDITION_WORDS.test(words.replace(MemberAnswer.QUOTED_START, " "));
     for (const piece of pieces) {
       const left = MemberAnswer.NONE_FIRST.test(piece) ? piece.replace(MemberAnswer.NONE_FIRST, "") : null;
       const quotes = MemberAnswer.QUOTE_WORDS.test(left ?? piece);
-      const restates = !MemberAnswer.BUT_NONE.test(piece) && !MemberAnswer.CONDITION_WORDS.test(left ?? piece)
+      const restates = !MemberAnswer.BUT_NONE.test(piece) && !terms(left ?? piece)
         && (left === null ? quotes : quotes || !MemberAnswer.EXCEPT.test(left));
       (restates ? aside : kept).push(piece);
     }
     if (!aside.length) {
       return {condition: text || null, aside: ""};
     }
-    const sentence = (piece) => {
+    return {
+      condition: kept.length ? MemberAnswer.joinSentences(kept) : null,
+      aside: MemberAnswer.joinSentences(aside),
+    };
+  }
+
+  /**
+   * A CONDITIONS line's sentences, and its clauses after ";".
+   *
+   * :param text: The line.
+   * :return: The pieces, trimmed.
+   */
+  static sentences(text) {
+    return String(text).split(/(?<=[.!?…]["”’)\]]?)\s+(?=["“'‘(\[A-Z0-9$€£¥])|;\s+/).map((piece) => piece.trim()).filter(Boolean);
+  }
+
+  /**
+   * Put pieces from sentences() together again, each as a sentence of its own.
+   *
+   * :param pieces: The pieces.
+   * :return: The text.
+   */
+  static joinSentences(pieces) {
+    return pieces.map((piece) => {
       const bare = piece.replace(/[;,:\s]+$/, "");
       const whole = /[.!?…]["”’)\]]?$/.test(bare) ? bare : `${bare}.`;
       return whole.charAt(0).toUpperCase() + whole.slice(1);
+    }).join(" ");
+  }
+
+  /**
+   * A date as an agent writes it, with the month's name or as YYYY-MM-DD; and what makes one the
+   * start of the work: "can begin Fri, Jan 1, 2027", "the earliest start is", not "the next possible
+   * start is", nor a finish between the two.
+   */
+  static MONTH_STARTS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  static WRITTEN_DATE = /(?:\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?,?\s+)?(?:\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?|\b(\d{4})-(\d{2})-(\d{2})\b)/gi;
+  static STARTS_ON = /\b(?:start(?:s|ed|ing)?|begin(?:s|ning)?|commenc(?:e|es|ing))\b(?!.*\b(?:start|begin|commenc|finish|done|complet|deliver|ready|deadline|due|end)[a-z]*\b)/i;
+
+  /**
+   * Take out of an agent's words a start that lies after the work's own end. A quote gives, beside
+   * its start and finish, the day a following package may start; models have read that one as this
+   * work's start: "the work can begin Fri, Jan 1, 2027 at the earliest, with an earliest finish of
+   * Thu, Dec 31, 2026." Every date there is the site's, so the check of the figures passes it. From
+   * such a sentence only what stands before the claim is kept ("Mina starts only after 50% is paid
+   * upfront."), or nothing.
+   *
+   * :param text: The agent's words: a condition or a note, or null.
+   * :param quotes: The site's quote_work results for this member.
+   * :return: The text without it; the text itself when there is none, null when nothing is left.
+   */
+  static withoutLateStart(text, quotes) {
+    const fine = quotes.filter((quote) => quote && quote.ok && quote.start && quote.earliestFinish);
+    if (!text || !fine.length) {
+      return text;
+    }
+    const starts = fine.map((quote) => quote.start.date);
+    const last = fine.map((quote) => quote.earliestFinish.date).sort().at(-1);
+    const after = [...fine.map((quote) => Figures.addDays(quote.earliestFinish.date, 1))].filter((date) => !starts.includes(date));
+    const late = (match) => {
+      const [, month, day, year, isoYear, isoMonth, isoDay] = match;
+      const monthDay = month ? `${String(MemberAnswer.MONTH_STARTS.indexOf(month.slice(0, 3).toLowerCase()) + 1).padStart(2, "0")}-${day.padStart(2, "0")}` : `${isoMonth}-${isoDay}`;
+      const full = isoYear || year ? `${isoYear || year}-${monthDay}` : null;
+      return after.some((date) => date === full || (full === null && date.endsWith(monthDay))) || (full !== null && full > last && !starts.includes(full));
     };
-    return {
-      condition: kept.length ? kept.map(sentence).join(" ") : null,
-      aside: aside.map(sentence).join(" "),
+    let changed = false;
+    const kept = MemberAnswer.sentences(text).flatMap((piece) => {
+      // Dates hold commas: they are blanked, so none of them is taken for the end of a clause.
+      const plain = piece.replace(MemberAnswer.WRITTEN_DATE, (date) => "\u0001".repeat(date.length));
+      for (const match of piece.matchAll(MemberAnswer.WRITTEN_DATE)) {
+        const start = late(match) ? MemberAnswer.STARTS_ON.exec(plain.slice(0, match.index)) : null;
+        if (start === null || /\bnext\s+(?:\w+\s+)?$/i.test(plain.slice(0, start.index)) || match.index - start.index > 60) {
+          continue;
+        }
+        changed = true;
+        const joints = [...plain.slice(0, start.index).matchAll(/[,;:]\s|\s(?:and|so|but)\s/gi)].map((joint) => joint.index);
+        const cut = joints.reverse().find((at) => (piece.slice(0, at).match(/["“”]/g) || []).length % 2 === 0 && piece.slice(0, at).trim().split(/\s+/).length > 2);
+        return cut === undefined ? [] : [piece.slice(0, cut)];
+      }
+      return [piece];
+    });
+    return changed ? MemberAnswer.joinSentences(kept) || null : text;
+  }
+
+  /**
+   * Words with which a sentence of the CONDITIONS line says work is declined rather than
+   * taken on a term, so a rule quoted in it is the reason for a decline.
+   */
+  static DECLINE_WORDS = /\b(?:declin\w*|refus\w*|rul(?:es|ed) (?:it |this |that )?out|exclud\w*|(?:can(?:no|['’])t|can not|won['’]t|will not|do(?:es)?(?:n['’]t| not)|not able to|unable to) (?:take|do|accept|cover)|not take[ns]?)\b/i;
+
+  /**
+   * Terms of the work itself: money first, a start, days off, revisions, what is included, "if".
+   * A sentence with one of them stays a condition whatever else it says, so a real one is never
+   * put aside.
+   */
+  static TERM_WORDS = /\b(?:if|unless|provided|as long as|once|upfront|up-front|up front|deposit|in advance|prepa\w*|paid|pays?|payment|weekends?|weekdays?|revisions?|includ\w*|before (?:I|we|they|she|he) start|starts?\s+(?:after|once|only|when|on|no\s+earlier))\b/i;
+
+  /**
+   * A date that has to give way. Of the declined work alone ("The frontend cannot be done by the
+   * deadline; it would finish later") it is why that is declined; in any other sentence it may be
+   * a condition of the work taken.
+   */
+  static DATE_WORDS = /\b(?:moves?|moved|extend\w*|later|push\w*|after the deadline|miss(?:es|ed)?|not\s+(?:be\s+)?met)\b/i;
+
+  /**
+   * More words of a condition. In a sentence that says the work is declined they belong to its
+   * reason ("must be translated by a lawyer, so I decline it"); in one that does not, the
+   * sentence stays a condition.
+   */
+  static MORE_TERM_WORDS = /\b(?:only|need(?:s|ed)?|requires?|required|must|condition\w*|fix(?:es)?)\b/i;
+
+  /**
+   * Words that only say the other work is taken: "None for the copy.", "I can take the design",
+   * "The copy is feasible by the deadline."
+   */
+  static TAKES_WORDS = /^none\s+(?:for|on)\b|\b(?:takes?|taking|accepts?|feasible)\b/i;
+
+  /**
+   * Take the reasons for a decline out of a condition: a declined package has a reason, not a
+   * condition (docs/08, section 3; in real answers of 12/24 "Aiko's rule says "I
+   * don't translate legal or medical text," ... so the translation is declined." stood on the
+   * CONDITIONS line, and was shown and counted as a condition of the copy she took).
+   *
+   * Sentence by sentence. A reason is tied to the declined work: it names the package, by its
+   * kind or by words only its label has, or the rule it is declined by, or it goes on from such
+   * a sentence ("It is legal text."). It holds none of TERM_WORDS and no other rule of the
+   * member's, and either says the work is declined, or quotes that rule, or speaks of the
+   * declined work alone. One sentence that holds both is read as its two halves (mixedParts()).
+   * Once a reason is taken out, a sentence beside it that only says the
+   * other work is taken is no condition either. Anything else stays: a condition too many is
+   * seen, one hidden is not.
+   *
+   * :param condition: The condition, from conditionParts().
+   * :param facts: {declined, taken, rules, reasons}: patterns for the words that name the
+   *   declined work and the work taken (workWords()); the member's rules; and those of them the
+   *   decline rests on.
+   * :return: {condition, reason}: the condition left, or null; and the sentences taken out, or "".
+   */
+  static declineParts(condition, facts) {
+    const pieces = MemberAnswer.sentences(condition || "").flatMap((text) => MemberAnswer.mixedParts(text, facts)).map((text) => {
+      const quoted = MemberAnswer.rulesQuoted(text, facts.rules);
+      const rest = MemberAnswer.withoutRules(text, quoted).replace(/\bfront[ -]end\b/g, "frontend");
+      return {text: text, quoted: quoted, rest: rest, taken: facts.taken.test(rest), reason: false};
+    });
+    const other = (piece) => piece.quoted.some((rule) => !facts.reasons.includes(rule));
+    let going = false;
+    for (const piece of pieces) {
+      const rest = piece.rest;
+      const says = MemberAnswer.DECLINE_WORDS.test(rest);
+      const byRule = piece.quoted.length > 0 && !other(piece);
+      const about = facts.declined.test(rest);
+      const goesOn = going && /^["“(]?(?:it|this|that|these|those|such|so|because|as)\b/i.test(piece.text);
+      const term = other(piece) || MemberAnswer.TERM_WORDS.test(says ? rest : MemberAnswer.normalize(piece.text))
+        || (MemberAnswer.DATE_WORDS.test(rest) && !(about && !piece.taken));
+      const enough = says || (!MemberAnswer.MORE_TERM_WORDS.test(rest) && (byRule || !piece.taken));
+      going = !term && enough && (about || byRule || goesOn);
+      piece.reason = going;
+    }
+    if (!pieces.some((piece) => piece.reason)) {
+      return {condition: condition, reason: ""};
+    }
+    for (const piece of pieces) {
+      piece.reason = piece.reason || (piece.taken && !piece.quoted.length && MemberAnswer.TAKES_WORDS.test(piece.rest)
+        && ![MemberAnswer.TERM_WORDS, MemberAnswer.DATE_WORDS, MemberAnswer.MORE_TERM_WORDS].some((words) => words.test(piece.rest)));
+    }
+    const text = (reason) => MemberAnswer.joinSentences(pieces.filter((piece) => piece.reason === reason).map((piece) => piece.text));
+    return {condition: text(false) || null, reason: text(true)};
+  }
+
+  /**
+   * Split a sentence that holds a condition of the work taken and a decline: "Aiko delivers on
+   * weekdays, and the privacy notice is declined because it is legal text." Only where one half
+   * says that work is declined and names it, or its rule, and the other names a term and none of
+   * the declined work; any other sentence stays whole.
+   *
+   * :param text: The sentence.
+   * :param facts: As declineParts() takes them.
+   * :return: The two halves in their own words, or the sentence alone.
+   */
+  static mixedParts(text, facts) {
+    const whole = (part) => (part.match(/["“”]/g) || []).length % 2 === 0;
+    const about = (part) => {
+      const quoted = MemberAnswer.rulesQuoted(part, facts.rules);
+      const rest = MemberAnswer.withoutRules(part, quoted).replace(/\bfront[ -]end\b/g, "frontend");
+      const theirs = facts.declined.test(rest) || quoted.some((rule) => facts.reasons.includes(rule));
+      const says = MemberAnswer.DECLINE_WORDS.test(rest);
+      return {declines: theirs && says, term: !theirs && !says && [MemberAnswer.TERM_WORDS, MemberAnswer.MORE_TERM_WORDS].some((words) => words.test(MemberAnswer.normalize(part)))};
     };
+    for (const joint of text.matchAll(/,?\s+(?:and|but|while|whereas)\s+/gi)) {
+      const [left, right] = [text.slice(0, joint.index), text.slice(joint.index + joint[0].length)];
+      const [first, second] = [about(left), about(right)];
+      // "The notice is declined, and it starts after payment": what "it" is stands in the first half.
+      const apart = !/^(?:it|this|that|they|these|those|which)\b/i.test(right);
+      if (whole(left) && whole(right) && apart && ((first.declines && second.term) || (first.term && second.declines))) {
+        return [left, right];
+      }
+    }
+    return [text];
+  }
+
+  /**
+   * A pattern for the words that name some work and nothing else asked about: the kinds'
+   * stems ("translat" for translation, translate, translated), and the words of the texts
+   * given (labels, a rule) that none of the other texts has.
+   *
+   * :param kinds: The kinds, such as ["translation"].
+   * :param texts: Texts about this work.
+   * :param others: Texts about the other work.
+   * :return: The pattern; one that matches nothing when there are no words.
+   */
+  static workWords(kinds, texts, others) {
+    const words = (list) => new Set(list.flatMap((text) => MemberAnswer.normalize(text).replace(/\bfront[ -]end\b/g, "frontend").match(/[\p{L}]{4,}/gu) || []));
+    const known = words(others);
+    const own = [...words(texts)].filter((word) => !known.has(word)).map((word) => `${word}s?`);
+    const all = [...kinds.map((kind) => (kind.length > 8 ? `${kind.slice(0, 8)}\\p{L}*` : kind)), ...own];
+    return all.length ? new RegExp(`(?<![\\p{L}])(?:${all.join("|")})(?![\\p{L}])`, "iu") : /(?!)/;
+  }
+
+  /**
+   * A text without the working rules it quotes, so words of a rule ("I don't take …") are
+   * not read as the agent's own.
+   *
+   * :param text: The text.
+   * :param rules: The rules quoted in it.
+   * :return: The rest, normalized.
+   */
+  static withoutRules(text, rules) {
+    let rest = MemberAnswer.normalize(text);
+    for (const rule of rules) {
+      rest = rest.split(MemberAnswer.ruleCore(rule)).join(" ");
+    }
+    return rest;
   }
 
   /**
@@ -500,8 +730,8 @@ export class MemberAnswer {
    * An agent's lines as plain text for the board, which shows them as text only (never as
    * HTML): Markdown marks go (plainLine()), a table's divider row goes, and each table row
    * becomes one sentence: "Package: Copy, Hours: 12, Price: $540." under a header row, or
-   * its cells joined with commas without one. A raw table showed on a card (blind review
-   * 12/15: "Their agent wrote: | Package | Hours | … |---|---|…"). Only what is shown
+   * its cells joined with commas without one. A raw table showed on a card
+   * ("Their agent wrote: | Package | Hours | … |---|---|…"). Only what is shown
    * changes: figures are checked in the agent's own text (mismatches()).
    *
    * :param lines: The lines, in order.
@@ -1502,7 +1732,7 @@ export class MemberAnswer {
   static differences(text, site, rules, echoes) {
     // The text as the agent wrote it, and as the visitor reads it (plainText(): a table row
     // is a sentence with its column names, "Hours: 28"). A figure in either is checked, so
-    // neither a table nor a label hides one (blind QA 12/15).
+    // neither a table nor a label hides one.
     const prepare = (source) => {
       let prepared = MemberAnswer.normalize(source);
       for (const rule of rules) {

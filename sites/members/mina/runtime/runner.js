@@ -525,6 +525,18 @@ function stepLimit(ctx, spec) {
   return Math.min(spec?.max_steps || ctx.network.config.max_steps || 12, ctx.maxSteps || Infinity);
 }
 
+// Guild Street: the front agent's answer broke off (llm.js, AnswerBrokeOff). The words that came
+// are in the chat already; this says that they are not all, and nothing is asked again by itself.
+function brokeOff(ctx, runSpan) {
+  const changed = ctx.composition?.changedPage === true;
+  const error = new Error(changed
+    ? "The AI's answer broke off before its end. What it changed on this page stays, so look at that before you send your message again."
+    : "The AI's answer broke off before its end, so send your message again.");
+  error.stopTitle = "Answer broke off";
+  ctx.trace.update(runSpan, { noAnswer: "broken" });
+  return error;
+}
+
 // The error that ends a visitor's message no words came back for: what the chat shows in place
 // of an answer (ui.js showStop), a short title and one sentence. The turn's span keeps the
 // reason, so page code can say it too.
@@ -582,7 +594,10 @@ export async function runAgent(ctx, agentName, userText, parentSpan, chain) {
       buildToolTable, dispatchToolCall, executeToolCalls, schemaFor, argsToText,
       applyPendingSteering, runInterruptibleModelCall,
     })
-    : await runAgentManual(local, agentName, userText, parentSpan, chain);
+    : await runAgentManual(local, agentName, userText, parentSpan, chain).catch((err) => {
+      // Guild Street: said to the visitor when it was the answer to their own message.
+      throw err?.brokeOff && ctx.isTop && agentName === ctx.frontMan ? brokeOff(ctx, parentSpan) : err;
+    });
   const result = parseAgentResponse(raw, source);
   if (!result.presentation) {
     result.presentation = local.presentationOutput.presentation

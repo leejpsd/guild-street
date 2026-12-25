@@ -175,13 +175,13 @@ Node.js 22 or later. There are no dependencies to install.
 npm run keys:arbiter   # first, on a fresh clone: your own development keys for the arbiter
 npm run build          # then: regenerates the sites and seals the sample terms to your key
 npm run check          # fails if a generated file differs from its source
-npm test               # the Node tests of every site and the arbiter (1,054 on 2026-12-25; 2 skip here)
+npm test               # the Node tests of every site and the arbiter (1,243 on 2026-12-25)
 ```
 
 The committed generated files are sealed to the maker's development key, whose private half is
 not published, so run the first two before anything else. They change
-`shared/arbiter-keys.json` and the sealed files. In this copy two tests are skipped: they
-compare the desk's recorded run with browser records that are not published.
+`shared/arbiter-keys.json` and the sealed files. The desk's recorded run is one real run on the
+live site; its raw record is in [`qa/recorded-run/`](qa/recorded-run/), and a test compares the two.
 
 Serve each site in its own terminal:
 

@@ -433,8 +433,8 @@ export function memberPackages(parts, currency) {
  * Work out a member's minimum for their packages under a set of terms: for each package,
  * their lowest rate times its hours, plus their rush surcharge when that package's quote
  * has it; less the discounts their concessions give for these terms, with the spare days
- * counted from their last package's finish; rounded up to the cent. A member with no
- * sealed terms accepts only their public quote. For one package this is rules version 1's
+ * counted from their last package's finish; rounded up to the cent. With no sealed
+ * terms it is their public quote. For one package this is rules version 1's
  * minimum exactly. The core works it out the same way (core.js, minimumOf).
  *
  * :param member: The loaded member (only its terms are read).

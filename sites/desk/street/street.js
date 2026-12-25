@@ -57,7 +57,7 @@ import { paintMarket, smoothPath, COLORS } from './world.js';
 import { layoutFor } from './layout.js';
 import { person, footShadow, cat, bird, puff, pennant, guildmasterBig } from './folk.js';
 import { at } from './pix.js';
-import { chooseScale, keepBox, boardBox, signBox, modeFor, WIDE_FROM, artToCss, snapCss, ceilCss } from './scale.js';   // grid; D1: boardBox, modeFor
+import { chooseScale, keepBox, boardBox, signBox, modeFor, outgrown, WIDE_FROM, artToCss, snapCss, ceilCss } from './scale.js';   // grid; D1: boardBox, modeFor
 import { letterCanvas, spell } from './letters.js';   // p2street2
 import { readingOrder } from './order.js';   // N9
 import { MEMBERS } from '../js/directory-data.js';
@@ -78,7 +78,7 @@ const streetEl = $('#street');
 const stage = $('#stage'), worldEl = $('#world'), over = $('#over'), sky = $('#sky');
 const groundEl = $('#ground'), actorsEl = $('#actors');
 const boardBtn = $('#pinboard'), pin = $('#pin'), form = $('#pin-form');   // p2street2: #pinboard is the visitor's sheet, a form
-const notes = { example: $('#note-example'), how: $('#note-how'), tally: $('#note-tally') };   // phase 3
+const notes = { example: $('#note-example') };   // phase 3; p20: one note has words
 const gmHit = $('#gm-hit'), say = $('#say'), tallyHit = $('#tally-hit');
 const ask = $('#ask-gm');   // Stage 1: "Ask the guildmaster", placed by placeAsk()
 
@@ -269,9 +269,9 @@ function build() {
 
   letterSigns(z);   // p2street2: the signs' words in pixel letters at this scale, before they are measured
   const sizes = signSizes(z);
-  const noTrees = noTreesFor(k, skyH);
+  const noTrees = noTreesFor(k, skyH), words = wordsIn(k);
   performance.mark('street-paint');
-  const { buf, info } = painted(L, W, H, cam, sizes, { skyH, noTrees });   // T28: painted ahead, if it was
+  const { buf, info } = painted(L, W, H, cam, sizes, { skyH, noTrees, words });   // T28: painted ahead, if it was
   performance.measure('street: paint the picture', 'street-paint');
 
   const walkers = (L.walkers || []).map((w, i) => ({ ...pathOf(w), look: i % 2 ? 'walkerB' : 'walkerA', s: i * 2.3, v: 0.5 + i * 0.12, back: false }));
@@ -312,14 +312,19 @@ const signSizes = (z) => {
   }
   return sizes;
 };
-const noTreesFor = (k, skyH) => [[-40, -40, ($('.title-block', sky).getBoundingClientRect().right + 40) / k, skyH + 56]];
+// p20: planted by the name alone, so the line under it moves no tree; one that would stand behind it is left out
+const noTreesFor = (k, skyH) => [[-40, -40, ($('.title', sky).getBoundingClientRect().right + 40) / k, skyH + 56]];
+const wordsIn = (k) => {
+  const line = $('.line', sky)?.getBoundingClientRect(), top = stage.getBoundingClientRect().top;
+  return line ? [[line.left / k - 4, (line.top - top) / k - 4, line.right / k + 4, (line.bottom - top) / k + 4]] : [];
+};
 
 // T28: the picture with your house in it, painted ahead. Painting the street takes about 0.1s, so
 // painting it when the house is done would stop the street for that long at the end of the build.
 // The lot asks for it while the shop view's colour still covers the street (lot.js placed()), with
 // its sign's width as it will be; the build() at the end of the build uses it if nothing changed.
 let ahead = null;
-const paintKey = (L, W, H, cam, sizes, o) => JSON.stringify([L.houses.map((h) => [h.id, h.x, h.y, h.w, h.d]), Boolean(L.lot?.built), W, H, cam, sizes, o.skyH, o.noTrees]);
+const paintKey = (L, W, H, cam, sizes, o) => JSON.stringify([L.houses.map((h) => [h.id, h.x, h.y, h.w, h.d]), Boolean(L.lot?.built), W, H, cam, sizes, o.skyH, o.noTrees, o.words]);
 function painted(L, W, H, cam, sizes, o) {
   const key = paintKey(L, W, H, cam, sizes, o);
   const kept = ahead && ahead.key === key ? ahead.out : null;
@@ -332,7 +337,7 @@ function paintAhead(lotSignWidth) {
   // grid: as fit() grows it; lot.js gives the built sign's width, or its width and height
   const lotSize = typeof lotSignWidth === 'number' ? { w: lotSignWidth } : lotSignWidth;
   const sizes = { ...signSizes(z), lot: { w: Math.ceil(lotSize.w / k - 0.02), h: lotSize.h ? Math.ceil(lotSize.h / k - 0.02) : 0 } };
-  const o = { skyH, noTrees: noTreesFor(k, skyH) };
+  const o = { skyH, noTrees: noTreesFor(k, skyH), words: wordsIn(k) };
   ahead = { key: paintKey(L, W, H, cam, sizes, o), out: paintMarket(L, W, H, cam, sizes, o) };
 }
 
@@ -415,7 +420,7 @@ function place() {
     // v3 (A3): about 42% of the window, 560 to 820px: 605px at 1440, 806px at 1920.
     // grid: its left edge and its width at whole art pixels
     const pw = gridPx(Math.min(820, Math.max(560, innerWidth * 0.42), innerWidth - 32));
-    const from = $('.title-block', sky).getBoundingClientRect().right + 36;
+    const from = $('.title', sky).getBoundingClientRect().right + 36;   // p20: the name's own right side; the line under it waits while the panel is down (street.css)
     pin.style.left = `${gridPx(Math.max(24, Math.min(from, innerWidth - pw - 16)))}px`;
     pin.style.width = `${pw}px`;
   } else {
@@ -819,6 +824,11 @@ export function startStreet(options) {
   // grid: the window moved to a screen with another pixel ratio, or was zoomed: drawn again for it
   const watchRatio = () => matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`).addEventListener('change', () => { exportGrid(); clearTimeout(resizeT); resizeT = setTimeout(() => { build(); }, 120); watchRatio(); }, { once: true });
   watchRatio();
+  // A window made larger kept an empty band under the scene until a reload. The box
+  // grows with the window by itself, and the picture only by build(), so the box is watched too: when
+  // the resize event is missed, or build() ran before the window had its last size, the picture is
+  // drawn again (scale.js outgrown()).
+  new ResizeObserver(([entry]) => { if (R && st.shown && outgrown(entry.contentRect.height, artToCss(R.H, R.n, R.dpr))) { clearTimeout(resizeT); resizeT = setTimeout(() => { build(); }, 120); } }).observe(stage);
   const shown = () => getComputedStyle(streetEl).display !== 'none';
   document.fonts.ready.then(() => {
     exportGrid();

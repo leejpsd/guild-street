@@ -1,6 +1,6 @@
 // The keyless recorded run (T31, docs/11 section 1): the same board, run by its own code,
-// replaying only the AI's words from a recorded real run of the video scene
-// (recordings/scene-one.json, written by recordings/make-recording.mjs).
+// replaying only the AI's words from one real run of the video scene (recordings/scene-one.json,
+// recorded by recordings/record-run.mjs and written by recordings/make-recording.mjs).
 //
 // What is replayed: the request and deadline as the desk recorded them, the splitter's work
 // packages, and each member agent's answer to the exact sentence the board writes. What runs
@@ -8,9 +8,9 @@
 // a read of each asked member's own site through its bridge, and Tally House, which settles
 // the request today and signs it.
 //
-// The member checks. A replayed answer states that day's dates ("start Thu, Dec 10"). A
+// The member checks. A replayed answer states that day's dates ("start Fri, Dec 25"). A
 // member's site quotes from today, so the board checks each answer against the site's reads
-// for the recording's day, kept in the recording (the site's own code at that moment), and
+// for the recording's day, kept in the recording (what the site answered in that very run), and
 // this connector reads the site live and refuses to use a recorded read unless every figure
 // that does not depend on the day (hours, rate, price, currency, rules, start rules, label
 // refusals) is the same today. A site that changed since leaves its answer "Not checked",
@@ -55,6 +55,8 @@ export class RecordedCalls {
     // was read and differs from the recording) or "unrecorded" (the recording has no such
     // read). The first failure stays: the round stops reading a member at it.
     this.siteChecks = new Map();
+    // The working rules a member's site has now that it did not have on the recording's day.
+    this.addedRules = new Map();
     // Whether the board's request is still the recorded one (RecordedRun sets it). Under
     // another request nothing is replayed.
     this.requestOk = () => true;
@@ -69,11 +71,13 @@ export class RecordedCalls {
    * What the live check of a member's site found, for the board's labels.
    *
    * :param handle: The member.
-   * :return: {state, detail}, or null when their site was not read.
+   * :return: {state, detail}, with added, the rules their site has added since, when there are
+   *   any; or null when their site was not read.
    */
   siteCheck(handle) {
     const check = this.siteChecks.get(handle);
-    return check ? {...check} : null;
+    const added = this.addedRules.get(handle) || [];
+    return check ? {...check, ...(added.length ? {added: [...added]} : {})} : null;
   }
 
   /**
@@ -205,6 +209,9 @@ export class RecordedCalls {
       return {ok: false, changed: true, reason: detail};
     }
     this.noteCheck(member.handle, "matched", "");
+    if (name === "get_profile") {
+      this.addedRules.set(member.handle, RecordedCalls.addedRules(recorded.result, now.result));
+    }
     return {ok: true, result: JSON.parse(JSON.stringify(recorded.result))};
   }
 
@@ -300,8 +307,26 @@ export class RecordedCalls {
   }
 
   /**
+   * The working rules a member's profile has now and did not have in a recorded read.
+   *
+   * :param recorded: The recording day's profile.
+   * :param now: Today's.
+   * :return: The rules, as the member wrote them.
+   */
+  static addedRules(recorded, now) {
+    const before = recorded.workingRules || [];
+    return (now.workingRules || []).filter((rule) => !before.includes(rule));
+  }
+
+  /**
    * The figures that differ between a recorded read and today's, among those that do not
    * depend on the day.
+   *
+   * A rule the member added since is no difference: the recorded answer was given under the
+   * rules of its day, which the board reads it against, and the answers' line says which rule
+   * is newer (App.replayedStatus()). A recorded rule that is gone or reworded is one. Whether
+   * the member's site would now refuse the very work, by a new rule too, shows in the quote,
+   * which is asked again with the recorded label.
    *
    * :param name: The read's action.
    * :param recorded: The recording day's result.
@@ -319,7 +344,8 @@ export class RecordedCalls {
       const rate = (profile) => profile.rate ? [profile.rate.amount, profile.rate.currency, profile.rate.per] : null;
       const rush = (profile) => profile.rush ? [profile.rush.surchargePct, profile.rush.whenDeadlineWithinDays] : null;
       for (const [what, read] of [["name", (profile) => [profile.name, profile.handle]], ["rate", rate], ["rush surcharge", rush], ["minimum hours", (profile) => profile.minHours], ["packages", packages], ["working rules", (profile) => profile.workingRules]]) {
-        if (!same(read(recorded), read(now))) {
+        const kept = what === "working rules" ? {...now, workingRules: (now.workingRules || []).filter((rule) => !RecordedCalls.addedRules(recorded, now).includes(rule))} : now;
+        if (!same(read(recorded), read(kept))) {
           differ.push(what);
         }
       }
@@ -366,6 +392,14 @@ export class RecordedRun {
    * (chatOff()). Why the chat is off is in the band above the board.
    */
   static CHAT_OFF = "Chat is off during the recorded run.";
+
+  /**
+   * Scope's line while the board has no packages during a run. The page's own asks the
+   * assistant, which is off now: "Next step" brings them, or, once the replay has stopped,
+   * only the visitor can.
+   */
+  static NO_PACKAGES = "No work packages yet. “Next step” replays the ones the AI made from this request.";
+  static NO_PACKAGES_STOPPED = "No work packages yet. Add one below.";
 
   /**
    * Read the recording and check its shape.
@@ -491,12 +525,12 @@ export class RecordedRun {
 
   /**
    * The recorded run's status, said once for every step, in the band: the AI's words are a
-   * recording, its day, and what runs live. No step repeats it (12/24); the models, the
+   * recording, its day, and what runs live. No step repeats it (12/24); the model, the
    * recording's own deadline and what is replayed are under "How it was recorded" (howText()).
-   * The recorded deadline stays out of this line: two deadlines on one screen confused a blind
-   * reviewer (12/15). One sentence says both halves: with a second line at the agreement ("This
-   * price is not from the recording: Tally House set it live, just now.") three readers of three
-   * could not tell what was recorded (12/24).
+   * The recorded deadline stays out of this line: two deadlines on one screen confuse
+   * a first-time visitor. One sentence says both halves: with a second line at the agreement ("This
+   * price is not from the recording: Tally House set it live, just now.") first-time
+   * visitors could not tell what was recorded.
    *
    * :param recording: The recording.
    * :param outcome: What Tally House's sheet says, or null while there is none.
@@ -508,32 +542,42 @@ export class RecordedRun {
   }
 
   /**
-   * What "How it was recorded" says, from the recording file: its day, and the model of each
-   * of its two runs (sources.browser, which split the request in a browser, and
-   * sources.trial, which asked the members' agents), named once when they are the same and
-   * each by its run when they are not. A source without a model counts as the recording's.
+   * What "How it was recorded" says, from the recording file: the one run it is, with its day,
+   * where it was made and its model; how many runs were made to get it (the file says why the
+   * others were not kept); which dates count from which day; and what is live.
    *
    * :param recording: The recording.
    * :return: The text.
    */
   static howText(recording) {
-    const sources = recording.sources || {};
-    const model = (source) => (source && typeof source.model === "string" && source.model ? source.model : recording.model);
+    const source = recording.source || {};
     const day = Figures.dayText(recording.recordedOn);
-    const browser = model(sources.browser);
-    const trial = model(sources.trial);
-    const live = "Live now: each member's site is read to check the answers, the team options are worked out, and your terms go to Tally House.";
+    const where = source.address ? ` at ${new URL(source.address).host}` : "";
+    const run = `One real run on ${day}, in a browser${where}, on ${recording.model}. The AI split this request into the packages on the board, and each member's agent answered the sentence shown at Members; its answer is replayed here word for word.`;
     // The recording's own deadline is said here, and only here: the board shows the deadline
     // the same number of days from today, the one Tally House is sent.
     const deadline = recording.deadline && Figures.isDate(recording.deadline.date)
-      ? ` The recorded request was due ${recording.deadline.when ? `${recording.deadline.when}, ` : ""}on ${Figures.dayText(recording.deadline.date)}: that date is in the sentences its members were asked. This run's deadline is the same ${Figures.count(recording.deadline.days, "day", "days")} from today.`
+      ? ` The recorded request was due ${recording.deadline.when ? `${recording.deadline.when}, ` : ""}on ${Figures.dayText(recording.deadline.date)}: that date is in the sentences its members were asked. The deadline on this page is the same ${Figures.count(recording.deadline.days, "day", "days")} from today.`
       : "";
     const dates = "The answers' and the teams' dates count from the recording's day; Tally House dates its sheet from today.";
-    const asked = "asked each member's agent about the same packages, in the sentences shown at Members; their answers are replayed here word for word.";
-    if (browser === trial) {
-      return `Two real runs on ${day}, both on ${browser}. One, in a browser, split this request into the packages on the board. The other ${asked}${deadline} ${dates} ${live}`;
+    const live = "Live now: each member's site is read to check the answers, the team options are worked out, and your terms go to Tally House.";
+    return `${run}${RecordedRun.choiceText(source.runs)}${deadline} ${dates} ${live}`;
+  }
+
+  /**
+   * How many runs were made for the recording, and which one it is. Choosing one is said, never
+   * hidden; why the others were not kept is in the recording file, too long for the page.
+   *
+   * :param runs: {made, kept}, from the recording, or undefined.
+   * :return: The sentence, after a space, or "" when the recording does not say.
+   */
+  static choiceText(runs) {
+    if (!runs || !Number.isInteger(runs.made) || !Number.isInteger(runs.kept)) {
+      return "";
     }
-    return `Two real runs on ${day}. One, in a browser on ${browser}, split this request into the packages on the board. The other, on ${trial}, ${asked}${deadline} ${dates} ${live}`;
+    return runs.made === 1
+      ? " It is the only run made for this recording."
+      : ` ${runs.made} runs were made for this recording and run ${runs.kept} was kept; ${RecordedRun.URL} on this site says why.`;
   }
 
   /**
@@ -1030,6 +1074,7 @@ export class RecordedRun {
   next() {
     const step = this.nextStep();
     const page = this.page;
+    page.foldHow();
     this.message = "";
     switch (step.id) {
       case "split": {
@@ -1158,8 +1203,8 @@ export class RecordedRun {
     }
     // Step 4b, second pass (design/quest-board/p2b2): what the step showed goes to the top of
     // the window, under the band where it sticks (on a phone, under the window's top: "Next
-    // step" is in the bar at the foot), so the eye lands on what changed (blind review 12/16: at
-    // the video's size the answers and the team's price were left under the fold). The steps
+    // step" is in the bar at the foot), so the eye lands on what changed (at the
+    // video's size the answers and the team's price were left under the fold). The steps
     // that open Settle and fill its terms have placed the page themselves (board.js
     // showSettle(), showSend()): what Settle terms sends is in view.
     // D7 (pre-deploy QA 12/17): focus no longer moves to the step's heading (or, on Settle, to
@@ -1235,8 +1280,8 @@ export class RecordedRun {
 
   /**
    * Put what the step showed at the top of the window: on a phone, where "Next step" is in the
-   * bar fixed at the window's foot, at the window's top (blind review 12/15); on a wider window,
-   * just under the band that sticks there (design/quest-board/p2b2; blind review 12/16: at the
+   * bar fixed at the window's foot, at the window's top; on a wider window,
+   * just under the band that sticks there (design/quest-board/p2b2; at the
    * video's size the answers and the team's price were left under the fold). Smoothly, or at
    * once with reduced motion. Nothing happens when neither a bar nor a sticking band is there.
    *
@@ -1278,7 +1323,7 @@ export class RecordedRun {
   /**
    * Keep the page's room for the phone's bar at the bar's own height: skin.css reads
    * --replay-bar-h for the space under the page's last line and for scroll-padding-bottom,
-   * so nothing ends under the bar (blind review 12/15: it covered "Agreed $3,726").
+   * so nothing ends under the bar (it once covered "Agreed $3,726").
    */
   static measureBar() {
     const actions = RecordedRun.find("#replay .replay-actions");
@@ -1483,8 +1528,12 @@ export class RecordedRun {
     // the one line and the buttons, then "How it was recorded" and the next step's words
     // (skin.css, .replay.is-folded; on desktop widths it sticks to the window's top, on a
     // phone its buttons are a bar at the foot). It used to fold only once the board had
-    // packages, which moved "Next step" after the first step (blind review 12/15).
+    // packages, which moved "Next step" after the first step.
     App.setClass(banner, "is-folded", true);
+    const empty = RecordedRun.find("#packages-empty");
+    if (empty) {
+      empty.textContent = step.id === "other-request" ? RecordedRun.NO_PACKAGES_STOPPED : RecordedRun.NO_PACKAGES;
+    }
     const button = document.querySelector("#replay-next");
     button.hidden = done;
     button.textContent = step.id === "other-request" ? RecordedRun.PUT_BACK : RecordedRun.NEXT;

@@ -14,7 +14,7 @@
     "build:desk": "node tools/agentify/scripts/build_network.mjs sites/desk/guild_desk.hocon --manifest sites/desk/agent-manifest.json",
     "check:desk": "node tools/agentify/scripts/build_network.mjs sites/desk/guild_desk.hocon --manifest sites/desk/agent-manifest.json --check",
     "build": "npm run gen:shared && npm run gen:members && npm run gen:directory && npm run build:desk && npm run gen:arbiter-site",
-    "check": "node tools/gen-shared.mjs --check && node tools/gen-member.mjs --all --check && node tools/gen-directory.mjs --check && npm run check:desk && node tools/gen-arbiter-site.mjs --check",
+    "check": "node tools/check-conflicts.mjs && node tools/gen-shared.mjs --check && node tools/gen-member.mjs --all --check && node tools/gen-directory.mjs --check && npm run check:desk && node tools/gen-arbiter-site.mjs --check",
     "test": "node --test \"sites/desk/tests/*.test.mjs\" \"sites/members/*/tests/*.test.mjs\" \"services/arbiter/tests/*.test.mjs\" \"sites/arbiter/tests/*.test.mjs\"",
     "serve:desk": "node tools/agentify/scripts/serve_site.mjs sites/desk --port 8080 --open-as 127.0.0.1",
     "serve:mina": "node tools/agentify/scripts/serve_site.mjs sites/members/mina --port 8081 --open-as localhost",

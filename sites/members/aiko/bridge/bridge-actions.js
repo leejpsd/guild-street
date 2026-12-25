@@ -8,6 +8,10 @@
 // working rules, availability and prices from the public rates. So each is shared with
 // every site ("*"). Nothing here writes, and nothing reads the private terms.
 import { MemberActions } from "../member-actions.js";
+// What member-actions.js imports, named here too, so that the frame asks for all of it at once.
+import "../member-data.js";
+import "../member-rules.js";
+import "../package-kinds.js";
 
 /**
  * Shares the member's three reads with every agent site that calls this site's network.

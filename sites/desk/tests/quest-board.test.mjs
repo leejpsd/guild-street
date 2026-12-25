@@ -45,10 +45,9 @@ test("the example note on the board is the recorded run's request, a button for 
   // pressed: the panel opens with the request in the field, as "Use an example" does, and Close
   // gives focus back to the note
   assert.match(JS, /notes\.example\?\.addEventListener\('click', \(\) => \{[^}]*panel\.open\(notes\.example\);\s*panel\.useExample\(\);/);
-  // no pretend words anywhere on the board: the two other notes say real things, in a few words,
-  // from the first visit (12/24): nothing in the page's code hides them or waits for a first job
-  assert.ok(STREET.includes('<p class="note note-how" id="note-how">Each shop’s own site answers.</p>'));
-  assert.ok(STREET.includes('<p class="note note-tally" id="note-tally">Tally House splits the difference.</p>'));
+  // no pretend words anywhere on the board. p20: it is the one note with words; how it works is the
+  // line under the name
+  assert.equal([...STREET.matchAll(/class="note /g)].length, 1);
   assert.doesNotMatch(PANEL_JS, /note-how|note-tally|localStorage/);
   assert.doesNotMatch(STREET, /wanted|bounty|reward|gold/i);
 });
@@ -60,7 +59,7 @@ test("the quest board: the visitor's sheet and the notes lie on the planks, no n
     const inside = ([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= iw && y + h <= ih;
     assert.ok(inside(spec.front), `${mode}: the visitor's sheet is off the planks`);
     const notes = Object.entries(spec.notes);
-    assert.deepEqual(notes.map(([name]) => name).sort(), ["example", "how", "tally"]);
+    assert.deepEqual(notes.map(([name]) => name), ["example"]);
     for (const [name, r] of notes) {
       assert.ok(inside(r), `${mode}: the ${name} note is off the planks`);
       // the visitor's sheet (HTML, in front) covers no note; notes overlap by no more than their
@@ -222,7 +221,7 @@ test("the quest board is lit by its lantern in whole steps, and has a second lan
     assert.ok(warm > 150, `${mode}: no pool of light round the lantern`);
     // and the board keeps to a palette of 64 colours (the pixel-art checker's cap)
     assert.ok(new Set(s.px.filter(Boolean)).size <= 64, `${mode}: the board has more than 64 colours`);
-    // scraps and the tally stick fill the board: more paper than the three notes and the sheet
+    // scraps and the tally stick fill the board: more paper than the note and the sheet
     assert.ok((spec.scraps || []).length >= 3 && spec.stick, `${mode}: the board is not full`);
   }
 });

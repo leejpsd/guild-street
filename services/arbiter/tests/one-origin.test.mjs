@@ -99,7 +99,7 @@ test("GET / is the landing page, GET /api and GET / asking for JSON are the inde
 
 test("the bundle files get CORS, the worker its policy, the bridge no framing block, the registered origins no-store", async (t) => {
   const {base} = await start(t);
-  for (const file of ["/agent-manifest.json", "/guild_arbiter.network.json", "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json"]) {
+  for (const file of ["/agent-manifest.json", "/guild_arbiter.network.json", "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json", "/.well-known/agent-phonebook.json"]) {
     const response = await fetch(`${base}${file}`, {headers: {"Origin": "https://caller.example"}});
     assert.equal(response.status, 200, file);
     assert.equal(response.headers.get("access-control-allow-origin"), "*", file);

@@ -1550,6 +1550,11 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
   const r = rng(L.seed || 7);
   const freeAt = (x, y, m) => !occupied.some(([x0, y0, x1, y1]) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m);
   const meadow = [];
+  // p20: words in the sky: a tree that would stand behind them is left out, and the rest stay where they are
+  const plant = (spr, x, y) => {
+    const [sx, sy] = P(x, y), left = sx - spr.ax, top = sy - spr.ay;
+    if (!(opt.words || []).some(([x0, y0, x1, y1]) => left < x1 && left + spr.w > x0 && top < y1 && top + spr.h > y0)) put(spr, x, y);
+  };
   for (let gy = by0; gy < by1; gy += 1.15) for (let gx = bx0; gx < bx1; gx += 1.15) {
     const x = gx + r() * 0.95, y = gy + r() * 0.95;
     const [sx, sy] = P(x, y);
@@ -1569,7 +1574,7 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
       const k = r();
       const size = 0.78 + r() * 0.42;
       const spr = k < 0.42 ? conifer(size, (x * 97 + y * 13) | 0) : k < 0.8 ? roundTree(size, (x * 61 + y * 7) | 0, r() < 0.55 ? LEAF_A : LEAF_B) : roundTree(0.55 + r() * 0.2, (x * 41 + y * 3) | 0, LEAF_B, true);
-      put(spr, x, y);
+      plant(spr, x, y);
       keep(x - 0.25, y - 0.25, x + 0.25, y + 0.25);
     } else if (roll < p + (onRoad < 1.6 ? 0.2 : 0.1)) {
       // a clump of flowers, mostly along the paths
@@ -1579,7 +1584,7 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
       keep(x - 0.2, y - 0.2, x + 0.2, y + 0.2);
     }
   }
-  for (const [kind, x, y, size] of L.trees || []) put(kind === 'fir' ? conifer(size, (x * 97 + y * 13) | 0) : roundTree(size, (x * 61 + y * 7) | 0, kind === 'oak' ? LEAF_A : LEAF_B), x, y);
+  for (const [kind, x, y, size] of L.trees || []) plant(kind === 'fir' ? conifer(size, (x * 97 + y * 13) | 0) : roundTree(size, (x * 61 + y * 7) | 0, kind === 'oak' ? LEAF_A : LEAF_B), x, y);
 
   const wet = [];
   paintGround(buf, mat, L, proj, { road, water, dirt, wet, civic });

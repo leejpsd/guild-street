@@ -139,6 +139,24 @@ test("version 3 receipts: the order, what is not covered, the requested deadline
   });
 });
 
+test("a /3 receipt with a nonce passes every copy of the check: the format did not change, so a copy taken before /settle had one passes it too", async () => {
+  const keys = await makeKeys();
+  const web = await sceneWeb(keys);
+  const nonce = "5vQ0mWc8TtK1yHn2dRzX4A";
+  const signed = (await settle({...sceneRequest("2027-01-14", 4500, {extraDays: 7}), nonce: nonce}, makeDeps(keys, web, {now: SCENE_NOW}))).body;
+  assert.equal(signed.receipt.request.nonce, nonce);
+  assert.equal(signed.receipt.format, "guild-arbiter-receipt/3");
+  for (const file of ["../src/verify.js", "../../../sites/desk/js/verify-receipt.js", "../../../sites/arbiter/js/verify.js", "../../../sites/arbiter/examples/verify.js"]) {
+    const { verifyReceipt: check } = await import(file);
+    assert.equal((await check(signed, keys.keySet)).ok, true, file);
+    for (const change of [(r) => { r.request.nonce = "someone-elses"; }, (r) => { delete r.request.nonce; }]) {
+      const copy = structuredClone(signed);
+      change(copy.receipt);
+      assert.equal((await check(copy, keys.keySet)).ok, false, file);
+    }
+  }
+});
+
 test("version 4 receipts (POST /deal) pass offline with verify.js, and every kind of change makes them fail", async () => {
   const keys = await makeKeys();
   const {web} = await sellerWeb(keys);

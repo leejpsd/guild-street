@@ -1,0 +1,1307 @@
+{
+  "format": "guild-street-run/1",
+  "about": "One real run of the video's first scene in a browser, as record-run.mjs kept it. Copied by code; do not edit.",
+  "run": 3,
+  "address": "https://guildstreet.site/",
+  "browser": "chromium 158.0.8127.18, 1440x900, a fresh profile with no key",
+  "startedAt": "2026-12-24T22:13:08.207Z",
+  "finishedAt": "2026-12-24T22:13:37.585Z",
+  "stopped": null,
+  "refusals": [],
+  "today": "2026-12-25",
+  "timeZone": "Asia/Seoul",
+  "model": {
+    "name": "anthropic/claude-haiku-5.5",
+    "host": "arbiter.guildstreet.site",
+    "paidBySite": true
+  },
+  "replyProtocol": 3,
+  "request": "A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.",
+  "deadline": "2027-01-22",
+  "packages": [
+    {
+      "kind": "design",
+      "size": "standard",
+      "label": "Landing page design",
+      "follows": null
+    },
+    {
+      "kind": "frontend",
+      "size": "standard",
+      "label": "Landing page build",
+      "follows": "design"
+    },
+    {
+      "kind": "copy",
+      "size": "standard",
+      "label": "Landing page copy in Japanese",
+      "follows": null
+    },
+    {
+      "kind": "translation",
+      "size": "small",
+      "label": "Privacy notice in Japanese",
+      "follows": null
+    }
+  ],
+  "members": [
+    {
+      "handle": "mina",
+      "name": "Mina Park",
+      "site": "https://mina.guildstreet.site/",
+      "packages": [
+        "design"
+      ],
+      "sentence": "Can you take a standard design package (Landing page design) due 2027-01-22?",
+      "answer": "TAKES: design\nDECLINES: none\nCONDITIONS: Mina starts after 50% is paid upfront. The price is $1,400 (20 hours at $70/hour), and the work can finish by Fri, Jan 22, 2027, with no rush surcharge. The earliest finish is Thu, Dec 31, 2026.",
+      "answerMs": 4334,
+      "outcome": {
+        "status": "stands",
+        "verdict": "Answer stands",
+        "takes": [
+          "design"
+        ],
+        "declines": [],
+        "offered": [],
+        "condition": "Mina starts after 50% is paid upfront.",
+        "rulesQuoted": [],
+        "mismatches": [],
+        "problem": null
+      }
+    },
+    {
+      "handle": "tomas",
+      "name": "Tomás Rivera",
+      "site": "https://tomas.guildstreet.site/",
+      "packages": [
+        "frontend"
+      ],
+      "sentence": "Can you take a standard frontend package (Landing page build) due 2027-01-22?",
+      "answer": "TAKES: frontend\nDECLINES: none\nCONDITIONS: The quote is $2,200 (40 hours at $55/hour), finishing by Fri, Jan 22, 2027, with the earliest finish on Tue, Jan 12, 2027. Work starts Thu, Dec 24, 2026, and Tomás doesn't work weekends.",
+      "answerMs": 3678,
+      "outcome": {
+        "status": "stands",
+        "verdict": "Answer stands",
+        "takes": [
+          "frontend"
+        ],
+        "declines": [],
+        "offered": [],
+        "condition": "Work starts Thu, Dec 24, 2026, and Tomás doesn't work weekends.",
+        "rulesQuoted": [],
+        "mismatches": [],
+        "problem": null
+      }
+    },
+    {
+      "handle": "aiko",
+      "name": "Aiko Tanaka",
+      "site": "https://aiko.guildstreet.site/",
+      "packages": [
+        "copy",
+        "translation"
+      ],
+      "sentence": "Can you take these, due 2027-01-22: standard copy (Landing page copy in Japanese); small translation (Privacy notice in Japanese)?",
+      "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nAiko can take the standard Japanese copywriting (Landing page copy): 12 hours, $540, starting Fri, Dec 25, 2026 and finishing by Fri, Jan 22, 2027 with no rush surcharge. The privacy notice is declined because Aiko's rule says \"I don't translate legal or medical text,\" and a privacy notice is a legal document. The small English to Japanese translation quote was $360 with the same timing, but it does not apply to this work.",
+      "answerMs": 6234,
+      "outcome": {
+        "status": "stands",
+        "verdict": "Answer stands",
+        "takes": [
+          "copy"
+        ],
+        "declines": [
+          {
+            "kind": "translation",
+            "decidedBy": "agent",
+            "rules": [
+              "I don't translate legal or medical text."
+            ]
+          }
+        ],
+        "offered": [],
+        "condition": null,
+        "rulesQuoted": [
+          "I don't translate legal or medical text."
+        ],
+        "mismatches": [],
+        "problem": null
+      }
+    }
+  ],
+  "siteReads": [
+    {
+      "handle": "tomas",
+      "name": "get_profile",
+      "args": {},
+      "ok": true,
+      "result": {
+        "name": "Tomás Rivera",
+        "shortName": "Tomás",
+        "handle": "tomas",
+        "sample": true,
+        "headline": "Designer and front-end developer who builds fast, accessible websites",
+        "location": "Lisbon, Portugal",
+        "timeZone": "Europe/Lisbon",
+        "languages": [
+          "Portuguese",
+          "Spanish",
+          "English"
+        ],
+        "roles": [
+          "Designer",
+          "Front-end developer"
+        ],
+        "skills": [
+          "UI design",
+          "HTML and CSS",
+          "JavaScript"
+        ],
+        "rate": {
+          "amount": 55,
+          "currency": "USD",
+          "per": "hour",
+          "display": "$55/hour"
+        },
+        "rush": {
+          "surchargePct": 25,
+          "whenDeadlineWithinDays": 10,
+          "display": "+25% when the deadline is less than 10 days away"
+        },
+        "minHours": 20,
+        "packages": [
+          {
+            "id": "design",
+            "label": "Web design",
+            "hours": {
+              "small": 14,
+              "standard": 24,
+              "large": 44
+            },
+            "display": "Small: 14 hours · Standard: 24 hours · Large: 44 hours",
+            "startsAfter": []
+          },
+          {
+            "id": "frontend",
+            "label": "Front-end development",
+            "hours": {
+              "small": 20,
+              "standard": 40,
+              "large": 70
+            },
+            "display": "Small: 20 hours · Standard: 40 hours · Large: 70 hours",
+            "startsAfter": []
+          }
+        ],
+        "workingRules": [
+          "I don't work weekends.",
+          "I take projects of 20 hours or more."
+        ],
+        "portfolio": [
+          {
+            "title": "Tram 28 Tours: booking site front end"
+          },
+          {
+            "title": "Alfama Ceramics: shop redesign"
+          }
+        ],
+        "page": "https://tomas.guildstreet.site/",
+        "today": {
+          "date": "2026-12-24",
+          "weekday": "Thursday",
+          "display": "Thu, Dec 24, 2026",
+          "timeZone": "Europe/Lisbon"
+        }
+      }
+    },
+    {
+      "handle": "tomas",
+      "name": "quote_work",
+      "args": {
+        "packageId": "frontend",
+        "size": "standard",
+        "label": "Landing page build",
+        "deadline": "2027-01-22"
+      },
+      "ok": true,
+      "result": {
+        "ok": true,
+        "packageId": "frontend",
+        "package": "Front-end development",
+        "size": "standard",
+        "hours": 40,
+        "hoursFrom": "Tomás's own hours for a standard front-end development package",
+        "deadline": {
+          "date": "2027-01-22",
+          "display": "Fri, Jan 22, 2027"
+        },
+        "notBefore": null,
+        "feasible": true,
+        "start": {
+          "date": "2026-12-24",
+          "display": "Thu, Dec 24, 2026"
+        },
+        "daysNeeded": 14,
+        "earliestFinish": {
+          "date": "2027-01-12",
+          "display": "Tue, Jan 12, 2027"
+        },
+        "nextStart": {
+          "date": "2027-01-13",
+          "use": "only the notBefore of another package that follows this one; this work itself starts on start"
+        },
+        "rush": false,
+        "rushSurchargePct": 0,
+        "currency": "USD",
+        "basePrice": 2200,
+        "rushSurcharge": 0,
+        "price": 2200,
+        "priceDisplay": "$2,200",
+        "priceBasis": "40 hours at $55/hour",
+        "priceIsFor": "finishing by the deadline, Fri, Jan 22, 2027",
+        "today": {
+          "date": "2026-12-24",
+          "display": "Thu, Dec 24, 2026"
+        }
+      }
+    },
+    {
+      "handle": "mina",
+      "name": "get_profile",
+      "args": {},
+      "ok": true,
+      "result": {
+        "name": "Mina Park",
+        "shortName": "Mina",
+        "handle": "mina",
+        "sample": true,
+        "headline": "Brand and web design for small food and lifestyle businesses",
+        "location": "Seoul, South Korea",
+        "timeZone": "Asia/Seoul",
+        "languages": [
+          "Korean",
+          "English"
+        ],
+        "roles": [
+          "Brand designer",
+          "Web designer"
+        ],
+        "skills": [
+          "Brand identity",
+          "Web design",
+          "Figma"
+        ],
+        "rate": {
+          "amount": 70,
+          "currency": "USD",
+          "per": "hour",
+          "display": "$70/hour"
+        },
+        "rush": {
+          "surchargePct": 20,
+          "whenDeadlineWithinDays": 7,
+          "display": "+20% when the deadline is less than 7 days away"
+        },
+        "minHours": 6,
+        "packages": [
+          {
+            "id": "design",
+            "label": "Brand and web design",
+            "hours": {
+              "small": 10,
+              "standard": 20,
+              "large": 36
+            },
+            "display": "Small: 10 hours · Standard: 20 hours · Large: 36 hours",
+            "startsAfter": []
+          },
+          {
+            "id": "logo",
+            "label": "Logo design",
+            "hours": {
+              "small": 6,
+              "standard": 10,
+              "large": 16
+            },
+            "display": "Small: 6 hours · Standard: 10 hours · Large: 16 hours",
+            "startsAfter": []
+          }
+        ],
+        "workingRules": [
+          "I start after 50% is paid upfront.",
+          "I don't write copy.",
+          "Two rounds of revisions are included."
+        ],
+        "portfolio": [
+          {
+            "title": "Harbor Bakery: brand identity and website"
+          },
+          {
+            "title": "Seoul Tea House: logo and menu design"
+          },
+          {
+            "title": "Bloom Florist: landing page"
+          }
+        ],
+        "page": "https://mina.guildstreet.site/",
+        "today": {
+          "date": "2026-12-25",
+          "weekday": "Friday",
+          "display": "Fri, Dec 25, 2026",
+          "timeZone": "Asia/Seoul"
+        }
+      }
+    },
+    {
+      "handle": "mina",
+      "name": "quote_work",
+      "args": {
+        "packageId": "design",
+        "size": "standard",
+        "label": "Landing page design",
+        "deadline": "2027-01-22"
+      },
+      "ok": true,
+      "result": {
+        "ok": true,
+        "packageId": "design",
+        "package": "Brand and web design",
+        "size": "standard",
+        "hours": 20,
+        "hoursFrom": "Mina's own hours for a standard brand and web design package",
+        "deadline": {
+          "date": "2027-01-22",
+          "display": "Fri, Jan 22, 2027"
+        },
+        "notBefore": null,
+        "feasible": true,
+        "start": {
+          "date": "2026-12-25",
+          "display": "Fri, Dec 25, 2026"
+        },
+        "daysNeeded": 5,
+        "earliestFinish": {
+          "date": "2026-12-31",
+          "display": "Thu, Dec 31, 2026"
+        },
+        "nextStart": {
+          "date": "2027-01-01",
+          "use": "only the notBefore of another package that follows this one; this work itself starts on start"
+        },
+        "rush": false,
+        "rushSurchargePct": 0,
+        "currency": "USD",
+        "basePrice": 1400,
+        "rushSurcharge": 0,
+        "price": 1400,
+        "priceDisplay": "$1,400",
+        "priceBasis": "20 hours at $70/hour",
+        "priceIsFor": "finishing by the deadline, Fri, Jan 22, 2027",
+        "today": {
+          "date": "2026-12-25",
+          "display": "Fri, Dec 25, 2026"
+        }
+      }
+    },
+    {
+      "handle": "aiko",
+      "name": "get_profile",
+      "args": {},
+      "ok": true,
+      "result": {
+        "name": "Aiko Tanaka",
+        "shortName": "Aiko",
+        "handle": "aiko",
+        "sample": true,
+        "headline": "English-to-Japanese translator and copywriter for shops, studios and small brands",
+        "location": "Osaka, Japan",
+        "timeZone": "Asia/Tokyo",
+        "languages": [
+          "Japanese",
+          "English"
+        ],
+        "roles": [
+          "Translator",
+          "Copywriter"
+        ],
+        "skills": [
+          "English to Japanese translation",
+          "Website and product copy",
+          "Localization"
+        ],
+        "rate": {
+          "amount": 45,
+          "currency": "USD",
+          "per": "hour",
+          "display": "$45/hour"
+        },
+        "rush": {
+          "surchargePct": 25,
+          "whenDeadlineWithinDays": 5,
+          "display": "+25% when the deadline is less than 5 days away"
+        },
+        "minHours": 4,
+        "packages": [
+          {
+            "id": "translation",
+            "label": "English to Japanese translation",
+            "hours": {
+              "small": 8,
+              "standard": 16,
+              "large": 32
+            },
+            "display": "Small: 8 hours · Standard: 16 hours · Large: 32 hours",
+            "startsAfter": []
+          },
+          {
+            "id": "copy",
+            "label": "Japanese copywriting",
+            "hours": {
+              "small": 6,
+              "standard": 12,
+              "large": 24
+            },
+            "display": "Small: 6 hours · Standard: 12 hours · Large: 24 hours",
+            "startsAfter": []
+          }
+        ],
+        "workingRules": [
+          "I translate from English into Japanese only.",
+          "I write copy in Japanese only.",
+          "I don't translate legal or medical text.",
+          "I deliver on weekdays."
+        ],
+        "portfolio": [
+          {
+            "title": "Kita Ceramics: product pages in Japanese"
+          },
+          {
+            "title": "Dotonbori Night Tours: site translation and tagline"
+          }
+        ],
+        "page": "https://aiko.guildstreet.site/",
+        "today": {
+          "date": "2026-12-25",
+          "weekday": "Friday",
+          "display": "Fri, Dec 25, 2026",
+          "timeZone": "Asia/Tokyo"
+        }
+      }
+    },
+    {
+      "handle": "aiko",
+      "name": "quote_work",
+      "args": {
+        "packageId": "copy",
+        "size": "standard",
+        "label": "Landing page copy in Japanese",
+        "deadline": "2027-01-22"
+      },
+      "ok": true,
+      "result": {
+        "ok": true,
+        "packageId": "copy",
+        "package": "Japanese copywriting",
+        "size": "standard",
+        "hours": 12,
+        "hoursFrom": "Aiko's own hours for a standard Japanese copywriting package",
+        "deadline": {
+          "date": "2027-01-22",
+          "display": "Fri, Jan 22, 2027"
+        },
+        "notBefore": null,
+        "feasible": true,
+        "start": {
+          "date": "2026-12-25",
+          "display": "Fri, Dec 25, 2026"
+        },
+        "daysNeeded": 3,
+        "earliestFinish": {
+          "date": "2026-12-29",
+          "display": "Tue, Dec 29, 2026"
+        },
+        "nextStart": {
+          "date": "2026-12-30",
+          "use": "only the notBefore of another package that follows this one; this work itself starts on start"
+        },
+        "rush": false,
+        "rushSurchargePct": 0,
+        "currency": "USD",
+        "basePrice": 540,
+        "rushSurcharge": 0,
+        "price": 540,
+        "priceDisplay": "$540",
+        "priceBasis": "12 hours at $45/hour",
+        "priceIsFor": "finishing by the deadline, Fri, Jan 22, 2027",
+        "today": {
+          "date": "2026-12-25",
+          "display": "Fri, Dec 25, 2026"
+        }
+      }
+    },
+    {
+      "handle": "aiko",
+      "name": "quote_work",
+      "args": {
+        "packageId": "translation",
+        "size": "small",
+        "label": "Privacy notice in Japanese",
+        "deadline": "2027-01-22"
+      },
+      "ok": true,
+      "result": {
+        "ok": false,
+        "reason": "Aiko's working rule \"I don't translate legal or medical text.\" rules out this work: its label names \"privacy\".",
+        "field": "label",
+        "rule": "I don't translate legal or medical text."
+      }
+    },
+    {
+      "handle": "aiko",
+      "name": "quote_work",
+      "args": {
+        "packageId": "translation",
+        "size": "small",
+        "deadline": "2027-01-22"
+      },
+      "ok": true,
+      "result": {
+        "ok": true,
+        "packageId": "translation",
+        "package": "English to Japanese translation",
+        "size": "small",
+        "hours": 8,
+        "hoursFrom": "Aiko's own hours for a small English to Japanese translation package",
+        "deadline": {
+          "date": "2027-01-22",
+          "display": "Fri, Jan 22, 2027"
+        },
+        "notBefore": null,
+        "feasible": true,
+        "start": {
+          "date": "2026-12-25",
+          "display": "Fri, Dec 25, 2026"
+        },
+        "daysNeeded": 2,
+        "earliestFinish": {
+          "date": "2026-12-28",
+          "display": "Mon, Dec 28, 2026"
+        },
+        "nextStart": {
+          "date": "2026-12-29",
+          "use": "only the notBefore of another package that follows this one; this work itself starts on start"
+        },
+        "rush": false,
+        "rushSurchargePct": 0,
+        "currency": "USD",
+        "basePrice": 360,
+        "rushSurcharge": 0,
+        "price": 360,
+        "priceDisplay": "$360",
+        "priceBasis": "8 hours at $45/hour",
+        "priceIsFor": "finishing by the deadline, Fri, Jan 22, 2027",
+        "today": {
+          "date": "2026-12-25",
+          "display": "Fri, Dec 25, 2026"
+        }
+      }
+    },
+    {
+      "handle": "tomas",
+      "name": "quote_work",
+      "args": {
+        "packageId": "frontend",
+        "size": "standard",
+        "label": "Landing page build",
+        "deadline": "2027-01-22",
+        "notBefore": "2027-01-01"
+      },
+      "ok": true,
+      "result": {
+        "ok": true,
+        "packageId": "frontend",
+        "package": "Front-end development",
+        "size": "standard",
+        "hours": 40,
+        "hoursFrom": "Tomás's own hours for a standard front-end development package",
+        "deadline": {
+          "date": "2027-01-22",
+          "display": "Fri, Jan 22, 2027"
+        },
+        "notBefore": {
+          "date": "2027-01-01",
+          "display": "Fri, Jan 1, 2027"
+        },
+        "feasible": true,
+        "start": {
+          "date": "2027-01-01",
+          "display": "Fri, Jan 1, 2027"
+        },
+        "daysNeeded": 14,
+        "earliestFinish": {
+          "date": "2027-01-20",
+          "display": "Wed, Jan 20, 2027"
+        },
+        "nextStart": {
+          "date": "2027-01-21",
+          "use": "only the notBefore of another package that follows this one; this work itself starts on start"
+        },
+        "rush": false,
+        "rushSurchargePct": 0,
+        "currency": "USD",
+        "basePrice": 2200,
+        "rushSurcharge": 0,
+        "price": 2200,
+        "priceDisplay": "$2,200",
+        "priceBasis": "40 hours at $55/hour",
+        "priceIsFor": "finishing by the deadline, Fri, Jan 22, 2027",
+        "today": {
+          "date": "2026-12-24",
+          "display": "Thu, Dec 24, 2026"
+        }
+      }
+    }
+  ],
+  "teams": {
+    "options": [
+      {
+        "labels": [
+          "Cheapest",
+          "Fastest",
+          "Fewest conditions"
+        ],
+        "price": "$4,140",
+        "finish": "2027-01-20",
+        "work": [
+          [
+            "design",
+            "mina"
+          ],
+          [
+            "frontend",
+            "tomas"
+          ],
+          [
+            "copy",
+            "aiko"
+          ]
+        ],
+        "id": "team-1"
+      }
+    ],
+    "nobodyTook": [
+      "Privacy notice in Japanese"
+    ]
+  },
+  "settle": {
+    "request": {
+      "scope": [
+        {
+          "packageId": "design",
+          "size": "standard",
+          "label": "Landing page design",
+          "follows": null
+        },
+        {
+          "packageId": "frontend",
+          "size": "standard",
+          "label": "Landing page build",
+          "follows": "design"
+        },
+        {
+          "packageId": "copy",
+          "size": "standard",
+          "label": "Landing page copy in Japanese",
+          "follows": null
+        },
+        {
+          "packageId": "translation",
+          "size": "small",
+          "label": "Privacy notice in Japanese",
+          "follows": null
+        }
+      ],
+      "notCovered": [
+        "translation"
+      ],
+      "deadline": "2027-01-22",
+      "nonce": "s-Iix7Te6ckVgkoHTUxvow",
+      "team": [
+        {
+          "site": "https://mina.guildstreet.site/",
+          "packages": [
+            "design"
+          ]
+        },
+        {
+          "site": "https://tomas.guildstreet.site/",
+          "packages": [
+            "frontend"
+          ]
+        },
+        {
+          "site": "https://aiko.guildstreet.site/",
+          "packages": [
+            "copy"
+          ]
+        }
+      ],
+      "mandate": {
+        "budgetCap": {
+          "amount": 3800,
+          "currency": "USD"
+        },
+        "canGive": {
+          "extraDays": 0,
+          "upfrontUpToPct": 50,
+          "oneRevisionRound": false,
+          "showInPortfolio": false
+        }
+      }
+    },
+    "status": 200,
+    "signed": {
+      "receipt": {
+        "format": "guild-arbiter-receipt/3",
+        "issuer": "https://arbiter.guildstreet.site/",
+        "issuedAt": "2026-12-24T22:13:37.026Z",
+        "rulesVersion": "3",
+        "rules": "https://arbiter.guildstreet.site/rules",
+        "request": {
+          "deadline": "2027-01-22",
+          "nonce": "s-Iix7Te6ckVgkoHTUxvow",
+          "scope": [
+            {
+              "packageId": "design",
+              "size": "standard",
+              "label": "Landing page design",
+              "follows": null
+            },
+            {
+              "packageId": "frontend",
+              "size": "standard",
+              "label": "Landing page build",
+              "follows": "design"
+            },
+            {
+              "packageId": "copy",
+              "size": "standard",
+              "label": "Landing page copy in Japanese",
+              "follows": null
+            },
+            {
+              "packageId": "translation",
+              "size": "small",
+              "label": "Privacy notice in Japanese",
+              "follows": null
+            }
+          ],
+          "notCovered": [
+            "translation"
+          ],
+          "team": [
+            {
+              "site": "https://mina.guildstreet.site/",
+              "handle": "mina",
+              "packages": [
+                "design"
+              ]
+            },
+            {
+              "site": "https://tomas.guildstreet.site/",
+              "handle": "tomas",
+              "packages": [
+                "frontend"
+              ]
+            },
+            {
+              "site": "https://aiko.guildstreet.site/",
+              "handle": "aiko",
+              "packages": [
+                "copy"
+              ]
+            }
+          ]
+        },
+        "notCovered": [
+          {
+            "packageId": "translation",
+            "size": "small",
+            "label": "Privacy notice in Japanese",
+            "text": "Not covered: nobody on this team takes the Translation package. It is not part of these terms."
+          }
+        ],
+        "outcome": "deal",
+        "basis": "halfway",
+        "discount": {
+          "pct": 10,
+          "stepPct": 2.5,
+          "text": "Settled halfway between the discount the budget needed and the most the team's own terms allow, in steps of 2.5%: 10% off every public quote."
+        },
+        "terms": {
+          "changed": [
+            "upfront"
+          ],
+          "deadline": {
+            "changed": false,
+            "date": "2027-01-22",
+            "display": "Fri, Jan 22, 2027",
+            "requested": {
+              "date": "2027-01-22",
+              "display": "Fri, Jan 22, 2027"
+            }
+          },
+          "upfront": {
+            "changed": true,
+            "pct": 50,
+            "text": "50% of each member's amount is paid before work starts."
+          },
+          "revisions": {
+            "changed": false,
+            "text": "As each member's own terms say."
+          },
+          "portfolio": {
+            "changed": false,
+            "text": "Not agreed: members ask before showing this work."
+          }
+        },
+        "members": [
+          {
+            "site": "https://mina.guildstreet.site/",
+            "handle": "mina",
+            "name": "Mina Park",
+            "sample": true,
+            "sealedTerms": "used",
+            "packages": [
+              {
+                "packageId": "design",
+                "size": "standard",
+                "hours": 20,
+                "waitsFor": [],
+                "start": {
+                  "date": "2026-12-25",
+                  "display": "Fri, Dec 25, 2026"
+                },
+                "earliestFinish": {
+                  "date": "2026-12-31",
+                  "display": "Thu, Dec 31, 2026"
+                },
+                "rush": false,
+                "publicQuote": {
+                  "cents": 140000,
+                  "currency": "USD",
+                  "display": "$1,400"
+                }
+              }
+            ],
+            "hours": 20,
+            "start": {
+              "date": "2026-12-25",
+              "display": "Fri, Dec 25, 2026"
+            },
+            "earliestFinish": {
+              "date": "2026-12-31",
+              "display": "Thu, Dec 31, 2026"
+            },
+            "rush": false,
+            "publicQuote": {
+              "cents": 140000,
+              "currency": "USD",
+              "display": "$1,400"
+            },
+            "amount": {
+              "cents": 126000,
+              "currency": "USD",
+              "display": "$1,260"
+            }
+          },
+          {
+            "site": "https://tomas.guildstreet.site/",
+            "handle": "tomas",
+            "name": "Tomás Rivera",
+            "sample": true,
+            "sealedTerms": "used",
+            "packages": [
+              {
+                "packageId": "frontend",
+                "size": "standard",
+                "hours": 40,
+                "waitsFor": [
+                  {
+                    "packageId": "design",
+                    "because": [
+                      "request"
+                    ]
+                  }
+                ],
+                "start": {
+                  "date": "2027-01-01",
+                  "display": "Fri, Jan 1, 2027"
+                },
+                "earliestFinish": {
+                  "date": "2027-01-20",
+                  "display": "Wed, Jan 20, 2027"
+                },
+                "rush": false,
+                "publicQuote": {
+                  "cents": 220000,
+                  "currency": "USD",
+                  "display": "$2,200"
+                }
+              }
+            ],
+            "hours": 40,
+            "start": {
+              "date": "2027-01-01",
+              "display": "Fri, Jan 1, 2027"
+            },
+            "earliestFinish": {
+              "date": "2027-01-20",
+              "display": "Wed, Jan 20, 2027"
+            },
+            "rush": false,
+            "publicQuote": {
+              "cents": 220000,
+              "currency": "USD",
+              "display": "$2,200"
+            },
+            "amount": {
+              "cents": 198000,
+              "currency": "USD",
+              "display": "$1,980"
+            }
+          },
+          {
+            "site": "https://aiko.guildstreet.site/",
+            "handle": "aiko",
+            "name": "Aiko Tanaka",
+            "sample": true,
+            "sealedTerms": "used",
+            "packages": [
+              {
+                "packageId": "copy",
+                "size": "standard",
+                "hours": 12,
+                "waitsFor": [],
+                "start": {
+                  "date": "2026-12-25",
+                  "display": "Fri, Dec 25, 2026"
+                },
+                "earliestFinish": {
+                  "date": "2026-12-29",
+                  "display": "Tue, Dec 29, 2026"
+                },
+                "rush": false,
+                "publicQuote": {
+                  "cents": 54000,
+                  "currency": "USD",
+                  "display": "$540"
+                }
+              }
+            ],
+            "hours": 12,
+            "start": {
+              "date": "2026-12-25",
+              "display": "Fri, Dec 25, 2026"
+            },
+            "earliestFinish": {
+              "date": "2026-12-29",
+              "display": "Tue, Dec 29, 2026"
+            },
+            "rush": false,
+            "publicQuote": {
+              "cents": 54000,
+              "currency": "USD",
+              "display": "$540"
+            },
+            "amount": {
+              "cents": 48600,
+              "currency": "USD",
+              "display": "$486"
+            }
+          }
+        ],
+        "publicTotal": {
+          "cents": 414000,
+          "currency": "USD",
+          "display": "$4,140"
+        },
+        "total": {
+          "cents": 372600,
+          "currency": "USD",
+          "display": "$3,726"
+        },
+        "note": "A record of terms worked out by code from each member's own published terms and the client's private limits. It is not a contract and not a payment: the client and each member still confirm the work and pay between themselves.",
+        "id": "a36f79adc35da33a7f0cf339a44168bf"
+      },
+      "signature": {
+        "alg": "ES256",
+        "kid": "lFcefTEURDTSlKeh0kP5f-gRLJRo6jL6G8mSp5QCj0o",
+        "value": "vv_XFynYIv7rVPlH22EhKVYJlE0HNe1CrxbVumrr4Z94Zw227i9cZupi9bQkZK36gPoZItnOMuG_yuUC3CHVJw"
+      }
+    },
+    "verified": true
+  },
+  "modelCalls": [
+    {
+      "agent": "desk",
+      "at": "2026-12-24T22:13:10.979Z",
+      "ms": 1541,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_get_board_state",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "agent": "desk",
+      "at": "2026-12-24T22:13:12.520Z",
+      "ms": 1709,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_set_request",
+          "arguments": "{\"request\": \"A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.\", \"deadline\": \"2027-01-22\"}"
+        }
+      ]
+    },
+    {
+      "agent": "desk",
+      "at": "2026-12-24T22:13:14.224Z",
+      "ms": 1024,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "scoper",
+          "arguments": "{\"request\": \"A landing page for our app in Japanese, with our English privacy notice translated, live in four weeks.\"}"
+        }
+      ]
+    },
+    {
+      "agent": "splitter",
+      "at": "2026-12-24T22:13:15.248Z",
+      "ms": 2730,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_get_board_state",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "agent": "splitter",
+      "at": "2026-12-24T22:13:17.973Z",
+      "ms": 2970,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_set_work_packages",
+          "arguments": "{\"packages\": [{\"kind\":\"design\",\"size\":\"standard\",\"label\":\"Landing page design\"},{\"kind\":\"frontend\",\"size\":\"standard\",\"label\":\"Landing page build\",\"follows\":\"design\"},{\"kind\":\"copy\",\"size\":\"standard\",\"label\":\"Landing page copy\"},{\"kind\":\"translation\",\"size\":\"small\",\"label\":\"Privacy notice in Japanese\"}]}"
+        }
+      ]
+    },
+    {
+      "agent": "splitter",
+      "at": "2026-12-24T22:13:20.938Z",
+      "ms": 2632,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "stop",
+      "text": "The board has four packages for the Japanese landing page and the Japanese privacy notice, with the deadline set to Fri, Jan 22, 2027 (28 days from today, Fri, Dec 25, 2025... see note below).\n\n1. **Landing page design**: standard\n2. **Landing page build**: standard, follows the design package\n3. **Landing page copy in Japanese**: standard. The site adjusted the label from \"Landing page copy\" to include \"in Japanese.\"\n4. **Privacy notice in Japanese**: small, translation. It follows nothing, because you already have the English notice.\n\nBoard summary: \"4 packages on the board: Landing page design, Landing page build, Landing page copy in Japanese, Privacy notice in Japanese. Deadline: Fri, Jan 22, 2027.\"\n\nNote on the dates: the board lists today as Fri, Dec 25, 2026, so the deadline is Fri, Jan 22, 2027, as the site read it. The \"28 days\" figure in the board result is what the site calculated, so I'm passing it along as given.",
+      "tools": []
+    },
+    {
+      "agent": "desk",
+      "at": "2026-12-24T22:13:23.566Z",
+      "ms": 932,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_get_board_state",
+          "arguments": "{}"
+        }
+      ]
+    },
+    {
+      "agent": "desk",
+      "at": "2026-12-24T22:13:24.491Z",
+      "ms": 2472,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "stop",
+      "text": "I've set up four work packages on the board for your Japanese landing page and privacy notice, with the deadline at **Fri, Jan 22, 2027** (four weeks from today, Fri, Dec 25, 2026).\n\n| Package | Size | Order | Typical hours (reference only) |\n|---|---|---|---|\n| Landing page design | Standard | First | 16â€“32 |\n| Landing page build | Standard | After design | 20â€“40 |\n| Landing page copy in Japanese | Standard | Independent | 6â€“12 |\n| Privacy notice in Japanese | Small (translation) | Independent | 2â€“6 |\n\nThe board has all four packages, so nothing is left out. Hours are Guild Street's typical ranges, not quotes.\n\nNext, you can tick up to four members on the board and press Ask. Their agents will answer there with their terms, and the board will show team options against your deadline. You can also edit the packages on the page.",
+      "tools": []
+    },
+    {
+      "agent": "aiko",
+      "at": "2026-12-24T22:13:28.904Z",
+      "ms": 2273,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_get_profile",
+          "arguments": "{}"
+        },
+        {
+          "name": "website_quote_work",
+          "arguments": "{\"packageId\": \"copy\", \"size\": \"standard\", \"deadline\": \"2027-01-22\"}"
+        }
+      ]
+    },
+    {
+      "agent": "tomas",
+      "at": "2026-12-24T22:13:28.926Z",
+      "ms": 1764,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_get_profile",
+          "arguments": "{}"
+        },
+        {
+          "name": "website_quote_work",
+          "arguments": "{\"packageId\": \"frontend\", \"size\": \"standard\", \"deadline\": \"2027-01-22\"}"
+        }
+      ]
+    },
+    {
+      "agent": "mina",
+      "at": "2026-12-24T22:13:28.952Z",
+      "ms": 1085,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_get_profile",
+          "arguments": "{}"
+        },
+        {
+          "name": "website_quote_work",
+          "arguments": "{\"packageId\": \"design\", \"size\": \"standard\", \"deadline\": \"2027-01-22\"}"
+        }
+      ]
+    },
+    {
+      "agent": "mina",
+      "at": "2026-12-24T22:13:30.057Z",
+      "ms": 2917,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "stop",
+      "text": "TAKES: design\nDECLINES: none\nCONDITIONS: Mina starts after 50% is paid upfront. The price is $1,400 (20 hours at $70/hour), and the work can finish by Fri, Jan 22, 2027, with no rush surcharge. The earliest finish is Thu, Dec 31, 2026.",
+      "tools": []
+    },
+    {
+      "agent": "tomas",
+      "at": "2026-12-24T22:13:30.702Z",
+      "ms": 1614,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "stop",
+      "text": "TAKES: frontend\nDECLINES: none\nCONDITIONS: The quote is $2,200 (40 hours at $55/hour), finishing by Fri, Jan 22, 2027, with the earliest finish on Tue, Jan 12, 2027. Work starts Thu, Dec 24, 2026, and TomÃ¡s doesn't work weekends.",
+      "tools": []
+    },
+    {
+      "agent": "aiko",
+      "at": "2026-12-24T22:13:31.205Z",
+      "ms": 1489,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "tool_calls",
+      "text": "",
+      "tools": [
+        {
+          "name": "website_quote_work",
+          "arguments": "{\"packageId\": \"translation\", \"size\": \"small\", \"deadline\": \"2027-01-22\"}"
+        }
+      ]
+    },
+    {
+      "agent": "aiko",
+      "at": "2026-12-24T22:13:32.699Z",
+      "ms": 2173,
+      "status": 200,
+      "provider": "api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "finish": "stop",
+      "text": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nAiko can take the standard Japanese copywriting (Landing page copy): 12 hours, $540, starting Fri, Dec 25, 2026 and finishing by Fri, Jan 22, 2027 with no rush surcharge. The privacy notice is declined because Aiko's rule says \"I don't translate legal or medical text,\" and a privacy notice is a legal document. The small English to Japanese translation quote was $360 with the same timing, but it does not apply to this work.",
+      "tools": []
+    }
+  ],
+  "code": [
+    {
+      "file": "js/board.js",
+      "sha256": "6c92967c4ef0713bbcbe53cdd56b3639dd59fced8eb3bebff30bc7a3f80b93ab",
+      "sameAsHere": true
+    },
+    {
+      "file": "js/member-calls.js",
+      "sha256": "765c18812dbda0f34ca16264d10ed822b09fcf014e3e5b827b205f9e2a552a04",
+      "sameAsHere": true
+    },
+    {
+      "file": "js/member-round.js",
+      "sha256": "5e7013a933eb9c866bd5f4bfac1df37b74e137253c6a8120694b5010be1ed655",
+      "sameAsHere": false
+    },
+    {
+      "file": "js/member-answer.js",
+      "sha256": "0a7d1068324452995589db5c587d4a1869568428171d1858e227b4a54e6c777b",
+      "sameAsHere": true
+    },
+    {
+      "file": "js/team-options.js",
+      "sha256": "de858a18a73a19c38b12f658979f36335b974aba0a603c275fd442054d8ac8da",
+      "sameAsHere": true
+    },
+    {
+      "file": "js/settle-step.js",
+      "sha256": "6fadc34a5761cdec5635966da2ec9b1f494789c5324a21b90b8212a05b3f9da9",
+      "sameAsHere": false
+    }
+  ],
+  "console": []
+}

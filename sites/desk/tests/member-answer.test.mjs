@@ -508,7 +508,7 @@ test("T42: the CONDITIONS line is read to its end however long; the board shows 
   const parsed = MemberAnswer.parse(entry.answer, ["frontend"], {frontend: "Landing page build"});
   assert.equal(parsed.ok, true);
   // The line is read to its end: its conditions stay the condition, in the agent's words,
-  // and its two sentences that only restate the quote are set aside (blind review 12/15),
+  // and its two sentences that only restate the quote are set aside,
   // so together they are the whole line.
   assert.equal(parsed.condition, `JP starts once the design is final, quoted from today's date (Wed, Dec 9, 2026), and "I start once the design is final." applies. JP's working rules also include "One round of fixes after launch is included."`);
   assert.equal(parsed.aside, "The price is $2,448 for 34 hours at $72/hour, finishing by Wed, Dec 23, 2026, with no rush surcharge. The earliest finish is Tue, Dec 15, 2026, and the next start is Wed, Dec 16, 2026.");
@@ -728,7 +728,7 @@ test("T44: while their site is read the answer shows only its verdict, then the 
   assert.equal(down.problem, "Could not read their site's profile: The bridge did not answer.");
 });
 
-test("a wrong figure in a table or under a label is rejected like one in a sentence (blind QA 12/15, defect 2)", () => {
+test("a wrong figure in a table or under a label is rejected like one in a sentence", () => {
   const quote = {
     ok: true, packageId: "design", hours: 20, price: 1400, basePrice: 1400, rushSurcharge: 0, rush: false, rushSurchargePct: 0,
     currency: "USD", priceBasis: "20 hours at $70/hour", start: {date: "2026-12-08"}, earliestFinish: {date: "2026-12-17"},
@@ -769,4 +769,21 @@ test("a wrong figure in a table or under a label is rejected like one in a sente
   }
   // A figure that appears both in the sentence and in the table is listed once.
   assert.deepEqual(check(`Design takes 28 hours.\n${header}| Design | 28 | $1,400 |`), [["hours", "28 hours"]]);
+});
+
+test("a rule that names another declined package's work is no reason against this one", () => {
+  const rule = "I don't translate legal or medical text.";
+  const brief = "I need a written brief before I start.";
+  const member = (declines, text) => ({
+    declines: declines, takes: [], quotes: new Map(), siteRules: [rule, brief], rulesQuoted: [rule, brief].filter((each) => text.includes(each)), fullText: text,
+  });
+  const both = member(["copy", "translation"], `DECLINES: copy, translation\nI have to pass. "${rule}"`);
+  assert.deepEqual(MemberRound.declineRules(both, "translation"), [rule]);
+  assert.deepEqual(MemberRound.declineRules(both, "copy"), []);
+  // The only declined package keeps the rule its agent gave, whatever words it is in, and a rule
+  // that names no work counts for each.
+  assert.deepEqual(MemberRound.declineRules(member(["copy"], `DECLINES: copy\n"${rule}"`), "copy"), [rule]);
+  const general = member(["copy", "translation"], `DECLINES: copy, translation\n"${brief}"`);
+  assert.deepEqual(MemberRound.declineRules(general, "copy"), [brief]);
+  assert.deepEqual(MemberRound.declineRules(general, "translation"), [brief]);
 });

@@ -19,6 +19,7 @@ import { Directory } from "./directory.js";
 import { MemberData } from "./member-data.js";
 import { MemberRules } from "./member-rules.js";
 import { ShopData } from "./shop-data.js";
+import { MoreTries } from "../runtime/more-tries.js";
 
 /**
  * Reads and checks a member's site by its address.
@@ -30,7 +31,8 @@ export class MemberAddress {
   static MAX_BYTES = 65536;
 
   /**
-   * How long one file may take, headers and body, in milliseconds.
+   * How long one file may take, headers and body, in milliseconds: a first try of three
+   * seconds, and a second one with the rest when nothing came of the first (readFile()).
    */
   static TIMEOUT_MS = 8000;
 
@@ -339,6 +341,24 @@ export class MemberAddress {
   }
 
   /**
+   * Read one JSON file from another site (readOnce()), and once more within the same time when
+   * the first request got no answer or the site's server failed.
+   *
+   * :param url: The file's address.
+   * :param options: {fetch, timeoutMs, maxBytes}.
+   * :return: What the last read gave.
+   */
+  static async readFile(url, options = {}) {
+    const total = options.timeoutMs || MemberAddress.TIMEOUT_MS;
+    const first = Math.min(MoreTries.FIRST_MS, total / 2);
+    const read = await MemberAddress.readOnce(url, {...options, timeoutMs: first});
+    if (["timeout", "unreachable"].includes(read.kind) || read.status >= 500) {
+      return MemberAddress.readOnce(url, {...options, timeoutMs: total - first});
+    }
+    return read;
+  }
+
+  /**
    * Read one JSON file from another site: GET, no cookies, credentials or referrer, redirects
    * followed, within the size and time limits.
    *
@@ -348,7 +368,7 @@ export class MemberAddress {
    *   410), "status" (another answer that is not 2xx), "unreachable", "blocked", "timeout",
    *   "too-large" or "not-json".
    */
-  static async readFile(url, options = {}) {
+  static async readOnce(url, options = {}) {
     const fetcher = options.fetch || ((address, init) => globalThis.fetch(address, init));
     const timeoutMs = options.timeoutMs || MemberAddress.TIMEOUT_MS;
     const max = options.maxBytes || MemberAddress.MAX_BYTES;

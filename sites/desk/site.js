@@ -87,6 +87,7 @@ export class AssistantMount {
       AssistantMount.followVisitor(booted.engine);
       AssistantMount.followSplit(booted.engine);
       AssistantMount.plainNotices(booted.engine);
+      AssistantMount.countPackages(booted.engine);
       AssistantMount.showReadiness(booted.engine, status);
       // Dressing the column is only the look: if it fails, the assistant still works, in the
       // runtime's own plain look, and is not reported as unable to load.
@@ -398,6 +399,84 @@ export class AssistantMount {
           AssistantMount.dressNotice(notice.element, item, true, receipt);
         },
       };
+    };
+  }
+
+  /**
+   * How a reply says how many packages there are: "three packages", "3 work packages", "that
+   * makes four". Not the board's limit ("a board holds four packages").
+   */
+  static COUNT_SAID = /(?<!\b(?:holds?|holding|up to|at most|only|maximum of|limit of|than)\s+)\b(\d+|one|two|three|four|five|six|seven|eight)\s+(?:(?:new|work|separate)\s+)*packages?\b|\b(?:makes|totals?(?:\s+of)?)\s+(\d+|one|two|three|four|five|six|seven|eight)\b/gi;
+
+  /**
+   * Add the board's own count under a reply that says another number of packages, so the
+   * number the visitor is left with is the one code counted (a reply once said "three
+   * packages", then "that makes four"). The assistant is told to give the board's summary, which holds the
+   * count; this is for when it counts all the same. Its words are never changed.
+   *
+   * :param text: The reply.
+   * :param count: How many packages the board has now.
+   * :return: The reply, with the line when it says another number.
+   */
+  static countChecked(text, count) {
+    const words = ["", "one", "two", "three", "four", "five", "six", "seven", "eight"];
+    const said = [...String(text).matchAll(AssistantMount.COUNT_SAID)].map((match) => (match[1] || match[2]).toLowerCase());
+    const wrong = said.some((number) => (/^\d/.test(number) ? Number(number) : words.indexOf(number)) !== count);
+    return count > 0 && wrong ? `${text}\n\nThe board counts ${Figures.count(count, "package", "packages")}.` : text;
+  }
+
+  /**
+   * The board's count as countPackages() last added it under a reply, until markCount() has
+   * found it in the chat; "" for none.
+   */
+  static countLine = "";
+
+  /**
+   * Once the runtime shows a reply with the board's count under it, mark that line as the
+   * page's own (board-world.css .gm-board-count), so it does not read as the guildmaster's.
+   */
+  static markCount() {
+    const messages = typeof MutationObserver === "undefined" ? null : document.querySelector("#ns-msgs");
+    if (!messages) {
+      return;
+    }
+    new MutationObserver(() => {
+      if (!AssistantMount.countLine) {
+        return;
+      }
+      const line = [...messages.querySelectorAll(".ns-msg.bot > p:last-child")].findLast((p) => p.textContent === AssistantMount.countLine);
+      if (line) {
+        line.classList.add("gm-board-count");
+        AssistantMount.countLine = "";
+      }
+    }).observe(messages, {childList: true, subtree: true});
+  }
+
+  /**
+   * Check each reply's count of packages against the board (countChecked()), before the
+   * runtime shows it, and note what the reply offers to add.
+   *
+   * :param engine: The runtime's engine.
+   */
+  static countPackages(engine) {
+    AssistantMount.markCount();
+    const run = engine.runTurn;
+    if (typeof run !== "function") {
+      return;
+    }
+    engine.runTurn = async (...args) => {
+      const result = await run.apply(engine, args);
+      if (result && typeof result.text === "string") {
+        // What he offers to add, for a "Yes, please." that names no work (js/visitor-words.js).
+        const parts = result.presentation && Array.isArray(result.presentation.components) ? result.presentation.components : [];
+        VisitorWords.replied([result.text, ...parts.map((part) => part.title).filter((title) => typeof title === "string")].join("\n"));
+      }
+      if (result && typeof result.text === "string" && App.page && !App.page.replay) {
+        const checked = AssistantMount.countChecked(result.text, App.page.packages.length);
+        AssistantMount.countLine = checked === result.text ? "" : checked.slice(result.text.length).trim();
+        result.text = checked;
+      }
+      return result;
     };
   }
 

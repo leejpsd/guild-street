@@ -1,3 +1,4 @@
+// Changed for Guild Street: serveActionBridge() takes the manifest the bridge page asked for first. See shared/runtime-fixes/README.md.
 // Changed by agentic-web. See README.md in this folder for what changed.
 import { ActionRegistry, cloneData, validateData } from "./actions.js";
 import { registerFormActions, watchHostForms } from "./form-actions.js";
@@ -180,9 +181,10 @@ async function discoverRemoteActions(registry, scope, url, brand) {
   } finally { client.dispose(); }
 }
 
-export async function serveActionBridge() {
+export async function serveActionBridge(started = null) {
   const base = new URL("./", location.href).href.replace(/\/$/, "");
-  const response = await fetch(`${base}/agent-manifest.json`);
+  // Guild Street: the page may have asked for its manifest already (action-bridge.js).
+  const response = await (started || fetch(`${base}/agent-manifest.json`));
   if (!response.ok) throw new Error("Cannot load action manifest.");
   const manifest = await response.json();
   const registry = new ActionRegistry();

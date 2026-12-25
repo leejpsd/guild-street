@@ -342,9 +342,9 @@ test("only a call that Guild Street's free AI refused is said to be its limit: a
 test("one failed call, and then the AI answers: the notice says so, and stays as it was while the failures go on", async (t) => {
   const live = {mode: "live", reason: "relay"};
   // The real relay and the real client; the provider behind it fails call by call, as told. The
-  // relay asks a failing provider once more, so a call that fails has failed twice there.
+  // relay asks a failing provider up to three times, so a call that fails has failed three there.
   const upstream = [];
-  const {base} = await serveRelay(t, {retryPauseMs: 0, fetchImpl: async () => {
+  const {base} = await serveRelay(t, {retryPausesMs: [0, 0], fetchImpl: async () => {
     const fails = upstream.shift();
     return fails
       ? new Response("no", {status: 502})
@@ -366,7 +366,7 @@ test("one failed call, and then the AI answers: the notice says so, and stays as
     }
   });
   const call = async (...tries) => {
-    upstream.push(...(tries[0] && tries.length === 1 ? [true, true] : tries));
+    upstream.push(...(tries[0] && tries.length === 1 ? [true, true, true] : tries));
     await client.chat({model: MODEL, messages: [{role: "user", content: "Hello"}], origin: "test"}).catch(() => {});
     assert.equal(upstream.length, 0, "The relay asked as often as told.");
     return words(notice);

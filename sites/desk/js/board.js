@@ -22,6 +22,11 @@
 // (addedChanged()), asked, checked, teamed and settled by the same code, through the same
 // connector. Only their card says they were added, and in a recorded run their box is off.
 // The default ticks leave them out.
+import { AskDate } from "./ask-date.js";
+import { AskedLanguage } from "./asked-language.js";
+import { AskedWork } from "./asked-work.js";
+import { ChatPlace } from "./chat-place.js";
+import { DeadlineWords } from "./deadline-words.js";
 import { Directory } from "./directory.js";
 import { Figures } from "./figures.js";
 import { MemberRound } from "./member-round.js";
@@ -417,7 +422,7 @@ export class App {
   /**
    * Say whether the recorded run's "Next step" is in the bar fixed at the window's foot (a
    * phone; skin.css). The banner at the top then holds no button, so the page's scrolls keep
-   * the step tabs in view, not the banner (blind review 12/15).
+   * the step tabs in view, not the banner.
    *
    * :return: True on a phone during a recorded run.
    */
@@ -498,6 +503,12 @@ export class App {
   };
 
   /**
+   * After a condition that a package's words come out in the member's one language: what to do
+   * when that is not the one the visitor needs.
+   */
+  static OTHER_LANGUAGE = "For another language, say which one in the chat, then ask again.";
+
+  /**
    * Above a team option's conditions. A condition is the member's site's rule when their
    * agent wrote nothing else there, and otherwise the agent's own words, whole, about its
    * quotes, which may be for each package alone or chained one after another, so this note
@@ -555,15 +566,29 @@ export class App {
    *
    * :param missing: The missing kinds, in PAGE_KINDS order.
    * :param full: True when the board was full.
+   * :param unasked: True when the visitor did not ask for the copy it lacks.
    * :return: The note.
    */
-  static splitNoteText(missing, full) {
-    const names = TeamOptions.listText(missing.map((kind) => (Packages.kind(kind) || {label: kind}).label));
+  static splitNoteText(missing, full, unasked = false) {
+    const names = TeamOptions.listText(missing.map((kind) => (Packages.kind(kind) || {label: kind}).label.toLowerCase()));
     const one = missing.length === 1;
+    const them = one ? "it" : "them";
     return full
-      ? `Not on the board: ${names}. A page usually needs design, front-end and copy, and a board holds ${Packages.MAX_PACKAGES} packages: to add ${one ? "it" : "them"}, change or remove one under Add or change a package.`
-      : `Not on the board: ${names}, which a page usually needs. Add ${one ? "it" : "them"} under Add or change a package if you need ${one ? "it" : "them"}.`;
+      ? `A page usually needs ${names} too, but a board holds ${Packages.MAX_PACKAGES} packages${unasked && missing.join() === "copy" ? ", and the work you asked for comes first" : ""}. To include ${them}, change or remove one under Add or change a package.`
+      : `A page usually needs ${names} too, and ${one ? "there is none" : "they are not"} on this board. To include ${them}, use Add or change a package.`;
   }
+
+  /**
+   * Why a page's copy is on the board when nobody asked for it, said beside work that was asked
+   * for and has no package, so it does not read as a stand-in for that work.
+   */
+  static COPY_NEEDED = "Copywriting is here because a page needs its words. If yours are written, press Edit on it and remove it.";
+
+  /**
+   * What the assistant is told when a list over the cap lost its copy, so it does not record
+   * the list again: the visitor reads the reason in the summary.
+   */
+  static COPY_GAVE_WAY = "The board left the copy package out on purpose: the visitor did not ask for it, and the work they asked for fills the board. This list is recorded and final. Do not record it again; the summary tells the visitor why.";
 
   /**
    * What the Scope step says when the assistant's splitter finished without recording a
@@ -585,6 +610,8 @@ export class App {
     switch (ended.reason) {
       case "empty":
         return "The guildmaster's answer came back empty, so no packages were added. Ask again in the chat.";
+      case "broken":
+        return "The guildmaster's answer broke off before its end, so no packages were added. Send your message again in the chat.";
       case "steps":
         return `The guildmaster used up his ${Figures.count(ended.steps, "step", "steps")} before he could answer, so no packages were added. Ask again in the chat, or send a shorter request.`;
       case "unsent":
@@ -663,6 +690,20 @@ export class App {
    * button is in the fold under the answers by then (renderAskedLayout()), and asks every
    * ticked member, so it says both.
    */
+  /**
+   * What stands over and beside answers the board has changed since (changesSinceAsked()).
+   */
+  static EARLIER = {
+    asked: "Who will be asked",
+    again: "Ask again",
+    answers: "Answers",
+    earlier: "Earlier answers",
+    status: "They answer what was asked before the board changed.",
+    verdict: "Answered the earlier question",
+    tab: "Changed since the answers",
+    why: "To ask someone else, open “Change who is asked” below the answers.",
+  };
+
   static TRY_AGAIN = "To try again, open “Change who is asked” below the answers. Its Ask button asks every ticked member again.";
 
   /**
@@ -735,6 +776,14 @@ export class App {
     this.request = "";
     // The deadline as YYYY-MM-DD, or "" for none.
     this.deadline = "";
+    // How the deadline follows from the visitor's words (hearDeadline()): the latest reading
+    // (DeadlineWords.read()), or null; whether the visitor set the date on the page since,
+    // which then stands until they write another; the days they named since that are not said
+    // to be the deadline, which the assistant may give as one; and how many of their messages
+    // were read.
+    this.due = {said: null, byHand: false, days: [], heard: 0};
+    // The language the visitor's words name for the copy and the translation, and not for the page.
+    this.language = new AskedLanguage();
     // Each package is {kind, size, label, follows}.
     this.packages = [];
     // One entry per package kind that members were found for: {kind}. The members are
@@ -764,6 +813,9 @@ export class App {
     // The pieces of one kind in a list the board refused, until a list is taken: {request,
     // kind, labels}, or null. See recordWorkPackages().
     this.repeated = null;
+    // The pieces of the request the splitter says it left out, each {words, kind}. What the
+    // board shows is worked out from them and the request each time (notOnBoard()).
+    this.leftOut = [];
     // Goes up on every change to the board, so a reader can tell the board changed.
     this.version = 0;
     // Page-only modules that show more of the board (js/settle-step.js), called after the
@@ -791,7 +843,10 @@ export class App {
     this.requestGiven = false;
     // The packages when the latest split started, to tell whether it recorded anything, and
     // the board's version when one ended without recording anything (renderSplit()), or null.
+    // Within one turn of his, the packages when the turn started: a second split that records
+    // the same list again has not left the board as the visitor knew it.
     this.splitFrom = null;
+    this.turnFrom = null;
     this.splitEndedAt = null;
     // What the Scope step says then: his answer is in the chat, or he gave none (endTurn()).
     this.splitEnding = App.SPLIT_ENDED;
@@ -839,6 +894,12 @@ export class App {
     this.findButton = document.querySelector("#find-members");
     this.askList = document.querySelector("#ask-list");
     this.askButton = document.querySelector("#ask-button");
+    this.askingAgain = false;
+    // The changed board "Ask again" was last brought into the window for (showChange()).
+    this.changeShown = null;
+    // Keeps the chat's place on a phone, once the page runs (js/chat-place.js).
+    this.chatPlace = null;
+    this.askDate = new AskDate(this);
     this.answerList = document.querySelector("#answer-list");
     this.teamOptions = document.querySelector("#team-options");
     this.teamChart = document.querySelector("#team-chart");
@@ -1066,6 +1127,7 @@ export class App {
     this.findButton.addEventListener("click", this.onFindClick.bind(this));
     this.askButton.addEventListener("click", this.onAskClick.bind(this));
     this.requestEdit.addEventListener("click", this.onRequestEditClick.bind(this));
+    document.querySelector("#set-date").addEventListener("click", this.onSetDateClick.bind(this));
     this.removePackageButton.addEventListener("click", this.onRemoveEditingClick.bind(this));
     // The step list, and each step's Back and next buttons: they move between steps and
     // change nothing on the board.
@@ -1075,6 +1137,7 @@ export class App {
     for (const [selector, step] of [["#members-back", "scope"], ["#see-teams", "teams"], ["#teams-back", "members"], ["#teams-forward", "settle"], ["#settle-back", "teams"], ["#agreement-back", "settle"]]) {
       document.querySelector(selector).addEventListener("click", this.onStepClick.bind(this, step));
     }
+    document.querySelector("#go-ask-again").addEventListener("click", this.onAskAgainClick.bind(this));
     const kinds = [];
     for (const kind of Packages.KINDS) {
       kinds.push(App.option(kind.id, kind.label));
@@ -1091,6 +1154,10 @@ export class App {
     this.sizeField.replaceChildren(...sizes);
     this.sizeField.value = App.DEFAULT_SIZE;
     this.render();
+    if (ChatPlace.canRun()) {
+      this.chatPlace = new ChatPlace({moving: () => App.trip !== null, time: (way) => (App.scrollBehavior() === "instant" ? 0 : App.travelMs(way))});
+      this.chatPlace.start();
+    }
   }
 
   /**
@@ -1296,6 +1363,93 @@ export class App {
   }
 
   /**
+   * What changed on the board since the latest round's members were asked. Their answers are for
+   * the board they were asked about: "Menu and opening hours copy" is not "Menu and opening hours
+   * copy in English", and nobody took that one.
+   *
+   * :return: {kinds, text}: the kinds whose question is another one now (their size, label or
+   *   deadline; not which package they come after, which no member is asked), and what changed,
+   *   in words; or null when the answers are for the board as it is, or there is no round.
+   */
+  changesSinceAsked() {
+    if (this.round === null || !this.round.scope || this.round.scope === this.scopeText()) {
+      return null;
+    }
+    const asked = JSON.parse(this.round.scope);
+    const said = [];
+    const kinds = [];
+    const redated = asked.deadline !== this.deadline;
+    for (const was of asked.packages) {
+      if (!this.packageOf(was.kind)) {
+        said.push(`“${was.label}” is off the board.`);
+      }
+    }
+    for (const item of this.packages) {
+      const was = asked.packages.find((each) => each.kind === item.kind);
+      const resized = Boolean(was) && was.size !== item.size;
+      const renamed = Boolean(was) && was.label !== item.label;
+      if (!was || resized || renamed || redated) {
+        kinds.push(item.kind);
+      }
+      const size = resized ? `a ${Packages.size(item.size).label.toLowerCase()} package` : "";
+      if (!was) {
+        said.push(`“${item.label}” is new.`);
+      } else if (renamed) {
+        said.push(`“${was.label}” is now “${item.label}”${size && `, ${size}`}.`);
+      } else if (resized) {
+        said.push(`“${item.label}” is now ${size}.`);
+      } else if (was.follows !== item.follows && item.follows !== null) {
+        said.push(`“${item.label}” now starts after “${this.packageOf(item.follows).label}”.`);
+      } else if (was.follows !== item.follows && this.packageOf(was.follows)) {
+        said.push(`“${item.label}” no longer waits for “${this.packageOf(was.follows).label}”.`);
+      }
+    }
+    if (redated) {
+      const date = this.deadlineState();
+      said.push(date === null ? "The deadline is off the board." : `The deadline is now ${date.day}.`);
+    }
+    return {
+      kinds: kinds,
+      text: said.join(" ") || "The packages stand in another order.",
+    };
+  }
+
+  /**
+   * What the Ask button does about what changed since the answers: what "Ask again" says after
+   * the change itself. The button asks about each changed package that has a tick; one with none
+   * is named, with the reason, so the panel never speaks of a package the button leaves out.
+   *
+   * :param changes: What changesSinceAsked() found.
+   * :return: One or more sentences.
+   */
+  askAgainWords(changes) {
+    if (this.round.status !== "done") {
+      return "The members are still answering the earlier question; you can ask again when they are done.";
+    }
+    const items = changes.kinds.map((kind) => this.packageOf(kind));
+    if (!items.length) {
+      const gone = JSON.parse(this.round.scope).packages.filter((was) => !this.packageOf(was.kind)).length;
+      return gone === 0 ? "Ask again for teams with that order." : `Ask again for teams without ${gone === 1 ? "it" : "them"}.`;
+    }
+    const left = items.filter((item) => !this.selected.some((entry) => entry.kinds.includes(item.kind)));
+    const names = (list) => TeamOptions.listText(list.map((item) => `“${item.label}”`));
+    const it = (list) => (list.length === 1 ? "it" : "them");
+    const unticked = left.filter((item) => this.hasAskable(item));
+    const untaken = left.filter((item) => !this.hasAskable(item));
+    const said = [];
+    if (left.length < items.length) {
+      said.push("The members have not been asked about that.");
+    }
+    if (unticked.length) {
+      said.push(`Nobody is ticked for ${names(unticked)}, so nobody is asked about ${it(unticked)}: tick a member under “Change who is asked”.`);
+    }
+    if (untaken.length) {
+      said.push(`No member here takes ${names(untaken)}, so nobody is asked about ${it(untaken)}.`);
+    }
+    return said.join(" ");
+  }
+
+  /**
    * List the packages for a reader, each with Guild Street's typical range of hours for
    * its kind and size: a reference, never a quote.
    *
@@ -1337,7 +1491,8 @@ export class App {
 
   /**
    * Read the board for the assistant: today's date, the ready-made dates, the request and
-   * deadline, the packages with their typical ranges, the members found so far with the
+   * deadline with how it was read, the packages with their typical ranges, the work asked
+   * for that has none and why, all of that in one sentence (summary()), the members found so far with the
    * sentence to send each, the members ticked to ask, the latest round's answers, checks
    * and team options, the package kinds and sizes, and the version. It never includes the
    * private budget cap, which this module cannot reach.
@@ -1350,7 +1505,10 @@ export class App {
       dates: App.dates(),
       request: this.request,
       deadline: this.deadlineState(),
+      deadlineNote: this.deadlineNote(),
       packages: this.packagesState(),
+      notOnBoard: this.notOnBoard().map((entry) => ({words: entry.part ? AskedWork.title(entry) : entry.words, reason: AskedWork.reason(entry, this.packages)})),
+      summary: this.summary(),
       candidates: this.candidatesState(),
       toAsk: this.toAskState({assistant: true}),
       round: this.roundState({assistant: true}),
@@ -1396,16 +1554,22 @@ export class App {
     if (!checked.ok) {
       return checked;
     }
-    if (checked.deadline !== this.deadline) {
-      this.deadline = checked.deadline;
-      this.version += 1;
-      // The sentences on the member cards and the approval name the deadline, and a round's
-      // team options are for the deadline its members were asked about.
-      this.renderCandidates();
-      this.renderAsk();
-      this.renderRound();
-      this.renderRequest();
-    }
+    const changed = checked.deadline !== this.deadline;
+    this.deadline = checked.deadline;
+    this.due = {...this.due, byHand: true, days: []};
+    // The date is picked in the middle of the Members step, so the page must not move under it.
+    App.holdPage(() => {
+      if (changed) {
+        this.version += 1;
+        // The sentences on the member cards and the approval name the deadline, and a round's
+        // team options are for the deadline its members were asked about.
+        this.renderCandidates();
+        this.renderAsk();
+        this.renderRound();
+        this.renderRequest();
+      }
+      this.renderDeadlineWords();
+    });
     this.deadlineField.setCustomValidity("");
     this.showMessage("#request-message", "");
     return {
@@ -1413,6 +1577,192 @@ export class App {
       deadline: this.deadlineState(),
       version: this.version,
     };
+  }
+
+  /**
+   * Work out the deadline from what the visitor wrote in the chat since the board last
+   * looked: code turns their words into a day (DeadlineWords.read()), never the assistant.
+   * The latest words that say when win, over a date set on the page earlier too, unless they
+   * are the same words again (a request sent once more, js/kept-request.js). Words that name
+   * no single day leave the board's date as it is, and the board asks (renderDeadlineWords()).
+   * A recorded run's deadline is the recording's, so nothing is read there.
+   *
+   * :return: {deadline, due}: the deadline and this.due as they should be now. Nothing is
+   *   changed here.
+   */
+  readDeadline() {
+    const next = {deadline: this.deadline, due: {...this.due, heard: VisitorWords.count}};
+    if (this.replay) {
+      return next;
+    }
+    for (const text of VisitorWords.since(this.due.heard)) {
+      App.readInto(next, text);
+    }
+    return next;
+  }
+
+  /**
+   * Read one text of the visitor's into a deadline (readDeadline()).
+   *
+   * :param next: {deadline, due}, changed here.
+   * :param text: The text.
+   */
+  static readInto(next, text) {
+    const due = next.due;
+    const said = DeadlineWords.read(text, App.day());
+    if (said === null || (due.byHand && due.said !== null && due.said.words === said.words)) {
+      return;
+    }
+    if (said.date !== null) {
+      next.deadline = said.date;
+      next.due = {...due, said: said, byHand: false, days: []};
+      return;
+    }
+    const known = next.deadline !== "" || (due.said !== null && !due.said.weak && !due.byHand);
+    next.due = {
+      ...due,
+      said: said.weak && known ? due.said : said,
+      byHand: said.weak && known ? due.byHand : false,
+      days: [...due.days, ...DeadlineWords.days(text, App.day())],
+    };
+  }
+
+  /**
+   * Put the deadline the visitor's words give on the board, when it is not there yet: after
+   * the assistant recorded packages or ended its turn without recording the request.
+   */
+  hearDeadline() {
+    this.hearLanguage();
+    const next = this.readDeadline();
+    const changed = next.deadline !== this.deadline;
+    const said = next.due.said !== this.due.said;
+    if (changed) {
+      this.recordRequest({deadline: next.deadline});
+    }
+    this.due = next.due;
+    if (changed || said) {
+      this.version += changed ? 0 : 1;
+      App.holdPage(() => this.renderDeadlineWords());
+    }
+  }
+
+  /**
+   * Put the language the visitor's words name on the copy and translation packages that are
+   * on the board (js/asked-language.js). A recorded run's packages are the recording's.
+   *
+   * :param edited: True when the visitor changed the request on the page.
+   */
+  hearLanguage(edited = false) {
+    if (this.replay) {
+      return;
+    }
+    if (edited) {
+      this.language.edited(this.request, this.languageAsked());
+    } else {
+      this.language.hear(this.request, this.languageAsked());
+    }
+    const list = this.language.carry(this.packages, true);
+    if (list.some((item, at) => item !== this.packages[at])) {
+      const note = this.splitNote;
+      this.setWorkPackages(list);
+      this.noted({ok: true}, [note || ""]);
+    }
+  }
+
+  /**
+   * The packages whose card asks the visitor for a language now: a member of the round took them
+   * in the one language they write, which the question did not name (MemberRound.wordsIn()). What
+   * the visitor writes from here on answers that (AskedLanguage.reply()).
+   *
+   * :return: {kind: {label, language, others}}, for packages still on the board.
+   */
+  languageAsked() {
+    const asked = {};
+    for (const member of this.round ? this.round.members : []) {
+      for (const [kind, words] of member.wordsIn || []) {
+        const item = this.packages.find((entry) => entry.kind === kind);
+        if (item) {
+          asked[kind] = {label: item.label, language: words.language, others: this.packages.filter((entry) => entry !== item).map((entry) => entry.label)};
+        }
+      }
+    }
+    return asked;
+  }
+
+  /**
+   * Take the date the assistant gave with the visitor's request, when the visitor's own
+   * messages name that day: one they wrote without saying it is the deadline ("we open on
+   * March 3"), or one of two. Any other date is the assistant's own working, or its guess at
+   * "before Christmas", and is not used: the board asks instead.
+   *
+   * :param next: From readDeadline(), changed here.
+   * :param given: The date the assistant gave, or "" to clear the board's.
+   * :return: What the assistant is told when its date was not used, or "".
+   */
+  static takeGiven(next, given) {
+    if (given === next.deadline) {
+      return "";
+    }
+    if (given === "") {
+      return "The deadline stays: the visitor did not take it back.";
+    }
+    const named = next.due.days.findLast((day) => day.date === given);
+    if (named) {
+      next.deadline = given;
+      next.due = {...next.due, said: named, byHand: false, days: []};
+      return "";
+    }
+    if (next.deadline === "" && next.due.said === null) {
+      next.due = {...next.due, said: {words: "", date: null, why: "unread"}};
+    }
+    return `The board did not take ${given}: the visitor's own words do not give that day.`;
+  }
+
+  /**
+   * What the board says for the assistant about how the deadline was read, or null.
+   *
+   * :return: One or two sentences.
+   */
+  deadlineNote() {
+    const said = this.due.byHand || this.replay ? null : this.due.said;
+    if (said === null) {
+      return null;
+    }
+    if (said.date) {
+      return `The site read “${said.words}” as ${Figures.dayText(said.date)}. Say that date.`;
+    }
+    if (said.none) {
+      return null;
+    }
+    const why = said.why === "unread" ? "" : `${App.unreadText(said)} `;
+    const first = this.packages.length ? "" : "Have the request split into packages first: that needs no date. ";
+    return `${why}${first}Ask the visitor for the exact date, such as “January 28”; the board asks too.`;
+  }
+
+  /**
+   * What the board says when the visitor's words about a deadline name no single day.
+   *
+   * :param said: From DeadlineWords.read(): {words, why}.
+   * :return: One short sentence.
+   */
+  static unreadText(said) {
+    const words = `“${said.words}”`;
+    switch (said.why) {
+      case "passed":
+        return `${words} has passed.`;
+      case "two-ways":
+        return `${words} can be read as two dates.`;
+      case "several":
+        return "Your words give more than one date.";
+      case "weekday":
+        return `In ${words}, the weekday and the date do not match.`;
+      case "bare":
+        return `Is ${words} the deadline?`;
+      case "unread":
+        return "If you gave a date, set it here.";
+      default:
+        return `${words} is not one exact date.`;
+    }
   }
 
   /**
@@ -1476,17 +1826,49 @@ export class App {
    * copy. A request the assistant reworded is refused, and nothing changes.
    *
    * :param args: {request, deadline}, as recordRequest() takes them.
-   * :return: The result of recordRequest(), or a refusal.
+   * The deadline is read out of the visitor's messages by code (readDeadline()), whatever
+   * date the assistant gives, which counts only when they named that day (takeGiven()). With
+   * no message kept, there is nothing to read, and the date given is checked as before.
+   *
+   * :return: The result of recordRequest(), with note when the assistant has something to say
+   *   or ask about the deadline; or a refusal.
    */
   recordVisitorRequest(args) {
-    if (args.request === undefined) {
-      return this.recordRequest(args);
+    const record = {...args};
+    if (args.request !== undefined) {
+      record.request = VisitorWords.words(String(args.request));
+      if (record.request === null) {
+        return Packages.refusal(App.NOT_THEIR_WORDS, "request");
+      }
     }
-    const words = VisitorWords.words(String(args.request));
-    if (words === null) {
-      return Packages.refusal(App.NOT_THEIR_WORDS, "request");
+    if (this.replay || !VisitorWords.messages.length) {
+      return this.recordRequest(record);
     }
-    return this.recordRequest({...args, request: words});
+    const next = this.readDeadline();
+    let told = "";
+    if (args.deadline !== undefined) {
+      const checked = App.checkDeadline(args.deadline);
+      const read = next.due.said !== null && next.due.said.date !== null && !next.due.byHand;
+      if (!checked.ok && !read) {
+        return checked;
+      }
+      told = checked.ok ? App.takeGiven(next, checked.deadline) : "";
+    }
+    // Only a new date is checked again: one on the board since yesterday may have passed.
+    delete record.deadline;
+    if (next.deadline !== this.deadline || args.request === undefined) {
+      record.deadline = next.deadline;
+    }
+    const result = this.recordRequest(record);
+    if (!result.ok) {
+      return result;
+    }
+    this.due = next.due;
+    this.renderDeadlineWords();
+    this.hearLanguage();
+    result.version = this.version;
+    const note = [told, this.deadlineNote() || ""].filter(Boolean).join(" ");
+    return note ? {...result, note: note} : result;
   }
 
   /**
@@ -1505,15 +1887,36 @@ export class App {
    * note says that they are one package, or which piece the label does not name, so none is
    * dropped without a word (QA 12/24).
    *
-   * :param list: Up to four packages, each {kind, size, label, follows}.
    * A list that passes the check is put in Guild Street's fixed order (canonicalOrder()),
    * not the model's, so the team names and the agreement's rows read the same on every run.
    *
+   * What the visitor asked for comes before a page's words they did not ask for
+   * (AskedWork.copyUnasked()), but only where there is no room for both: a list over the cap
+   * loses its copy, with the reason in the summary, and a full list with that copy and without
+   * a piece they asked for is refused back to the assistant to swap the two. With room, the page
+   * keeps its copy, whatever else no member here offers: taking it off then would help nothing,
+   * and a model that is told a page needs copy records it again and again and calls the board
+   * broken. Beside work that has no package, the board says why the copy is there.
+   *
+   * A piece of a kind the board has room for, or whose place a package nobody here takes has, is
+   * refused back too, within the same count of refusals, and so is a list with parts of a page the
+   * visitor did not ask for (widerRefusal()). A piece no member here offers stays off, and the
+   * board says so itself (notOnBoard()).
+   *
+   * :param list: Up to four packages, each {kind, size, label, follows}.
+   * :param leftOut: The pieces the assistant says have no package, each {words, kind}.
    * :return: The result of setWorkPackages(), with note when the list was taken with the
-   *   note; or a refusal that changes nothing.
+   *   note, and summary, the board in one sentence for the assistant to pass on; or a
+   *   refusal that changes nothing.
    */
-  recordWorkPackages(list) {
+  recordWorkPackages(list, leftOut = []) {
+    this.hearDeadline();
     const request = this.request || VisitorWords.messages.at(-1) || "";
+    const unasked = !this.replay && Array.isArray(list) && AskedWork.copyUnasked(list, [request, ...VisitorWords.messages, ...VisitorWords.agreed]);
+    const gave = unasked && list.length > Packages.MAX_PACKAGES;
+    if (gave) {
+      list = list.filter((item) => item.kind !== "copy");
+    }
     const checked = Packages.check(list);
     if (!checked.ok) {
       const repeated = Array.isArray(list) ? Packages.repeatedKind(list) : null;
@@ -1524,23 +1927,166 @@ export class App {
       return {...checked, reason: `${checked.reason} ${App.ONE_PACKAGE}`};
     }
     list = App.canonicalOrder(list);
-    // The visitor's chat messages count too: "the copy is done" answers the question for good.
-    const found = Packages.missingPageKinds(request, checked.packages, VisitorWords.messages);
-    if (found === null) {
-      this.splitCheck = {request: request, refused: 0};
-      return this.noted(this.setWorkPackages(list), [this.repeatedNote(request)]);
-    }
     if (this.splitCheck.request !== request) {
       this.splitCheck = {request: request, refused: 0};
     }
-    // A full board has no room for the missing kind: refusing it only starts a loop of the
-    // same question (blind review 12/15). It is taken at once, with a note that says so.
+    // A full board has no room for a missing kind: refusing it only starts a loop of the
+    // same question. It is taken at once, with a note that says so.
     const full = checked.packages.length >= Packages.MAX_PACKAGES;
-    if (!full && this.splitCheck.refused < App.MAX_SPLIT_REFUSALS) {
+    const pieces = this.replay || !checked.packages.length ? [] : App.marked(AskedWork.left(request, VisitorWords.messages, checked.packages, leftOut, App.offeredWork()));
+    // The visitor's chat messages count too: "the copy is done" answers the question for good.
+    const found = AskedWork.missingPageKinds(request, checked.packages, VisitorWords.messages);
+    // The parts of the page that need a place: its words may give way, its design and build not.
+    const lacks = found !== null && full && !this.replay ? found.missing.filter((kind) => kind !== "copy") : [];
+    const refusal = (this.replay ? null : App.widerRefusal(checked.packages, AskedWork.onlyParts(request, VisitorWords.messages, VisitorWords.agreed)))
+      || App.pieceRefusal(checked.packages, pieces, full ? {page: found && found.page, lacks: lacks, copy: unasked && !gave} : null)
+      || (found !== null && !full ? Packages.missingPageRefusal(found) : null);
+    if (refusal !== null && this.splitCheck.refused < App.MAX_SPLIT_REFUSALS) {
       this.splitCheck.refused += 1;
-      return Packages.missingPageRefusal(found);
+      return refusal;
     }
-    return this.noted(this.setWorkPackages(list), [App.splitNoteText(found.missing, full), this.repeatedNote(request)]);
+    if (refusal === null) {
+      this.splitCheck = {request: request, refused: 0};
+    }
+    this.leftOut = this.replay || !Array.isArray(leftOut) ? [] : [
+      ...leftOut.map(({words, kind}) => ({words: words, kind: kind})),
+      ...lacks.map((kind) => ({words: found.page, kind: kind, part: true})),
+    ];
+    // A part of the page named among the work with no package needs no second line in the tip.
+    const tip = found === null ? [] : found.missing.filter((kind) => !lacks.includes(kind));
+    const recorded = this.setWorkPackages(this.replay ? list : this.language.take(list));
+    const result = this.noted(recorded, [
+      tip.length ? App.splitNoteText(tip, full, unasked) : "",
+      this.repeatedNote(request),
+      unasked && !gave && pieces.length ? App.COPY_NEEDED : "",
+    ]);
+    if (!result.ok || this.replay) {
+      return result;
+    }
+    return {...result, summary: this.summary(), ...(gave ? {final: App.COPY_GAVE_WAY} : {})};
+  }
+
+  /**
+   * The refusal for a list with parts of a page the visitor did not ask for: "I need a landing
+   * page design" asks for a design (AskedWork.onlyParts()).
+   *
+   * :param packages: The checked list.
+   * :param only: From onlyParts(), or null.
+   * :return: The refusal, or null.
+   */
+  static widerRefusal(packages, only) {
+    const extra = only === null ? [] : packages.map((item) => item.kind).filter((kind) => Packages.PAGE_KINDS.includes(kind) && !only.kinds.includes(kind));
+    if (!extra.length) {
+      return null;
+    }
+    return Packages.refusal(`The visitor asked for ${only.words.map((words) => `“${words}”`).join(" and ")} and no more. Record the list again without the ${extra.join(" and ")} package${extra.length === 1 ? "" : "s"}; they can add more on the page.`, "packages");
+  }
+
+  /**
+   * The refusal for a list that leaves out work a member here takes while there is a place for
+   * it, or that puts work no member here offers under another kind. On a full board the place is
+   * that of a package nobody here takes, such as a drawing, or of a copy nobody asked for. Work
+   * of a kind no member takes is never asked back: the board names it, with the reason.
+   *
+   * :param packages: The checked list.
+   * :param pieces: From marked().
+   * :param full: Null while the board has room, else {page, lacks, copy}: the words for the page
+   *   asked for, the parts of it the list lacks, and whether its copy may give way.
+   * :return: The refusal, or null.
+   */
+  static pieceRefusal(packages, pieces, full) {
+    const wrong = AskedWork.misplaced(packages, pieces);
+    if (wrong !== null) {
+      return Packages.refusal(`No member here offers “${wrong.words}”, so it is not ${Packages.kind(wrong.item.kind).label} work. Take it out of “${wrong.item.label}” and record the whole list again; the board tells the visitor.`, "packages");
+    }
+    const missing = [
+      ...(full ? full.lacks.map((kind) => ({words: full.page, kind: kind, part: true})) : []),
+      ...pieces.filter((entry) => entry.kind !== AskedWork.OTHER && !entry.untaken && !AskedWork.has(packages, entry.kind)),
+    ];
+    if (!missing.length) {
+      return null;
+    }
+    if (full) {
+      const taken = App.taken();
+      const idle = packages.find((item) => !taken.has(item.kind));
+      if (!idle && !full.copy) {
+        return null;
+      }
+      const why = idle
+        ? `in place of “${idle.label}”: no member here takes ${Packages.kind(idle.kind).label.toLowerCase()} work, so that goes in leftOut`
+        : "in place of the copy package, which they did not ask for";
+      return Packages.refusal(`The visitor asked for ${AskedWork.title(missing[0])} (${missing[0].kind}), and a board holds ${Packages.MAX_PACKAGES} packages. Record the whole list again with that package ${why}.`, "packages");
+    }
+    const each = missing.map((entry) => `“${entry.words}” (${entry.kind})`).join(" and ");
+    return Packages.refusal(`The visitor asked for ${each}, and the board has room. Add ${missing.length === 1 ? "that package" : "those packages"} and record the whole list again.`, "packages");
+  }
+
+  /**
+   * The members' own words for the work they do, from their public profiles.
+   *
+   * :return: The texts.
+   */
+  static offeredWork() {
+    return [...Directory.MEMBERS, ...Directory.added].flatMap((member) => [...member.roles, ...member.skills]);
+  }
+
+  /**
+   * The kinds of work someone here takes: a member, one the visitor added, or their own shop.
+   *
+   * :return: The kinds' ids, as a Set.
+   */
+  static taken() {
+    return new Set([...Directory.MEMBERS, ...Directory.added, ...(Directory.yours ? [Directory.yours] : [])].flatMap((member) => member.kinds));
+  }
+
+  /**
+   * Mark the pieces of a kind nobody here takes, such as a drawing.
+   *
+   * :param pieces: From AskedWork.left().
+   * :return: The pieces, those with untaken true.
+   */
+  static marked(pieces) {
+    const taken = App.taken();
+    return pieces.map((entry) => (entry.outside || entry.kind === AskedWork.OTHER || taken.has(entry.kind) ? entry : {...entry, untaken: true}));
+  }
+
+  /**
+   * The work the request asks for that has no package on the board now (AskedWork.left()):
+   * worked out each time, so it follows the packages and the request as they change. With no
+   * package on the board yet, only what no member here offers: the rest is still to be split.
+   * None in a recorded run, whose request and packages are the recording's.
+   *
+   * :return: One {words, kind, outside} per piece.
+   */
+  notOnBoard() {
+    if (this.replay || !this.request) {
+      return [];
+    }
+    const left = App.marked(AskedWork.left(this.request, VisitorWords.messages, this.packages, this.leftOut, App.offeredWork()));
+    return this.packages.length ? left : left.filter((entry) => entry.outside);
+  }
+
+  /**
+   * The board in one line, for the assistant to pass on: the packages counted and named, the
+   * work that has none and why, the board's own note on the split, and the deadline. Code counts, so a reply that gives it cannot
+   * say "three packages, that makes four", as one did.
+   *
+   * :return: The line, or null with no packages.
+   */
+  summary() {
+    if (!this.packages.length) {
+      return null;
+    }
+    const parts = [`${Figures.count(this.packages.length, "package", "packages")} on the board: ${this.packages.map((item) => item.label).join(", ")}.`];
+    for (const entry of this.notOnBoard()) {
+      parts.push(`Not on the board: ${AskedWork.title(entry)}. ${AskedWork.reason(entry, this.packages)}`);
+    }
+    if (this.splitNote !== null) {
+      parts.push(this.splitNote);
+    }
+    const due = this.shownDeadline();
+    parts.push(due ? `Deadline: ${Figures.dayText(due)}.` : "No deadline yet: pick a date before you ask members.");
+    return parts.join(" ");
   }
 
   /**
@@ -1582,7 +2128,7 @@ export class App {
     const left = labels.filter((label, index) => !item || !Packages.namesPiece(item.label, label, labels.filter((other, at) => at !== index)));
     const quoted = (list) => TeamOptions.listText(list.map((label) => `“${label}”`));
     return left.length
-      ? `Not on the board: ${quoted(left)}. A board holds one ${kind.label} package. ${item ? `To ask for it too, press Edit on that package and name it in the label.` : `Add it under Add or change a package if you need it.`}`
+      ? `${quoted(left)} ${left.length === 1 ? "is" : "are"} not on the board: a board holds one ${kind.label} package. ${item ? `To ask for ${left.length === 1 ? "it" : "them"} too, press Edit on that package and name ${left.length === 1 ? "it" : "them"} in the label.` : `Add ${left.length === 1 ? "it" : "them"} under Add or change a package if you need ${left.length === 1 ? "it" : "them"}.`}`
       : `${quoted(labels)} are one ${kind.label} package here: a board holds one of each kind. A member takes it or declines it whole.`;
   }
 
@@ -1627,6 +2173,8 @@ export class App {
    * Replace the board's work packages with a new list, checked as a whole first. Members
    * found for a kind that is no longer on the board are dropped; the others stay. The
    * page's own form and Remove buttons use this too, so it never asks for a page's kinds.
+   * Once members have answered, a package that is new, or whose ticks the change took away, gets
+   * its members and a tick of its own (tickChanged()), as "Ask again" says it will be asked about.
    *
    * :param list: Up to four packages, each {kind, size, label, follows}.
    * :return: {ok: true, packages, version}, or a refusal that changes nothing.
@@ -1636,6 +2184,8 @@ export class App {
     if (!checked.ok) {
       return checked;
     }
+    // What the visitor left unticked, though someone here takes it, is theirs to leave.
+    const left = this.packages.filter((item) => this.hasAskable(item) && !this.selected.some((entry) => entry.kinds.includes(item.kind))).map((item) => item.kind);
     this.packages = checked.packages;
     this.splitNote = null;
     const kept = [];
@@ -1644,10 +2194,14 @@ export class App {
         kept.push(group);
       }
     }
-    this.candidates = kept;
+    const answered = this.round !== null && !this.replay && kept.length > 0;
+    this.candidates = answered ? this.packages.map((item) => ({kind: item.kind})) : kept;
     this.version += 1;
     this.clearPackageMessages();
     this.render();
+    if (answered) {
+      this.tickChanged(left);
+    }
     this.announce(this.packages.length === 1 ? "1 work package on the board." : `${this.packages.length} work packages on the board.`);
     return {
       ok: true,
@@ -1690,12 +2244,13 @@ export class App {
       label: label,
       follows: item.follows || null,
     };
+    this.language.wrote(label);
     const target = editing !== null && this.packageOf(editing) ? editing : item.kind;
     const there = this.packageOf(target);
     if (target !== editing && there && there.label !== label.trim()) {
       return Packages.refusal(`The board has a ${kind.label} package, “${there.label}”, and holds one of each kind. Press Edit on it and name both pieces in its label.`, "kind");
     }
-    const list = [];
+    let list = [];
     let replaced = false;
     for (const existing of this.packages) {
       if (existing.kind === target) {
@@ -1710,6 +2265,7 @@ export class App {
     }
     if (!replaced) {
       list.push(saved);
+      list = this.replay ? list : this.language.carry(list, true, saved.kind);
     }
     return this.setWorkPackages(list);
   }
@@ -1954,6 +2510,38 @@ export class App {
   }
 
   /**
+   * After the members answered and the packages changed: tick a member for each package that has
+   * no tick, but for those the visitor had left without one. The member is the one the default
+   * ticks give it, or, when that would be one member too many (MAX_ASK), the one with the lowest
+   * public price among those already ticked. The other ticks stay. Nothing is sent.
+   *
+   * :param left: The kinds to leave without a tick.
+   */
+  tickChanged(left) {
+    const defaults = this.defaultTicksWithYours();
+    for (const item of this.packages) {
+      const ticked = () => this.selected.some((entry) => entry.kinds.includes(item.kind));
+      if (ticked() || left.includes(item.kind)) {
+        continue;
+      }
+      for (const tick of defaults.filter((each) => each.kind === item.kind)) {
+        this.selectMember(tick.handle, true, tick.kind);
+      }
+      if (!ticked()) {
+        const cents = (handle) => {
+          const price = App.publicPrice(handle, item.kind, item.size);
+          return price === null ? Infinity : price.cents;
+        };
+        const takers = this.selected.map((entry) => entry.handle).filter((handle) => this.canAsk(handle, item.kind));
+        const cheapest = takers.reduce((best, handle) => (best === null || cents(handle) < cents(best) ? handle : best), null);
+        if (cheapest !== null) {
+          this.selectMember(cheapest, true, item.kind);
+        }
+      }
+    }
+  }
+
+  /**
    * Tick the visitor's shop for each package it can be asked about, keeping the ticks there
    * are (withYours()): "Put your shop on a job" on a board already under way. Nothing is
    * sent.
@@ -2138,6 +2726,10 @@ export class App {
     const problem = this.calls.problem();
     if (problem) {
       return Packages.refusal(problem, "members");
+    }
+    // Tally House settles against a date (js/ask-date.js), so nobody is asked without one.
+    if (!this.deadline) {
+      return Packages.refusal(AskDate.WHY, "deadline");
     }
     const members = [];
     for (const entry of this.toAskState()) {
@@ -2328,7 +2920,59 @@ export class App {
     document.querySelector("#request-summary-due").textContent = this.working() && !this.shownDeadline() ? "" : App.dueText(this.shownDeadline());
     // The form's field and the date in words under it say the paper's own date (typedDeadline()).
     const shown = this.shownDeadline();
-    document.querySelector("#deadline-text").textContent = shown ? Figures.dayText(shown) : "";
+    const from = this.deadlineFrom();
+    document.querySelector("#deadline-text").textContent = shown ? `${Figures.dayText(shown)}${from ? `, from “${from.words}”` : ""}` : "";
+    this.renderDeadlineWords();
+    this.renderNotOnBoard();
+  }
+
+  /**
+   * The visitor's own words the board's deadline was worked out from, while it still is the
+   * day they gave: not one set on the page since, and not a recorded run's.
+   *
+   * :return: The reading, {words, date, weeks}, or null.
+   */
+  deadlineFrom() {
+    const said = this.due.byHand || this.replay ? null : this.due.said;
+    return said !== null && said.date && said.date === this.deadline ? said : null;
+  }
+
+  /**
+   * Under the pinned request's date: the words it was worked out from, or, when they name no
+   * single day, that they do not and "Set the date", which opens the date field. The approval
+   * asks for the date itself (js/ask-date.js), words or none: Ask waits for it. "In two
+   * weeks" and the other whole weeks the board offers itself (DATE_CHOICES) stand in the
+   * request right above their date, and need no line of their own.
+   */
+  renderDeadlineWords() {
+    const from = this.deadlineFrom();
+    const plain = from !== null && App.DATE_CHOICES.some(([, days]) => days > 0 && days === 7 * from.weeks);
+    const line = document.querySelector("#request-summary-from");
+    line.textContent = from !== null && !plain ? `from “${from.words}”` : "";
+    line.hidden = line.textContent === "";
+    const said = this.due.byHand || this.replay || this.working() ? null : this.due.said;
+    const text = said !== null && said.date === null ? App.unreadText(said) : "";
+    document.querySelector("#request-summary-ask-text").textContent = text;
+    document.querySelector("#request-summary-ask").hidden = text === "";
+    this.askDate.draw({words: text, dates: App.dates(), shown: this.replay ? App.replayDeadline(this.replay) : this.deadline});
+  }
+
+  /**
+   * On the pinned request, at every step: the work it asks for that has no package, with the
+   * reason (AskedWork.reason()). Nothing while the guildmaster is still splitting it.
+   */
+  renderNotOnBoard() {
+    const lines = [];
+    if (!this.working()) {
+      for (const entry of this.notOnBoard()) {
+        const line = App.element("li");
+        line.append(App.element("strong", "Not on the board:"), ` ${AskedWork.title(entry)}. ${AskedWork.reason(entry, this.packages)}`);
+        lines.push(line);
+      }
+    }
+    const list = document.querySelector("#request-left-out");
+    list.replaceChildren(...lines);
+    list.hidden = lines.length === 0;
   }
 
   /**
@@ -2360,7 +3004,7 @@ export class App {
 
   /**
    * The one deadline the page shows: the board's, or in a recorded run whose deadline is
-   * still the recording's, replayDeadline() (blind review 12/15: "Due Thu, Jan 7, 2027 (the
+   * still the recording's, replayDeadline() (two dates showed once: "Due Thu, Jan 7, 2027 (the
    * recording's)" over the board and "Tue, Jan 12, 2027" at Settle). The board keeps the
    * recording's date itself, for the sentences its members answered.
    *
@@ -2418,7 +3062,7 @@ export class App {
     this.packageList.replaceChildren(...cards);
     this.renderEditing();
     this.renderEmpty();
-    // The note sits in a box marked "Check:", apart from the column's own notes.
+    // The note sits in a box marked "Tip:", apart from the column's own notes.
     document.querySelector("#packages-note-text").textContent = this.splitNote || "";
     document.querySelector("#packages-note").hidden = this.splitNote === null;
   }
@@ -2766,7 +3410,7 @@ export class App {
       } else {
         head.append(App.element("span", entry.siteAddress, "addr"));
       }
-      item.append(head, App.element("p", App.askLabel(entry.requestText, this.replay), "ask-label"), App.element("p", entry.requestText, "rules-text"));
+      item.append(head, App.element("p", App.askLabel(entry.requestText, this.replay), "ask-label"), App.element("p", this.deadline ? entry.requestText : AskDate.waiting(entry.requestText), "rules-text"));
       items.push(item);
     }
     this.askList.replaceChildren(...items);
@@ -2785,6 +3429,11 @@ export class App {
       const ticked = this.selected.flatMap((entry) => entry.kinds.map((kind) => ({handle: entry.handle, kind: kind})));
       why.hidden = !ticked.length || key(ticked) !== key(this.defaultTicksWithYours());
       why.textContent = yoursTicked ? App.YOURS_WORDS.why : App.ASK_WHY;
+      // Over the earlier answers (renderAskAgain()) the ticks are not above it.
+      if (!this.replay && this.changesSinceAsked() !== null) {
+        why.hidden = false;
+        why.textContent = App.EARLIER.why;
+      }
     }
     const count = this.selected.length;
     const running = this.round !== null && this.round.status !== "done";
@@ -2805,8 +3454,9 @@ export class App {
         ? "Asking…"
         : (count === 1 ? "Ask 1 agent" : `Ask ${count} agents`);
     }
-    this.askButton.disabled = count === 0 || running;
+    this.askButton.disabled = count === 0 || running || !this.deadline;
     document.querySelector("#ask-panel").hidden = this.candidates.length === 0;
+    this.renderAskChanged();
     this.renderSteps();
   }
 
@@ -2852,6 +3502,7 @@ export class App {
     const section = document.querySelector("#answers");
     this.elapsedNodes = [];
     this.renderAskedLayout();
+    this.renderAskAgain();
     if (this.round === null) {
       section.hidden = true;
       document.querySelector("#answers-alone").hidden = true;
@@ -2863,12 +3514,16 @@ export class App {
       return;
     }
     const state = this.roundState();
+    const changes = this.changesSinceAsked();
     section.hidden = false;
+    App.setClass(section, "is-earlier", changes !== null);
+    document.querySelector("#answers-heading").textContent = changes === null ? App.EARLIER.answers : App.EARLIER.earlier;
     const limit = this.calls && Number.isFinite(this.calls.timeLimitMs) ? Math.round(this.calls.timeLimitMs / 1000) : null;
-    document.querySelector("#answers-status").textContent = App.answersStatus(state, limit);
+    document.querySelector("#answers-status").textContent = App.answersStatus(state, limit) + (changes === null ? "" : ` ${App.EARLIER.status}`);
     const cards = [];
     for (const answer of state.answers) {
-      cards.push(App.answerCard(answer, this.trackElapsed.bind(this, this.askedAt)));
+      const earlier = changes !== null && (answer.askedAbout || []).some((kind) => changes.kinds.includes(kind) || !this.packageOf(kind));
+      cards.push(App.answerCard(answer, this.trackElapsed.bind(this, this.askedAt), earlier));
     }
     this.answerList.replaceChildren(...cards);
     this.renderNotAsked();
@@ -2938,6 +3593,7 @@ export class App {
     }
     const state = this.round === null ? null : this.roundState();
     const answers = state === null ? [] : state.answers.filter((answer) => answer.status !== "waiting" && answer.status !== "reading");
+    const changes = this.changesSinceAsked();
     const items = [];
     for (const item of this.packages) {
       const slip = App.element("li");
@@ -2946,7 +3602,10 @@ export class App {
       if (state !== null && answers.length) {
         const takers = answers.filter((answer) => answer.status === "stands" && (answer.takes || []).some((take) => take.kind === item.kind));
         const asked = state.answers.some((answer) => (answer.askedAbout || []).includes(item.kind));
-        if (takers.length) {
+        if (changes !== null && changes.kinds.includes(item.kind)) {
+          mark = "changed";
+          words = App.EARLIER.tab;
+        } else if (takers.length) {
           mark = "taken";
           words = `Taken by ${takers.map((answer) => answer.name).join(", ")}`;
         } else if (asked) {
@@ -2988,6 +3647,147 @@ export class App {
     // The tests' stand-in page has no tree to move things in.
     if (typeof anchor.after === "function") {
       anchor.after(this.whoAsked);
+    }
+  }
+
+  /**
+   * After the board changed, bring the approval out from "Change who is asked" to the top of the
+   * Members step, over the answers, with what changed; and say it beside the chat too, where the
+   * change was asked for (on a phone the board is out of sight there). Asking again, or the board
+   * put back as it was, folds the approval in again. A recorded run has no answer to a changed
+   * question, so its approval stays where it is.
+   */
+  renderAskAgain() {
+    const changes = this.replay ? null : this.changesSinceAsked();
+    const again = changes !== null;
+    document.querySelector("#ask-heading").textContent = again ? App.EARLIER.again : App.EARLIER.asked;
+    this.renderAskChanged();
+    document.querySelector("#chat-ask-again").hidden = !again;
+    this.showChange(again ? this.scopeText() : null);
+    if (this.askingAgain === again) {
+      return;
+    }
+    this.askingAgain = again;
+    const panel = document.querySelector("#ask-panel");
+    // The tests' stand-in page has no tree to move things in.
+    if (typeof panel.contains !== "function" || typeof panel.after !== "function") {
+      return;
+    }
+    const held = panel.contains(document.activeElement) ? document.activeElement : null;
+    if (again) {
+      document.querySelector("#members-heading").after(panel);
+    } else {
+      this.whoAsked.append(panel);
+    }
+    // Moving it takes the focus out of it.
+    if (held !== null) {
+      held.focus({preventScroll: true});
+    }
+  }
+
+  /**
+   * Say what changed since the answers, and what the Ask button does about it as the ticks are.
+   */
+  renderAskChanged() {
+    const changes = this.replay ? null : this.changesSinceAsked();
+    const line = document.querySelector("#ask-changed");
+    const text = changes === null ? "" : `${changes.text} ${this.askAgainWords(changes)}`;
+    // The line is read out when it changes, not each time it is drawn.
+    if (line.textContent !== text) {
+      line.textContent = text;
+    }
+    line.hidden = changes === null;
+  }
+
+  /**
+   * Bring "Ask again" into the window (revealAskAgain()) once for each change made beside the
+   * Members step, in the chat. Where the chat stands under the board (a phone), the visitor is at
+   * the chat: it stays where they see it, with "Go to Ask again" under it (js/chat-place.js). Not
+   * while they write in the chat. Nor while the request is being edited: its "Done" does it.
+   *
+   * :param scope: The changed board's scopeText(), or null when it has not changed.
+   */
+  showChange(scope) {
+    const fresh = scope !== null && scope !== this.changeShown;
+    this.changeShown = scope;
+    if (!fresh || this.editingRequest || this.chatPlace === null) {
+      return;
+    }
+    // After the redraw this is part of.
+    queueMicrotask(() => {
+      if (!this.askingAgain) {
+        return;
+      }
+      if (!this.chatPlace.isBeside()) {
+        this.chatPlace.show(document.querySelector("#chat-ask-again"));
+      } else if (this.currentStep() === "members" && !this.chatPlace.isWriting()) {
+        this.revealAskAgain();
+      }
+    });
+  }
+
+  /**
+   * Where the page goes to have "Ask again" in the window: nowhere when all of it is there; else
+   * with "2. Members" over it at the window's top, or, when its button would then be under the
+   * window's foot, with its own top there.
+   *
+   * :param box: {top, foot, heading, inset, height}: the panel's top, its Ask button's lower edge
+   *   and the step's heading's top, from the window's top; how much of the window's top is
+   *   covered; and the window's height.
+   * :param going: True for the place itself, wherever the page is now.
+   * :return: How far to scroll, in pixels; 0 to stay.
+   */
+  static panelPlace({top, foot, heading, inset, height}, going = false) {
+    if (!going && top >= inset && foot <= height) {
+      return 0;
+    }
+    const far = heading - inset - App.TABS_GAP;
+    // Half the gap over the panel alone: the heading's lower edge would show in the whole one.
+    return foot - far > height ? top - inset - App.TABS_GAP / 2 : far;
+  }
+
+  /**
+   * Bring "Ask again" into the window, from what changed to its button, unless it is there
+   * (panelPlace()): smoothly, or at once with reduced motion. While members still answer the
+   * earlier question, the slips above it change, so it is held there until they are done. It
+   * moves no focus.
+   *
+   * :return: True when the page was asked to scroll.
+   */
+  revealAskAgain() {
+    const [panel, button, heading] = ["#ask-panel", "#ask-button", "#members-heading"].map((id) => document.querySelector(id));
+    if (typeof window === "undefined" || typeof window.scrollTo !== "function" || [panel, button, heading].some((node) => !node || typeof node.getClientRects !== "function")) {
+      return false;
+    }
+    const far = (going) => {
+      if (!panel.getClientRects().length || !button.getClientRects().length) {
+        return null;
+      }
+      return App.panelPlace({
+        top: panel.getBoundingClientRect().top,
+        foot: button.getBoundingClientRect().bottom,
+        heading: heading.getBoundingClientRect().top,
+        inset: App.stickyInset(),
+        height: window.innerHeight,
+      }, going);
+    };
+    if (!far(false)) {
+      return false;
+    }
+    App.travel(() => {
+      const way = far(true);
+      return way === null ? null : App.pastTabs(Math.max(0, Math.round(window.scrollY + way)));
+    }, () => this.answersComing());
+    return true;
+  }
+
+  /**
+   * "Go to Ask again", beside the chat and on Teams: the Members step, where the approval stands
+   * over the earlier answers; or Scope, where members are found, when none are on the board.
+   */
+  onAskAgainClick() {
+    if (!this.goToStep("members", true).ok) {
+      this.goToStep("scope", true);
     }
   }
 
@@ -3062,8 +3862,12 @@ export class App {
     const replayed = state.answers.filter((answer) => answer.replayed && !answer.replayed.missing);
     const checked = replayed.filter((answer) => ["stands", "rejected"].includes(answer.status));
     const matched = checked.filter((answer) => answer.status === "stands");
+    // A rule a member added since is not in the recorded answer: said, so nobody takes the
+    // answer for one given under it.
+    const since = matched.filter((answer) => answer.siteCheck && answer.siteCheck.added)
+      .map((answer) => `Since the recording, ${answer.name}'s site added ${answer.siteCheck.added.map((rule) => `“${rule}”`).join(" and ")}`);
     if (state.answered === state.asked && matched.length === replayed.length) {
-      return `${count}, each checked against its own site now.`;
+      return [`${count}, each checked against its own site now.`, ...since].join(" ");
     }
     const parts = [`${count}.`];
     if (state.noAnswer.length) {
@@ -3085,7 +3889,7 @@ export class App {
     if (unclear.length) {
       parts.push(`${unclear.length} could not be read as an answer: ${names(unclear)}.`);
     }
-    return parts.join(" ");
+    return [...parts, ...since].join(" ");
   }
 
   /**
@@ -3324,9 +4128,10 @@ export class App {
    * :param answer: One answer from MemberRound.answerState().
    * :param track: A function that keeps the element showing a waiting card's seconds, so
    *   the page's clock moves it on; or null for no seconds.
+   * :param earlier: True when what they were asked about has changed on the board since.
    * :return: The card.
    */
-  static answerCard(answer, track = null) {
+  static answerCard(answer, track = null, earlier = false) {
     const waiting = answer.status === "waiting" || answer.status === "reading";
     const declinedAll = answer.status === "stands" && answer.takes.length === 0;
     // T28 part C: the visitor's shop hangs the same sign in pine, "only in this browser"
@@ -3364,6 +4169,12 @@ export class App {
     // browser, word for word, so the card does not repeat it.
     const asking = yours ? "Asking your shop's agent, in this browser…" : `Asking ${answer.siteAddress}…`;
     const verdict = App.element("p", answer.status === "waiting" ? asking : (yours ? App.yoursVerdict(answer.verdict) : answer.verdict), "verdict");
+    if (earlier && answer.status === "stands") {
+      card.setAttribute("data-earlier", "");
+      verdict.textContent = App.EARLIER.verdict;
+    }
+    // Once the board changed, how to ask for another language is said over the answers.
+    const another = earlier ? "" : ` ${App.OTHER_LANGUAGE}`;
     body.append(verdict);
     // A replayed answer is said once, in the answers' status line (replayedStatus()), not
     // on every card. A card whose check failed still says so below ("Not checked: …").
@@ -3404,6 +4215,13 @@ export class App {
           if (take.quote.rush) {
             line.append(App.element("p", take.quote.rush, "claim-rush"));
           }
+        }
+        if (take.languageNote) {
+          line.append(App.element("p", `Condition: ${take.languageNote}${another}`, "claim-cond"));
+        } else if (take.language) {
+          // Their agent's own condition says it below; that it is about these words, and how to ask
+          // for others, only the page knows.
+          line.append(App.element("p", `The words will be in ${take.language}.${another}`, "claim-cond"));
         }
         claims.append(line);
       }
@@ -3618,7 +4436,7 @@ export class App {
     this.teamNotes.replaceChildren(...notes);
     const show = state.upToDate && teams.options.length > 0;
     if (!state.upToDate) {
-      summary.textContent = "The board changed after these answers, so these teams are for the old board. Find members and ask again.";
+      summary.textContent = "The board changed after these answers, so these teams are for the old board. Ask the members again.";
     } else if (teams.nobodyTook.length && !teams.options.length) {
       summary.textContent = "No team covers every package, so there is no team option.";
     } else if (!teams.options.length) {
@@ -3744,6 +4562,13 @@ export class App {
    */
   renderTeamsNext(state) {
     const box = this.teamsNext;
+    if (state !== null && state.teams !== null && !state.upToDate && !this.replay) {
+      const actions = App.element("div", undefined, "next-steps-actions");
+      actions.append(App.button("Go to Ask again", "Go to Ask again", this.onAskAgainClick.bind(this)));
+      box.replaceChildren(App.element("p", this.changesSinceAsked().text, "next-steps-text"), actions);
+      box.hidden = false;
+      return;
+    }
     const ready = state !== null && state.upToDate && state.teams !== null;
     // What only the visitor's shop took is left out of every team that can be settled, like
     // what nobody took (README 4.7).
@@ -3928,7 +4753,9 @@ export class App {
     if (entering) {
       this.showSettle();
     }
-    if (focus) {
+    if (focus && id === "members" && this.askingAgain) {
+      this.focusAskAgain();
+    } else if (focus) {
       this.focusStep(step.heading);
     }
     return {
@@ -3938,11 +4765,20 @@ export class App {
   }
 
   /**
+   * Put focus on "Ask again", which is what the Members step is for once the board has changed
+   * since the answers, with all of it in the window (revealAskAgain()).
+   */
+  focusAskAgain() {
+    this.revealAskAgain();
+    document.querySelector("#ask-heading").focus({preventScroll: true});
+  }
+
+  /**
    * Keep the step tabs in view when the step changes: when the board's top (the step tabs,
    * or in a recorded run its banner, which holds Next step and sits right above them) has
    * scrolled above the window, scroll back to just above it, at once. A long step left the
    * page far down; without this the next step would open out of view, or the page would jump
-   * to its heading wherever it is (a review, 4.10). Nothing happens when it is in view.
+   * to its heading wherever it is. Nothing happens when it is in view.
    *
    * :return: True when the page scrolled.
    */
@@ -4134,6 +4970,7 @@ export class App {
   readingStarted() {
     clearTimeout(this.readingTimer);
     this.readingTimer = null;
+    this.turnFrom = JSON.stringify(this.packages);
     if (this.splitEndedAt !== null) {
       this.splitEndedAt = null;
       App.holdPage(() => this.renderSplit());
@@ -4147,12 +4984,14 @@ export class App {
    * :param ended: Null when he answered, else {reason, steps} as noAnswerText() takes it.
    */
   endTurn(ended = null) {
+    this.hearDeadline();
     const says = ended ? App.noAnswerText(ended) : App.SPLIT_ENDED;
     // The scoper may have ended before he did: the line is up already, and may be wrong now.
     const correct = this.splitEndedAt === this.version && !this.working() && this.splitEnding !== says;
     this.splitEnding = says;
     this.setReading(false);
     this.setSplitting(null, false);
+    this.turnFrom = null;
     if (correct) {
       this.announce(says);
       App.holdPage(() => this.renderSplit());
@@ -4170,7 +5009,7 @@ export class App {
     const now = this.working();
     if (!before && now) {
       this.splitSince = Date.now();
-      this.splitFrom = JSON.stringify(this.packages);
+      this.splitFrom = this.turnFrom ?? JSON.stringify(this.packages);
       this.splitEndedAt = null;
       this.splitEnding = App.SPLIT_ENDED;
       this.announce(App.SPLITTING);
@@ -4178,7 +5017,7 @@ export class App {
       this.splitSince = null;
       // The split ended. When it recorded nothing (the assistant asks the visitor something,
       // or the board refused its list), the Scope step says so and where the answer is, so
-      // "Splitting…" is never left as the board's last word (blind review 12/15). A list it
+      // "Splitting…" is never left as the board's last word. A list it
       // recorded has announced itself (setWorkPackages()).
       if (before && this.splitFrom === JSON.stringify(this.packages)) {
         this.splitEndedAt = this.version;
@@ -4244,6 +5083,15 @@ export class App {
   }
 
   /**
+   * Fold a recorded run's "How it was recorded" again. It opens over the step's tabs and
+   * heading, so it does not stay open when the visitor goes on: to another step, by whatever
+   * button (renderSteps()), or by "Next step" within one (js/recorded-run.js).
+   */
+  foldHow() {
+    document.querySelector("#replay-how").open = false;
+  }
+
+  /**
    * Show where the visitor is: the current step in the step list (aria-current), the
    * steps they can open as buttons and the rest disabled, "Step 2 of 5: Members", and
    * the current step's panel (data-step on #desk, read by styles.css). Also the Members
@@ -4251,6 +5099,9 @@ export class App {
    */
   renderSteps() {
     const current = this.currentStep();
+    if (this.desk.getAttribute("data-step") !== current) {
+      this.foldHow();
+    }
     this.desk.setAttribute("data-step", current);
     App.STEPS.forEach((step, index) => {
       const link = document.querySelector(`#step-${step.id}`);
@@ -4562,6 +5413,10 @@ export class App {
       row.append(App.element("p", App.CONDITIONS_NOTE, "option-conditions-note"));
       const conditions = App.element("ul", undefined, "option-conditions");
       for (const entry of option.conditions) {
+        if (entry.site) {
+          conditions.append(App.element("li", `${entry.member}: ${entry.condition}`));
+          continue;
+        }
         const rules = this.siteRulesIn(entry);
         const item = App.element("li", `${entry.member}: ${(rules.length ? rules : [entry.condition]).map((text) => `“${text}”`).join(" ")}`);
         if (!rules.length) {
@@ -4849,10 +5704,55 @@ export class App {
    * Handle the request field: keep the text the client typed.
    */
   onRequestChange() {
+    const before = this.request;
     const result = this.setRequest(this.requestField.value);
     if (!result.ok) {
       this.showMessage("#request-message", result.reason);
+    } else if (this.request !== before && !this.replay) {
+      this.readEdited(before);
     }
+  }
+
+  /**
+   * Read the deadline out of a request the visitor changed on the page, as out of a chat
+   * message (readInto()). When the words it came from are no longer in the request, the date
+   * stands as theirs and is no longer said to come from those words.
+   *
+   * :param before: The request before the change.
+   */
+  readEdited(before) {
+    const next = {deadline: this.deadline, due: {...this.due}};
+    App.readInto(next, this.request);
+    const said = next.due.said;
+    if (said !== null && said === this.due.said && said.words && before.includes(said.words) && !this.request.includes(said.words)) {
+      next.due = {...next.due, said: null, byHand: next.deadline !== ""};
+    }
+    if (next.deadline !== this.deadline) {
+      this.recordRequest({deadline: next.deadline});
+    }
+    this.due = next.due;
+    this.hearLanguage(true);
+    this.renderRequest();
+  }
+
+  /**
+   * Handle "Set the date" under a deadline that names no single day: open the request form
+   * on its date field.
+   */
+  onSetDateClick() {
+    this.editingRequest = true;
+    this.renderRequest();
+    this.deadlineField.focus();
+  }
+
+  /**
+   * Take a request put back from this browser (js/kept-request.js) as read before: its date
+   * is the one its words give, or one the visitor set.
+   */
+  readKept() {
+    const said = DeadlineWords.read(this.request, App.day());
+    this.due = {...this.due, said: said, byHand: this.deadline !== "" && (said === null || said.date !== this.deadline)};
+    this.renderRequest();
   }
 
   /**
@@ -4940,13 +5840,16 @@ export class App {
 
   /**
    * Handle the folded request's Edit button: open the request form, with focus on the
-   * request, or fold it again ("Done").
+   * request, or fold it again ("Done"), and then, when the answers are to the request as it was,
+   * go to "Ask again" on the Members step under it.
    */
   onRequestEditClick() {
     this.editingRequest = !this.editingRequest;
     this.renderRequest();
     if (this.editingRequest) {
       this.requestField.focus();
+    } else if (this.askingAgain && this.currentStep() === "members") {
+      this.focusAskAgain();
     }
   }
 

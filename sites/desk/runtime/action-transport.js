@@ -1,7 +1,11 @@
+// Changed for Guild Street (desk): a bridge page that is not ready in time is dropped and loaded afresh, no window is offered in its place, and one frame serves all of a member's reads. See sites/desk/README.md, "Runtime changes".
+// Changed for Guild Street: serveActionBridge() takes the manifest the bridge page asked for first. See shared/runtime-fixes/README.md.
 // Changed by agentic-web. See README.md in this folder for what changed.
 import { ActionRegistry, cloneData, validateData } from "./actions.js";
 import { registerFormActions, watchHostForms } from "./form-actions.js";
 import { loadDiscoveredActions } from "./discovered-actions.js";
+// Guild Street (desk): how long each try for a bridge page may take.
+import { MoreTries } from "./more-tries.js";
 
 const protocol = "nsdeploy-actions-v1";
 export function sameOriginAsset(base, path) {
@@ -84,6 +88,9 @@ export class ActionBridgeClient {
   constructor(url, brand) { this.url = url; this.brand = brand; this.pending = new Map(); this.seq = 0; }
   async connect(popup = false, signal) {
     if (this.port) return;
+    // Guild Street (desk): a frame gets more than one try. When none of them is ready, the window the runtime offers next is not opened: the reads after it run in frames too, so it could give nothing.
+    if (!popup && !this.trying) return this.connectFrame(signal);
+    if (popup && this.noFrame) throw this.noFrame;
     const origin = new URL(this.url).origin;
     // Register listener before window.open; the bridge repeatedly announces ready
     // until connected, avoiding races while the user opens its popup.
@@ -121,7 +128,73 @@ export class ActionBridgeClient {
       if (this.popup) this.closeWatch = setInterval(() => { if (this.popup.closed) this.dispose(); }, 500);
     } catch (error) { this.dispose(); throw error; }
   }
+  // Guild Street (desk): use the member's frame when there is one, or load the bridge page in a frame, and in a fresh one when it has not said it is ready in time (more-tries.js). Dropping a frame ends its requests, so a stalled file is asked for again. Nothing has been sent to a frame before it is ready, so nothing can run twice; request() below sends a call once, whatever becomes of it.
+  async connectFrame(signal) {
+    this.trying = true;
+    const kept = await MoreTries.takeFrame(this.url);
+    if (kept) {
+      [this.frame, this.port] = [kept.frame, kept.port];
+      this.listen();
+      if (signal?.aborted) { this.dispose(); throw new Error("Action was cancelled."); }
+      return;
+    }
+    const tries = MoreTries.frameTries(this.url);
+    for (const [index, limit] of tries.entries()) {
+      const since = Date.now();
+      let late = false;
+      const timer = setTimeout(() => { late = true; this.dispose(); }, limit);
+      try {
+        if (signal?.aborted) throw new Error("Action was cancelled.");
+        await this.loadFrame();
+        MoreTries.ready(this.url, Date.now() - since);
+        MoreTries.useFrame(this.url);
+        this.listen();
+        return;
+      } catch (error) {
+        if (late && !signal?.aborted && index < tries.length - 1) continue;
+        this.noFrame = late ? new Error(`No answer in time from the action bridge at ${new URL(this.url).host}; no action was sent.`) : error;
+        throw this.noFrame;
+      } finally { clearTimeout(timer); }
+    }
+  }
+  // Guild Street (desk): connect()'s handshake for one frame, with no time limit of its own: its 10 seconds are too short on a slow connection.
+  async loadFrame() {
+    const { origin } = new URL(this.url);
+    const frame = document.createElement("iframe");
+    frame.hidden = true; frame.title = "Site action bridge";
+    frame.sandbox = "allow-scripts allow-same-origin";
+    frame.src = this.url;
+    const ready = new Promise((resolve, reject) => {
+      const receive = event => {
+        if (event.source !== frame.contentWindow || event.origin !== origin || event.data?.protocol !== protocol || event.data?.type !== "ready") return;
+        const channel = new MessageChannel();
+        this.port = channel.port1;
+        event.source.postMessage({ protocol, type: "connect" }, origin, [channel.port2]);
+        this.handshakeCleanup(); this.rejectHandshake = null; resolve();
+      };
+      this.rejectHandshake = reject;
+      this.handshakeCleanup = () => window.removeEventListener("message", receive);
+      window.addEventListener("message", receive);
+    });
+    ready.catch(() => {});
+    this.frame = frame;
+    document.body.append(frame);
+    await ready;
+  }
+  // Guild Street (desk): take the frame's answers as connect() does, and count them: a frame that owes one is not used again.
+  listen() {
+    this.owed = 0;
+    this.port.onmessage = ({ data }) => {
+      this.owed -= 1;
+      const p = this.pending.get(data?.id);
+      if (!p) return;
+      this.pending.delete(data.id); clearTimeout(p.timer);
+      data.ok ? p.resolve(data.value) : p.reject(new Error(data.error));
+    };
+  }
   request(type, payload = {}) {
+    // Guild Street (desk): see listen().
+    this.owed += 1;
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error("Action response timed out; outcome unknown. Check the site before retrying.")); }, type === "execute" ? 180000 : 15000);
@@ -130,6 +203,13 @@ export class ActionBridgeClient {
     });
   }
   dispose() {
+    // Guild Street (desk): a frame that answered all it was asked stays for the member's next read (more-tries.js).
+    if (this.frame && this.port && this.owed !== undefined) {
+      const kept = this.owed === 0 ? { frame: this.frame, port: this.port } : null;
+      MoreTries.leaveFrame(this.url, kept);
+      this.owed = undefined;
+      if (kept) { this.frame = null; this.port = null; return; }
+    }
     clearInterval(this.closeWatch);
     this.rejectHandshake?.(new Error("Action bridge closed.")); this.rejectHandshake = null;
     this.handshakeCleanup?.(); this.port?.close(); this.port = null;
@@ -180,9 +260,10 @@ async function discoverRemoteActions(registry, scope, url, brand) {
   } finally { client.dispose(); }
 }
 
-export async function serveActionBridge() {
+export async function serveActionBridge(started = null) {
   const base = new URL("./", location.href).href.replace(/\/$/, "");
-  const response = await fetch(`${base}/agent-manifest.json`);
+  // Guild Street: the page may have asked for its manifest already (action-bridge.js).
+  const response = await (started || fetch(`${base}/agent-manifest.json`));
   if (!response.ok) throw new Error("Cannot load action manifest.");
   const manifest = await response.json();
   const registry = new ActionRegistry();

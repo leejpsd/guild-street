@@ -1,0 +1,16 @@
+{
+  "agents": [
+    {
+      "name": "Guild Street",
+      "description": "Describe a project in one sentence. Guild Street splits it into work packages and, after you approve each one, asks independent members' own sites; code turns their answers into team options. Three of the four members are sample profiles. Other sites can call one read, find_members.",
+      "endpoint": "http://127.0.0.1:8080/guild_desk.network.json",
+      "protocol": "nsweb",
+      "homepage": "http://127.0.0.1:8080/",
+      "tags": [
+        "open-agentic-web",
+        "freelance",
+        "teams"
+      ]
+    }
+  ]
+}

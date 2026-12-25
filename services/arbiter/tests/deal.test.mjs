@@ -282,9 +282,9 @@ test("ready dates against the deadline, and the deadline concession counted from
   assert.deepEqual(none.hints, [{id: "different-sellers", text: "No change the arbiter tried would make a deal with these sellers. Other sellers might."}]);
 });
 
-test("unsealed, sealed to another arbiter, stale: each seller accepts only what it may", async () => {
+test("unsealed or sealed to another arbiter: nothing comes off the public prices; stale: refused", async () => {
   const keys = await makeKeys();
-  // Lantern Walks with no sealed terms accepts only its public price: EUR 356 at EUR 360.
+  // Lantern Walks with no sealed terms: nothing comes off its public price, EUR 356 at EUR 360.
   const open = await sellerWeb(keys, {"lantern-walks": {terms: null}});
   const plain = await receiptFor(keys, open.web, exampleDeal(360, {upfront: {upToPct: 100}}));
   assert.equal(plain.basis, "public-quotes");
@@ -817,11 +817,19 @@ test("POST /check-seller: ready or not, the sealed terms' state, and never a val
   // No sealed terms: ready, at public prices only.
   const none = new FakeWeb();
   await none.publishOffer(HARBOR, harbor.offer, null, keys);
-  assert.deepEqual([(await check(none)).ready, (await check(none)).sealedTerms.state], [true, "none"]);
+  // The hint states what the folder has, not what the seller would accept: nobody asked them.
+  const open = await check(none);
+  assert.deepEqual([open.ready, open.sealedTerms.state], [true, "none"]);
+  assert.equal(open.sealedTerms.text, "There is no sealed-terms.json in the folder, so nothing comes off the public prices.");
+  assert.equal(open.text, `Ready, at public prices only: offer.json is valid. ${open.sealedTerms.text}`);
+  assert.deepEqual(Object.keys(open), Object.keys(used));
+  assert.deepEqual(Object.keys(open.sealedTerms), ["state", "text"]);
   // Sealed to another arbiter: ready, at public prices only.
   const elsewhere = new FakeWeb();
   await elsewhere.publishOffer(HARBOR, harbor.offer, harbor.terms, other);
-  assert.equal((await check(elsewhere)).sealedTerms.state, "other-arbiter");
+  const foreign = await check(elsewhere);
+  assert.deepEqual([foreign.ready, foreign.sealedTerms.state], [true, "other-arbiter"]);
+  assert.equal(foreign.sealedTerms.text, "sealed-terms.json is sealed to another arbiter's key, so nothing comes off the public prices here.");
   // Edited after sealing: stale, not ready.
   const edited = new FakeWeb();
   await edited.publishOffer(HARBOR, harbor.offer, harbor.terms, keys);

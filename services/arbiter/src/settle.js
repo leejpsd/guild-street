@@ -53,6 +53,7 @@ import {
   money,
   normaliseSite,
   parseCap,
+  parseNonce,
   questionsIn,
   sellerCountKeys,
   shareCap,
@@ -144,8 +145,8 @@ function parseScope(list) {
  *
  * :param input: The parsed request body.
  * :param nowMs: The time.
- * :return: {scope, notCovered, deadline, team, cap: {cents, currency}, canGive}. Each
- *   team entry's packages are the scope's own entries.
+ * :return: {scope, notCovered, deadline, nonce, team, cap: {cents, currency}, canGive}.
+ *   nonce is null when not given. Each team entry's packages are the scope's own entries.
  * :raises ArbiterError: 400 for anything malformed.
  */
 export function parseRequest(input, nowMs) {
@@ -201,6 +202,7 @@ export function parseRequest(input, nowMs) {
     scope: scope,
     notCovered: [...notCovered],
     deadline: input.deadline,
+    nonce: parseNonce(input.nonce),
     team: team,
     ...parseMandate(input.mandate),
   };
@@ -497,7 +499,8 @@ function memberDeal(member, parts, publicCents, amountCents, currency) {
  * rules count from (each member's today and the earliest today on Earth). Two requests
  * with one fingerprint get the same answer, so a repeat tells the caller nothing new and
  * is not counted. When a member's files change, or a new day begins for any of them, the
- * same request is a new question and counts again.
+ * same request is a new question and counts again. The request's nonce is left out: a new
+ * nonce does not make a new question.
  *
  * The hash is keyed with a secret only the arbiter holds, so the counter's record cannot
  * be turned back into a cap or a deadline by hashing guesses.
@@ -533,8 +536,8 @@ export async function requestFingerprint(request, members, nowMs, secret, subtle
 /**
  * Settle terms for a team, or say there is no deal.
  *
- * :param input: The request body: {scope, notCovered, deadline, team, mandate}. See the
- *   README.
+ * :param input: The request body: {scope, notCovered, deadline, nonce, team, mandate}. See
+ *   the README.
  * :param deps: {now, fetchJson, keys, attempts, callerAttempts, sellerAttempts,
  *   globalAttempts, issuer, subtle, attemptSecret}. now() returns a Date or milliseconds.
  *   fetchJson(url) returns {status, json} and throws an error with code "refused" for an
@@ -611,6 +614,9 @@ export async function settle(input, deps, context = {}) {
       rules: `${deps.issuer}rules`,
       request: {
         deadline: request.deadline,
+        // Only when the caller sent one: a receipt for a request without it stays byte for
+        // byte what it was before /3 could carry one (settle.test.mjs pins them).
+        ...(request.nonce === null ? {} : {nonce: request.nonce}),
         scope: request.scope.map((item) => ({packageId: item.packageId, size: item.size, label: item.label, follows: item.follows})),
         notCovered: [...request.notCovered],
         team: request.team.map((entry, index) => ({site: entry.site, handle: members[index].data.handle, packages: entry.packages.map((item) => item.packageId)})),

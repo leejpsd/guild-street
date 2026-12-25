@@ -362,19 +362,63 @@ export class MemberRules {
   }
 
   /**
+   * The languages a package's label may name (labelLanguages()), and the codes that stand for
+   * some of them, written in capitals or in brackets.
+   */
+  static LANGUAGES = [
+    "English", "Japanese", "French", "German", "Spanish", "Italian", "Portuguese", "Dutch",
+    "Swedish", "Norwegian", "Danish", "Finnish", "Icelandic", "Polish", "Czech", "Slovak",
+    "Hungarian", "Romanian", "Bulgarian", "Croatian", "Serbian", "Slovenian", "Greek", "Turkish",
+    "Russian", "Ukrainian", "Lithuanian", "Latvian", "Estonian", "Catalan", "Basque", "Welsh",
+    "Irish", "Arabic", "Hebrew", "Persian", "Hindi", "Urdu", "Bengali", "Tamil", "Chinese",
+    "Mandarin", "Cantonese", "Korean", "Thai", "Vietnamese", "Indonesian", "Malay", "Tagalog",
+    "Swahili",
+  ];
+  static LANGUAGE_CODES = {
+    EN: "English", ENG: "English", JA: "Japanese", JP: "Japanese", FR: "French", DE: "German", ES: "Spanish",
+    PT: "Portuguese", NL: "Dutch", SV: "Swedish", PL: "Polish", KO: "Korean", ZH: "Chinese",
+  };
+
+  /**
+   * How a label says the language of its words, each with the languages as its first group: "in
+   * English", "translated to English", "(English)", "- English" or "English" at its end, "English:"
+   * at its start, "English website copy" with only words for a page or a document between, and
+   * "English-language". "French bakery website copy" says nothing of its words. BETWEEN and
+   * WRITTEN are those words; a translation's own adjective may be the language it is from
+   * ("English menu translation"), so there it must stand right before "translation".
+   */
+  static LANGUAGE_FORMS = MemberRules.languageForms();
+
+  /**
+   * Put the patterns of LANGUAGE_FORMS together.
+   *
+   * :return: {both, copy, translation}: patterns for any label, and for each kind only.
+   */
+  static languageForms() {
+    const name = `(?:(?:british|american|brazilian|european|latin american|simplified|traditional|plain|both)\\s+)*(?:${MemberRules.LANGUAGES.join("|")})\\b`;
+    const list = `(${name}(?:(?:\\s*[,/&+]\\s*(?:and\\s+)?|\\s+(?:and|or)\\s+)${name})*)`;
+    const end = "(?=\\s*(?:$|[^\\p{L}\\p{N}\\s]|(?:only|and|or|for|with|from|language|version)\\b))";
+    const between = "(?:(?:and|&|one|single|two|web|website|site|landing|home|homepage|page|pages|menu|menus|hours|opening|product|products|about|pricing|shop|store|online|app|blog|marketing|sales|short|full|small|standard|large|new|main|brochure|leaflet|flyer|newsletter|email|document|legal|privacy|notice|language)[\\s-]+)*";
+    const written = "(?:copy|copywriting|texts?|words|wording|content|versions?|captions?|subtitles|descriptions?)\\b";
+    return {
+      both: [
+        `\\b(?:in|into|to)\\s+${list}${end}`,
+        `[(\\[]\\s*(?:in\\s+|all\\s+)?${list}(?:[\\s-]+(?:only|language|version|text|copy))?\\s*[)\\]]`,
+        `(?<!\\b(?:from|not)\\s+|\\bnon-)${list}(?:[\\s-]+(?:only|language|version))?\\s*$`,
+        `^\\s*${list}\\s*[:|\\u2013\\u2014-]\\s`,
+        `${list}[\\s-]language\\b`,
+      ],
+      copy: [`(?<!\\b(?:from|not)\\s+|\\bnon-)${list}[\\s-]+${between}${written}`],
+      translation: [`(?<!\\b(?:from|not)\\s+|\\bnon-)${list}[\\s-]+(?:translations?|versions?)\\b`],
+    };
+  }
+
+  /**
    * Words that keep their capital inside a sentence when a role or label starts with one:
    * the names of languages, and the peoples and places they are named for, as a member may
    * write them ("English to Japanese translation", "Japanese copywriting").
    */
-  static PROPER_WORDS = new Set([
-    "Arabic", "Bengali", "Brazilian", "British", "Bulgarian", "Cantonese", "Catalan", "Chinese",
-    "Croatian", "Czech", "Danish", "Dutch", "English", "Estonian", "Filipino", "Finnish",
-    "French", "German", "Greek", "Hebrew", "Hindi", "Hungarian", "Icelandic", "Indonesian",
-    "Irish", "Italian", "Japanese", "Korean", "Latin", "Latvian", "Lithuanian", "Malay",
-    "Mandarin", "Norwegian", "Persian", "Polish", "Portuguese", "Romanian", "Russian",
-    "Serbian", "Slovak", "Slovenian", "Spanish", "Swahili", "Swedish", "Tagalog", "Thai",
-    "Turkish", "Ukrainian", "Urdu", "Vietnamese", "Welsh",
-  ]);
+  static PROPER_WORDS = new Set([...MemberRules.LANGUAGES, "Brazilian", "British", "Filipino", "Latin"]);
 
   /**
    * Lowercase the first letter of a role or label for use inside a sentence, unless the
@@ -779,9 +823,97 @@ export class MemberRules {
   }
 
   /**
+   * The languages a label says its words are in, by any spelling of LANGUAGE_FORMS.
+   *
+   * :param label: The label.
+   * :param packageId: "copy" or "translation".
+   * :return: Names from LANGUAGES, each once, in the label's order; "Bilingual" among them for a
+   *   label that only says there are several.
+   */
+  static labelLanguages(label, packageId) {
+    const codes = Object.keys(MemberRules.LANGUAGE_CODES).join("|");
+    const text = String(label)
+      .replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${codes})(?![\\p{L}\\p{N}])`, "gu"), (code) => MemberRules.LANGUAGE_CODES[code])
+      .replace(new RegExp(`(?<=[(\\[]\\s*)(?:${codes})(?=\\s*[)\\]])`, "giu"), (code) => MemberRules.LANGUAGE_CODES[code.toUpperCase()]);
+    const places = [];
+    for (const form of [...MemberRules.LANGUAGE_FORMS.both, ...(MemberRules.LANGUAGE_FORMS[packageId] || [])]) {
+      for (const match of text.matchAll(new RegExp(form, "giu"))) {
+        places.push([match.index, match[1]]);
+      }
+    }
+    const names = [];
+    for (const [, list] of places.sort((a, b) => a[0] - b[0])) {
+      for (const [word] of list.matchAll(/\p{L}+/gu)) {
+        const name = MemberRules.LANGUAGES.find((entry) => entry.toLowerCase() === word.toLowerCase());
+        if (name !== undefined && !names.includes(name)) {
+          names.push(name);
+        }
+      }
+    }
+    const several = /\b(?:bi|tri|multi)-?lingual\b|\b(?:dual|two|three|both)[\s-]languages?\b/i.exec(text);
+    return several !== null && names.length < 2 ? [...names, "Bilingual"] : names;
+  }
+
+  /**
+   * The working rule that rules out a package whose label names another language than the one the
+   * member works in for that kind (packages[].language): "Website copy (English)" for one who
+   * writes copy in Japanese only. It is the site's own check, as labelRule() is, for every way
+   * of writing it that no word list holds. A translation may name the language it is from
+   * beside the member's own.
+   *
+   * :param member: The member's public data.
+   * :param item: The package, with language when they work in one only.
+   * :param label: The label from the request, or undefined.
+   * :return: {rule, word}, or null when the label names no other language or no rule says so.
+   */
+  static languageRule(member, item, label) {
+    if (item.language === undefined || typeof label !== "string" || !label.trim()) {
+      return null;
+    }
+    const names = MemberRules.labelLanguages(label, item.id);
+    const other = names.find((name) => name !== item.language);
+    if (other === undefined || (item.id === "translation" && names.includes(item.language) && other !== "Bilingual")) {
+      return null;
+    }
+    const rule = MemberRules.ruleOfLanguage(member.workingRules, item.id, item.language);
+    return rule === null ? null : {rule: rule, word: other};
+  }
+
+  /**
+   * Find the working rule about the one language a member writes or translates into.
+   *
+   * :param rules: The working rules.
+   * :param packageId: "copy" or "translation".
+   * :param language: The language.
+   * :return: The rule as written, or null.
+   */
+  static ruleOfLanguage(rules, packageId, language) {
+    const work = packageId === "translation" ? /\btranslat/i : /\b(?:copy|writ(?:e|es|ing)|texts?|words)\b/i;
+    return rules.find((rule) => work.test(rule) && MemberRules.labelWords(rule).includes(MemberRules.labelWords(language))) || null;
+  }
+
+  /**
+   * The language a package's words come out in, for a caller whose label does not name it: a
+   * calling site can then say so, whatever the member's agent wrote. A quote without a label,
+   * as the member's own agent asks for it, never carries it: the agent has the rules to read.
+   *
+   * :param item: The member's package, with language when they work in one only.
+   * :param label: The package's label from the caller's request, or undefined.
+   * :return: {language}, or {} when there is nothing to say.
+   */
+  static languageNote(item, label) {
+    if (item.language === undefined || typeof label !== "string" || !label.trim()
+      || MemberRules.labelWords(label).includes(MemberRules.labelWords(item.language))) {
+      return {};
+    }
+    return {language: item.language};
+  }
+
+  /**
    * Check a quote request before anything is worked out. Each refusal names one problem.
    *
-   * A label that one of the member's labelRules covers is refused right after the kind,
+   * A label that one of the member's labelRules covers, or that names another language than the
+   * one they work in for that kind (languageRule()), is refused right after the kind,
    * whatever the size: the refusal quotes the working rule as the member wrote it, and
    * carries it as `rule` too, so a caller can show the member's own words.
    *
@@ -803,7 +935,7 @@ export class MemberRules {
       }
       return MemberRules.refuse("packageId", `${name} does not take that kind of work. ${name} takes: ${labels.join(", ")}.`);
     }
-    const ruledOut = MemberRules.labelRule(member, item.id, args.label);
+    const ruledOut = MemberRules.labelRule(member, item.id, args.label) || MemberRules.languageRule(member, item, args.label);
     if (ruledOut !== null) {
       return Object.assign(MemberRules.refuse("label", `${name}'s working rule "${ruledOut.rule}" rules out this work: its label names "${ruledOut.word}".`), {
         rule: ruledOut.rule,
@@ -869,8 +1001,11 @@ export class MemberRules {
    * which is the notBefore for the package that follows.
    *
    * label is the package's label from the caller's request, such as "Privacy notice in
-   * Japanese". It changes no figure: it is read only against the member's labelRules
-   * (labelRule()), and a label one of them covers is refused with the rule as written.
+   * Japanese". It changes no figure: it is read against the member's labelRules
+   * (labelRule()) and the language they work in (languageRule()), and a label one of them covers is
+   * refused with the rule as written; and for
+   * copy or a translation that a member does in one language, a label that does not name it gets
+   * that language back (languageNote()).
    * A quote without a label is never refused for one: the member's agent asks for that one.
    *
    * :param member: The member's public data.
@@ -880,7 +1015,7 @@ export class MemberRules {
    *   passes its own clock here.
    * :return: The quote: the hours used and where they came from; feasible and, if not,
    *   whyNot; the start, the working days needed and the earliest finish; whether the
-   *   rush surcharge applies; and the price as a number and as text. {ok: false, reason,
+   *   rush surcharge applies; the price as a number and as text; and any language. {ok: false, reason,
    *   field} when the request is refused, such as below the member's minimum hours, and
    *   {ok: false, reason, field: "label", rule} when a working rule rules out the label.
    */
@@ -928,6 +1063,7 @@ export class MemberRules {
       ok: true,
       packageId: item.id,
       package: item.label,
+      ...MemberRules.languageNote(item, args.label),
       size: bySize ? args.size : null,
       hours: hours,
       hoursFrom: bySize

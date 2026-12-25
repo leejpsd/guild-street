@@ -42,6 +42,7 @@ export const MEMBER = {
     {
       "id": "translation",
       "label": "English to Japanese translation",
+      "language": "Japanese",
       "hours": {
         "small": 8,
         "standard": 16,
@@ -51,6 +52,7 @@ export const MEMBER = {
     {
       "id": "copy",
       "label": "Japanese copywriting",
+      "language": "Japanese",
       "hours": {
         "small": 6,
         "standard": 12,
@@ -60,6 +62,7 @@ export const MEMBER = {
   ],
   "workingRules": [
     "I translate from English into Japanese only.",
+    "I write copy in Japanese only.",
     "I don't translate legal or medical text.",
     "I deliver on weekdays."
   ],
@@ -113,6 +116,71 @@ export const MEMBER = {
         "prescription",
         "diagnosis",
         "dosage"
+      ]
+    },
+    {
+      "rule": "I write copy in Japanese only.",
+      "kinds": [
+        "copy"
+      ],
+      "words": [
+        "in english",
+        "in french",
+        "in german",
+        "in spanish",
+        "in italian",
+        "in portuguese",
+        "in dutch",
+        "in swedish",
+        "in norwegian",
+        "in danish",
+        "in finnish",
+        "in icelandic",
+        "in polish",
+        "in czech",
+        "in slovak",
+        "in hungarian",
+        "in romanian",
+        "in bulgarian",
+        "in croatian",
+        "in serbian",
+        "in slovenian",
+        "in greek",
+        "in turkish",
+        "in russian",
+        "in ukrainian",
+        "in lithuanian",
+        "in latvian",
+        "in estonian",
+        "in catalan",
+        "in basque",
+        "in welsh",
+        "in irish",
+        "in arabic",
+        "in hebrew",
+        "in persian",
+        "in hindi",
+        "in urdu",
+        "in bengali",
+        "in tamil",
+        "in chinese",
+        "in mandarin",
+        "in cantonese",
+        "in korean",
+        "in thai",
+        "in vietnamese",
+        "in indonesian",
+        "in malay",
+        "in tagalog",
+        "in swahili",
+        "into english",
+        "and english",
+        "english and",
+        "english copy",
+        "english text",
+        "english words",
+        "english website copy",
+        "english landing page copy"
       ]
     }
   ],

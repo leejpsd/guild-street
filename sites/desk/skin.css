@@ -127,6 +127,8 @@
 
 /* ------------------------------------------------------------------ page */
 html { background: var(--gs-page); scrollbar-color: var(--gs-wood) var(--gs-page); }
+/* js/chat-place.js keeps the chat's place itself: the browser would move the page for it too. */
+html.keeps-place { overflow-anchor: none; }
 body { font: 400 1rem/1.5 var(--gs-font); color: var(--gs-ink); -webkit-font-smoothing: antialiased; }
 ::selection { background: #f5ba4c; color: var(--gs-ink); }
 a { color: var(--gs-green); text-underline-offset: .18em; text-decoration-thickness: 1px; }
@@ -794,7 +796,7 @@ main#desk { padding-bottom: 24px; }
 .team-line .settle-team-names { margin: 0; color: var(--gs-ink); font-weight: 600; }
 .team-line .money { margin: 0; text-align: right; white-space: nowrap; font-size: 1.125rem; }
 .team-when { margin-top: 4px; font-size: .9375rem; }
-.team-when > summary { cursor: pointer; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; width: max-content; padding: 4px 0; }
+.team-when > summary { cursor: pointer; color: var(--gs-green); font-weight: 600; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; width: max-content; max-width: 100%; padding: 4px 0; }
 .team-when > summary:hover { text-decoration-thickness: 2px; }
 .team-when .settle-team-work { margin: 6px 0 2px; }
 /* your private terms: who gets them beside the title, then the cap on the left and what you can give
@@ -831,14 +833,14 @@ main#desk { padding-bottom: 24px; }
 .send-what > #arbiter-heading { display: inline; margin: 0 .3em 0 0; font: 700 1.0625rem/1.25 var(--gs-font); }
 .send-what > .settle-sentence { display: inline; margin: 0; }
 .send-strip .carries { margin: 0; }
-.send-strip .carries > summary { padding: 2px 0; width: max-content; }
+.send-strip .carries > summary { padding: 2px 0; width: max-content; max-width: 100%; }
 .send-strip .carries[open] > summary { margin-bottom: 6px; }
 .send-strip .settle-target { margin: 0 0 6px; }
 .send-strip .carries-note { margin: 8px 0; font-size: .875rem; color: var(--gs-ink-2); max-width: 70ch; }
 .send-strip .carries-label { margin: 8px 0 4px; font-size: .875rem; font-weight: 700; }
 #settle-approval { margin: 10px 0 0; font-size: .9375rem; font-weight: 600; color: var(--gs-ink); }
 .settle-go { margin-top: 8px; }
-.settle-go #settle-button { min-width: 11rem; }
+.settle-go #settle-button { min-width: min(11rem, 100%); }
 /* v3 (B10): what Tally House said is left of its limits; a refusal said once */
 .settle-attempts { margin: 8px 0 0; font-size: .9375rem; color: var(--gs-ink); }
 .settle-attempts[hidden] { display: none; }

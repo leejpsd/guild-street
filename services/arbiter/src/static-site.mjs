@@ -5,8 +5,9 @@
 // The headers are the ones tools/agentify/references/bundle_and_hosting.md ("Static
 // hosting") asks a host to send, as the skill's own serve_site.mjs sends them:
 //   - Access-Control-Allow-Origin: * on the public bundle files only: agent-manifest.json,
-//     each network file the manifest names, links.json, agent-mcp.json and the two
-//     .well-known files, so other agent sites and check_partner.mjs can read them;
+//     each network file the manifest names, links.json, agent-mcp.json, the two
+//     .well-known files and the site's .well-known/agent-phonebook.json, so other agent
+//     sites, directories and check_partner.mjs can read them;
 //   - runtime/sandbox-worker.js with its Content-Security-Policy, and every other file with
 //     the pages' own (page-policy.mjs): only this site's script files run;
 //   - nothing that blocks framing (no X-Frame-Options, no frame-ancestors), so other sites
@@ -143,7 +144,7 @@ export class StaticSite {
    * :return: A set of URL paths.
    */
   async publicPaths() {
-    const paths = new Set(["/agent-manifest.json", "/links.json", "/agent-mcp.json"]);
+    const paths = new Set(["/agent-manifest.json", "/links.json", "/agent-mcp.json", "/.well-known/agent-phonebook.json"]);
     let manifest = null;
     try {
       manifest = JSON.parse(await readFile(path.join(this.root, "agent-manifest.json"), "utf8"));

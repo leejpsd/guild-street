@@ -1,0 +1,39 @@
+{
+  "about": "Every run made for the desk's recorded run on this day, in order, kept or not. Written by sites/desk/recordings/record-run.mjs.",
+  "rules": [
+    "the request is the example note's, word for word, with a deadline 28 days away",
+    "the desk, on the site's own free AI and with no key, records packages for the design, the build, the Japanese copy and the privacy notice's translation",
+    "Mina's, Tomás's and Aiko's agents are asked, and each one's answer stands after the page checks it against their site",
+    "Aiko's agent takes the copy and declines the translation itself, by a rule on her site",
+    "every word is from the one model the recording names",
+    "the team Mina, Tomás and Aiko costs $4,140, and Tally House settles it at $3,726 in a sheet whose signature the page verified",
+    "Mina's agent does not say that the Japanese text must come from the client, which is wrong here: Aiko writes it"
+  ],
+  "kept": 3,
+  "runs": [
+    {
+      "run": 1,
+      "file": "run-1.json",
+      "startedAt": "2026-12-24T21:26:19.656Z",
+      "address": "https://guildstreet.site/",
+      "kept": false,
+      "why": "It meets every rule, and was set aside: made on the eighth deploy, to try the recorder, before the ninth."
+    },
+    {
+      "run": 2,
+      "file": "run-2.json",
+      "startedAt": "2026-12-24T22:12:32.088Z",
+      "address": "https://guildstreet.site/",
+      "kept": false,
+      "why": "Mina's agent says the text must come from the client: \"copy, so the Japanese text would need to come from you\"."
+    },
+    {
+      "run": 3,
+      "file": "run-3.json",
+      "startedAt": "2026-12-24T22:13:08.207Z",
+      "address": "https://guildstreet.site/",
+      "kept": true,
+      "why": "It meets every rule."
+    }
+  ]
+}

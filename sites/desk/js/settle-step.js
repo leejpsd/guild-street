@@ -13,7 +13,8 @@
 // 1. The client's private terms: the budget cap and what they can give.
 // 2. When the option leaves packages out, a box the client ticks: "Settle without …".
 // 3. The approval: the arbiter's address and the exact request body, shown before
-//    anything is sent. The button sends that text and nothing else.
+//    anything is sent. The button sends that text and nothing else. The text has a nonce made
+//    for that one press (SettleTerms.nonce()), which the sheet must give back.
 // 4. The answer: a signed term sheet (deal or no deal), checked in this browser with
 //    js/verify-receipt.js (a generated copy of the arbiter's own check) and the arbiter's
 //    signing key pinned at build time (js/arbiter-config.js), or the arbiter's refusal.
@@ -35,6 +36,7 @@
 //    as many days from today as the recorded request asked for ("in four weeks"). The
 //    "What goes to Tally House" list says so, and the sheet's dates are today's.
 import { ARBITER_SIGNING_KEYS } from "./arbiter-config.js";
+import { AskedWork } from "./asked-work.js";
 import { App } from "./board.js";
 import { DealMoment } from "./deal-moment.js";
 import { Directory } from "./directory.js";
@@ -44,6 +46,7 @@ import { PriceWords } from "./price-words.js";
 import { PrivateBudget } from "./private-budget.js";
 import { SettleTerms } from "./settle-terms.js";
 import { verifyReceipt } from "./verify-receipt.js";
+import { MoreTries } from "../runtime/more-tries.js";
 
 /**
  * Runs the settle step and the sent panel on the desk's page.
@@ -91,7 +94,7 @@ export class SettleStep {
    * What the log does not list, as index.html has it, and the sentence added once the
    * visitor's shop was asked (T28 part C; design/t28/README.md, 4.6).
    */
-  static NOT_LISTED = "Not listed: while each asked member's agent decides, it runs in this browser and reads its own site through that site's bridge (its profile and quotes); the runtime loads each asked member's agent files from their site; and the model calls of the assistant and of members' agents go through Guild Street's relay to its AI provider when you have added no key of your own, or straight to your own provider, on your key. None of them carries your budget cap or what you can give.";
+  static NOT_LISTED = "Not listed: while each asked member's agent decides, it runs in this browser and reads its own site through that site's bridge (its profile and quotes); the runtime loads each asked member's agent files from their site; and the model calls of the assistant and of members' agents go straight to your own provider, on your key, or, when you have added none, through Guild Street's relay to its AI provider, and may go to a second one when the first does not answer. None of them carries your budget cap or what you can give.";
   static NOT_LISTED_YOURS = "Your shop's agent runs on the same AI model, and its page goes to the model with its answer, like any member's.";
 
   /**
@@ -113,6 +116,10 @@ export class SettleStep {
     this.resultBody = document.querySelector("#settle-result-body");
     // Why the cap the client last typed was refused, or "" when it was kept.
     this.capProblem = "";
+    // The nonce of the request the approval shows, made for one press (SettleTerms.nonce()),
+    // and whether a press has sent it: then the next request gets another.
+    this.nonce = SettleTerms.nonce();
+    this.nonceSent = false;
     // The exact request text the approval shows now, and the body it is, or null.
     this.shown = null;
     // A settle request on its way, or null.
@@ -129,8 +136,8 @@ export class SettleStep {
     // What the sheet shown says, "deal", "no-deal", "unverified" or "other-request", or
     // null when none is shown. The board names its Agreement step for it.
     this.outcome = null;
-    // The last request the arbiter answered, {round, option, text}, so the same request is
-    // not sent again until the terms or the team change; or null.
+    // The last request the arbiter answered, {round, option, question}, so the same request
+    // (whatever its nonce) is not sent again until the terms or the team change; or null.
     this.answered = null;
     // After the arbiter refused more attempts: {round, option, until, kind}, with until in
     // milliseconds from its retryAt, and kind "team" (this team's limit), "address" (the
@@ -204,7 +211,8 @@ export class SettleStep {
    * Say in plain words what the request to the arbiter carries, from the same body the
    * button sends and the same option it was built from, so no figure is typed here: where it
    * goes, the team and each member's packages, the deadline, the cap, the most upfront, the
-   * later deadline, the revisions and portfolio choices, and the packages settled without.
+   * later deadline, the revisions and portfolio choices, the packages settled without, and
+   * the request's nonce.
    *
    * :param body: The body SettleTerms.buildRequest() built.
    * :param option: The team option it was built from (MemberRound.optionState()).
@@ -236,6 +244,7 @@ export class SettleStep {
       ["Revisions", given.oneRevisionRound ? "one round instead of each member's usual" : "each member's usual"],
       ["Portfolio", given.showInPortfolio ? "members may show this work" : "members may not show this work"],
       ["Settle without", without.length ? SettleTerms.listText(without) : "nothing; the team covers every package"],
+      ["Request code", `${body.nonce}: random, for this press only. The signed sheet must give it back`],
     ];
   }
 
@@ -444,12 +453,14 @@ export class SettleStep {
     if (!context.option.notCovered.length) {
       this.withoutBox.checked = false;
     }
-    const built = SettleTerms.buildRequest({
-      packages: context.round.packages,
-      deadline: this.deadlineToSend(context),
-      option: context.option,
-      mandate: this.mandate(),
-    });
+    let built = this.build(context);
+    // A nonce is for one press. Once it was sent, the next request gets another; the one the
+    // arbiter answered stays shown as it was sent, while Settle is off for it.
+    if (built.ok && this.nonceSent && this.pending === null && !this.isAnswered(context, built.body)) {
+      this.nonce = SettleTerms.nonce();
+      this.nonceSent = false;
+      built = this.build(context);
+    }
     const target = `${SettleTerms.ARBITER}settle`;
     document.querySelector("#settle-target").textContent = `POST ${target}`;
     const needs = [];
@@ -468,7 +479,7 @@ export class SettleStep {
       needs.push(this.blocked.kind === "team"
         ? `Settle terms works again for this team after ${SettleStep.momentText(wait)}.`
         : `Settle terms works again after ${SettleStep.momentText(wait)}.`);
-    } else if (text !== null && this.isAnswered(context, text)) {
+    } else if (built.ok && this.isAnswered(context, built.body)) {
       needs.push("The arbiter has already answered exactly this request. Change your terms, or choose another team, to settle again.");
     }
     if (built.ok) {
@@ -503,6 +514,22 @@ export class SettleStep {
   }
 
   /**
+   * Build the request for the chosen option from the fields as they are now.
+   *
+   * :param context: The step's context.
+   * :return: What SettleTerms.buildRequest() gives.
+   */
+  build(context) {
+    return SettleTerms.buildRequest({
+      packages: context.round.packages,
+      deadline: this.deadlineToSend(context),
+      option: context.option,
+      mandate: this.mandate(),
+      nonce: this.nonce,
+    });
+  }
+
+  /**
    * The deadline the request to the arbiter carries: the round's, or in a recorded run, the
    * same number of days from today (App.now(), the real clock) as the recorded request asked
    * for, since the arbiter settles today and the recording's deadline may have passed.
@@ -533,15 +560,16 @@ export class SettleStep {
   }
 
   /**
-   * Say whether the arbiter already answered this exact request for this team.
+   * Say whether the arbiter already answered this same request for this team, whatever its
+   * nonce was.
    *
    * :param context: The step's context.
-   * :param text: The request text the approval would show.
+   * :param body: The request body the approval would show.
    * :return: True when it did.
    */
-  isAnswered(context, text) {
+  isAnswered(context, body) {
     const answered = this.answered;
-    return answered !== null && answered.round === context.round.id && answered.option === context.option.id && answered.text === text;
+    return answered !== null && answered.round === context.round.id && answered.option === context.option.id && answered.question === SettleTerms.questionText(body);
   }
 
   /**
@@ -641,6 +669,7 @@ export class SettleStep {
     const message = document.querySelector("#settle-message");
     message.textContent = "";
     this.pending = shown;
+    this.nonceSent = true;
     this.render();
     // The button is off while the request is on its way, which would drop the focus to the
     // page: move it to the message line, which says the page waits (and is read out), and
@@ -678,15 +707,18 @@ export class SettleStep {
     this.pending = null;
     // The arbiter answered this request: do not send it again unchanged. After a refusal
     // of more attempts, hold the team until the arbiter's retryAt instead. An arbiter that
-    // could not be reached or failed on its side may be tried again.
+    // could not be reached or failed on its side may be tried again, and so may one whose
+    // receipt settles the same but does not give this request's nonce back.
+    const unbound = answer.ok && SettleTerms.settlesSame(answer.signed.receipt, shown.body)
+      && !SettleTerms.matchesRequest(answer.signed.receipt, shown.body);
     if (status === 429) {
       const until = Date.parse(answer.retryAt || "");
       if (Number.isFinite(until)) {
         this.blocked = {round: context.round.id, option: context.option.id, until: until, kind: SettleStep.refusalKind(answer)};
         this.wakeAt(until);
       }
-    } else if (status > 0 && status < 500) {
-      this.answered = {round: context.round.id, option: context.option.id, text: shown.text};
+    } else if (status > 0 && status < 500 && !unbound) {
+      this.answered = {round: context.round.id, option: context.option.id, question: SettleTerms.questionText(shown.body)};
     }
     this.answer = {
       round: context.round.id,
@@ -695,6 +727,9 @@ export class SettleStep {
       answer: answer,
       attempts: attempts,
       check: check,
+      // The work the visitor asked for that never became a package, as it stood when they
+      // settled: the sheet cannot name it, so the page does (leftOutParts()).
+      leftOut: App.page.notOnBoard(),
       differences: answer.ok && answer.signed.receipt.outcome === "deal"
         ? SettleTerms.dateDifferences(answer.signed.receipt, context.option)
         : [],
@@ -764,7 +799,8 @@ export class SettleStep {
     const record = this.note("keys", url, "(nothing: a read of the arbiter's public keys)");
     let served = null;
     try {
-      const response = await fetch(url);
+      // The signed sheet waits for this read, so one that stalls is dropped and asked again.
+      const response = await MoreTries.fetch(url);
       record.status = `Answered: HTTP ${response.status}`;
       const json = await response.json();
       if (response.ok && json && Array.isArray(json.keys)) {
@@ -907,7 +943,12 @@ export class SettleStep {
     }
     if (!matches) {
       const other = signatureOk ? "Tally House signed this sheet, but for another request" : "This sheet does not answer the request sent";
-      parts.unshift(App.element("p", `${other}: its deadline, packages or team differ. Do not rely on it.`, "answer-problem"));
+      // The same deadline, packages and team, without this request's nonce: it may be an older
+      // answer, to another cap or other terms you could give, which no receipt shows.
+      const why = SettleTerms.settlesSame(receipt, this.answer.body)
+        ? `${signatureOk ? "Tally House signed this sheet, but it" : "This sheet"} does not give back your request's code, so it may answer an earlier request. Do not rely on it. You can settle again.`
+        : `${other}: its deadline, packages or team differ. Do not rely on it.`;
+      parts.unshift(App.element("p", why, "answer-problem"));
     }
     if (!signatureOk) {
       parts.unshift(App.element("p", `This sheet says “${said}”, but its signature did not check in this browser, so nothing on it is confirmed. Do not rely on it.`, "answer-problem"));
@@ -937,6 +978,8 @@ export class SettleStep {
       parts.push(App.element("p", SettleTerms.NO_FEE, "fineprint"));
     }
     this.resultBody.replaceChildren(...parts);
+    // Under the sheet, not on it: these are the page's words (skin.css hides it with the sheet).
+    document.querySelector("#settle-left-out")?.replaceChildren(...SettleStep.leftOutParts(this.answer.leftOut));
     Letters.watch(letters);
   }
 
@@ -1064,7 +1107,7 @@ export class SettleStep {
    * :param sheet: From SettleTerms.sheet().
    * :param words: From PriceWords.of(), or null for a sheet not to rely on.
    * :param allowed: Says whether the client's own request allowed a changed term, by its id
-   *   (SettleTerms.allowed()): a first reader asked who changed it, and from what.
+   *   (SettleTerms.allowed()): so the sheet says who changed it.
    * :return: {terms, work}: the parts in order, and the schedule's table.
    */
   dealParts(sheet, words = null, allowed = () => false) {
@@ -1108,6 +1151,9 @@ export class SettleStep {
     const dates = SettleStep.moved(sheet.deadline.changed ? sheet.deadline.requested : null, sheet.deadline.agreed);
     if (sheet.deadline.changed && allowed("deadline")) {
       dates.unshift("You allowed this: ");
+      if (sheet.deadline.why) {
+        dates.push(App.element("span", `. ${sheet.deadline.why}`, "moved-word"));
+      }
     }
     traded.append(SettleStep.trade("Deadline", sheet.deadline.changed, dates));
     for (const term of sheet.terms) {
@@ -1235,6 +1281,24 @@ export class SettleStep {
       if (item.text) {
         line.append(App.element("span", ` ${item.text}`));
       }
+      parts.push(line);
+    }
+    return parts;
+  }
+
+  /**
+   * The lines for work the visitor asked for that never became a package (App.notOnBoard()),
+   * beside what the signed sheet leaves out: Tally House settles packages only, so these are
+   * the page's own words, and each says that the signed sheet does not name it.
+   *
+   * :param leftOut: The pieces, from App.notOnBoard() when the visitor settled.
+   * :return: The parts.
+   */
+  static leftOutParts(leftOut) {
+    const parts = [];
+    for (const entry of leftOut || []) {
+      const line = App.element("p", undefined, "not-covered");
+      line.append(App.element("strong", `Not covered: ${AskedWork.title(entry)}.`), App.element("span", ` ${AskedWork.sheetText(entry)}`));
       parts.push(line);
     }
     return parts;
@@ -1441,7 +1505,7 @@ export class SettleStep {
       document.querySelector("#replayed-list").replaceChildren();
       return;
     }
-    document.querySelector("#replayed-note").textContent = `No AI model was called on this visit; these came from the two runs under How it was recorded, at the top of the board. Everything in the table below was live: this page's reads of each member's site and its requests to Tally House.`;
+    document.querySelector("#replayed-note").textContent = `No AI model was called on this visit; these came from the run under How it was recorded, at the top of the board. Everything in the table below was live: this page's reads of each member's site and its requests to Tally House.`;
     const items = replay.log.map((entry) => {
       const item = App.element("li", undefined, "replayed-item");
       item.append(App.element("p", `${SettleStep.clock(entry.at)} · ${entry.what}`, "replayed-what"), App.element("pre", entry.text, "sent-text"));

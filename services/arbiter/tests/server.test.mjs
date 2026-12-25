@@ -142,6 +142,8 @@ test("the endpoints answer, with CORS for pages on any origin", async (t) => {
   assert.match(text, /the step of 2\.5% nearest the point halfway/);
   assert.match(text, /within two steps \(5% of\s+the public total\)/);
   assert.match(text, /Myerson and Satterthwaite, 1983/);
+  // It states what a seller's files say and what follows, not what a person would accept.
+  assert.doesNotMatch(text, /\baccept/i);
 });
 
 test("POST /settle answers with a receipt that verifies with GET /keys, and POST /verify agrees", async (t) => {

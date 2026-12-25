@@ -385,7 +385,7 @@ function testFoldedBannerKeepsItsHeight() {
   assert.match(inside, /\.replay\.is-folded \.replay-next-what\.is-long \{ white-space: normal;/);
   // The old, wrapping layout is gone.
   assert.doesNotMatch(SKIN, /\.replay\.is-folded \.replay-actions \{ grid-column: 2 \/ -1; grid-row: 1 \/ span 2;/);
-  // Blind review 12/15: the band has this one shape at every step, with its one line in the
+  // The band has this one shape at every step, with its one line in the
   // first row beside the title, so "Next step" never moves.
   assert.ok(!rule(".replay.is-folded .replay-what").includes("display: none"));
   assert.match(inside, /\.replay\.is-folded \.replay-what \{ grid-column: 2; grid-row: 1;/);

@@ -207,7 +207,7 @@ test("the recorded request is given its lines on the first screen, and the sheet
   assert.ok(!street.includes("if (sheetField.readOnly) return;"), "the locked field takes its lines too");
   // four lines of 10 art pixels on a wide screen, 16px type at the least
   const css = read("street/street.css");
-  assert.ok(css.includes("#street .stage { --u-note: 6.5; --u-line: 10; --u-type: 7; }"));
+  assert.ok(css.includes("#street .stage { --u-note: 9.5; --u-line: 10; --u-type: 7; }"));
   assert.match(css, /#street \.sheet-job \{[^}]*font: 400 max\(16px, calc\(var\(--px\) \* var\(--u-type\)\)\)\/var\(--line\)/);
   // the room the layout gives: wide, down to the planks' foot; tall, above the notes and the nail
   // the example hangs from (13 art pixels over it, world.js)

@@ -9,7 +9,7 @@
 //   {
 //     id,            // the seller's id: a member's handle or an offer's id
 //     terms,         // the term ids that apply to it (terms.js)
-//     concessions,   // its sealed concessions by term id, or null when it accepts only
+//     concessions,   // its sealed concessions by term id, or null when nothing comes off
 //                    // its public prices (no sealed terms, or sealed to another arbiter)
 //     quote(deadline) -> {ok: false} | {ok: true, parts, publicCents, base, finish}
 //   }
@@ -159,6 +159,25 @@ export function normaliseSite(text, who = "team member") {
     url.pathname += "/";
   }
   return url.href;
+}
+
+/**
+ * Read the optional nonce of a request, by one rule for POST /settle and POST /deal. It is
+ * copied into the receipt, so a caller can tell its own receipt from another one of the same
+ * question. It is part of no fingerprint and reaches no price.
+ *
+ * :param value: The request's "nonce", or undefined.
+ * :return: The nonce, or null when there is none.
+ * :raises ArbiterError: 400 when it is not 8 to 64 letters, digits, "-" and "_".
+ */
+export function parseNonce(value) {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(value)) {
+    throw bad("\"nonce\" must be 8 to 64 letters, digits, \"-\" and \"_\".");
+  }
+  return value;
 }
 
 /**
@@ -359,7 +378,7 @@ function ceilDiv(numerator, divisor) {
  *   otherwise (public total - budget) / public total;
  * - the most the sellers allow: the smallest, over the sellers, of (public quote -
  *   minimum) / public quote. A minimum above the seller's own public quote counts as the
- *   public quote: a seller always accepts what they published.
+ *   public quote, which is open to anyone.
  *
  * When the budget needs more than the sellers allow, nothing works. Otherwise the discount
  * is the step (DISCOUNT_STEP_BP) nearest the point halfway between the two, among the
@@ -482,8 +501,8 @@ export function minimumFromBase(base, pct) {
 
 /**
  * Work out a seller's minimum for their part under a set of terms: their lowest price,
- * less the discounts their concessions give for these terms, rounded up to the cent. A
- * seller with no usable sealed terms accepts only their public price.
+ * less the discounts their concessions give for these terms, rounded up to the cent. With no
+ * usable sealed terms it is their public price.
  *
  * :param seller: The seller (see the top of this file).
  * :param quote: The seller's quote at the agreed deadline, ok.
@@ -819,8 +838,8 @@ export function sampleOnly(sellers) {
  * on POST /deal and POST /settle alike: both loaders give terms as the opened terms, or
  * null when the seller published none or sealed them to another arbiter's key.
  *
- * Only such a seller has a private value an answer can depend on. A seller with no sealed
- * terms here accepts only its public prices (minimumOf: the floor is the public quote), so
+ * Only such a seller has a private value an answer can depend on. With no sealed terms
+ * here nothing comes off a seller's public prices (minimumOf: the floor is the public quote), so
  * asking about it again and again finds nothing the public files do not say, and a
  * sample's terms are made up. Whether a seller's terms are sealed here is public already
  * (each receipt's sealedTerms, and POST /check-seller), so being exempt tells nothing new.

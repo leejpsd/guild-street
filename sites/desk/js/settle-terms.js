@@ -9,6 +9,11 @@
 // with the chosen option's dates, so the page can say when the signed dates differ
 // (proposal, section 3.6).
 //
+// Each request carries a nonce, random characters made for one press of Settle terms, and the
+// receipt must give it back (matchesRequest()): a receipt never shows the private cap or
+// allowances it was settled with, so without it an older one, signed for the same team,
+// packages and deadline, would pass as the answer to this request.
+//
 // Pure: no DOM, no network and no private value of its own. The settle step
 // (js/settle-step.js, a page-only module) passes in the client's private mandate and
 // sends the request. The board, the actions and the bridge never import this file.
@@ -39,6 +44,16 @@ export class SettleTerms {
   static EXTRA_DAYS = [0, 7, 14, 21, 28];
 
   /**
+   * Why the arbiter moved a deadline further than the work needs, by its public rules: it
+   * takes the fewest changed terms, then the lowest total, then the earliest deadline. So with
+   * the other terms as agreed, every earlier date in its steps gave no deal or a higher total,
+   * and the date asked for, which changes one term less, gave no deal. (A later date can lower
+   * the price: a rush fee falls away, or a member's own terms give a discount for spare days.)
+   */
+  static EARLIER = "An earlier date, with these other terms, meant a higher price or no deal.";
+  static OWN_DATE = "Your own date, with these other terms, gave no deal.";
+
+  /**
    * The upfront shares the client can allow, in percent: the arbiter's public steps.
    */
   static UPFRONT = [0, 25, 50, 75, 100];
@@ -63,6 +78,22 @@ export class SettleTerms {
    * What stands in its place when the signature does not check in this browser.
    */
   static NOT_SIGNED = "Not verified: the signature did not check in this browser";
+
+  /**
+   * What a nonce must be: the arbiter's rule for it, on POST /settle and POST /deal.
+   */
+  static NONCE = /^[A-Za-z0-9_-]{8,64}$/;
+
+  /**
+   * Make the nonce for one request: 16 random bytes from Web Crypto as 22 base64url
+   * characters. It is made of nothing else, so it says nothing about the visitor.
+   *
+   * :return: The nonce.
+   */
+  static nonce() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
 
   /**
    * The name of a kind of work, such as "Design".
@@ -164,11 +195,14 @@ export class SettleTerms {
    * Build the request for the arbiter from the chosen option, the board's packages as
    * the members were asked about them, the deadline and the client's private mandate.
    * The arbiter reads every price and date itself from the members' sites, so the request
-   * carries none.
+   * carries none. Each package goes with the chosen team's label for it, which ends with the
+   * language of its words when that is the member's one language (MemberRound.wordsIn()): the
+   * receipt signs the label, so the signed sheet says it.
    *
-   * :param input: {packages, deadline, option, mandate}: the round's packages in board
-   *   order ({kind, size, label, follows}); its deadline as YYYY-MM-DD or ""; the chosen
-   *   option as MemberRound.optionState() gives it; and the mandate (checkMandate()).
+   * :param input: {packages, deadline, option, mandate, nonce}: the round's packages in
+   *   board order ({kind, size, label, follows}); its deadline as YYYY-MM-DD or ""; the
+   *   chosen option as MemberRound.optionState() gives it; the mandate (checkMandate()); and
+   *   the nonce for this one request (nonce()).
    * :return: {ok: true, body} with the request body, or {ok: false, reason}.
    */
   static buildRequest(input) {
@@ -193,17 +227,19 @@ export class SettleTerms {
       member.packages.push(entry.kind);
     }
     const mandate = input.mandate;
+    const labelOf = (item) => (option.work.find((entry) => entry.kind === item.kind) || {package: item.label}).package;
     return {
       ok: true,
       body: {
         scope: input.packages.map((item) => ({
           packageId: item.kind,
           size: item.size,
-          label: SettleTerms.isLabel(item.label) ? item.label : null,
+          label: SettleTerms.isLabel(labelOf(item)) ? labelOf(item) : null,
           follows: item.follows || null,
         })),
         notCovered: option.notCovered.map((item) => item.kind),
         deadline: input.deadline,
+        nonce: input.nonce,
         team: team,
         mandate: {
           budgetCap: {amount: mandate.cap, currency: SettleTerms.CURRENCY},
@@ -226,6 +262,17 @@ export class SettleTerms {
    */
   static requestText(body) {
     return JSON.stringify(body, null, 2);
+  }
+
+  /**
+   * Write what a request asks, without the nonce, so two presses with the same terms can be
+   * told to be the same question.
+   *
+   * :param body: The body from buildRequest().
+   * :return: The JSON text.
+   */
+  static questionText(body) {
+    return JSON.stringify({...body, nonce: undefined});
   }
 
   /**
@@ -255,23 +302,43 @@ export class SettleTerms {
   }
 
   /**
-   * Say whether a receipt answers this request: the same deadline, packages, team and
-   * packages left out.
+   * Say whether a receipt answers this one request: it settles what the request asked, and
+   * gives back the nonce made for it. A receipt with no nonce does not: it may be an older one.
    *
    * :param receipt: The receipt.
    * :param body: The request body that was sent.
    * :return: True when it does.
    */
   static matchesRequest(receipt, body) {
+    return SettleTerms.settlesSame(receipt, body)
+      && SettleTerms.NONCE.test(body.nonce || "")
+      && receipt.request.nonce === body.nonce;
+  }
+
+  /**
+   * Say whether a receipt settles what a request asked: the same deadline, packages, team and
+   * packages left out. It does not say that the receipt answers that request: see
+   * matchesRequest().
+   *
+   * :param receipt: The receipt.
+   * :param body: The request body that was sent.
+   * :return: True when it does.
+   */
+  static settlesSame(receipt, body) {
     const asked = receipt && receipt.request;
     if (!asked || asked.deadline !== body.deadline) {
       return false;
     }
     const scope = (list) => JSON.stringify((list || []).map((item) => [item.packageId, item.size]));
     const team = (list) => JSON.stringify((list || []).map((entry) => [new URL(entry.site).href, [...entry.packages]]));
-    return scope(asked.scope) === scope(body.scope)
-      && team(asked.team) === team(body.team)
-      && JSON.stringify([...(asked.notCovered || [])].sort()) === JSON.stringify([...body.notCovered].sort());
+    try {
+      return scope(asked.scope) === scope(body.scope)
+        && team(asked.team) === team(body.team)
+        && JSON.stringify([...(asked.notCovered || [])].sort()) === JSON.stringify([...body.notCovered].sort());
+    } catch (error) {
+      // A request record that cannot be read is not this request's.
+      return false;
+    }
   }
 
   /**
@@ -366,7 +433,8 @@ export class SettleTerms {
    * receipt's own, as the arbiter wrote it.
    *
    * :param receipt: The receipt (deal or no deal).
-   * :return: The sheet as plain data: outcome, id, issuer, issuedAt; for a deal, deadline,
+   * :return: The sheet as plain data: outcome, id, issuer, issuedAt; for a deal, deadline
+   *   (with why: why it moved further than the work needs, or ""),
    *   work (in the request's order), amounts, total, price (the arbiter's sentence on how
    *   it set the price, or "" for a receipt without one), basis, terms and late; for no
    *   deal, hints; and for both, notCovered, samples and note.
@@ -442,10 +510,54 @@ export class SettleTerms {
       }
     }
     const requested = terms.deadline.requested || {date: terms.deadline.date, display: terms.deadline.display};
-    sheet.late = last !== null && last.date > requested.date
-      ? `The last package finishes ${last.display}, after your deadline, ${requested.display}, so the deadline moved to ${terms.deadline.display}, within what you allowed.`
-      : "";
+    sheet.deadline.why = last === null ? "" : SettleTerms.movedFurther(requested.date, last.date, terms.deadline.date);
+    sheet.late = last === null ? "" : SettleTerms.finishLine(requested, last, terms.deadline, sheet.deadline.why !== "");
     return sheet;
+  }
+
+  /**
+   * The line under the terms when the work needs longer than the date asked for: where the
+   * last package finishes against the date agreed ("after your deadline", on a sheet whose
+   * deadline had moved past the work, read as a miss). Tally House signs no date the work
+   * does not fit (services/arbiter, property tests), so the "after the agreed deadline"
+   * sentence is only for a sheet from elsewhere.
+   *
+   * :param requested: The date asked for, {date, display}.
+   * :param last: The day the last package finishes, {date, display}.
+   * :param agreed: The date agreed, {date, display}.
+   * :param explained: True when the Deadline row already says why the date moved.
+   * :return: The line, or "" when the work fits the date asked for.
+   */
+  static finishLine(requested, last, agreed, explained) {
+    if (last.date > agreed.date) {
+      return `The last package finishes ${last.display}, after the agreed deadline, ${agreed.display}.`;
+    }
+    if (last.date <= requested.date) {
+      return "";
+    }
+    return explained
+      ? `The last package finishes ${last.display}, within the agreed deadline, ${agreed.display}.`
+      : `The work needs until ${last.display}, so the deadline moved to ${agreed.display}, within what you allowed.`;
+  }
+
+  /**
+   * Say why a deadline moved further than the work needs, when it did (QA 12/24: the work
+   * ended Jan 19, the deadline moved to Feb 4, and the sheet gave the work as the reason).
+   *
+   * :param requested: The date asked for, YYYY-MM-DD.
+   * :param finish: The day the last package finishes.
+   * :param agreed: The date agreed.
+   * :return: EARLIER or OWN_DATE, or "" when the date did not move, or moved no further than
+   *   the first of the arbiter's steps the work fits in.
+   */
+  static movedFurther(requested, finish, agreed) {
+    const step = SettleTerms.EXTRA_DAYS[1];
+    const moved = MemberRules.daysBetween(requested, agreed);
+    const needed = Math.max(0, Math.ceil(MemberRules.daysBetween(requested, finish) / step) * step);
+    if (moved <= needed) {
+      return "";
+    }
+    return moved === step ? SettleTerms.OWN_DATE : SettleTerms.EARLIER;
   }
 
   /**
