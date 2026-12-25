@@ -30,9 +30,11 @@ import { DeadlineWords } from "./deadline-words.js";
 import { Directory } from "./directory.js";
 import { Figures } from "./figures.js";
 import { MemberRound } from "./member-round.js";
+import { MemberRules } from "./member-rules.js";
 import { MemberSearch } from "./member-search.js";
 import { Packages } from "./packages.js";
 import { RequestText } from "./request-text.js";
+import { StillList } from "./still-list.js";
 import { TeamOptions } from "./team-options.js";
 import { VisitorWords } from "./visitor-words.js";
 
@@ -177,6 +179,10 @@ export class App {
    * frame to the next the trip keeps the page at the height it had (hold()), and lets it be
    * shorter only while the frame looks at it, after it has read where the page is.
    *
+   * What changes after the frame looked is seen in the same frame too, before it is drawn: a sheet
+   * above the place takes its frame's whole pixels only then (js/board-grid.js, FrameSnap), and the
+   * answers were drawn once 4 px too low with every answer that came in.
+   *
    * :param goal: Function that returns where the scroll should end now, in document pixels, or
    *     null when there is no such place.
    * :param changing: Optional function that says whether what is above can still change.
@@ -207,8 +213,24 @@ export class App {
     if (there) {
       place(goal());
     }
+    let tried = null;
+    // a place past the page's end is as near as the page can come, and is not asked for again
+    const keep = (now) => {
+      const end = Math.min(now, App.scrollEnd());
+      if (Math.abs(end - left) >= 2 && end !== tried) {
+        tried = end;
+        place(now);
+      }
+    };
+    const late = typeof ResizeObserver !== "function" || !document.body ? null : new ResizeObserver(() => {
+      const now = App.trip === trip && there && Math.abs(window.scrollY - left) < 2 ? goal() : null;
+      if (now !== null) {
+        keep(now);
+      }
+    });
     const theirs = ["wheel", "touchstart", "pointerdown", "keydown"];
     const stop = () => {
+      late?.disconnect();
       App.trip = App.trip === trip ? null : App.trip;
       theirs.forEach((name) => window.removeEventListener(name, stop));
       if (App.trip === null) {
@@ -219,12 +241,12 @@ export class App {
     theirs.forEach((name) => window.addEventListener(name, stop, {passive: true}));
     App.anchoring(false);
     hold(true);
+    late?.observe(document.body);
     // moved there at once (reduced motion), the place is held as long as after a smooth trip
     let until = there ? Date.now() + App.TRIP_MS : 0;
     let began = null;
     let done = 0;
     let aim = null;
-    let tried = null;
     const follow = (time) => {
       if (App.trip !== trip) {
         stop();
@@ -264,12 +286,7 @@ export class App {
         place(there ? aim : put + (aim - put) * (eased - done) / (1 - done));
         done = eased;
       } else {
-        // a place past the page's end is as near as the page can come, and is not asked for again
-        const end = Math.min(now, App.scrollEnd());
-        if (Math.abs(end - left) >= 2 && end !== tried) {
-          tried = end;
-          place(now);
-        }
+        keep(now);
       }
       hold(true);
       window.requestAnimationFrame(follow);
@@ -442,10 +459,10 @@ export class App {
   }
 
   /**
-   * Under each package an answer card shows: its dates are the member's for that package
-   * on its own, so a team option can date it later.
+   * Once under the answers: a card's date is the member's for that package on its own, so a team
+   * option can date it later. The card itself says "at the earliest".
    */
-  static ON_ITS_OWN = "“Quoted alone” dates assume the package is the member's only work. In a team it can start later; the team options show those dates.";
+  static ON_ITS_OWN = "Each date is for that package alone. In a team it can start later; the Teams step shows the team's dates.";
 
   /**
    * The street's cast over the board, in the order the first screen draws their houses.
@@ -833,7 +850,10 @@ export class App {
     this.agreementOutcome = "deal";
     // The assistant's runs of the scoper splitting the request now, by trace span id
     // (site.js follows the trace), and when the first of them started, in milliseconds.
+    // Once they have put packages on the board, it waits for nothing: what the model still writes
+    // after that is the chat's (packagesCame()).
     this.splitting = new Set();
+    this.splitDone = false;
     this.splitSince = null;
     // Whether the guildmaster has the request and no answer yet (setReading()), and what ends
     // that when his turn never starts; and whether a request was ever given to him, after which
@@ -1955,6 +1975,7 @@ export class App {
     // A part of the page named among the work with no package needs no second line in the tip.
     const tip = found === null ? [] : found.missing.filter((kind) => !lacks.includes(kind));
     const recorded = this.setWorkPackages(this.replay ? list : this.language.take(list));
+    this.packagesCame();
     const result = this.noted(recorded, [
       tip.length ? App.splitNoteText(tip, full, unasked) : "",
       this.repeatedNote(request),
@@ -3047,7 +3068,8 @@ export class App {
       const head = App.element("div", undefined, "package-head");
       head.append(App.element("strong", item.label, "package-label"), App.element("span", kind.label, "package-kind"));
       const range = Packages.rangeText(Packages.typicalHours(item.kind, item.size));
-      const hours = App.element("p", `${size.label} · Typical range: `, "package-hours");
+      // That the hours are typical ones, and no quote, is said once under the slips (index.html).
+      const hours = App.element("p", `${size.label} · `, "package-hours");
       hours.append(App.element("span", range, "package-range"));   // one figure: it never breaks across lines
       card.append(head, hours);
       if (item.follows !== null) {
@@ -3057,9 +3079,9 @@ export class App {
       const actions = App.element("div", undefined, "package-actions");
       actions.append(App.button("Edit", `Edit ${item.label}`, this.onEditClick.bind(this, item.kind)));
       card.append(actions);
-      cards.push(card);
+      cards.push([item.kind, card]);
     }
-    this.packageList.replaceChildren(...cards);
+    StillList.draw(this.packageList, cards);
     this.renderEditing();
     this.renderEmpty();
     // The note sits in a box marked "Tip:", apart from the column's own notes.
@@ -3519,17 +3541,26 @@ export class App {
     App.setClass(section, "is-earlier", changes !== null);
     document.querySelector("#answers-heading").textContent = changes === null ? App.EARLIER.answers : App.EARLIER.earlier;
     const limit = this.calls && Number.isFinite(this.calls.timeLimitMs) ? Math.round(this.calls.timeLimitMs / 1000) : null;
-    document.querySelector("#answers-status").textContent = App.answersStatus(state, limit) + (changes === null ? "" : ` ${App.EARLIER.status}`);
+    const status = document.querySelector("#answers-status");
+    status.textContent = App.answersStatus(state, limit, Boolean(this.replay)) + (changes === null ? "" : ` ${App.EARLIER.status}`);
     const cards = [];
     for (const answer of state.answers) {
       const earlier = changes !== null && (answer.askedAbout || []).some((kind) => changes.kinds.includes(kind) || !this.packageOf(kind));
-      cards.push(App.answerCard(answer, this.trackElapsed.bind(this, this.askedAt), earlier));
+      cards.push([`${this.round.id} ${answer.handle || answer.siteAddress}`, App.answerCard(answer, this.trackElapsed.bind(this, this.askedAt), earlier)]);
     }
-    this.answerList.replaceChildren(...cards);
+    // Only the card whose answer came changes. One that still waits stays on the page, so the clock
+    // moves on the seconds in it, not those in the one drawn now.
+    for (const [card, shown] of StillList.draw(this.answerList, cards)) {
+      const seconds = shown === card ? null : shown.querySelector(".elapsed");
+      if (seconds !== null && !this.elapsedNodes.some(({node}) => node === seconds)) {
+        this.trackElapsed(this.askedAt, seconds);
+      }
+    }
+    this.elapsedNodes = this.elapsedNodes.filter(({node}) => node.isConnected !== false);
     this.renderNotAsked();
     // The note under the answers says where the shop's figures came from (README 4.5).
     document.querySelector("#answers-note").textContent = state.answers.some((answer) => answer.yours) ? App.YOURS_WORDS.answersNote : App.ANSWERS_NOTE;
-    // What "quoted alone" means, once under the cards, when a card shows such a date.
+    // What "at the earliest" leaves open, once under the cards, when a card shows such a date.
     document.querySelector("#answers-alone").hidden = !state.answers.some((answer) => (answer.takes || []).some((take) => take.quote));
     this.renderTeams(state);
     this.runClock();
@@ -3573,18 +3604,19 @@ export class App {
       front.append(App.bust(), sign);
       card.append(front, App.element("p", "Not asked in this run.", "not-asked-line"));
       item.append(card);
-      items.push(item);
+      items.push([member.handle, item]);
     }
-    list.replaceChildren(...items);
+    StillList.draw(list, items);
     list.hidden = items.length === 0;
   }
 
   /**
    * The packages as slips along the foot of the quest sheet (step 4b): before anyone is
-   * asked, each hangs there; once a round has answers, a slip a member took is gone (its stub
-   * stays, with who took it), one asked about and taken by nobody hangs on and says "Nobody
-   * took this one.", and one nobody was asked about says so. From the board's packages and the
-   * round's own answers; no figure.
+   * asked, each hangs there; in a round, a slip a member took is gone (its stub stays, with who
+   * took it), one that somebody is still asked about says "Still asking…", one asked about and
+   * taken by nobody hangs on and says "Nobody took it.", and one nobody was asked about says
+   * so. From the board's packages and the round's own answers; no figure. Each has its second line
+   * from the start of the round, so the sheet over the answers does not grow with the first one.
    */
   renderQuestTabs() {
     const list = document.querySelector("#quest-tabs");
@@ -3599,18 +3631,20 @@ export class App {
       const slip = App.element("li");
       let mark = "open";
       let words = "";
-      if (state !== null && answers.length) {
+      if (state !== null) {
         const takers = answers.filter((answer) => answer.status === "stands" && (answer.takes || []).some((take) => take.kind === item.kind));
-        const asked = state.answers.some((answer) => (answer.askedAbout || []).includes(item.kind));
+        const asked = state.answers.filter((answer) => (answer.askedAbout || []).includes(item.kind));
         if (changes !== null && changes.kinds.includes(item.kind)) {
           mark = "changed";
           words = App.EARLIER.tab;
         } else if (takers.length) {
           mark = "taken";
-          words = `Taken by ${takers.map((answer) => answer.name).join(", ")}`;
-        } else if (asked) {
+          words = `${TeamOptions.listText(takers.map((answer) => MemberRules.shortName({name: String(answer.name)})))} ${takers.length === 1 ? "takes" : "take"} it`;
+        } else if (asked.some((answer) => !answers.includes(answer))) {
+          words = "Still asking…";
+        } else if (asked.length) {
           mark = "nobody";
-          words = "Nobody took this one.";
+          words = "Nobody took it.";
         } else {
           mark = "not-asked";
           words = "Nobody was asked.";
@@ -3621,10 +3655,12 @@ export class App {
       if (words) {
         slip.append(App.element("span", words, "tab-state"));
       }
-      items.push(slip);
+      // A slip in another state is another slip: torn off, it has no frame, and what was painted for
+      // the frame (js/board-grid.js) would stay on it.
+      items.push([`${item.kind} ${mark}`, slip]);
     }
-    list.replaceChildren(...items);
     list.hidden = items.length === 0;
+    StillList.draw(list, items);
   }
 
   /**
@@ -3703,7 +3739,9 @@ export class App {
    * Bring "Ask again" into the window (revealAskAgain()) once for each change made beside the
    * Members step, in the chat. Where the chat stands under the board (a phone), the visitor is at
    * the chat: it stays where they see it, with "Go to Ask again" under it (js/chat-place.js). Not
-   * while they write in the chat. Nor while the request is being edited: its "Done" does it.
+   * while they write in the chat, nor when they have gone on to read the board since: what they read
+   * stays, and "Go to Ask again" beside it leads there. Nor while the request is being edited: its
+   * "Done" does it.
    *
    * :param scope: The changed board's scopeText(), or null when it has not changed.
    */
@@ -3720,7 +3758,7 @@ export class App {
       }
       if (!this.chatPlace.isBeside()) {
         this.chatPlace.show(document.querySelector("#chat-ask-again"));
-      } else if (this.currentStep() === "members" && !this.chatPlace.isWriting()) {
+      } else if (this.currentStep() === "members" && !this.chatPlace.isWriting() && !this.chatPlace.reading) {
         this.revealAskAgain();
       }
     });
@@ -3792,20 +3830,28 @@ export class App {
   }
 
   /**
-   * Say how many members' agents answered, and name those that gave no answer. While the
-   * round runs, also name the members still being asked and how long the page waits for
-   * each, and once every member is done, that the team options are being worked out.
+   * Say how many members' agents answered: while they are asked, with how long the page waits for
+   * each; after it, from where, with the names of those that gave no answer.
    *
    * :param state: The round's state from roundState().
    * :param limitSeconds: How long the page waits for each member, in seconds, from the
    *   connector (js/member-calls.js), or null when it is not known.
+   * :param replaying: Whether the round is a recorded run's.
    * :return: The line.
    */
-  static answersStatus(state, limitSeconds = null) {
+  static answersStatus(state, limitSeconds = null, replaying = false) {
     const count = `${state.answered} of ${state.asked} answered`;
     // T28 part C: the visitor's shop answers from this browser, members from their sites.
     const yours = state.answers.some((answer) => answer.yours);
-    if (yours && state.status === "done" && state.answered > 0 && state.answered === state.asked) {
+    // While they answer, only the number changes: who is still asked, whose answer is being checked
+    // and who gave none is on each one's own card. The rest is about as long as what stands here
+    // afterwards, so the cards under it stay where they are.
+    if (state.status === "asking") {
+      const wait = limitSeconds === null ? "" : ` Each has ${Figures.count(limitSeconds, "second", "seconds")}.`;
+      return `${count}.${replaying ? " Each is checked against its own site now." : (yours ? " Members answer from their own sites, your shop from this browser." : wait)}`;
+    }
+    const all = state.answered > 0 && state.answered === state.asked;
+    if (yours && all) {
       const members = state.asked - 1;
       const from = members === 0 ? "your shop, from this browser."
         : `${App.NUMBER_WORDS[members] || members} ${members === 1 ? "member from its own site" : "members from their own sites"}, your shop from this browser.`;
@@ -3816,32 +3862,17 @@ export class App {
     // A recorded run: the line says how many replayed answers were checked against their
     // site now and matched, and which could not be checked, and why. It never says an
     // answer was checked when its site could not be read or has changed.
-    if (state.status === "done" && state.answers.some((answer) => answer.replayed && !answer.replayed.missing)) {
+    if (state.answers.some((answer) => answer.replayed && !answer.replayed.missing)) {
       return App.replayedStatus(state, count);
     }
-    if (state.status === "done" && state.answered > 0 && state.answered === state.asked) {
+    if (all) {
       return `${count}, each from its own site.`;
     }
     const parts = [`${count}.`];
     if (state.noAnswer.length) {
       parts.push(`No answer from ${TeamOptions.listText(state.noAnswer)}.`);
     }
-    if (state.status === "asking") {
-      const waiting = state.answers.filter((answer) => answer.status === "waiting").map((answer) => answer.name);
-      if (waiting.length) {
-        const limit = limitSeconds === null ? "" : `; Guild Street waits up to ${Figures.count(limitSeconds, "second", "seconds")} for each`;
-        parts.push(`Still asking ${TeamOptions.listText(waiting)}${limit}.`);
-      }
-      // Their agent answered and the page still reads their site: not counted as answered
-      // yet, and named, so the count and the cards say the same.
-      const reading = state.answers.filter((answer) => answer.status === "reading").map((answer) => answer.name);
-      if (reading.length) {
-        parts.push(`Checking ${reading.length === 1 ? "the answer" : "the answers"} of ${TeamOptions.listText(reading)} against ${reading.length === 1 ? "their own site" : "their own sites"}.`);
-      }
-    } else if (state.status === "pricing") {
-      parts.push("Working out the team options from their sites' quotes…");
-    }
-    if (state.status === "done" && state.answered > 0) {
+    if (state.answered > 0) {
       parts.push(yours
         ? "Each member's agent that answered did so from its own site; your shop's, from this browser."
         : "Each agent that answered did so from its own site.");
@@ -4175,7 +4206,12 @@ export class App {
     }
     // Once the board changed, how to ask for another language is said over the answers.
     const another = earlier ? "" : ` ${App.OTHER_LANGUAGE}`;
-    body.append(verdict);
+    // An answer that passed every check starts with what they take and what they decline: a word
+    // over it ("Answer stands") only made a newcomer ask what else it could do. That code checked
+    // it is said once, under the answers (ANSWERS_NOTE).
+    if (answer.status !== "stands" || earlier) {
+      body.append(verdict);
+    }
     // A replayed answer is said once, in the answers' status line (replayedStatus()), not
     // on every card. A card whose check failed still says so below ("Not checked: …").
     if (waiting && track !== null) {
@@ -4189,8 +4225,8 @@ export class App {
       }
       track(seconds);
     }
-    // Right under "Answer stands"; on a card turned away for something else, after the reasons,
-    // so it neither softens nor hides them.
+    // First under the name; on a card turned away for something else, after the reasons, so it
+    // neither softens nor hides them.
     const slips = (answer.weekdaySlips || []).map((slip) => App.weekdayLine(slip, yours));
     if (answer.status === "stands") {
       body.append(...slips);
@@ -4203,11 +4239,13 @@ export class App {
         claim.append(App.element("span", "Takes", "claim-verb"), App.element("span", take.label, "claim-what"));
         line.append(claim);
         if (take.quote) {
-          // The member's quote for this package on its own: in a team, a package that waits
-          // for another starts later, and the team options give those dates.
+          // The member's quote for this package on its own, started now: in a team, a package that
+          // waits for another starts later, never sooner, so the date is the earliest one. The team
+          // options give the team's dates (#answers-alone).
           const figures = App.element("p", undefined, "figures");
-          // What "quoted alone" means is said once under the cards (#answers-alone).
-          figures.append(App.element("span", Figures.hours(take.quote.hours)), App.element("span", `quoted alone: done ${take.quote.finish.day}`), App.element("span", take.quote.price, "money"));
+          const done = App.element("span", "Done ");
+          done.append(App.element("span", take.quote.finish.day, "whole-date"), " ", App.element("span", "at the earliest", "whole-date"));
+          figures.append(App.element("span", take.quote.price, "money"), done, App.element("span", Figures.hours(take.quote.hours)));
           line.append(figures);
           if (!take.quote.meetsDeadline) {
             line.append(App.element("p", "Finishes after your deadline.", "claim-late"));
@@ -4242,7 +4280,7 @@ export class App {
       body.append(claims);
       if (answer.offered) {
         // Kinds their agent took without being asked: set aside, never in a team.
-        body.append(App.element("p", `Also offered: ${answer.offered.map((entry) => entry.kind).join(", ")} (not asked)`, "claim-offered"));
+        body.append(App.element("p", `Also offered ${TeamOptions.listText(answer.offered.map((entry) => entry.kind))} without being asked.`, "claim-offered"));
       }
       // A condition that is one of their site's rules, or several and nothing more, is quoted
       // from the site. Any other is the agent's own, whole: a rule it holds is part of it and
@@ -4352,7 +4390,7 @@ export class App {
    */
   static declineLines(decline, answer) {
     const yours = answer.yours === true;
-    const first = String(answer.name).trim().split(/\s+/)[0];
+    const first = MemberRules.shortName({name: String(answer.name)});
     const quoted = (rules) => rules.map((rule) => `“${rule}”`).join(" ");
     if (!decline.decidedBy) {
       return decline.siteRule
@@ -4479,6 +4517,7 @@ export class App {
       }
       summary.textContent = parts.join(" ");
     }
+    // Each row with what it is about, so the rows stay as they are when a team is chosen (StillList).
     const rows = [];
     if (show && teams.options.some((option) => option.withYours)) {
       // T28 fix D1: with a team with the visitor's shop shown, the teams are grouped, the ones
@@ -4490,15 +4529,18 @@ export class App {
       ];
       for (const group of groups) {
         if (group.options.length) {
-          rows.push(this.optionGroup(group.heading, group.options.map((option) => this.optionRow(option, teams.chosen, group.count, true))));
+          rows.push([
+            [this.round.id, group.heading, ...group.options.map((option) => option.id)].join(" "),
+            this.optionGroup(group.heading, group.options.map((option) => this.optionRow(option, teams.chosen, group.count, true))),
+          ]);
         }
       }
     } else if (show) {
       for (const option of teams.options) {
-        rows.push(this.optionRow(option, teams.chosen, teams.combinations));
+        rows.push([`${this.round.id} ${option.id}`, this.optionRow(option, teams.chosen, teams.combinations)]);
       }
     }
-    this.teamOptions.replaceChildren(...rows);
+    StillList.draw(this.teamOptions, rows);
     // With one team there is nothing to compare, so no chart: its row says it all.
     const chart = show && this.round.teams.combinations.length > 1 ? TeamOptions.chart(this.round.teams.combinations) : null;
     this.teamChart.hidden = chart === null;
@@ -4913,11 +4955,25 @@ export class App {
   }
 
   /**
-   * Whether the board is waiting for its packages: a run of the scoper is on, or the
-   * guildmaster has the request and has recorded none yet.
+   * Whether the board is waiting for its packages: a run of the scoper is on that has recorded
+   * none yet, or the guildmaster has the request and has recorded none yet.
    */
   working() {
-    return this.splitting.size > 0 || (this.reading && this.packages.length === 0);
+    return (this.splitting.size > 0 && !this.splitDone) || (this.reading && this.packages.length === 0);
+  }
+
+  /**
+   * The assistant recorded a list while the scoper runs: the board says no more that it is being
+   * split, in the same redraw as the packages. The scoper goes on for a while, writing its answer,
+   * and the visitor can go on without it (a first rough film, 12/25: "Splitting… 12 s" over four
+   * packages). A list that changed nothing leaves the line to the end of the run, which says so.
+   */
+  packagesCame() {
+    if (this.splitting.size > 0 && !this.splitDone && this.splitFrom !== JSON.stringify(this.packages)) {
+      this.changeWork(() => {
+        this.splitDone = true;
+      });
+    }
   }
 
   /**
@@ -4929,6 +4985,7 @@ export class App {
    */
   setSplitting(id, running) {
     this.changeWork(() => {
+      this.splitDone = this.splitDone && !running;
       if (running) {
         this.splitting.add(id);
       } else if (id === null) {
@@ -5629,7 +5686,7 @@ export class App {
   static chartPointText(combination) {
     const names = [];
     for (const entry of combination.work) {
-      const first = String(entry.name).trim().split(/\s+/)[0] || entry.name;
+      const first = MemberRules.shortName({name: String(entry.name)});
       if (!names.includes(first)) {
         names.push(first);
       }

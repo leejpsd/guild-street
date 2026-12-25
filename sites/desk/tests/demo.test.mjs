@@ -112,7 +112,7 @@ class DemoTest {
     assert.deepEqual(aiko.declines, [{kind: "translation", label: "Privacy notice in Japanese", siteRule: "I don't translate legal or medical text.", decidedBy: "agent", rules: ["I don't translate legal or medical text."]}]);
     assert.deepEqual(aiko.rulesQuoted, ["I don't translate legal or medical text."]);
     const card = DemoTest.cardTexts("Aiko Tanaka");
-    for (const text of ["Answer stands", "Takes", "Japanese landing page copy", "12 hours", "quoted alone: done Wed, Jan 6, 2027", "$540", "Declines", "Privacy notice in Japanese", "By Aiko's rule: “I don't translate legal or medical text.”", "Decided by Aiko's agent. The rule is on Aiko's site, checked by code.", "localhost:8084"]) {
+    for (const text of ["Takes", "Japanese landing page copy", "12 hours", "Done ", "Wed, Jan 6, 2027", "at the earliest", "$540", "Declines", "Privacy notice in Japanese", "By Aiko's rule: “I don't translate legal or medical text.”", "Decided by Aiko's agent. The rule is on Aiko's site, checked by code.", "localhost:8084"]) {
       assert.ok(card.includes(text), `Aiko's card does not show "${text}".`);
     }
     assert.ok(!card.some((text) => text.startsWith("Rule it quoted")), "Aiko's card shows the rule twice.");
@@ -476,7 +476,7 @@ class DemoTest {
       assert.equal(document.getElementById("settle-result").hidden, false);
       assert.equal(document.getElementById("settle-result-title").textContent, "Deal");
       // The sheet is headed by Tally House, the arbiter, with no seal or stamp.
-      assert.equal(document.getElementById("result-from-text").textContent, "From Tally House, the arbiter");
+      assert.equal(document.getElementById("result-from-text").textContent, "Signed by Tally House");
       assert.ok(!PAGE_HTML.includes("settle-seal"), "The page still has the seal.");
       // v3 (B9): who issued it and when, in words, on one line; the id and the exact time
       // are under "How it was checked".
@@ -519,7 +519,6 @@ class DemoTest {
         "The work needs until Fri, Jan 15, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed.",
         "Not covered: Privacy notice in Japanese.",
         " Nobody on this team takes the Translation package. It is not part of these terms.",
-        "Signed by Tally House.",
         "Anyone can check the signature.",
         "Guild Street takes no fee. Payment and contract stay between you and each person. This sheet is a record of agreed terms, not a contract.",
       ]) {
@@ -655,14 +654,14 @@ class DemoTest {
       assert.equal(step.answer.check.ok, true, "The signature was not checked, or did not check.");
       assert.equal(SettleTerms.matchesRequest(step.answer.answer.signed.receipt, step.answer.body), false);
       assert.equal(step.outcome, "other-request");
-      assert.equal(document.getElementById("result-from-text").textContent, "From Tally House, the arbiter");
+      assert.equal(document.getElementById("result-from-text").textContent, "Signed by Tally House");
       assert.equal(document.getElementById("settle-result-title").textContent, "Not this request");
       assert.equal(document.getElementById("settle-result").className, "sheet result is-unverified");
       assert.match(document.getElementById("settle-result-id").textContent, /^Issued by arbiter\.test, /);
       const body = document.getElementById("settle-result-body");
       assert.equal(DemoTest.text(body.children[0]), "Tally House signed this sheet, but for another request: its deadline, packages or team differ. Do not rely on it.");
       const texts = DeskHarness.allTexts(body);
-      assert.ok(texts.includes("Signed by Tally House."), texts.join("\n"));
+      assert.ok(texts.includes(SettleTerms.SIGNED), texts.join("\n"));
       assert.ok(texts.some((text) => text.endsWith("the signature matches this sheet.")), texts.join("\n"));
       const shown = [document.getElementById("result-from-text").textContent, document.getElementById("settle-result-id").textContent, ...texts].join("\n");
       assert.doesNotMatch(shown, /unverified|not verified|said to be|did not check/i);
@@ -791,7 +790,7 @@ class DemoTest {
   /**
    * A sheet whose signature does not check looks unsettled from the top down: the
    * letterhead, the title, the first line and the signature line all say so, and nothing
-   * says "Deal", "From Tally House", "Signed by Tally House" or the line about fees, except
+   * says "Deal", "Signed by Tally House", that anyone can check it or the line about fees, except
    * where the first line names what the unverified sheet claims.
    *
    * :param said: The outcome the sheet claims, such as "Deal".
@@ -869,7 +868,7 @@ class DemoTest {
       const seen = await DemoTest.watchSheet(() => DemoTest.pressSettle());
       assert.deepEqual(seen, ["to the top: settle-result", `performed: settle-result, ${SettleStep.step.answer.answer.signed.receipt.id}, no-deal`]);
       assert.equal(document.getElementById("settle-result-title").textContent, "No deal");
-      assert.equal(document.getElementById("result-from-text").textContent, "From Tally House, the arbiter");
+      assert.equal(document.getElementById("result-from-text").textContent, "Signed by Tally House");
       // QA step 1, defect 3: the step is not called an agreement when there is no deal, it
       // has its own heading, and the screen has one way back to the terms ("Change my terms").
       assert.equal(document.getElementById("step-where").textContent, "Step 5 of 5: No deal");

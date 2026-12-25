@@ -1,4 +1,5 @@
 // Changed for Guild Street: a turn that ends without an answer shows a notice that says so and why, not a chat bubble that looks like an answer. See shared/runtime-fixes/README.md.
+// Changed for Guild Street: a finished turn's log rests where the answer starts, and the working line names the agent as the page does. See shared/runtime-fixes/README.md.
 // ui.js — the themeable chat + execution-trace inspector.
 // Changed by agentic-web. See README.md in this folder for what changed.
 //
@@ -592,6 +593,8 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
   let currentBot = null;
   let turnStatus = null;
   const turnStatusController = createTurnStatusController({
+    // Guild Street: the page's names for its agents, by their ids ({mina: "Mina's agent"}), if it gave any.
+    nameOf: (id) => engine.agentNames?.[id] || "",
     show(text, event) {
       if (!turnStatus) {
         turnStatus = document.createElement("div");
@@ -605,8 +608,9 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
         const copy = document.createElement("span");
         copy.className = "ns-turn-status-text";
         turnStatus.append(spinner, copy);
-        msgs.appendChild(turnStatus);
       }
+      // Guild Street: always the log's last line, also after a notice came in under it.
+      if (turnStatus !== msgs.lastElementChild) msgs.appendChild(turnStatus);
       turnStatus.dataset.statusType = event.type;
       turnStatus.querySelector(".ns-turn-status-text").textContent = text;
       msgs.scrollTop = msgs.scrollHeight;
@@ -655,7 +659,7 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
     if (!text || activeTurnStream) return false;
     if (!await validateConfiguredModel()) return false;
     input.value = "";
-    addBubble(msgs, "user", text);
+    const question = addBubble(msgs, "user", text);
     currentBot = null;
     const stream = engine.streamTurn(text, { interaction, slyData: { backend_token: "demo-customer-token-123" } });
     activeTurnStream = stream;
@@ -675,7 +679,8 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
       renderMarkdown(currentBot, clean);
       if (!clean) currentBot.remove();
       renderPresentation(msgs, result.presentation, runUserTurn, result.turnId);
-      requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
+      const answer = clean ? currentBot : msgs.lastElementChild;
+      requestAnimationFrame(() => restAtAnswer(msgs, question, answer));
     } catch (err) {
       turnStatusController.clear();
       showStop(msgs, err);
@@ -1528,6 +1533,15 @@ function addBubble(msgs, cls, text) {
   msgs.appendChild(el);
   msgs.scrollTop = msgs.scrollHeight;
   return el;
+}
+
+// Guild Street: where the log rests once an answer is in, so that the visitor sees where it starts. The
+// question goes to the top, with its answer under it; when it takes more than a third of the log (or
+// notes stand between the two), the answer does. With all of it shorter than the log that is its end.
+function restAtAnswer(msgs, question, answer) {
+  const from = (el) => el.getBoundingClientRect().top - msgs.getBoundingClientRect().top;
+  const first = from(answer) - from(question) > msgs.clientHeight / 3 ? answer : question;
+  msgs.scrollTop += from(first) - 8;
 }
 
 // A turn that ended without an answer: a notice with a title and the reason, which looks

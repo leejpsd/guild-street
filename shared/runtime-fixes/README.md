@@ -26,7 +26,7 @@ Then, for each fix:
 
 - If the new upstream copy has the fix, delete `runtime/<file>` and its entry in
   `fixes.json`, and copy the new file to `sites/desk/runtime/` (unless the desk changes it).
-  `llm.js`, `runner.js` and `ui.js` stay: lay Guild Street's own changes (below) on the new
+  `llm.js`, `runner.js`, `turn-status.js` and `ui.js` stay: lay Guild Street's own changes (below) on the new
   copies and update `base_sha256`.
 - If not, lay the fix on the new copy here and update `base_sha256`.
 
@@ -161,3 +161,17 @@ of its steps on tool calls and gave no answer.", and its README says that the La
 still answers nothing. So there is nothing to send. Guild Street keeps its own sentence, which
 names no agent and says what to do, and covers both loops; when the vendored copy is updated,
 lay it over theirs. Every site's `tests/steps-used-up.test.mjs` fails without it.
+
+### Guild Street's own: what the chat shows while an answer is made, and where it rests after
+
+Two things a first rough film of a member's page showed (12/25). While Eddy Lee's agent worked, the chat
+said "Jp is working…", then "Running Website Quote Work…": the ids of the agent and of the site's tool.
+And once the answer was in, the log stood at its end, with the question and the price out of view.
+
+| File | Change |
+| --- | --- |
+| `runtime/turn-status.js` | A page can give its agents names, by their ids in the network. The line then says who is at work, "Eddy's agent is working…", also while that agent uses a tool of the page or an agent that the visitor knows by the same name (the desk's scoper is the guildmaster's), and "Eddy's agent is putting the answer together…" at the end. Another service (a partner's network, MCP) keeps its own name. A page that gives no names gets the lines as before |
+| `runtime/ui.js` | Passes `engine.agentNames`, which the page's `site.js` sets after boot (`AssistantMount.AGENT_NAMES`), to it. And after a finished turn `restAtAnswer()` puts the question at the top of the log with the answer under it, or the answer when the question takes more than a third of the log. When all of it fits, that is the log's end, as before. While the agent works, and for a notice or a card that asks something, the log goes to its end as before, and the working line is its last line, also after a notice came in under it |
+
+Each member site's and the desk's `tests/chat-rest.test.mjs` fail without it. The arbiter's site
+names no agent, so its line is the runtime's own.

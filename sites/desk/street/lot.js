@@ -300,7 +300,7 @@ export class Lot {
     this.box = box;
     Object.assign(this.el.hit.style, { left: `${Math.round(box.x + box.w * 0.08)}px`, top: `${Math.round(box.y + box.h * 0.06)}px`, width: `${Math.round(box.w * 0.84)}px`, height: `${Math.round(box.h * 0.94)}px` });
     // grid: about a point on a whole art pixel, so every pixel stays on a device pixel when zoomed
-    this.el.world.style.transformOrigin = `${R.grid(box.x + box.w / 2)}px ${R.grid(box.y + box.h * 0.62)}px`;
+    this.el.world.style.transformOrigin = `${R.grid(this.cameraX(box.x + box.w / 2))}px ${R.grid(box.y + box.h * 0.62)}px`;
     if (this.signKind === null) this.wireSign();
     // back from "Open my shop": the lot in view, and the clock starts with the street drawn
     if (this.bring) { this.bring = false; this.toLot(); }
@@ -314,6 +314,18 @@ export class Lot {
     if (!this.el.go.hidden) this.placeGo();
     this.placeNext();
     this.placeCard();
+  }
+  /**
+   * Where the camera goes in, across the street: the house's middle; or as far right of it as keeps the
+   * whole of the lot's sign in the picture when it is closest. The lot is the last one on the street,
+   * and on a laptop the picture's edge cut "Open a shop" while the house was built (p37).
+   */
+  cameraX(middle) {
+    const plank = document.querySelector('.sign[data-handle="lot"] .plank'), wide = this.el.world.clientWidth;
+    if (!plank || !this.stake || !wide) return middle;
+    const { k, P, n } = this.R, near = zoomStep(LotControl.ZOOM, n, LotControl.ZOOM);
+    const right = P(this.stake.x, this.stake.y)[0] * k + plank.offsetWidth / 2;
+    return near > 1 ? Math.max(middle, (right * near - (wide - 4 * k)) / (near - 1)) : middle;
   }
   /** Every frame, before the lot is drawn: the clock moves the sequence on; the camera and the colour follow. */
   tick() {

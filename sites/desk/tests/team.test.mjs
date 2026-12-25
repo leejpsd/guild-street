@@ -955,11 +955,13 @@ class TeamTest {
     assert.deepEqual(mina.takes, [{kind: "design", label: "Landing page design", quote: {hours: 20, price: "$1,400", start: {date: "2026-12-03", day: "Thu, Dec 3, 2026"}, finish: {date: "2026-12-07", day: "Mon, Dec 7, 2026"}, meetsDeadline: true, rush: null}}]);
     const minaCard = TeamTest.cardTexts("Mina Park");
     // Her condition, in her agent's words, differs from her site's rule, so the card keeps
-    // both lines; what "quoted alone" means is said once, under the cards.
-    for (const text of ["Answer stands", "Takes", "Landing page design", "20 hours", "quoted alone: done Mon, Dec 7, 2026", "$1,400", "Condition: 50% is paid upfront before I start.", "Rule it quoted, as their site states it: “I start after 50% is paid upfront.”", "localhost:8081"]) {
+    // both lines; what "at the earliest" leaves open is said once, under the cards. No word over
+    // an answer that passed its checks: it starts with what she takes.
+    assert.ok(!minaCard.some((text) => /^Answer/.test(text)), "A status stands over an answer that has none to report.");
+    for (const text of ["Takes", "Landing page design", "20 hours", "Done ", "Mon, Dec 7, 2026", "at the earliest", "$1,400", "Condition: 50% is paid upfront before I start.", "Rule it quoted, as their site states it: “I start after 50% is paid upfront.”", "localhost:8081"]) {
       assert.ok(minaCard.includes(text), `Mina's card does not show "${text}".`);
     }
-    assert.ok(!minaCard.includes(App.ON_ITS_OWN), "Mina's card repeats what \"quoted alone\" means.");
+    assert.ok(!minaCard.includes(App.ON_ITS_OWN), "Mina's card repeats what \"at the earliest\" means.");
     assert.equal(document.getElementById("answers-alone").hidden, false);
     assert.ok(PAGE_HTML.includes(`<p id="answers-alone" class="answers-alone" hidden>${App.ON_ITS_OWN}</p>`), "The note under the answers is not App.ON_ITS_OWN.");
     assert.ok(!minaCard.includes("Sample"), "Mina's answer card is marked Sample.");
@@ -1348,5 +1350,5 @@ test("an answer card shows only the verdict while their site is read, and an unr
   for (const text of ["Takes", "Japanese landing page copy", "Declines", "Privacy notice in Japanese", "Condition: The copy is $540.", App.NOT_CHECKED, "Left out of the team options."]) {
     assert.ok(unchecked.includes(text), text);
   }
-  assert.ok(!unchecked.some((text) => text.startsWith("quoted alone")));
+  assert.ok(!unchecked.some((text) => /at the earliest/.test(text)));
 });

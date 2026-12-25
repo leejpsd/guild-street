@@ -25,7 +25,7 @@
     <section id="try" class="counting-house" aria-labelledby="page-title">
       <div class="stage">
       <h1 id="page-title" class="hall-sign"><img src="art/sign-tally.png" width="100" height="26" alt="Tally House"></h1>
-      <p class="lede">Code sets one price halfway between a buyer's budget and the sellers' sealed limits.</p>
+      <p class="lede">Code sets one price about halfway between the budget and the sellers' sealed limits.</p>
 
       <div id="board" class="board">
         <div class="tally" aria-hidden="true">
@@ -102,7 +102,7 @@
       <h2 id="how-heading">How the price is set</h2>
       <ul class="steps">
         <li>One discount for every seller: each seller's amount is its public price less the same percentage, so no seller's private terms buy it a better rate than the others.</li>
-        <li>The discount sits halfway between what the budget needs and the most the sellers' own sealed terms allow, rounded to the nearest public step of <span data-rule="stepPct"></span>%. The buyer and the sellers split the room between them.</li>
+        <li>Discounts come in steps of <span data-rule="stepPct"></span>%, and the price is the step nearest halfway between what the budget needs and the most the sellers' own sealed terms allow. The buyer and the sellers split the room between them.</li>
         <li>A term (a later deadline, a share paid upfront, one round of revisions, portfolio use, a non-refundable payment) changes only in public steps, and only when fewer changes give no deal.</li>
         <li>All sellers settle together or none does. When less than one step of room is left, the budget is shared in proportion to the public prices, and the total equals the budget.</li>
         <li>The full rules, from the same constants the code uses: <a data-api-href="rules" href="#">the arbiter's rules</a>.</li>

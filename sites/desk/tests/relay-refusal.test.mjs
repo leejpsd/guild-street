@@ -298,7 +298,7 @@ test("a round of members: a declined agent gives no answer, no card is drawn fro
       // Nobody answered, so no site was read to check an answer.
       assert.deepEqual(now.reads, []);
       for (const card of now.cards) {
-        assert.ok(!card.some((text) => /^Their agent wrote|Answer stands|Unclear answer/.test(text)), card.join(" / "));
+        assert.ok(!card.some((text) => /^Their agent wrote|^Takes$|Unclear answer/.test(text)), card.join(" / "));
       }
       assert.equal(now.hidden, false, "The board does not offer the recorded run.");
       assert.match(now.notice, REASONS[reason].notice);

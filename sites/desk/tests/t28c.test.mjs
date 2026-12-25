@@ -23,6 +23,7 @@ import vm from "node:vm";
 import { App, DeskHarness, Directory, PAGE_HTML, SettleStep } from "./site_harness.mjs";
 import { MemberCalls } from "../js/member-calls.js";
 import { MemberRules } from "../js/member-rules.js";
+import { MemberData } from "../js/member-data.js";
 import { MyShop } from "../js/my-shop.js";
 import { SettleTerms } from "../js/settle-terms.js";
 import { ShopData } from "../js/shop-data.js";
@@ -300,7 +301,7 @@ test("hostile values the generator takes are escaped everywhere, and match the r
     // The shop's site is that one but for three lines of its page (T28 fix D2).
     assert.deepEqual([...files.keys()], [...member.keys()]);
     for (const [relative, content] of files) {
-      assert.equal(content, relative === "index.html" ? shopPage(member.get(relative), "Zoë") : member.get(relative), `${relative} differs`);
+      assert.equal(content, relative === "index.html" ? shopPage(member.get(relative), MemberData.escapeHtml(HOSTILE.name)) : member.get(relative), `${relative} differs`);
     }
   } finally {
     await rm(folder, {recursive: true, force: true});

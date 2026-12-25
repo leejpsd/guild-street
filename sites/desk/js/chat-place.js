@@ -10,7 +10,10 @@
 // From then on the page moves by as much as the chat did in the document, before anything is drawn,
 // however often the board changes. That adds to the visitor's own scrolling and never takes it back.
 // When they have scrolled up from the chat to read, what they read keeps its place instead.
-// Beside the board (1100px and more) nothing here runs: the board's changes do not move the chat.
+// Beside the board (1100px and more) the board's changes do not move the chat, but they move what the
+// visitor reads: "Ask again" came in over the answers and pushed the card they read 700px and more down.
+// So there, while the last thing they did was to scroll the page or to press a part of it that does
+// nothing, what they read keeps its place in the same way.
 
 /**
  * The visitor's place on the page while the chat stands under the board.
@@ -26,9 +29,11 @@ export class ChatPlace {
   static LISTS = ["#package-list", "#candidate-list", "#answer-list", "#team-options"];
 
   /**
-   * The gap, in pixels, between the window's foot and a line brought into it, and how long after
-   * the visitor's wheel or finger moved the page that is left to them, in milliseconds.
+   * What does something when pressed; the gap, in pixels, between the window's foot and a line
+   * brought into it; and how long after the visitor's wheel or finger moved the page that is left to
+   * them, in milliseconds.
    */
+  static CONTROLS = "a, button, input, select, textarea, summary, label";
   static GAP = 8;
   static HANDS_MS = 700;
 
@@ -44,6 +49,8 @@ export class ChatPlace {
     // Whether the visitor is at the chat, the message they have typed, what keeps its place, and
     // when they last scrolled.
     this.atChat = false;
+    // Whether the last thing they did was to scroll the page, or to press where nothing happens.
+    this.reading = false;
     this.typed = "";
     this.spot = null;
     this.hands = 0;
@@ -73,7 +80,10 @@ export class ChatPlace {
       }, {passive: true});
     }
     const look = this.look.bind(this);
-    window.addEventListener("scroll", look, {passive: true});
+    window.addEventListener("scroll", () => {
+      this.reading ||= !this.page.moving() && Date.now() - this.hands < ChatPlace.HANDS_MS;
+      look();
+    }, {passive: true});
     // Called after the layout and before the page is drawn.
     const sizes = new ResizeObserver(look);
     for (const node of [document.body, ...this.chat.parentElement.children]) {
@@ -116,6 +126,7 @@ export class ChatPlace {
     }
     if (theirs || (event.type === "focusin" && !inside)) {
       this.atChat = inside;
+      this.reading = theirs && !inside && event.type === "click" && event.target.closest(ChatPlace.CONTROLS) === null;
       this.note();
     }
   }
@@ -172,10 +183,11 @@ export class ChatPlace {
   }
 
   /**
-   * Whether places are kept now: the visitor is at the chat and it stands under the board.
+   * Whether places are kept now: the visitor is at the chat and it stands under the board, or it
+   * stands beside the board and they read there.
    */
   isKept() {
-    return this.atChat && !this.isBeside();
+    return this.isBeside() ? this.reading : this.atChat;
   }
 
   /**
@@ -193,13 +205,13 @@ export class ChatPlace {
   }
 
   /**
-   * Find what the visitor sees: the chat, else the last of MARKS that begins above the reader's
+   * Find what the visitor sees: the chat where it is under the board, else the last of MARKS that begins above the reader's
    * line, a third down the window.
    *
    * :return: A function that finds it on the page as it is then, or null for nothing.
    */
   seen() {
-    if (this.isSeen()) {
+    if (!this.isBeside() && this.isSeen()) {
       return () => this.chat;
     }
     const line = window.innerHeight / 3;

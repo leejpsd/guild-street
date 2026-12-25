@@ -79,7 +79,7 @@
                 <button class="pin-close" id="lot-card-close" type="button" hidden>Close</button>
               </div>
               <p class="lot-card-line" id="lot-card-line"><span class="pine-key" aria-hidden="true"></span>Only in this browser. No address, not listed.</p>
-              <p class="lot-card-line" id="lot-card-how" hidden>On a job, its agent answers beside the other shops, by your rate and rules.</p>
+              <p class="lot-card-line" id="lot-card-how" hidden>On a job, its agent answers by your rate and rules.</p>
               <p class="lot-card-line" id="lot-card-recorded" hidden>No AI model runs here now, so it can't be asked yet.</p>
               <div class="lot-card-foot">
                 <p class="lot-card-line lot-card-cant" id="lot-card-cant" hidden>This browser can't run your shop's agent, so it can't be asked here.</p>
@@ -223,7 +223,7 @@
             <p id="members-message" class="field-message" aria-live="polite"></p>
             <p id="packages-empty" class="empty">No work packages yet. Ask the assistant to split your request, or add one below.</p>
             <ol id="package-list" class="package-list"></ol>
-            <p class="column-note">Typical ranges, not quotes: each member quotes from their own hours.</p>
+            <p class="column-note">These hours are typical, not quotes: each member quotes their own.</p>
             <details id="package-more" class="package-more">
             <summary id="package-more-summary">Add or change a package</summary>
             <form method="dialog" id="package-form" class="package-form">
@@ -302,7 +302,7 @@
                 <!-- Step 4b: the street's members this run did not ask, each a blank bill (js/board.js renderNotAsked()). -->
                 <ul id="not-asked-list" class="answers-grid not-asked-list" aria-label="Not asked in this run" hidden></ul>
               </div>
-              <p id="answers-alone" class="answers-alone" hidden>“Quoted alone” dates assume the package is the member's only work. In a team it can start later; the team options show those dates.</p>
+              <p id="answers-alone" class="answers-alone" hidden>Each date is for that package alone. In a team it can start later; the Teams step shows the team's dates.</p>
               <p id="answers-note" class="column-note">Prices, hours and dates come from each member's own site. An answer that states a figure its site did not give is rejected.</p>
             </section>
 

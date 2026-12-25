@@ -73,7 +73,7 @@ test.after(() => {
 
 test("a package that changed after the answers is not shown as taken, and must be asked about again", async () => {
   await answered();
-  assert.deepEqual(tabs(), [["taken", DESIGN.label, "Taken by Mina Park"], ["taken", COPY.label, "Taken by Aiko Tanaka"]]);
+  assert.deepEqual(tabs(), [["taken", DESIGN.label, "Mina takes it"], ["taken", COPY.label, "Aiko takes it"]]);
   assert.deepEqual([App.page.changesSinceAsked(), $("ask-changed").hidden, $("chat-ask-again").hidden], [null, true, true]);
   assert.deepEqual([$("answers-heading").textContent, $("ask-heading").textContent], ["Answers", "Who will be asked"]);
   assert.ok(cards()[1].includes(App.OTHER_LANGUAGE), cards()[1]);
@@ -81,7 +81,7 @@ test("a package that changed after the answers is not shown as taken, and must b
   VisitorWords.heard("Write it in English, please.");
   App.page.endTurn();
   const english = `${COPY.label} in English`;
-  assert.deepEqual(tabs(), [["taken", DESIGN.label, "Taken by Mina Park"], ["changed", english, "Changed since the answers"]]);
+  assert.deepEqual(tabs(), [["taken", DESIGN.label, "Mina takes it"], ["changed", english, "Changed since the answers"]]);
   assert.deepEqual(App.page.changesSinceAsked().kinds, ["copy"]);
   assert.equal($("ask-heading").textContent, "Ask again");
   assert.equal($("ask-changed").hidden, false);
@@ -94,15 +94,15 @@ test("a package that changed after the answers is not shown as taken, and must b
   // The old answers are answers to the old question.
   assert.equal($("answers-heading").textContent, "Earlier answers");
   assert.ok($("answers-status").textContent.endsWith("They answer what was asked before the board changed."));
-  assert.ok(cards()[0].includes("Answer stands"));
-  assert.ok(cards()[1].includes("Answered the earlier question") && !cards()[1].includes("Answer stands") && cards()[1].includes(COPY.label), cards()[1]);
+  assert.ok(!cards()[0].includes("Answered the earlier question"), cards()[0]);
+  assert.ok(cards()[1].includes("Answered the earlier question") && cards()[1].includes(COPY.label), cards()[1]);
   assert.ok(!cards()[1].includes(App.OTHER_LANGUAGE), "It says to do what they just did.");
 
   // Asked again: her site's rule answers, and nothing speaks of the earlier question any more.
   $("ask-button").dispatch("click");
   assert.deepEqual([$("ask-changed").hidden, $("chat-ask-again").hidden, $("ask-heading").textContent], [true, true, "Who will be asked"]);
   await App.page.finished;
-  assert.deepEqual(tabs(), [["taken", DESIGN.label, "Taken by Mina Park"], ["nobody", english, "Nobody took this one."]]);
+  assert.deepEqual(tabs(), [["taken", DESIGN.label, "Mina takes it"], ["nobody", english, "Nobody took it."]]);
   assert.equal($("answers-heading").textContent, "Answers");
   assert.ok(cards()[1].includes(RULE), cards()[1]);
 });
@@ -139,7 +139,7 @@ test("the button asks about every package the panel names: one added, changed, o
   $("ask-button").dispatch("click");
   await App.page.finished;
   assert.deepEqual(App.page.round.members.map((member) => [member.handle, member.packages.join(" + ")]), [["mina", "design + logo"], ["aiko", "copy"]]);
-  assert.deepEqual([$("ask-changed").hidden, tabs().find((tab) => tab[1] === "Bakery logo")], [true, ["taken", "Bakery logo", "Taken by Mina Park"]]);
+  assert.deepEqual([$("ask-changed").hidden, tabs().find((tab) => tab[1] === "Bakery logo")], [true, ["taken", "Bakery logo", "Mina takes it"]]);
 
   // An addition together with a change, as the assistant records them: one list.
   await answered();
@@ -232,4 +232,24 @@ test("the line beside the chat stands under it, outside what the chat draws itse
   const at = (text) => PAGE_HTML.indexOf(text);
   assert.ok(at('id="agent-app"') < at('id="chat-ask-again"') && at('id="chat-ask-again"') < at('id="model-in-use"'));
   assert.ok(at('id="ask-panel"') < at('id="ask-changed"') && at('id="ask-changed"') < at('id="ask-list"'));
+});
+
+test("beside the board, a change made in the chat takes the visitor to it only while they do not read there", async () => {
+  await answered();
+  const taken = [];
+  App.page.revealAskAgain = () => taken.push("there");
+  App.page.chatPlace = {isBeside: () => true, isWriting: () => false, reading: true};
+  try {
+    App.page.setDeadline("2027-01-28");
+    await Promise.resolve();
+    assert.equal($("chat-ask-again").hidden, false);
+    assert.deepEqual(taken, [], "the card they read is pushed out of view");
+    App.page.chatPlace.reading = false;
+    App.page.setDeadline("2027-01-29");
+    await Promise.resolve();
+    assert.deepEqual(taken, ["there"]);
+  } finally {
+    delete App.page.revealAskAgain;
+    App.page.chatPlace = null;
+  }
 });

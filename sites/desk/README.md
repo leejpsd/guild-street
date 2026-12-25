@@ -33,8 +33,9 @@ http://127.0.0.1:8080/?recorded runs the recorded run even when a model is avail
    the board changes it. The form is folded under **Add or change a package**. Each package
    has one **Edit**, which opens the form on it with **Remove this package**. After
    **Edit**, saving changes that package, even with another kind; packages that started
-   after it then start after the changed one. Each package shows Guild Street's typical range of
-   hours for its kind and size, labelled "Typical range". A label is at most 40
+   after it then start after the changed one. Each package shows its size and Guild Street's typical
+   range of hours for its kind and size ("Standard · 16–32 hours"); one line under them says that
+   these are not quotes. A label is at most 40
    characters and six words, with no digits, currency signs, money words or email
    addresses (see "What a member is sent" below).
 3. Press **Find members for each package**, at the end of the Scope step. The board moves
@@ -116,7 +117,9 @@ step set are left as they were.
   package is recorded, the Scope step says "Splitting your request into work packages…" with
   the seconds so far (`App.setReading()`), and the Scope button in the step list says
   "Splitting…". The request is the pinned paper from the first moment, not the form; it says
-  no deadline until he has read one out of it; "No work packages yet…" and "Typical ranges…"
+  no deadline until he has read one out of it. The line goes in the same redraw as the packages
+  come in, though the scoper's run goes on for a while: it writes an answer after it recorded
+  them, and that is the chat's (`App.packagesCame()`). "No work packages yet…" and "These hours are typical…"
   are not shown. Under 1100px, where his counter is not beside the board, he stands by the
   line. The scoper's own runs show the same line. `site.js` follows the runtime's trace: a
   visitor's `run` span starts and ends his turn (a turn that has not started after 8 seconds
@@ -135,13 +138,24 @@ step set are left as they were.
 - **Waiting for members.** Each answer card says "Asking localhost:8081…" (its site's
   address) with the seconds since the visitor approved the round, until the agent answers;
   then "Checking their own site" while the site is read, then the answer. The line above
-  the cards says who is still asked and how long the page waits for each, from the
-  connector's limit: "1 of 3 answered. Still asking Sam Slow; Guild Street waits up to 90
-  seconds for each." Once all answered: "3 of 3 answered, each from its own site."
+  the cards says how many answered and how long the page waits for each, from the
+  connector's limit: "1 of 3 answered. Each has 90 seconds." Who is still asked, whose site is
+  being read and who gave no answer is on their own cards. Once all answered: "3 of 3 answered,
+  each from its own site.", about as long, so the cards stay where they are.
   The seconds are real time from the clock, moved on once a second while anything waits
   and stopped when nothing does. There is no progress bar and no estimate. Beside "Asking …"
   they have the room of two digits from the first second, so a card's lines stay as many from
   0 to 99 s.
+- **What stays, stays still.** The packages, the request's slips, the answer cards, the members not
+  asked and the teams are redrawn through `js/still-list.js`: an item that is in the list already
+  stays on the page, and only what differs from its last drawing is changed in it. So one member's
+  answer changes one card, and the entrance (`qb-settle`) is for a card that is new. While members
+  answer nothing over the cards changes height either: in the line over them only the number
+  changes (`App.answersStatus()`); each slip has its second line from the start ("Still asking…",
+  then "Mina takes it"; "Nobody took it." only when nobody asked about it can still take it), on one
+  line on a phone too, and a slip torn off has the sides and the foot of one that hangs; and what a
+  sheet's frame adds after a frame's scripts ran is made good before that frame is drawn
+  (`App.travel()`).
 - **No answer.** A card whose agent gave no answer, or whose site could not be reached,
   says why in plain words, from what the runtime noted: "Their agent's answer came back empty.",
   "Their agent used up its 12 steps before it could answer.", "Could not reach pia.example: …",
@@ -181,7 +195,7 @@ No number a visitor sees is made by a model:
 | A package's typical range, such as "16–32 hours" | Guild Street's reference table, `shared/package-kinds.json`, copied to `js/package-kinds.js`. An editorial table, shown as a typical range and never as a quote |
 | The deadline | The visitor's own words, read by code (`js/deadline-words.js`; see "A deadline in the visitor's words"), or the date they set on the page; a date the assistant gives counts only when the visitor named that day |
 | How many packages there are, in the board's summary and under a reply of the guildmaster's that says another number | Code (`App.summary()`, `site.js` `countChecked()`) |
-| A member's price, hours, start and finish date on an answer card | The member's own site: its shared `quote_work`, read by the page's code through the member's bridge (`js/member-round.js`), for that package alone. The card says "quoted alone: done …": in a team the package can start later, after what it waits for |
+| A member's price, hours, start and finish date on an answer card | The member's own site: its shared `quote_work`, read by the page's code through the member's bridge (`js/member-round.js`), for that package alone. The card says "Done … at the earliest": in a team the package can start later, after what it waits for, never sooner |
 | A team's price, each package's price and dates, the finish date and the days past the deadline | Code (`js/team-options.js`): the member sites' quotes, each package dated by `js/team-schedule.js` (the arbiter's own scheduler, copied) and quoted again with `notBefore` when it waits, added up; the finish date is the latest package's |
 | Members and conditions per team | Code: distinct members, and members whose answer has a condition |
 | The chart's positions and axis ends | Code: each team's price and finish date against the cheapest, dearest, soonest and latest. An axis whose ends are the same shows the one value; with one team there is no chart |
@@ -902,7 +916,7 @@ the same time, so a round takes about as long as its slowest member.
      about, or their own name for it; those labels and names only read an item nothing
      else reads. The kinds asked about are read as if it were not there, and every one of
      them must still be in TAKES or DECLINES. One on the TAKES line (and not on DECLINES)
-     is kept as `offered`, and the card says "Also offered: design (not asked)". It is
+     is kept as `offered`, and the card says "Also offered design without being asked." It is
      never in a team. When it is a board package, its quotes from the member's own site
      (alone, chained with the packages they take in board order, and the totals) count as
      the site's figures in the check below, so an agent that states them is not
@@ -986,7 +1000,7 @@ the same time, so a round takes about as long as its slowest member.
      that counts the packages, people or steps talked about, and one in a name ("WCAG 2.2",
      "step 1"). A date of the site's written with another day's name is no mismatch either: the
      date is right, so the answer stands and the member stays in the teams. The card says so
-     right under "Answer stands" *(2026-12-24, `MemberAnswer.weekdaySlips()`; it passed without a
+     right under the member's name *(2026-12-24, `MemberAnswer.weekdaySlips()`; it passed without a
      word before)*: "Same date, wrong weekday: their agent wrote Wed, Jan 21, 2027; their site
      states Thu, Jan 21, 2027." Only a date with its year is read so, since the year decides the
      weekday. A date that is itself wrong is rejected as before, whatever its day; on a card
@@ -1029,8 +1043,10 @@ the same time, so a round takes about as long as its slowest member.
    - Otherwise the answer **stands**. The card shows what the agent took and declined, the
      rule and who decided under each package declined (below), its condition, each owner's rule it quoted ("Rule it quoted, as their site states
      it: “…”"), what else the agent wrote, and beside each package taken, the hours,
-     finish date and price from the site's quote for that package alone ("20 hours ·
-     quoted alone: done Mon, Dec 7, 2026 · $1,400"). A condition that is one of the
+     finish date and price from the site's quote for that package alone ("$1,400 ·
+     Done Mon, Dec 7, 2026 at the earliest · 20 hours"). No word stands over an answer that passed
+     its checks: a card starts with "Takes" and "Declines", and a status is there only to say what is
+     wrong ("Answer stands" made people ask what else it could do). A condition that is one of the
      site's rules, or several, and nothing more is quoted from the site: "Condition, as their
      site states it: “…”" (`App.rulesAsCondition`; words that only introduce it, such as
      "Mina's rule:", go under the fold). Any other condition shows whole, in the agent's
@@ -1369,6 +1385,20 @@ names follow `design/mock-settle.html`.
    does what it does; then every canvas and class is gone. It plays once for each sheet
    (the receipt's id), and not at all with `prefers-reduced-motion`, forced colours, or
    when a picture of it did not load.
+10. **Every settlement of a visit is drawn as the first one is**: after another team, another
+   round, a refusal, no answer, no deal or a recorded run. The step takes hold of the letters'
+   place (`#settle-chiro`) when it starts and puts it back in each sheet: a sheet moves it into its
+   body, and the body emptied for the next answer takes it off the page, where its id finds
+   nothing. `tests/second-deal.test.mjs` compares each kind of answer after a deal with the same
+   answer coming first, on a stand-in page that is a tree (`tests/live_page.mjs`): there, unlike on
+   the plain stand-in, an element that is thrown away is gone.
+11. **A sheet that cannot be drawn is said, not left in silence.** When building the sheet fails (a
+   fault in this page, or a signed answer it cannot read), nothing half-drawn stays, and the line
+   under Settle terms, which has the focus, reads "Tally House signed its answer, but this page could
+   not show the sheet. Press Settle terms again, or download the signed sheet (JSON)." Settle is on
+   for the same terms, with a new nonce, and the link is the sheet as it came. When its signature did
+   not check, or it answers another request, the line says so and "Do not rely on it." It does not
+   say what the sheet settles (`SettleStep.notShown()`).
 
 The budget cap is still asked in two places: the request panel's **Budget cap** and the
 settle step's. Both keep the same private value (`js/private-budget.js`), and typing in one
@@ -1377,7 +1407,7 @@ option or ranking reads it. `tests/demo.test.mjs` (scene A) and
 `tests/private-budget.test.mjs` type into it and check the mirror, so removing it is a
 change to those tests first.
 
-The sheet is headed "From Tally House, the arbiter" (with Tally House's mark; no seal or
+The sheet is headed "Signed by Tally House" (with Tally House's mark; no seal or
 stamp) and is built in reading order, the order it shows: what you pay, the amounts
 and the terms (side by side on a wide screen), the late-deadline line, what is not
 covered, how the price was set with who signed it, the schedule and the fee line
@@ -1469,8 +1499,9 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
 - "Not covered: Privacy notice in Japanese.", then the arbiter's sentence without its own
   "Not covered:" start: "Nobody on this team takes the Translation package. It is not part
   of these terms." The sheet does not name the sample profiles; the page's foot does.
-- "Signed by Tally House. Anyone can check the signature.", beside the seal, which hangs from the
-  price's slip, and at its other side, folded under **How it was
+- "Anyone can check the signature.", beside the seal, which hangs from the
+  price's slip (who signed is the letterhead, in one window with the price and the amounts at every
+  size), and at its other side, folded under **How it was
   checked**: the result of the check in this browser (with the key's id), a download of
   the signed sheet as JSON, and how anyone can check it (the arbiter's `/keys` and
   `verify.js`, or `POST /verify`). A check that failed and published keys that differ are
@@ -1485,10 +1516,10 @@ A sheet whose signature does not check, or that does not answer the request sent
 deadline, packages or team), looks unsettled: darker paper, no letters, no seal, no line about
 fees. The two are said apart, because the signature is checked first and either can be so:
 one that checks on a sheet for another request is still Tally House's. That sheet's title is
-"Not this request", its letterhead "From Tally House, the arbiter", its id line "Issued by …",
+"Not this request", its letterhead "Signed by Tally House", its id line "Issued by …",
 its first line "Tally House signed this sheet, but for another request: its deadline,
-packages or team differ. Do not rely on it.", and its signature line "Signed by Tally House.
-Anyone can check the signature." A sheet for the same deadline, packages and team that does not
+packages or team differ. Do not rely on it.", and its signature line "Anyone
+can check the signature." A sheet for the same deadline, packages and team that does not
 give back this request's nonce is shown the same way, with the first line "Tally House signed
 this sheet, but it does not give back your request's code, so it may answer an earlier request.
 Do not rely on it. You can settle again.": the receipt never shows the cap or the terms it was
@@ -1863,7 +1894,7 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   visible and not folded, one sentence: "The AI's words were recorded on Fri, Dec 25, 2026; member
   sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`):
   one line from 1340 px at every outcome, two or three below that. At the video's size
-  (1536x864) that one line keeps "Signed by Tally House" whole in the window when the
+  (1536x864) that one line keeps the line beside the seal in the window when the
   agreement opens. When the sheet stands, the same sentence ends for what it is
   (`RecordedRun.ANSWERED`): "… answered live, just now." for a deal and no deal, "… this sheet is
   not verified as from Tally House." and "… Tally House signed this sheet for another request."
@@ -2104,18 +2135,17 @@ third-party file is loaded.
   Once a round starts, the answers come first, then Back and See teams, then **Change who
   is asked**, folded, holding the members found and the approval. The fold moves in the
   page itself (`renderAskedLayout()`), so the keyboard meets things in the order the eye
-  does. "What 'quoted alone' means" is said once under the cards (`#answers-alone`). A
+  does. What "at the earliest" leaves open is said once under the cards (`#answers-alone`). A
   condition that is a rule of its site's and nothing more is one line, "Condition, as their
   site states it: “…”"; any other is "Condition: …", whole. Mina's upfront condition stays on her card: it is her site's real answer. A card
   whose answer did not stand ("No answer", "Unclear", "Rejected", "Not checked") is the quiet
-  paper with a dashed edge, the lantern out and a red verdict, never the green of "Answer
-  stands"; a site that answered and declined every package keeps its lantern, in plain ink.
+  paper with a dashed edge, the lantern out and a red verdict, never the green of "Takes"; a site that answered and declined every package keeps its lantern, in plain ink.
 - **The answers' bills** hang four to a row, or three, or two, where four would be narrower
   than an address on its brass plate (`BoardGrid.bill()`).
 - **Teams**: see "Team options": the signed sheet's table, and "The only team" for one.
 - **Settle and the Agreement**: see "Private budget cap" and "Settling terms": the "$"
   field, Tally House's mark, "Show what it carries", the letterhead, the reading order,
-  "How it was checked", and the signature line "Signed by Tally House. Anyone can check
+  "How it was checked", and the signature line "Anyone can check
   the signature." (user decision, 12/13; who signed is named since 12/24). Above the folded request, `#settle-sends` says
   in plain words what it carries, written by `SettleStep.sendsLines()` from the same body
   and team option the button sends (where it goes, the team and each member's packages, the
@@ -2357,7 +2387,8 @@ address yet". It needs no AI model.
   (`js/member-template.js`), filled by the same `values()` and `fillFile()` the generator
   uses, in a frame with no scripts (`sandbox="allow-same-origin"`, only so the page can size
   it). Every figure on it is written by the template's `MemberRules`. A field not filled yet
-  is a marked placeholder ("Your name", "Your rate"). Left out, as the design does: the
+  is a marked placeholder ("Your name", "Your rate"). It calls you by the first name, and a shop by
+  its whole name ("Noor", "Demo Shop"; `MemberRules.shortName()`). Left out, as the design does: the
   agent's column, the quote form and the site address.
 - **Kept in this browser** (`js/my-shop.js`): `localStorage["guildstreet.shop"]`, `{v: 1,
   openedAt, updatedAt, data}`. A reload keeps the shop; what is read back must pass the
@@ -2446,7 +2477,7 @@ visitors see the empty lot.
   `js/front-door.js` calls; until then the card offers "Edit your shop" only).
 - **What to do next** (12/24): a visitor opened a shop on the live site and wrote "not sure how it
   works, and what we are supposed to do". Where the shop can be asked, its card says what a job
-  does: "On a job, its agent answers beside the other shops, by your rate and rules."
+  does: "On a job, its agent answers by your rate and rules."
   (`LotControl.WORDS.how`). A small plank on the sign's own stake, **Put your shop on a job** (**See
   your shop on the board** with no AI model), is there from the moment the build's card closes and
   on every later visit: one press, the card's own action (`LotControl.nextView()`,
@@ -2816,7 +2847,7 @@ and the scripts that took them: `design/quest-board/p16-request/`.
 | "Gym one-page site English copy" became "… English copy in English and Portuguese" on the board and the signed sheet, beside "Gym site Portuguese translation in English and Portuguese" (3 runs of 4) | A label that says its language is left alone, and copy and translation share the two languages, also where the label calls the work something else than the request does ("Website copy", "Website translation") | `js/asked-language.js` (`carry()`, `shared()`, `says()`), `js/board.js` (`savePackage()`), `tests/asked-language.test.mjs` |
 | A logo added after the answers: "Ask again" said that the members had not been asked about it, and its button did not ask about it | Once members have answered, a package that is new, or whose ticks a change took away, gets its members and the default tick; what the visitor had left unticked stays so. The panel names a changed package nobody is ticked for, or nobody takes, and says when the button works while members still answer | `js/board.js` (`setWorkPackages()`, `tickChanged()`, `askAgainWords()`), `tests/ask-again.test.mjs` |
 | "“Menu text” is off the board. The members have not been asked about that." | "Ask again for teams without it." A changed size is named, and a package that only starts after another one now is no new question to its member | `js/board.js` (`changesSinceAsked()`) |
-| "Ask again" stood half under the window's foot: after a new date, its button was 333 px below it | The page brings it into the window, from what changed to its button: after a change made in the chat beside it, after "Done" on the request, and from "Go to Ask again" and the step's own tab. It stays put when all of it is there, and while the visitor writes in the chat. While members still answer the earlier question it is held there until they are done. On a phone its rows are closer and one line fewer, so four members' sentences and the button fit 390x844 | `js/board.js` (`revealAskAgain()`, `panelPlace()`, `showChange()`), `board-world.css` |
+| "Ask again" stood half under the window's foot: after a new date, its button was 333 px below it | The page brings it into the window, from what changed to its button: after a change made in the chat beside it, after "Done" on the request, and from "Go to Ask again" and the step's own tab. It stays put when all of it is there, and while the visitor writes in the chat or has gone on to read the board. While members still answer the earlier question it is held there until they are done. On a phone its rows are closer and one line fewer, so four members' sentences and the button fit 390x844 | `js/board.js` (`revealAskAgain()`, `panelPlace()`, `showChange()`), `board-world.css` |
 | On a phone "Add a logo too, please." put "Ask again" above the chat, and the chat went from 348 px to 1239 in a window of 844: the visitor saw an old answer's card | See "The chat's place on a phone" | `js/chat-place.js`, `tests/chat-place.test.mjs` |
 
 ### The chat's place on a phone
@@ -2840,8 +2871,34 @@ visitor is at the chat (the last thing they themselves pressed or typed in is in
   or Tab. The page presses the chat's Send after "Pin it" and puts focus in the message box at
   times, and neither counts: at 430x932 the page went down 607 px as the packages came in, for a
   chat nobody had touched. A press, typing or a focus anywhere else ends it;
-- it does nothing while the page is on a way of its own (`App.travel()`), and beside the board, where
-  the chat does not move.
+- it does nothing while the page is on a way of its own (`App.travel()`).
+
+Beside the board (1100px and more) the chat does not move, but the board's changes move what the
+visitor reads there. So while the last thing they did was to scroll the page, or to press a part of
+the board that is no control (`ChatPlace.reading`), what they read keeps its place in the same way,
+and a change they asked for in the chat does not take them to "Ask again": "Go to Ask again" in the
+guildmaster's column does. A visitor who did neither since they sent the message is taken there, as
+before.
+
+## What a first rough film showed (12/25)
+
+The desk filmed on production at 1536x864, looked at frame by frame.
+
+| What was wrong | Now | Where |
+| --- | --- | --- |
+| With each member's answer all four cards went out and settled again, one after another, and moved by up to 22 px. Each redraw made every card anew, and a new card plays its entrance | Only the card whose answer came changes; the others are the same elements, at the same place. See "What stays, stays still" | `js/still-list.js`, `js/board.js` (`showRound()`, `renderQuestTabs()`, `answersStatus()`, `travel()`), `tests/still-board.test.mjs`, `tests/page-place.test.mjs` |
+| "Nobody took this one." stood on a slip while members were still asked about it | "Still asking…" until everybody asked about it has answered | `js/board.js` (`renderQuestTabs()`) |
+| "Splitting your request into work packages… 12 s" stood over four packages: the board waited for the end of the scoper's run, and the scoper writes an answer after it recorded the packages | The line goes as the packages come in | `js/board.js` (`packagesCame()`, `working()`), `tests/split-line.test.mjs` |
+| With the pointer over the guildmaster's column, 1100px and wider, the wheel did nothing once his log was at its end, and nothing at all with a short log. The "Open a shop" preview did the same to the form beside it | The wheel turns what is under it while that has more to show, and then the page. The preview still scrolls first: it is a page in a frame, and the wheel over a page turns that page. A member's page did this already | `skin.css` (`#assistant`, `.preview-scroll`: no `overscroll-behavior`), `tests/wheel.test.mjs` |
+| At 1100px and wider a visitor asked for a change in the chat, went on to read an answer card, and the card went about 730 px down: "Ask again" comes in over the answers, and the page went to it | What they read stays where it is. "Go to Ask again" is in the guildmaster's column | `js/chat-place.js` (`reading`), `js/board.js` (`showChange()`), `tests/chat-place.test.mjs` |
+| On a member's page and here, the chat's log rested at its end after an answer, with the question and the price out of view; and while the agent worked it said "Jp is working…", "Asking Scoper…" | It rests where the answer starts, and says "Eddy's agent is working…", "The guildmaster is working…" (see "Runtime changes") | `runtime/ui.js`, `runtime/turn-status.js`, `site.js` (`AGENT_NAMES`), `tests/chat-rest.test.mjs` |
+| A shop called "Demo Shop" read "Work Demo takes" and "In Demo's own words" | A first name is used only when the whole name reads as a person's: two words, each a capital and letters, with no word of a business's ("Noor Haddad" is "Noor"). Any other name is used whole, on the shop's page, on the board and on the signed sheet. A two-word name with no such word, such as "Blue Harbor", still reads as a person's | `members/template/member-rules.js` (`shortName()`), `js/board.js`, `js/price-words.js`, `tests/shop.test.mjs` |
+| On a laptop two of four packages were in the first window, both cut off, and "Privacy notice", which nobody takes, not at all | The packages stand side by side, four in one row from 1280 px (and where the chat is under the board, from 960), three beside a narrower chat, one under another on a phone. "Typical range:" went from each card: the line under them says it once | `board-world.css` (`.package-list`), `js/board.js` (`renderPackages()`) |
+| "Answer stands", "quoted alone: done Wed, Jan 13, 2027": words nobody could read | A card starts with "Takes" and "Declines", the largest words on it. The date reads "Done Wed, Jan 13, 2027 at the earliest": in a team it can only be later (`js/team-schedule.js`), and the line under the cards says so | `js/board.js` (`answerCard()`, `ON_ITS_OWN`), `js/member-round.js` (`VERDICTS`) |
+| "Signed by Tally House" stood at the foot of the sheet, 550 px under the amounts | It is the letterhead, beside "Deal", with the price and the amounts in one look at every size; it comes in with the seal. "Anyone can check the signature." stays at the seal, and on a phone "How it was checked" stands at its other side | `js/settle-step.js` (`FROM`), `js/settle-terms.js` (`SIGNED`), `js/deal-moment.js` (`held()`) |
+| While a new shop was built, the picture's edge cut its sign, and the card "Your shop is open in this browser" covered Tally House | The camera goes in as far right of the house as keeps the sign whole. The card is one low strip (what it says, the job button, the two links), so it hangs under the sign from 1280 x 720 up and Tally House is clear | `street/lot.js` (`cameraX()`), `street/street.css` |
+| The first thing to read in the chat was the raw call: "Destination: set_work_packages on …", "Arguments { … }" | What was sent, in words; the exact call is folded under the site's address (see "Runtime changes") | `site.js` (`callWords()`), `runtime/action-notice.js`, `skin.css` |
+| Tally House's page said "halfway", the sheet "about halfway" | Both say "about halfway", and that the price is the 2.5% step nearest to it | `sites/arbiter/index.html` |
 
 ## Add a member by address
 
@@ -3001,6 +3058,7 @@ Both say that three of the four members are sample profiles, counted from the me
   including ticking members, asking (the visitor's own button only), choosing a team and
   the board's steps and waiting lines.
   `App.now()` is the only clock; tests pin it with `App.fixedNow`.
+- `js/still-list.js`: redraws a list of the board without touching what stays the same in it.
 - `js/package-kinds.js`: generated from `shared/package-kinds.json` (see above).
 - `js/packages.js`: the package kinds and sizes, read from `js/package-kinds.js`, the
   typical ranges, the package list check and the label filter.
@@ -3259,6 +3317,13 @@ already made is shown instead. A network another site calls still answers with a
 which a member's card explains (`js/member-calls.js`). `tests/steps-used-up.test.mjs` fails
 without it.
 
+**What the chat shows while an answer is made, and where it rests after (Guild Street's own,
+2026-12-25).** Also from `shared/runtime-fixes/`, for every site: `runtime/turn-status.js` says "The
+guildmaster is working…" by the name `site.js` gives (`AssistantMount.AGENT_NAMES`), where it said "Desk
+is working…", "Asking Scoper…" and "Running Website Set Work Packages…"; and once an answer is in,
+`runtime/ui.js` rests the log with the question at its top, or the answer when the question takes more
+than a third of it, not at the log's end. `tests/chat-rest.test.mjs` fails without it.
+
 **The consent answer and the peer policy (upstream PRs #293 and #175, 2026-12-22).** Both are in
 `shared/runtime-fixes/`, so every generated site gets the same `engine.js`, and the desk's is that
 file with the desk's own lines added. An answer of the consent hook other than `allow`,
@@ -3290,10 +3355,16 @@ from the page. In a recorded run `js/recorded-run.js` disables the runtime's cha
 them, as a visitor's typing does. `site.js` dresses the runtime's column after
 boot, from the page: it names the chat input (`aria-label`), drops the "⚙" from the
 settings' summary, and wraps `engine.onActionNotice` so each notice from
-`runtime/action-notice.js` leads with a plain line, written into the entry's title. The
-entry's destination, arguments and outcome stay in it and stay visible: spec 3.1 asks that
-the destination and arguments be shown before a write, and D1 had hidden them in
-`skin.css` (QA, D1b fixed it; `tests/board-v2.test.mjs` fails if a skin rule hides them).
+`runtime/action-notice.js` leads with a plain line, written into the entry's title, and
+says under it, in words, what the change sends (`AssistantMount.callWords()`): the request and its
+date, each package with its size and what was left out, the team. Spec 3.1 asks that the destination
+and the arguments be shown before a write. Both are, with nothing to open: the words, and the site's
+address on the line under them, **Call to guildstreet.site**, which unfolds the exact call, its
+destination and its arguments as JSON. That is how the skill's own confirmation dialog shows them
+(`templates/site.js`: readable details, the exact call under "Technical details"). A change the page
+has no words for keeps its exact call open, as the runtime makes it. D1 had once hidden the
+arguments altogether in `skin.css` (QA, D1b fixed it; `tests/board-v2.test.mjs` fails if a skin rule
+hides any part).
 A runtime update that renames `#ns-input`, the settings' `summary`, the notice's title or
 `onActionNotice` would undo these quietly, without breaking anything else; the dressing is
 caught on its own, so a failure in it never reports the assistant as unable to load.
@@ -3327,7 +3398,7 @@ changes either breaks the round; the tests would show it.
   board's order, each after what it waits for. Another order could finish sooner; the
   board does not try them.
 - An answer card's dates are the member's quote for that package alone, and the card
-  says so ("quoted alone: done Fri, Jan 8, 2027"). In a team option the same package can
+  says so ("Done Fri, Jan 8, 2027 at the earliest", and once under the cards). In a team option the same package can
   start later, when it waits for another package: in the demo, the team dates JP's build
   Jan 11 to Jan 15, after the design.
 - The arbiter's signing key is pinned at build time, so rotating it means a new build of

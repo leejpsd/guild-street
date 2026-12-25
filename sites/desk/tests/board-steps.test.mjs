@@ -261,7 +261,7 @@ class BoardStepsTest {
       assert.equal(card.getAttribute("aria-busy"), "true");
       assert.equal(card.getAttribute("data-status"), "waiting");
     }
-    assert.equal(document.getElementById("answers-status").textContent, "0 of 3 answered. Still asking Mina Park, Pia Lund and Sam Slow; Guild Street waits up to 90 seconds for each.");
+    assert.equal(document.getElementById("answers-status").textContent, "0 of 3 answered. Each has 90 seconds.");
     // The street over the board follows this round, never a fixed scene: the three asked
     // are "asking", every other member of the directory "not asked", and members without a
     // drawn house get a plain sign. Tally House is not lit before Settle.
@@ -285,10 +285,10 @@ class BoardStepsTest {
     // Mina's answer stands and Pia's site is down; Sam's agent is still asked.
     await BoardStepsTest.until(() => ["stands", "no_answer"].every((status) => App.page.round.members.some((member) => member.status === status)), "Mina's and Pia's answers");
     assert.equal(App.page.round.memberOf("slow").status, "waiting");
-    assert.equal(document.getElementById("answers-status").textContent, "1 of 3 answered. No answer from Pia Lund. Still asking Sam Slow; Guild Street waits up to 90 seconds for each.");
+    assert.equal(document.getElementById("answers-status").textContent, "1 of 3 answered. Each has 90 seconds.");   // who is asked and who gave no answer is on the cards: only the number changes
     // Mina's lantern is lit (answered); Pia's site gave no answer, so hers stays dark.
     assert.deepEqual(BoardStepsTest.cast().filter((entry) => ["mina", "pia", "slow"].includes(entry[0])).map((entry) => [entry[0], entry[2], entry[3]]), [["mina", "answered", "answered"], ["pia", "no-answer", "no answer"], ["slow", "asking", "asking"]]);
-    assert.ok(BoardStepsTest.card("Mina Park").texts.includes("Answer stands"));
+    assert.ok(BoardStepsTest.card("Mina Park").texts.includes("Takes"));
     const pia = BoardStepsTest.card("Pia Lund").texts;
     for (const text of ["No answer", "Could not reach pia.example: the site is down or does not let other sites read its files.", "Left out of the team options.", App.TRY_AGAIN]) {
       assert.ok(pia.includes(text), `Pia's card does not show "${text}".`);

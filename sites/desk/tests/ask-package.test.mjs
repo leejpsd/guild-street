@@ -254,7 +254,7 @@ class AskPackageTest {
     assert.equal(tomas.status, "stands", `${tomas.problem} ${JSON.stringify(tomas.mismatches)}`);
     assert.deepEqual(tomas.takes.map((take) => take.kind), ["frontend"]);
     assert.deepEqual(tomas.offered, [{kind: "design", label: "Landing page design"}]);
-    assert.ok(DeskHarness.allTexts(document.getElementById("answer-list")).includes("Also offered: design (not asked)"));
+    assert.ok(DeskHarness.allTexts(document.getElementById("answer-list")).includes("Also offered design without being asked."));
     const teams = round.teams;
     assert.equal(teams.options.length, 1);
     assert.deepEqual([teams.options[0].labels, teams.options[0].price, teams.options[0].members], [["Cheapest", "Fastest", "Fewest conditions"], "$4,140", 3]);

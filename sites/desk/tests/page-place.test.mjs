@@ -325,6 +325,62 @@ test("the visitor's wheel lets go of the page's height too, and a page that did 
   });
 });
 
+test("what grows above the place after the frame looked is made good before that frame is drawn", () => {
+  // Measured at 1536x864: with every answer the sheet over the answers took its frame's whole pixels
+  // after the trip's look at the page, and the cards stood 4 px too low for one frame.
+  const watching = new Set();
+  const [had, body] = [globalThis.ResizeObserver, Object.getOwnPropertyDescriptor(document, "body")];
+  globalThis.ResizeObserver = class {
+    constructor(changed) {
+      this.changed = changed;
+    }
+
+    observe() {
+      watching.add(this.changed);
+    }
+
+    disconnect() {
+      watching.delete(this.changed);
+    }
+  };
+  Object.defineProperty(document, "body", {value: {}, configurable: true});
+  const laidOut = () => [...watching].forEach((changed) => changed());
+  const page = browserWindow(973);
+  try {
+    inWindow(page, () => {
+      let place = 702;
+      App.travel(() => place, () => true);
+      for (let i = 0; i < 60; i += 1) {
+        page.frame();
+        place = i === 3 ? 706 : place;
+        const at = page.scrollY;
+        laidOut();
+        assert.ok(i > 40 || page.scrollY === at, "it jumped to its place on the way there");
+      }
+      assert.equal(page.scrollY, 706);
+      page.frame();
+      place = 710;
+      laidOut();
+      assert.equal(page.scrollY, 710, "it is made good a frame too late");
+      // moved by somebody meanwhile, the page is theirs
+      page.move(300);
+      place = 714;
+      laidOut();
+      assert.equal(page.scrollY, 300, "the page was pulled back");
+      page.frame();
+      page.frame();
+      assert.deepEqual([page.scrollY, watching.size], [300, 0]);
+    });
+  } finally {
+    globalThis.ResizeObserver = had;
+    if (body) {
+      Object.defineProperty(document, "body", body);
+    } else {
+      delete document.body;
+    }
+  }
+});
+
 test("a page moved there at once, with less motion, holds its place too while the sheet grows above it", () => {
   // Measured at 390x844: the sheet's frame was painted a frame after the page got there, and
   // "Deal" stood 128 px too low.

@@ -502,13 +502,33 @@ export class MemberRules {
   }
 
   /**
+   * Words of a business's name, and first words that no person's name has.
+   */
+  static BUSINESS_WORDS = new Set((
+    "shop store studio studios workshop works lab labs agency company co inc ltd llc group team house home web website "
+    + "websites digital media software tech design designs creative art arts photo photography print press books copy "
+    + "translation translations consulting services solutions freelance bakery cafe café coffee kitchen restaurant bar hotel"
+  ).split(" "));
+  static NO_FIRST_NAMES = new Set("a an the my our your new demo test testing trial sample example".split(" "));
+
+  /**
    * Return the name the page and the agent use for the member, such as "Mina".
    *
-   * :param member: The member's public data.
-   * :return: shortName, or the first word of name.
+   * A first name only when the whole name reads as a person's: two words, each a capital and
+   * letters, with no word of a business's in them ("Mina Park"). Any other name is used whole, so
+   * a shop called "Demo Shop", "9 Lives Studio" or "Claire's Corner" is never "Demo", "9" or
+   * "Claire's".
+   *
+   * :param member: The member's public data, or anything with a name.
+   * :return: shortName when the data has one, else the first or the whole name.
    */
   static shortName(member) {
-    return member.shortName || member.name.split(/\s+/)[0];
+    const name = member.name.trim();
+    const words = name.split(/\s+/);
+    const low = words.map((word) => word.toLowerCase());
+    const person = words.length === 2 && words.every((word) => /^\p{Lu}[\p{L}\p{M}'’-]*$/u.test(word) && !/['’]s$/.test(word))
+      && !MemberRules.NO_FIRST_NAMES.has(low[0]) && !low.some((word) => MemberRules.BUSINESS_WORDS.has(word));
+    return member.shortName || (person ? words[0] : name);
   }
 
   /**

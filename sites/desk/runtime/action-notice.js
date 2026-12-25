@@ -6,7 +6,10 @@
 // destination and arguments before a write or irreversible operation. An irreversible
 // action already opens the confirmation dialog. A write runs at once, so ui.js gives
 // runner.js this notice instead: an entry in the chat that says which action runs, on
-// which site, with which arguments, before it runs, and then its outcome. The entry stays
+// which site, with which arguments, before it runs, and then its outcome. The exact call, its
+// destination and its arguments as they are sent, stands in a <details> that is open here: only a
+// page that says them in words beside it (ns-action-notice-said) folds it, as the skill's own
+// confirmation dialog keeps the exact call under "Technical details" (templates/site.js). The entry stays
 // in the chat. It is a notice, not a question: the visitor can undo a write on the page.
 // It builds its elements with textContent only, so no argument is read as HTML.
 
@@ -39,16 +42,25 @@ export class ActionNotice {
     element.dataset.action = item.action;
     const title = doc.createElement("div");
     title.className = "ns-action-notice-title";
+    // Where a page says the same in words: empty until it does.
+    const said = doc.createElement("div");
+    said.className = "ns-action-notice-said";
+    const exact = doc.createElement("details");
+    exact.className = "ns-action-notice-exact";
+    exact.open = true;
+    const name = doc.createElement("summary");
+    name.textContent = "The exact call";
     const where = doc.createElement("div");
     where.className = "ns-action-notice-where";
     where.textContent = `${item.action} on ${item.origin} (${item.effect})`;
     const args = doc.createElement("pre");
     args.className = "ns-action-notice-args";
     args.textContent = JSON.stringify(item.arguments, null, 2);
+    exact.append(name, where, args);
     const outcome = doc.createElement("div");
     outcome.className = "ns-action-notice-outcome";
     outcome.setAttribute("role", "status");
-    element.append(title, where, args, outcome);
+    element.append(title, said, exact, outcome);
     ActionNotice.write(element, "running", "");
     msgs.appendChild(element);
     msgs.scrollTop = msgs.scrollHeight;

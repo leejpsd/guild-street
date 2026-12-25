@@ -184,7 +184,8 @@ image (`deploy/fly/`), built after `GUILD_USE=production npm run build`.
   sends back an empty answer, ends in a sentence that says which, instead of nothing, and the
   chat shows the reason of any failed turn in a notice of its own shape, not in the bubble
   answers come in.
-  `tests/steps-used-up.test.mjs` fails without it.
+  `tests/steps-used-up.test.mjs` fails without it. `ui.js` also rests the chat's log where an
+  answer starts, not at its end.
 - One origin in production: the arbiter's Node server serves this site (design 10, item 2,
   with the headers of `bundle_and_hosting.md`). Locally it also runs on its own origin, and
   the window then posts to the API across origins (CORS `*`, no cookies).

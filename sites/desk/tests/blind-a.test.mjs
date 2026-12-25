@@ -146,11 +146,11 @@ test("2. \"N of M answered\" counts only finished answers", () => {
   // The status once said "4 of 4 answered." while two cards said "Checking their own site".
   assert.equal(state.answered, 2);
   assert.equal(state.finished, 2);
-  assert.equal(App.answersStatus(state), "2 of 4 answered. Checking the answers of Aiko Tanaka and Eddy Lee against their own sites.");
+  assert.equal(App.answersStatus(state), "2 of 4 answered.");
   aiko.status = "rejected";
-  assert.equal(App.answersStatus(round.state()), "3 of 4 answered. Checking the answer of Eddy Lee against their own site.");
+  assert.equal(App.answersStatus(round.state()), "3 of 4 answered.");
   eddy.status = "waiting";
-  assert.equal(App.answersStatus(round.state(), 90), "3 of 4 answered. Still asking Eddy Lee; Guild Street waits up to 90 seconds for each.");
+  assert.equal(App.answersStatus(round.state(), 90), "3 of 4 answered. Each has 90 seconds.");
   assert.deepEqual(MemberRound.ANSWERED, ["stands", "unclear", "rejected", "unchecked"]);
   assert.ok(MemberRound.ANSWERED.every((status) => MemberRound.FINAL.includes(status)), "An answered status is not final.");
 });

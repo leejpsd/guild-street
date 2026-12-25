@@ -24,6 +24,7 @@ import { MemberData } from "../js/member-data.js";
 import { MemberRules } from "../js/member-rules.js";
 import { MEMBER_PAGE, MEMBER_STYLES } from "../js/member-template.js";
 import { MyShop } from "../js/my-shop.js";
+import { PriceWords } from "../js/price-words.js";
 import { ShopData } from "../js/shop-data.js";
 import { ShopPreview } from "../js/shop-preview.js";
 import { MemberGenerator } from "../../../tools/gen-member.mjs";
@@ -254,6 +255,20 @@ test("the handle comes from the name and never takes another building's", () => 
   for (const name of ["Noor Haddad", "김민아", "Mina", "9 Lives Studio"]) {
     assert.match(ShopData.handleFrom(name, ["mina"]), /^[a-z][a-z0-9]{1,29}$/);
   }
+});
+
+test("a shop's name is used whole, a person's by the first name", () => {
+  const page = (name) => ShopPreview.profileHtml(ShopData.toData(form({...NOOR, name: name}), "x"), TODAY);
+  for (const [name, called] of [["Demo Shop", "Demo Shop"], ["9 Lives Studio", "9 Lives Studio"], ["Noor Haddad", "Noor"]]) {
+    for (const words of [`Work ${called} takes`, `In ${called}'s own words.`, `${called}'s agent`]) {
+      assert.ok(page(name).includes(words), `the page of ${name} does not say "${words}"`);
+    }
+  }
+  assert.doesNotMatch(page("Demo Shop"), /Demo(?! Shop)/);
+  // the board says it the same way once the shop is in a round
+  assert.match(App.declineLines({decidedBy: "agent", rules: []}, {name: "Demo Shop"}).flat().join(" "), /Demo Shop's/);
+  assert.equal(App.chartPointText({work: [{name: "Mina Park"}, {name: "Demo Shop"}], cents: 414000, currency: "USD"}).split(",")[0], "Mina + Demo Shop");
+  assert.equal(PriceWords.party({members: [{name: "Demo Shop"}]}).whose, "Demo Shop's");
 });
 
 test("each problem is on its field, in the visitor's words", () => {

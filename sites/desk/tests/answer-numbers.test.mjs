@@ -217,10 +217,9 @@ test("a right date with another day's name stands, and the card says so: the rea
       assert.deepEqual(notes(card), [`Same date, wrong weekday: their agent wrote ${said}; their site states Thu, Jan 21, 2027.`]);
       // Each date is one piece (board-world.css .whole-date): "wrote Wed," never ends a line.
       assert.deepEqual(lines(card)[0].children.filter((child) => child.className === "whole-date").map((child) => child.textContent), [said, "Thu, Jan 21, 2027"]);
-      // Right under the verdict, in the open: not in a list, not in "All their agent wrote".
+      // Right under the name, in the open: not in a list, not in "All their agent wrote".
       const body = card.children[0].children.find((child) => child.className === "shop-body");
-      assert.deepEqual(body.children.slice(0, 3).map((child) => child.className), ["verdict", "weekday-slip", "claims"]);
-      assert.equal(body.children[0].textContent, "Answer stands");
+      assert.deepEqual(body.children.slice(0, 2).map((child) => child.className), ["weekday-slip", "claims"]);
     }
     // The real answers with the right day stand, and so does each slip once its day is right.
     for (const [handle, sentence] of [

@@ -60,7 +60,10 @@ import { TeamSchedule } from "./team-schedule.js";
  */
 export class MemberRound {
   /**
-   * What each member's status says on the board.
+   * What each member's status says. The card shows it while a member is waited for and when
+   * something is wrong. "Answer stands" is on no card: one that says what they take and what they
+   * decline needs no word for it (App.answerCard()). The recorded run was read with this word, and
+   * its generator checks every answer against that (recordings/make-recording.mjs).
    */
   static VERDICTS = {
     waiting: "Waiting for their agent",

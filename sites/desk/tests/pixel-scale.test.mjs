@@ -184,7 +184,7 @@ test("the street draws with the scale: exact canvases, pixelated, sprites and HT
   assert.ok(street.includes("g.drawImage(c, Math.round(x - c.ax) * N, Math.round(y - c.ay) * N, c.width * N, c.height * N)"), "sprites land on whole art pixels");
   assert.doesNotMatch(street, /Math\.round\(k\)/, "--px is the art pixel itself, not a rounded k");
   assert.ok(lot.includes("this.scale = this.R ? zoomStep(scale, this.R.n, LotControl.ZOOM) : scale;"));
-  assert.ok(lot.includes("this.el.world.style.transformOrigin = `${R.grid(box.x + box.w / 2)}px ${R.grid(box.y + box.h * 0.62)}px`;"));
+  assert.ok(lot.includes("this.el.world.style.transformOrigin = `${R.grid(this.cameraX(box.x + box.w / 2))}px ${R.grid(box.y + box.h * 0.62)}px`;"));
   assert.match(css, /#street \.world > canvas \{[^}]*image-rendering: pixelated;/);   // p2street2: the world's own two (the signs' letters are canvases too)
   assert.match(css, /#street \.plank canvas\.letters \{[^}]*image-rendering: pixelated;/);
   // the wooden planks in art pixels, as the signs are

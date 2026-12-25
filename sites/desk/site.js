@@ -9,7 +9,7 @@
 // It also dresses the assistant's column as the guildmaster's (design/v2), from the page and
 // without changing the runtime: the model in use under the conversation, a fold for the
 // conversation, a name for the chat input, and each change the assistant makes to the page
-// said in one plain line, with exactly what it sent kept under "What it sent".
+// said in one plain line and what it sent in words, with the exact call folded under them.
 import { App } from "./js/board.js";
 import { Figures } from "./js/figures.js";
 import { MemberCalls } from "./js/member-calls.js";
@@ -57,6 +57,13 @@ export class AssistantMount {
   static DONE_OTHER = "The guildmaster updated your board.";
 
   /**
+   * Who the chat says is working while an answer is made, by the agent's id in the network
+   * (runtime/turn-status.js). The scoper is the guildmaster's own helper: visitors know of one
+   * agent here, so its work is said as his.
+   */
+  static AGENT_NAMES = {desk: "The guildmaster", scoper: "The guildmaster"};
+
+  /**
    * The confirmation dialog's words for each irreversible action. Name each button after
    * what it does, so that "Cancel" never has two meanings. With no irreversible action,
    * leave this empty.
@@ -79,6 +86,7 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
+      booted.engine.agentNames = AssistantMount.AGENT_NAMES;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
@@ -375,9 +383,12 @@ export class AssistantMount {
   /**
    * Say each change the assistant makes to the page in one plain line in the chat. The
    * runtime's notice (runtime/action-notice.js) still builds the entry, with the action,
-   * its site, its arguments and the outcome, before the change runs; this keeps all of it
-   * and writes the plain line as its title. skin.css shows the line, then the destination and
-   * the arguments (spec 3.1: shown before a write, without opening anything), then the outcome.
+   * its site, its arguments and the outcome, before the change runs; this keeps all of it,
+   * writes the plain line as its title, and says the arguments in words under it. Spec 3.1 asks
+   * that the destination and the arguments be shown before a write: both are, without opening
+   * anything, in words a visitor reads (callWords(), and the site on the fold's own line). The exact
+   * call as it is sent is folded under them, as the skill's confirmation dialog keeps it
+   * under "Technical details". A change this has no words for keeps its exact call open.
    *
    * :param engine: The runtime's engine.
    */
@@ -481,10 +492,37 @@ export class AssistantMount {
   }
 
   /**
-   * Make the runtime's title the plain line, for one notice, or bring it up to date. The
-   * runtime's title is the entry's first child and the runtime rewrites it and the outcome by
-   * position, so no element is added in front of them; the destination, the arguments and the
-   * outcome stay in the entry and stay visible (skin.css).
+   * What a change sends, in words: every package by its name and size, the request as it is written
+   * with its date, or whose team is chosen.
+   *
+   * :param item: The write: {action, origin, effect, arguments}.
+   * :return: The words, or "" for a change this has none for.
+   */
+  static callWords(item) {
+    const args = item.arguments || {};
+    if (item.action === "set_request") {
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(args.deadline || "") ? `Due ${Figures.dayText(args.deadline)}.` : (args.deadline ? `Due ${args.deadline}.` : "");
+      return [args.request ? `“${args.request}”` : "", due].filter(Boolean).join(" ");
+    }
+    if (item.action === "set_work_packages" && Array.isArray(args.packages)) {
+      const sizes = new Set(args.packages.map((entry) => entry.size));
+      const one = sizes.size === 1 && args.packages.length > 1;
+      const names = args.packages.map((entry) => (one ? entry.label : `${entry.label} (${entry.size})`)).join(", ") || "No packages";
+      const left = (args.leftOut || []).map((entry) => entry.words).join(", ");
+      return `${names}.${one ? ` All ${[...sizes][0]} size.` : ""}${left ? ` Left out: ${left}.` : ""}`;
+    }
+    if (item.action === "choose_team_option" && App.page && App.page.round) {
+      const option = App.page.round.teams ? App.page.round.option(args.option) : null;
+      return option ? `${[...new Set(App.page.round.optionState(option).work.map((entry) => entry.member))].join(" + ")}.` : "";
+    }
+    return "";
+  }
+
+  /**
+   * Make the runtime's title the plain line, for one notice, or bring it up to date; before the
+   * change runs, say in words what it sends, and fold the exact call under them. The runtime
+   * rewrites the title and the outcome, so no element is added; all of them stay in the entry and
+   * stay visible (skin.css).
    *
    * :param element: The runtime's notice entry.
    * :param item: The write: {action, origin, effect, arguments}.
@@ -510,6 +548,14 @@ export class AssistantMount {
         args.setAttribute("tabindex", "0");
         args.setAttribute("role", "group");
         args.setAttribute("aria-label", `Arguments of ${item.action}`);
+      }
+      const said = element.querySelector(".ns-action-notice-said");
+      const exact = element.querySelector(".ns-action-notice-exact");
+      const words = AssistantMount.callWords(item);
+      if (said && exact && words) {
+        said.textContent = words;
+        exact.querySelector("summary").textContent = `Call to ${new URL(item.origin).host}`;
+        exact.open = false;
       }
     }
     line.textContent = AssistantMount.noteText(item, finished, receipt);

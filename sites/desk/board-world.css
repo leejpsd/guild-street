@@ -747,12 +747,15 @@ body[data-view] #desk[data-started] .request-panel.is-editing {
 #desk .quest-tabs {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, calc(94 * var(--u)));
+  /* two beside each other on a phone, each with room for "Tomás takes it" on one line */
+  grid-template-columns: repeat(auto-fill, max(min(calc(94 * var(--u)), round(down, calc(50% - 1.5 * var(--u)), var(--u))), round(up, 126px, var(--u))));
   gap: calc(2 * var(--u)) calc(3 * var(--u));
   margin: calc(3 * var(--u)) calc(-4 * var(--u)) calc(-9 * var(--u)) calc(-4 * var(--u));
   padding: 0;
   list-style: none;
 }
+/* four beside each other beside the chat, also where 94 art pixels each are a few too many (1536 x 864 at 125%) */
+@media (min-width: 1280px) { #desk .quest-tabs { grid-template-columns: repeat(auto-fill, min(calc(94 * var(--u)), round(down, calc((100% - 9 * var(--u)) / 4), var(--u)))); } }
 #desk .quest-tabs[hidden], #desk[data-step="scope"] .quest-tabs { display: none; }
 #desk .quest-tabs > li {
   position: relative;
@@ -765,12 +768,14 @@ body[data-view] #desk[data-started] .request-panel.is-editing {
 #desk .quest-tabs > li[data-state="taken"] {
   border-image: none;
   border-width: 0;
-  /* the stub's torn edge is 6 art pixels deep (stub.png): the words start under it, never in it */
-  padding: calc(7 * var(--u)) calc(4 * var(--u)) calc(1 * var(--u));
+  /* the stub's torn edge is 6 art pixels deep (stub.png): the words start under it, never in it. With
+     its sides and foot its words have the room, and the lines, they had on the slip: nothing under the
+     request moves as slips are taken */
+  padding: calc(7 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u));
   background: url("assets/qb/stub.png") 0 0 / calc(16 * var(--u)) calc(6 * var(--u)) repeat-x;
   color: var(--qb-ink-2);
 }
-#desk .quest-tabs > li[data-state="taken"] .tab-label { font-weight: 400; color: var(--qb-ink-3); }
+#desk .quest-tabs > li[data-state="taken"] .tab-label { color: var(--qb-ink-3); }
 #desk .quest-tabs > li:is([data-state="nobody"], [data-state="changed"]) .tab-state { color: var(--qb-madder); font-weight: 700; font-style: italic; }
 
 /* ------------------------------------------------------------------ the steps: five notes, pinned or not */
@@ -883,7 +888,11 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .scope-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(3 * var(--u)) calc(8 * var(--u)); }
 #desk .scope-head :is(#scope-heading, .step-actions) { margin-block: 0; }
 @media (max-width: 640px) { #desk .scope-head .step-actions { flex: 1 1 100%; } }
-#desk .package-list { display: grid; grid-template-columns: repeat(auto-fill, calc(132 * var(--u))); gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: 0; border: 0; }
+/* p37: a request's packages side by side, so all of them and "Find members" are in a laptop's first
+   window (two to a row, the fourth was under its edge): four where the board has room for four
+   titles, three beside a narrower one. Whole art pixels wide, as the step notes over them. */
+#desk .package-list { --row: 3; display: grid; grid-template-columns: repeat(var(--row), round(down, calc((100% - (var(--row) - 1) * 6 * var(--u)) / var(--row)), var(--u))); gap: calc(6 * var(--u)); margin: 0 0 calc(8 * var(--u)); padding: 0; border: 0; }
+@media (min-width: 960px) and (max-width: 1099px), (min-width: 1280px) { #desk .package-list { --row: 4; } }
 /* no package, no range to explain, and no room held for one */
 #desk .package-list:empty { margin: 0; }
 #desk .package-list:empty ~ .column-note { display: none; }
@@ -893,9 +902,9 @@ body[data-view] #desk .board-columns { gap: 0; }
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-content: start;   /* a slip as tall as its neighbour keeps its own lines together */
-  gap: 0 calc(4 * var(--u));
-  padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u)) calc(6 * var(--u));
+  grid-template-rows: auto auto minmax(44px, 1fr);   /* what it is, how big, what comes first, each at one height across the row */
+  gap: 0 calc(3 * var(--u));
+  padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u)) calc(6 * var(--u));
   border-top-width: calc(5 * var(--u));
 }
 #desk .package-card::before {
@@ -908,7 +917,14 @@ body[data-view] #desk .board-columns { gap: 0; }
   background: url("assets/qb/pin-brass.png") 0 0 / 100% 100% no-repeat;
 }
 #desk .package-head { display: grid; gap: 0; }
+#desk .package-card > :is(.package-head, .package-hours) { grid-column: 1 / -1; }
+#desk .package-card > .package-actions { grid-column: 2; grid-row: 3; align-self: end; }
 #desk .package-label { font: 700 1.0625rem/1.25 var(--qb-font); color: var(--qb-ink); }
+/* four on a narrower board: "Landing page design" and "Standard · 16–32 hours" each on one line */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  #desk .package-label { font-size: 1rem; }
+  #desk .package-card { padding-inline: calc(3 * var(--u)) var(--u); }
+}
 #desk .package-kind, #desk .package-hours, #desk .package-follows { color: var(--qb-ink-2); font-size: .875rem; margin: 0; }
 #desk .package-range { white-space: nowrap; }
 #desk .package-actions button { background: none; border: 0; padding: 0 calc(2 * var(--u)); min-height: 44px; color: var(--qb-ink); font: 600 .9375rem/1 var(--qb-font); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
@@ -1116,8 +1132,8 @@ body[data-view] #desk .board-columns { gap: 0; }
 #desk .answers-board .shop-body { margin: 0; background: none; border: 0; padding: calc(3 * var(--u)) 0 0; display: grid; gap: calc(3 * var(--u)); color: var(--qb-cream); }
 #desk .answers-board .verdict { margin: 0; text-align: center; font: 700 .875rem/1.3 var(--qb-font); color: #c6e8ad; }
 #desk .answers-board .shop.is-left-out .verdict { color: #ffd0bd; }
-/* a right date with another day's name (js/board.js, weekdayNote()): the answer stands, and the
-   card says so in plain cream. The slip pinned below it reaches 9u up: the last line stays clear
+/* a right date with another day's name (js/board.js, weekdayNote()): the answer is taken as right, and
+   the card says so in plain cream. The slip pinned below it reaches 9u up: the last line stays clear
    of the pin */
 #desk .answers-board .weekday-slip { margin: 0; padding: 0 calc(2 * var(--u)); color: var(--qb-cream); font-size: .875rem; line-height: 1.4; text-align: center; text-wrap: balance; }
 #desk .answers-board .weekday-slip .whole-date { white-space: nowrap; }
@@ -1154,11 +1170,14 @@ body[data-view] #desk .board-columns { gap: 0; }
 }
 #desk .claims > li.is-decline::before { background-image: url("assets/qb/pin-iron.png"); }
 #desk .claim-line { display: flex; flex-wrap: wrap; gap: 0 .35em; align-items: baseline; margin: 0; color: var(--qb-ink); }
-#desk .claim-verb { font-weight: 400; font-size: .875rem; color: var(--qb-ink-2); }
+/* what they take and what they turn down is the first thing read on a card, by the word and not by
+   its colour alone */
+#desk .claim-verb { font: 700 1.125rem/1.2 var(--qb-font); color: var(--qb-green); }
 /* side by side, every slip starts the same way: the verb, then what */
 @media (min-width: 641px) { #desk .answers-board .claim-verb { flex-basis: 100%; } }
 #desk .claim-what { font: 700 1rem/1.25 var(--qb-font); color: var(--qb-ink); }
-#desk .is-decline .claim-verb { color: var(--qb-madder); font-weight: 700; }
+#desk .is-decline .claim-verb { color: var(--qb-madder); }
+#desk .claims .figures .whole-date { white-space: nowrap; }
 #desk .claims .figures { display: flex; flex-direction: column; gap: 0; margin: calc(2 * var(--u)) 0 0; color: var(--qb-ink-2); font-size: .9375rem; line-height: 1.35; }
 #desk .claims .figures .money { order: -1; font: 700 1.875rem/1.1 var(--qb-font); color: var(--qb-ink); letter-spacing: -.01em; }
 #desk .claims .rule-quoted { margin: calc(2 * var(--u)) 0 0; padding: 0; background: none; border: 0; font-style: italic; color: var(--qb-ink); font-size: .9375rem; }
@@ -1189,7 +1208,7 @@ body[data-view] #desk .board-columns { gap: 0; }
   #desk .answers-board .shop-front { grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(5 * var(--u)); }
   #desk .answers-board .shop-sign { justify-items: start; }
   #desk .answers-board :is(.verdict, .weekday-slip), #desk .not-asked-line { text-align: left; }
-  #desk .answers-board .shop:not(.is-left-out) .weekday-slip { padding-left: 0; padding-right: 0; }   /* starts where "Answer stands" does */
+  #desk .answers-board .shop:not(.is-left-out) .weekday-slip { padding-left: 0; padding-right: 0; }   /* starts where the slips do */
   #desk .answers-board .shop.is-waiting .verdict { font-size: 1.125rem; }
 }
 
@@ -1430,7 +1449,8 @@ body[data-view] #desk .board-columns { gap: 0; }
     url("assets/qb/seal-slit.png") calc(10 * var(--u)) 0 / calc(12 * var(--u)) calc(3 * var(--u)) no-repeat,
     url("assets/qb/seal.png") 0 0 / 100% 100% no-repeat;
 }
-/* who signed, and how it was checked, at the seal's two sides */
+/* that anyone can check it, and how it was checked, at the seal's two sides. Who signed is the
+   letterhead's (p37) */
 #desk .chiro-theirs > .verify {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1441,33 +1461,32 @@ body[data-view] #desk .board-columns { gap: 0; }
   border-top: 0;
 }
 #desk .chiro-theirs .verified { display: block; text-align: right; }
+#desk .chiro-theirs:not(.is-stacked) .verified { padding-top: 7px; }   /* on one line with "How it was checked" */
 #desk .chiro-theirs .verified::before { content: none; }
-#desk .signed-by > span { display: inline-block; }
 #desk .chiro-theirs .verify-more > summary { font: 700 1rem/1.3 var(--qb-font); }
 /* what is under "How it was checked": one size, each on its own */
 #desk .result .verify-more > :not(summary) { margin: calc(3 * var(--u)) 0 0; font-size: .875rem; line-height: 1.5; max-width: 68ch; }
 /* no room between the letters for the slip (a phone): it hangs under them both, from the middle of
-   each letter's foot, then the seal, on the same middle line. The signature's two sentences stand at
-   the seal's two sides, and how it was checked under it: with both sentences under the seal they ran
-   off a phone's first window */
+   each letter's foot, then the seal, on the same middle line, with its line and "How it was checked" at
+   its two sides as on a wide sheet: under the seal they ran off a phone's first window */
 #desk .is-stacked .post-sum { --most: 1.375rem; }
 #desk .is-stacked .post-what { margin-top: calc(8 * var(--u)); }
 #desk .is-stacked .post { padding-bottom: calc(4 * var(--u)); }
 #desk .is-stacked .price-slip { grid-area: 2 / 1 / 3 / -1; margin-top: calc(13 * var(--u)); }
-#desk .is-stacked > .verify { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding-top: calc(5 * var(--u)); }
-#desk .result .is-stacked .verified { font-size: 1rem; text-align: center; min-height: calc(34 * var(--u)); }
-/* the seal hangs in the 30 art pixels between the two, its wax clear of both */
-#desk .is-stacked .signed-by { display: grid; grid-template-columns: minmax(0, 1fr) calc(30 * var(--u)) minmax(0, 1fr); align-items: center; }
-#desk .is-stacked .signed-by > span { text-wrap: balance; }
-#desk .is-stacked .signed-by > span:first-child { justify-self: end; text-align: right; }
-#desk .is-stacked .signed-by > span:last-child { grid-column: 3; justify-self: start; text-align: left; font-weight: 500; font-size: .875rem; }
-#desk .is-stacked .verify-more > summary { justify-self: center; }
-/* text set much larger than usual does not fit beside the seal: it goes under it. The 13em is the
-   signature's own, so it grows with the reader's text size */
-#desk .is-stacked .verified { container-type: inline-size; }
+#desk .is-stacked > .verify { column-gap: calc(30 * var(--u)); row-gap: 0; padding-top: calc(5 * var(--u)); container-type: inline-size; }
+#desk .result .is-stacked .verified { font-size: .875rem; }
+#desk .is-stacked :is(.verified, .verify-more > summary) { align-content: center; min-height: calc(34 * var(--u)); padding-block: 0; }
+#desk .is-stacked .verify-more > summary { padding-left: 1.15em; text-indent: -1.15em; }
+/* what unfolds is as wide as the sheet, under the seal */
+#desk .result .is-stacked .verify-more > :not(summary) { margin-left: calc(-100% - 30 * var(--u)); }
+/* text set much larger than usual does not fit beside the seal: it goes under it. An em here is the
+   reader's own text size */
 @container (max-width: 13em) {
-  #desk .is-stacked .signed-by { display: block; padding-top: calc(34 * var(--u)); }
-  #desk .is-stacked .signed-by > span:nth-child(n) { display: block; text-align: center; }
+  #desk .is-stacked :is(.verified, .verify-more) { grid-column: 1 / -1; text-align: center; }
+  #desk .result .is-stacked .verified { padding-top: calc(34 * var(--u)); }
+  #desk .is-stacked .verify-more { margin-top: calc(5 * var(--u)); }
+  #desk .is-stacked .verify-more > summary { justify-self: center; }
+  #desk .result .is-stacked .verify-more > :not(summary) { margin-left: 0; text-align: left; }
 }
 /* no price: each letter's loose end hangs under it */
 #desk .two-letters.is-apart.is-stacked { padding-bottom: calc(14 * var(--u)); }
@@ -1892,8 +1911,11 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .step-link[aria-current="step"] { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; column-gap: calc(3 * var(--u)); padding: calc(2 * var(--u)) calc(3 * var(--u)); }
   #desk .step-link[aria-current="step"] .step-number { grid-row: auto; }
   #desk .step-link[aria-current="step"] .step-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; font-size: .9375rem; }   /* "Unverified sheet" takes two lines (pre-deploy QA 12/24, defect 7: it ran 29px out of its note) */
-  /* the scope's slips take the board's width */
+  /* the scope's slips take the board's width, "Edit" beside the words */
   #desk .package-list { grid-template-columns: minmax(0, 1fr); }
+  #desk .package-card { grid-template-rows: none; align-content: start; }
+  #desk .package-card > :is(.package-head, .package-hours, .package-follows) { grid-column: 1; }
+  #desk .package-card > .package-actions { grid-row: 1 / span 3; align-self: center; }
 }
 /* where the current step's note is too narrow for that (the smallest phones), its name goes under
    its number (after the rule above, which sets them side by side) */
@@ -2001,6 +2023,19 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .is-deal .letters-say { margin-top: 0; }
   #desk .is-deal .two-letters { margin-top: var(--u); }
 }
+/* text made large on a phone (200% at 390 px): the agreed amounts ran off the sheet and the terms stood
+   in a column three letters wide. A member takes a line, the two amounts the next, and each term
+   stands under its name. No phone at the usual text size comes near this width in ems. */
+@container (max-width: 12em) {
+  #desk .result .term-amounts, #desk .result .term-amounts tbody { display: block; }
+  #desk .result .term-amounts tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #desk .result .term-amounts tr > :first-child { grid-column: 1 / -1; }
+  #desk .result .term-amounts .who .addr { width: auto; margin-right: 0; }
+  #desk .result .term-amounts .head-row th:last-child { width: auto; }
+  #desk .result .trade { grid-template-columns: minmax(0, 1fr); }
+  #desk .result .term-work td[data-label] { padding-left: 0; }
+  #desk .result .term-work td[data-label]::before { position: static; display: block; }
+}
 /* on the narrowest phones a long address in "Who does what, and when" ended on the paper's torn edge */
 @media (max-width: 374px) { #desk .result .term-work td[data-label] { padding-left: 5.5rem; } }
 /* one column (a phone, a tablet; the user's decision, 12/23): the cut and the letters right under the
@@ -2014,9 +2049,9 @@ body[data-view] #desk .assistant > .gm-fold { grid-column: 1 / -1; grid-row: 2; 
   #desk .is-deal .result-body > :is(.traded, .deadline-why) { order: 4; }
   #desk .is-deal .result-body > .not-covered { order: 5; }
 }
-/* a low window (a 1366 x 768 laptop) under the recorded run's band: closer rows, so the sheet is in the
-   window down to who signed it */
-@media (min-width: 1100px) and (max-height: 800px) {
+/* a low window (a laptop, 1366 x 768 or 1536 x 864) under the recorded run's band: closer rows, so the
+   sheet is in the window down to its seal */
+@media (min-width: 1100px) and (max-height: 880px) {
   #desk .result.sheet.is-deal { padding-top: calc(2 * var(--u)); }
   #desk .is-deal .result-body { row-gap: 8px; margin-top: -4px; }
   #desk .is-deal .term-amounts :is(th, td), #desk .is-deal .trade { padding-block: 4px; }

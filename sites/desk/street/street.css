@@ -682,6 +682,22 @@ body[data-view="street"] { overflow-x: clip; }
   #street .lot-card[data-kind="note"] { width: 27rem; }
   #street .lot-card[data-kind="note"] .lot-card-title { font-size: calc(10px + .9vw); }
   #street .lot-card .wood { font-size: calc(7px + .65vw); }
+  /* p37: just built, the card is one low strip: what it says, the job button, the two links. Low enough
+     to hang under your sign at every laptop size; taller, it had no room there and stood on Tally House. */
+  #street .lot-card[data-kind="note"]:not([data-place="sheet"], :has(#lot-card-cant:not([hidden]))) {
+    grid-template-columns: max-content max-content max-content;
+    align-items: center;
+    gap: 0 18px;
+    width: auto;
+    padding: 6px 14px 5px 16px;
+    & :is(.lot-card-head, .lot-card-foot) { display: contents; }
+    & .lot-card-title { font-size: 1rem; }
+    & .lot-card-line { grid-column: 1; width: 15.5rem; font-size: .875rem; line-height: 1.2; text-wrap: balance; }
+    & .wood { grid-area: 1 / 2 / span 3; min-height: 40px; padding: .4rem .8rem .5rem; white-space: nowrap; }
+    & :is(.pin-close, .example) { justify-self: end; min-height: 24px; padding: 0; font-size: .875rem; }
+    & .pin-close { grid-area: 1 / 3 / span 3; align-self: start; }
+    & .example { grid-area: 1 / 3 / span 3; align-self: end; }
+  }
   /* D1 (pre-deploy QA 12/17): on the tall street of a desktop window the card is the phone's
      sheet (street/lot.js placeCard()), so it runs the window's whole width, as a phone's does */
   #street .lot-card[data-place="sheet"], #street .lot-card[data-place="sheet"][data-kind="note"] { width: auto; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }

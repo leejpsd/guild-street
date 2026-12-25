@@ -20,6 +20,7 @@
 //
 // PRIVATE: it is given the cap, so only the settle step uses it (js/settle-step.js).
 import { Figures } from "./figures.js";
+import { MemberRules } from "./member-rules.js";
 
 /**
  * The words round a sheet's price.
@@ -35,7 +36,7 @@ export class PriceWords {
   static party(receipt) {
     const members = receipt.members || [];
     if (members.length === 1) {
-      const first = String(members[0].name).trim().split(/\s+/)[0];
+      const first = MemberRules.shortName({name: String(members[0].name)});
       return {one: true, whose: `${first}'s`, who: first, quotes: "public quote"};
     }
     return {one: false, whose: "the team's", who: "The team", quotes: "public quotes"};

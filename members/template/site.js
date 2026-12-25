@@ -20,6 +20,12 @@ export class AssistantMount {
   static GREETING = `I'm ${MemberRules.shortName(MEMBER)}'s agent. Ask what ${MemberRules.shortName(MEMBER)} takes on, when ${MemberRules.shortName(MEMBER)} can start or what a job costs.`;
 
   /**
+   * Who the chat says is working while an answer is made, by the agent's id in the network
+   * (runtime/turn-status.js). Without it the line would be made of the id: "Jp is working…".
+   */
+  static AGENT_NAMES = {[MEMBER.handle]: `${MemberRules.shortName(MEMBER)}'s agent`};
+
+  /**
    * The confirmation dialog's words for each irreversible action. The member site has
    * none yet, so this is empty.
    */
@@ -72,6 +78,7 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
+      booted.engine.agentNames = AssistantMount.AGENT_NAMES;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;

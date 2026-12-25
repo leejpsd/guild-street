@@ -32,11 +32,13 @@ function rulesFor(wanted) {
  */
 class BoardV2Test {
   /**
-   * The signature line on a checked sheet (user decision, 12/13): two sentences, no dash.
+   * The signature's two sentences on a checked sheet (user decision, 12/13), with no dash: who signed
+   * it is the letterhead, over the price and the amounts; that anyone can check it stands at the seal.
    */
   static testSignatureLine() {
-    assert.equal(SettleTerms.SIGNED, "Signed by Tally House. Anyone can check the signature.");
-    assert.doesNotMatch(SettleTerms.SIGNED, /—/);
+    assert.equal(SettleStep.FROM, "Signed by Tally House");
+    assert.equal(SettleTerms.SIGNED, "Anyone can check the signature.");
+    assert.doesNotMatch(SettleStep.FROM + SettleTerms.SIGNED, /—/);
   }
 
   /**
@@ -267,8 +269,9 @@ class BoardV2Test {
 
   /**
    * Each change the assistant makes to the page leads with one plain line in the chat. Under
-   * it, before the change runs and with nothing to open, the runtime's entry shows the
-   * destination (the action and the site) and the arguments, then the outcome (spec 3.1).
+   * it, before the change runs and with nothing to open, stands what it sends, in words, and the
+   * site it goes to (spec 3.1: the destination and the arguments), then the outcome. The exact call
+   * is folded under the site's name; a change the page has no words for keeps it open.
    */
   static testChatSaysEachChangeInOneLine() {
     const item = (action, args = {}) => ({action: action, origin: "http://127.0.0.1:8080", effect: "write", arguments: args});
@@ -289,8 +292,12 @@ class BoardV2Test {
       onActionNotice: (write) => {
         const made = ActionNotice.show(msgs, write);
         // The stand-in cannot search, so it is told what the page code looks for in the entry.
-        made.element.provide(".ns-action-notice-title", [made.element.children[0]]);
-        made.element.provide(".ns-action-notice-args", [made.element.children[2]]);
+        const [title, said, exact] = made.element.children;
+        made.element.provide(".ns-action-notice-title", [title]);
+        made.element.provide(".ns-action-notice-said", [said]);
+        made.element.provide(".ns-action-notice-exact", [exact]);
+        made.element.provide(".ns-action-notice-args", [exact.children[2]]);
+        exact.provide("summary", [exact.children[0]]);
         return {element: made.element, done: (receipt) => { made.done(receipt); outcomes.push(receipt); }};
       },
     };
@@ -299,23 +306,35 @@ class BoardV2Test {
     const notice = engine.onActionNotice(item("set_request", args));
     const entry = notice.element;
     assert.match(entry.className, /\bgm-note\b/);
-    // The runtime rewrites its title and outcome by position, so the entry's children stay
-    // as it made them: title (now the plain line), destination, arguments, outcome.
+    // The entry's children stay as the runtime made them: title (now the plain line), the words,
+    // the exact call (its name, destination, arguments), outcome.
     assert.equal(entry.children.length, 4);
-    const [line, where, argsBox, outcome] = entry.children;
+    const [line, words, exact, outcome] = entry.children;
+    const [call, where, argsBox] = exact.children;
     assert.equal(line.className, "ns-action-notice-title");
     assert.equal(line.textContent, "The guildmaster is changing your board…");
+    assert.equal(words.textContent, "“A landing page for our app in Japanese.” Due Sun, Jan 10, 2027.");
+    assert.deepEqual([exact.className, exact.open, call.textContent], ["ns-action-notice-exact", false, "Call to 127.0.0.1:8080"]);
     assert.equal(where.textContent, "set_request on http://127.0.0.1:8080 (write)");
     assert.equal(argsBox.textContent, JSON.stringify(args, null, 2));
     assert.equal(outcome.getAttribute("role"), "status");
     assert.equal(outcome.textContent, "Running…");
-    // Before the write runs, the destination, the arguments and the outcome are shown: no
-    // hidden attribute, and no rule of the skin takes them off the screen or out of sight.
-    for (const element of [line, where, argsBox, outcome]) {
+    // The words for each change name everything it puts on the board; one without words is left
+    // as the runtime made it, its exact call open.
+    const packages = (...sizes) => ({packages: ["Landing page design", "Japanese copy"].slice(0, sizes.length).map((label, i) => ({kind: "design", size: sizes[i], label: label}))});
+    assert.equal(AssistantMount.callWords(item("set_work_packages", packages("standard", "standard"))), "Landing page design, Japanese copy. All standard size.");
+    assert.equal(AssistantMount.callWords(item("set_work_packages", packages("large", "small"))), "Landing page design (large), Japanese copy (small).");
+    assert.equal(AssistantMount.callWords(item("set_work_packages", {...packages("large"), leftOut: [{words: "a shoe photo", why: "other"}]})), "Landing page design (large). Left out: a shoe photo.");
+    const other = engine.onActionNotice(item("something_new", {a: 1})).element.children;
+    assert.deepEqual([other[1].textContent, other[2].open, other[2].children[0].textContent], ["", true, "The exact call"]);
+    // Before the write runs, the words, the site, the exact call to open and the outcome are shown:
+    // no hidden attribute, and no rule of the skin takes them off the screen or out of sight.
+    for (const element of [line, words, exact, call, where, argsBox, outcome]) {
       assert.ok(!element.hidden && element.getAttribute("hidden") === null);
     }
-    for (const part of ["title", "where", "args", "outcome"]) {
-      const rules = rulesFor(new RegExp(`^#agent-app \\.gm-note > \\.ns-action-notice-${part}$|^#agent-app \\.ns-action-notice-${part}$`));
+    assert.deepEqual(rulesFor(/^#agent-app \.gm-note > \.ns-action-notice-said:empty$/).map((rule) => rule.trim()), ["display: none;"]);
+    for (const part of ["title", "said", "exact", "where", "args", "outcome"]) {
+      const rules = rulesFor(new RegExp(`^#agent-app \\.gm-note > \\.ns-action-notice-${part}$|^#agent-app \\.ns-action-notice-exact \\.ns-action-notice-${part}$|^#agent-app \\.ns-action-notice-${part}$`));
       assert.ok(rules.length > 0, `skin.css does not style the notice's ${part}.`);
       for (const declarations of rules) {
         assert.doesNotMatch(declarations, /display:\s*none|visibility:\s*hidden|clip-path|position:\s*absolute|width:\s*1px|height:\s*1px|opacity:\s*0\b/, `${part}: ${declarations}`);
@@ -340,6 +359,8 @@ class BoardV2Test {
     bare.provide(".ns-action-notice-title", []);
     bare.provide(".gm-note-line", []);
     bare.provide(".ns-action-notice-args", []);
+    bare.provide(".ns-action-notice-said", []);
+    bare.provide(".ns-action-notice-exact", []);
     const quiet = {onActionNotice: () => ({element: bare})};
     AssistantMount.plainNotices(quiet);
     const bareNotice = quiet.onActionNotice(item("set_request", args));

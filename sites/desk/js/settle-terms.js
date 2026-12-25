@@ -70,9 +70,9 @@ export class SettleTerms {
   static NO_FEE = "Guild Street takes no fee. Payment and contract stay between you and each person. This sheet is a record of agreed terms, not a contract.";
 
   /**
-   * The line that says who signed the sheet.
+   * The line beside the seal. Who signed is the sheet's letterhead (SettleStep.FROM).
    */
-  static SIGNED = "Signed by Tally House. Anyone can check the signature.";
+  static SIGNED = "Anyone can check the signature.";
 
   /**
    * What stands in its place when the signature does not check in this browser.

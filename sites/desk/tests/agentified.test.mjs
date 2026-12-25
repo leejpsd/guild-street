@@ -830,7 +830,7 @@ class DeskSiteTest {
     assert.equal(document.getElementById("package-size").validationMessage, "");
     const list = document.getElementById("package-list");
     assert.equal(list.children.length, 3);
-    assert.deepEqual(DeskHarness.allTexts(list.children[1]).slice(0, 5), ["Landing page build", "Front-end development", "Large · Typical range: ", "40–80 hours", "Starts after Landing page design"]);   // the range is a part of its own: it never breaks
+    assert.deepEqual(DeskHarness.allTexts(list.children[1]).slice(0, 5), ["Landing page build", "Front-end development", "Large · ", "40–80 hours", "Starts after Landing page design"]);   // the range is a part of its own: it never breaks
     assert.equal(document.getElementById("packages-empty").hidden, true);
     assert.equal(document.getElementById("find-members").disabled, false);
     assert.equal(document.getElementById("board-status").textContent, "3 work packages on the board.");
@@ -848,7 +848,7 @@ class DeskSiteTest {
       {kind: "logo", size: "large", label: "Bakery logo", follows: null, typicalHours: [16, 32]},
       {kind: "design", size: "small", label: "Menu card", follows: "logo", typicalHours: [8, 16]},
     ]);
-    assert.deepEqual(DeskHarness.allTexts(document.getElementById("package-list").children[1]).slice(0, 5), ["Menu card", "Design", "Small · Typical range: ", "8–16 hours", "Starts after Bakery logo"]);
+    assert.deepEqual(DeskHarness.allTexts(document.getElementById("package-list").children[1]).slice(0, 5), ["Menu card", "Design", "Small · ", "8–16 hours", "Starts after Bakery logo"]);
     const kept = await DeskHarness.readState();
     await assert.rejects(DeskHarness.call(WRITE_ACTION, {packages: [{kind: "photography", size: "small", label: "Photos"}]}), /Invalid arguments/);
     await assert.rejects(DeskHarness.call(WRITE_ACTION, {packages: [{kind: "logo", size: "huge", label: "Logo"}]}), /Invalid arguments/);
@@ -1648,9 +1648,11 @@ class DeskSiteTest {
       App.page.recordRequest = original;
     }
     const args = JSON.stringify({request: "A logo for my café.", deadline: "2026-12-15"}, null, 2);
-    assert.deepEqual(seenByExecute, [[["The assistant is changing this page", "set_request on http://127.0.0.1:8080 (write)", args, "Running…", "status"]]]);
+    assert.deepEqual(seenByExecute, [[["The assistant is changing this page", "The exact call", "set_request on http://127.0.0.1:8080 (write)", args, "Running…", "status"]]]);
+    // With no page to say the call in words, the exact call stands open (the desk folds it: tests/board-v2.test.mjs).
+    assert.equal(msgs.children[0].children[2].open, true);
     assert.equal(msgs.children.length, 1);
-    assert.deepEqual(DeskHarness.allTexts(msgs.children[0]).filter((value) => value !== "status"), ["The assistant changed this page", "set_request on http://127.0.0.1:8080 (write)", args, "Done."]);
+    assert.deepEqual(DeskHarness.allTexts(msgs.children[0]).filter((value) => value !== "status"), ["The assistant changed this page", "The exact call", "set_request on http://127.0.0.1:8080 (write)", args, "Done."]);
     assert.equal(msgs.children[0].className, "ns-msg bot ns-action-notice");
     // A refusal, then an unknown outcome and nothing run, each stay as a new entry.
     await dispatchToolCall(ctx, table.toolByName.get(`website_${REQUEST_ACTION}`), {deadline: "2026-11-30"}, null, []);
@@ -1668,8 +1670,9 @@ class DeskSiteTest {
     assert.equal(msgs.children.length, 4);
     // Markup in an argument stays text.
     const markup = ActionNotice.show(msgs, {action: REQUEST_ACTION, origin: BASE, effect: "write", arguments: {request: "<img src=x onerror=alert(1)>"}});
-    assert.match(markup.element.children[2].textContent, /<img src=x onerror=alert\(1\)>/);
-    assert.equal(markup.element.children[2].children.length, 0);
+    const sent = markup.element.children[2].children.at(-1);
+    assert.match(sent.textContent, /<img src=x onerror=alert\(1\)>/);
+    assert.equal(sent.children.length, 0);
     // The engine hands the page's notice to the runner, and none when the page set none.
     const engine = new Engine({originUrl: BASE});
     const llm = {baseUrl: "browser://mock", mock: true, publisherFunded: false};

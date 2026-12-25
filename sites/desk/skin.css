@@ -206,7 +206,9 @@ main#desk { padding-bottom: 24px; }
   #assistant {
     grid-column: 2; grid-row: 1 / span 4;
     position: sticky; top: 16px;
-    max-height: calc(100vh - 32px); overflow: auto; overscroll-behavior: contain;
+    /* no overscroll-behavior: with the pointer over this column the wheel still moves the page, once
+       the chat's log and the column have nothing more to scroll that way */
+    max-height: calc(100vh - 32px); overflow: auto;
     margin-top: 0;
   }
 }
@@ -1036,20 +1038,28 @@ main#desk { padding-bottom: 24px; }
 #agent-app .ns-action-notice-where { font: 400 .75rem/1.4 var(--gs-mono); overflow-wrap: anywhere; }
 #agent-app .ns-action-notice-args { max-height: 6.5em; overflow: auto; margin: 6px 0; padding: 6px 8px; font: 400 .75rem/1.45 var(--gs-mono); background: var(--gs-panel-2); border: 1px solid var(--gs-line); border-radius: 0; white-space: pre-wrap; }
 #agent-app .ns-action-notice-outcome { color: var(--gs-green); font-weight: 700; }
-/* site.js leads each change with one plain line. Under it, always visible and before the change
-   runs (spec 3.1): where it goes (the action and the site) and the arguments, in a box that scrolls
-   when they run long; then the outcome, which the runtime also sets as a status for screen readers.
-   The runtime's title is the plain line (site.js writes it there). */
-#agent-app .ns-action-notice.gm-note { max-width: 100%; margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--gs-line); border-radius: 0; background: none; font-size: .875rem; }
-#agent-app .gm-note > .ns-action-notice-title, #agent-app .gm-note-line { margin: 0; color: var(--gs-ink); font-weight: 400; font-style: italic; }
-#agent-app .gm-note > .ns-action-notice-where { margin: 6px 0 0; color: var(--gs-ink-2); }
-#agent-app .gm-note > .ns-action-notice-where::before { content: "Destination: "; font: 700 .75rem/1.4 var(--gs-font); color: var(--gs-ink); }
-#agent-app .gm-note > .ns-action-notice-args { max-height: 7.5em; margin: 4px 0 0; overflow: auto; overflow-wrap: anywhere; }
-#agent-app .gm-note > .ns-action-notice-args:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 1px; }
-#agent-app .gm-note > .ns-action-notice-args::before { content: "Arguments"; display: block; margin-bottom: 2px; font: 700 .75rem/1.4 var(--gs-font); color: var(--gs-ink); }
+/* site.js leads each change with one plain line and says under it what it sends, in words, before the
+   change runs (spec 3.1: the destination and the arguments, shown before a write). Then, on one
+   line, the exact call to the site it goes to, folded, and the outcome, which the runtime also sets as a
+   status for screen readers. A change with no words for it keeps its call open (runtime/action-notice.js). */
+#agent-app .ns-action-notice.gm-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; max-width: 100%; margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--gs-line); border-radius: 0; background: none; font-size: .875rem; }
+#agent-app .gm-note > .ns-action-notice-title, #agent-app .gm-note-line { grid-column: 1 / -1; margin: 0; color: var(--gs-ink); font-weight: 400; font-style: italic; }
+#agent-app .gm-note > .ns-action-notice-said { grid-column: 1 / -1; margin: 4px 0 0; color: var(--gs-ink-2); font-size: .8125rem; line-height: 1.45; overflow-wrap: anywhere; }
+#agent-app .gm-note > .ns-action-notice-said:empty { display: none; }
+#agent-app .gm-note > .ns-action-notice-exact { min-width: 0; }
+#agent-app .gm-note > .ns-action-notice-exact[open] { grid-column: 1 / -1; }
+#agent-app .ns-action-notice-exact > summary { min-height: 28px; padding: 5px 0; color: var(--gs-ink-2); font-size: .8125rem; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
+#agent-app .ns-action-notice-exact > summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+#agent-app .ns-action-notice-exact .ns-action-notice-where { margin: 2px 0 0; color: var(--gs-ink-2); }
+#agent-app .ns-action-notice-exact .ns-action-notice-where::before { content: "Destination: "; font: 700 .75rem/1.4 var(--gs-font); color: var(--gs-ink); }
+#agent-app .ns-action-notice-exact .ns-action-notice-args { max-height: 14em; margin: 4px 0 0; overflow: auto; overflow-wrap: anywhere; }
+#agent-app .ns-action-notice-exact .ns-action-notice-args:focus-visible { outline: 2px solid var(--gs-ink); outline-offset: 1px; }
+#agent-app .ns-action-notice-exact .ns-action-notice-args::before { content: "Arguments"; display: block; margin-bottom: 2px; font: 700 .75rem/1.4 var(--gs-font); color: var(--gs-ink); }
 #agent-app .gm-note > .ns-action-notice-outcome { margin: 4px 0 0; font-size: .8125rem; font-weight: 600; color: var(--gs-ink-2); }
 #agent-app .gm-note[data-outcome="refused"] > .ns-action-notice-outcome, #agent-app .gm-note[data-outcome="unknown"] > .ns-action-notice-outcome, #agent-app .gm-note[data-outcome="notRun"] > .ns-action-notice-outcome { color: var(--gs-error); }
 #agent-app .gm-note[data-outcome="done"] > .ns-action-notice-outcome { color: var(--gs-green); }
+/* a refusal and what is not known are sentences: they take the line under the fold */
+#agent-app .gm-note:is([data-outcome="refused"], [data-outcome="unknown"]) > .ns-action-notice-outcome { grid-column: 1 / -1; }
 #agent-app .gm-note[data-outcome="refused"] > .ns-action-notice-title, #agent-app .gm-note[data-outcome="unknown"] > .ns-action-notice-title, #agent-app .gm-note[data-outcome="refused"] .gm-note-line, #agent-app .gm-note[data-outcome="unknown"] .gm-note-line { font-style: normal; font-weight: 600; color: var(--gs-error); }
 #agent-app .ns-inputbar { flex-wrap: nowrap; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--gs-line); }
 #agent-app .ns-input { min-width: 0; flex: 1 1 auto; font: 400 .9375rem/1.3 var(--gs-font); border: 2px solid var(--gs-field); border-radius: 0; padding: 8px 10px; min-height: 44px; }
@@ -1578,8 +1588,8 @@ body:not([data-view="shop"]) > #shop-view { display: none; }
   min-height: 520px;
   max-height: 1100px;
   margin-top: 6px;
+  /* the wheel turns the page in the frame, as on that page itself, and at its end goes on to the form */
   overflow: auto;
-  overscroll-behavior: contain;
   border: 2px solid var(--gs-ink);
   border-radius: var(--guild-radius);
   background: #f6f5f1;

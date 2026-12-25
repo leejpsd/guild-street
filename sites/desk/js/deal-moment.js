@@ -332,15 +332,16 @@ export class DealStage {
    *
    * :param n: The drawing.
    * :param strung: Whether the price hangs between two letters.
-   * :param wide: Whether the letterhead stands beside "Deal", clear of the first beat.
+   * :param wide: Whether the letterhead stands beside "Deal". It says who signed, so it comes with
+   *     the signature's line, after the seal.
    */
   static held(n, strung = true, wide = true) {
     const at = DealStage.DEAL;
     const held = [];
     if (strung) {
-      held.push(...(n < at.price ? ["price"] : []), ...(n < at.run ? ["why", "terms", ...(wide ? ["from"] : [])] : []));
+      held.push(...(n < at.price ? ["price"] : []), ...(n < at.run ? ["why", "terms"] : []));
     }
-    held.push(...(n < at.seal ? ["seal"] : []), ...(n < at.end ? ["signed"] : []));
+    held.push(...(n < at.seal ? ["seal"] : []), ...(n < at.end ? ["signed", ...(wide ? ["from"] : [])] : []));
     return held;
   }
 

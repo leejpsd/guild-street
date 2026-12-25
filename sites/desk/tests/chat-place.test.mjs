@@ -56,6 +56,11 @@ class Box {
     return {top: top, bottom: top + this.part.height, height: this.part.height, left: this.side, right: this.side + 390};
   }
 
+  /** The parts here are headings and cards; the chat's Send is a control. */
+  closest() {
+    return this.id === "ns-input" ? this : null;
+  }
+
   getClientRects() {
     return this.part.height > 0 ? [this.getBoundingClientRect()] : [];
   }
@@ -134,8 +139,8 @@ test("the chat stays where it is in the window, however often the board above it
 });
 
 /** The page running, as it is before anybody has touched it, with its listeners to call. */
-function running() {
-  const page = phone();
+function running(more = {}) {
+  const page = phone(more);
   const heard = new Map();
   const listen = (name, handler) => heard.set(name, [...(heard.get(name) || []), handler]);
   globalThis.document.addEventListener = listen;
@@ -148,7 +153,7 @@ function running() {
   const place = new ChatPlace({moving: () => false, time: () => 0});
   place.start();
   page.y = 1780 - 265;
-  const act = (type, id, more = {}) => {
+  const act = (type, id = "request", more = {}) => {
     const event = {type: type, target: page.node(id), isTrusted: true, ...more};
     for (const handler of heard.get(type) || []) {
       handler(event);
@@ -271,6 +276,58 @@ test("nor does the chat's head at the window's foot push what the visitor scroll
   place.look();
   change(page, place, "answer-list", 1500);
   assert.equal(topOf(page, "assistant"), 500);
+});
+
+test("beside the board, what the visitor reads stays where it is while the board above it changes", () => {
+  // Measured at 1536x864: a language asked for in the chat put "Ask again" over the answers, and the
+  // card they had gone on to read went 890px down, out of the window.
+  const {page, place, act} = running({beside: true});
+  const reads = (id, to) => {
+    page.y = to;
+    act("wheel");
+    act("scroll");
+    assert.equal(place.reading, true);
+    page.moves = [];
+    const seen = topOf(page, id);
+    change(page, place, "ask-panel", 730);
+    assert.deepEqual([topOf(page, id), page.moves], [seen, [730]]);
+    change(page, place, "ask-panel", 0);
+    assert.equal(topOf(page, id), seen);
+  };
+  // they sent it, and nothing since: the page may take them to what they asked for
+  act("click", "ns-input");
+  assert.equal(place.reading, false);
+  change(page, place, "ask-panel", 730);
+  assert.deepEqual(page.moves, []);
+  change(page, place, "ask-panel", 0);
+  // they went on to the answers with the wheel
+  reads("answer-list", 500);
+  // the chat is beside it, and is not what keeps its place
+  act("input", "ns-input");
+  assert.equal(place.reading, false);
+  reads("answer-list", 900);
+  // a press on a card is reading too; one on a button does something, and ends it
+  act("keydown", "ns-input", {key: "Enter"});
+  act("click", "answer-list");
+  assert.equal(place.reading, true);
+  page.node("answer-list").closest = () => page.node("answer-list");
+  act("click", "answer-list");
+  assert.equal(place.reading, false);
+  // the page's own scroll is not the visitor's
+  place.hands = 0;
+  act("scroll");
+  assert.equal(place.reading, false);
+});
+
+test("under the board the chat keeps its place as before, whatever the visitor scrolled", () => {
+  const {page, act, moved} = running();
+  act("click", "ns-input");
+  act("wheel");
+  act("scroll");
+  assert.equal(moved(), 600);
+  act("click", "request");
+  assert.equal(moved(), 0, "a press on the board keeps nothing there");
+  assert.equal(page.classes.has("keeps-place"), false);
 });
 
 test("nothing is moved beside the board, away from the chat, or on a trip of the page's own", () => {

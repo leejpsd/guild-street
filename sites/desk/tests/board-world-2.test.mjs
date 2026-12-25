@@ -94,6 +94,6 @@ test("a recorded team repeats nothing the band says; how the price was set comes
   assert.deepEqual(words(row), words(live.optionRow(option, null, 1)));
   // the chirograph's place goes into the sheet's body before the schedule, the signature's lines in it;
   // a sheet that is not cut has them right there
-  const order = ["parts.push(chiro);", "parts.push(...signed);", "parts.push(...schedule);"].map((line) => SETTLE.indexOf(line));
+  const order = ["parts.push(this.chiro);", "parts.push(...signed);", "parts.push(...schedule);"].map((line) => SETTLE.indexOf(line));
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order));
 });

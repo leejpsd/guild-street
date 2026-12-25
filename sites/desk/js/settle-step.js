@@ -19,7 +19,7 @@
 //    js/verify-receipt.js (a generated copy of the arbiter's own check) and the arbiter's
 //    signing key pinned at build time (js/arbiter-config.js), or the arbiter's refusal.
 //    The keys the arbiter serves at GET /keys are read too, only to say when they differ.
-//    The sheet is headed "From Tally House, the arbiter" and built in reading order: the
+//    The sheet is headed "Signed by Tally House" and built in reading order: the
 //    line on what you pay, the amounts, the terms, what is not covered, how the price was
 //    set (two letters and the price between them, js/letters.js) with who signed it, the
 //    schedule and the fee line, so a screen reader meets it as the eye does. A sheet whose
@@ -74,10 +74,11 @@ export class SettleStep {
   };
 
   /**
-   * The sheet's letterhead: who it is from, and what it says when its signature did not
-   * check in this browser, so it never claims a sender it cannot show.
+   * The sheet's letterhead: who signed it, over the price and the amounts, so the first window has
+   * the three together at every size (p37); and what it says when the signature did not check in
+   * this browser, so it never claims a signer it cannot show.
    */
-  static FROM = "From Tally House, the arbiter";
+  static FROM = "Signed by Tally House";
   static FROM_UNVERIFIED = "Not verified as from Tally House, the arbiter";
 
   /**
@@ -114,6 +115,10 @@ export class SettleStep {
     this.button = document.querySelector("#settle-button");
     this.result = document.querySelector("#settle-result");
     this.resultBody = document.querySelector("#settle-result-body");
+    // Where Tally House's half of the sheet goes (chirographParts()). Held from here on: a sheet
+    // takes it into its body, and a body emptied for the next answer takes it off the page, where
+    // looking it up by its id would find nothing and the next deal would have no letters and no seal.
+    this.chiro = document.querySelector("#settle-chiro");
     // Why the cap the client last typed was refused, or "" when it was kept.
     this.capProblem = "";
     // The nonce of the request the approval shows, made for one press (SettleTerms.nonce()),
@@ -453,6 +458,8 @@ export class SettleStep {
     if (!context.option.notCovered.length) {
       this.withoutBox.checked = false;
     }
+    // The answer comes first: when its sheet cannot be shown, the same request may be sent again.
+    this.renderAnswer(context);
     let built = this.build(context);
     // A nonce is for one press. Once it was sent, the next request gets another; the one the
     // arbiter answered stays shown as it was sent, while Settle is off for it.
@@ -504,7 +511,6 @@ export class SettleStep {
     // it, which has the focus, says what the page waits for (settle()): once, not in two lines.
     this.button.disabled = needs.length > 0 || this.pending !== null;
     this.button.textContent = this.pending !== null ? "Settling…" : "Settle terms";
-    this.renderAnswer(context);
     // The visitor filling in the terms makes the sentence above the button longer: keep the
     // button in the window (board.js keepSettleInView()).
     const active = typeof document !== "undefined" ? document.activeElement : null;
@@ -730,9 +736,8 @@ export class SettleStep {
       // The work the visitor asked for that never became a package, as it stood when they
       // settled: the sheet cannot name it, so the page does (leftOutParts()).
       leftOut: App.page.notOnBoard(),
-      differences: answer.ok && answer.signed.receipt.outcome === "deal"
-        ? SettleTerms.dateDifferences(answer.signed.receipt, context.option)
-        : [],
+      // Where the sheet's dates are not the option's; worked out as the sheet is drawn.
+      differences: [],
     };
     this.render();
     // A sheet opens the board's Agreement step, which shows it; its title takes focus, with
@@ -864,11 +869,9 @@ export class SettleStep {
     leftLine.hidden = left === "";
     App.setClass(message, "is-refusal", refused);
     if (!current) {
-      this.result.hidden = true;
-      this.resultBody.replaceChildren();
+      this.clearSheet();
       message.textContent = this.pending !== null ? SettleStep.WAITING : "";
       this.drawn = null;
-      this.outcome = null;
       return;
     }
     if (this.drawn === this.answer) {
@@ -877,26 +880,75 @@ export class SettleStep {
     this.drawn = this.answer;
     const answer = this.answer.answer;
     if (!answer.ok) {
-      this.result.hidden = true;
-      this.outcome = null;
-      this.resultBody.replaceChildren();
+      this.clearSheet();
       // The arbiter's own message names fields and kinds, never a value. After too many
       // attempts the page says when, in the visitor's own time, from the arbiter's retryAt.
       message.textContent = answer.code === "unreachable" ? answer.message : SettleStep.refusalText(answer, this.answer.attempts);
       return;
     }
     message.textContent = "";
-    const receipt = answer.signed.receipt;
-    let sheet;
     try {
-      sheet = SettleTerms.sheet(receipt);
+      this.drawSheet(answer, context);
     } catch (error) {
-      this.result.hidden = true;
-      this.outcome = null;
-      this.resultBody.replaceChildren();
-      message.textContent = "The arbiter's answer is signed, but it cannot be read as a term sheet. Nothing is shown from it.";
-      return;
+      console.error("The sheet could not be shown.", error);
+      this.notShown(answer.signed);
     }
+  }
+
+  /**
+   * Take the sheet off the page.
+   */
+  clearSheet() {
+    this.result.hidden = true;
+    this.outcome = null;
+    this.resultBody.replaceChildren();
+  }
+
+  /**
+   * When a sheet came but drawing it failed, say so in one line under Settle terms, with the two
+   * ways on: the same terms can be sent again, and the sheet can be downloaded as it came. The line
+   * says too when the sheet is not one to rely on, but not what it settles: that is in the file.
+   *
+   * :param signed: {receipt, signature}.
+   */
+  notShown(signed) {
+    this.clearSheet();
+    this.answered = null;
+    const checks = this.answer.check.ok;
+    let what = "Tally House signed its answer, but this page could not show the sheet.";
+    if (!checks) {
+      what = "An answer came, but this page could not show the sheet, and its signature did not check in this browser. Do not rely on it.";
+    } else if (!SettleTerms.matchesRequest(signed.receipt, this.answer.body)) {
+      what = "Tally House signed an answer, but for another request, and this page could not show the sheet. Do not rely on it.";
+    }
+    const link = SettleStep.downloadLink(signed, checks ? "download the signed sheet (JSON)" : "download the sheet as it came (JSON)");
+    document.querySelector("#settle-message").replaceChildren(`${what} Press Settle terms again, or `, link, ".");
+  }
+
+  /**
+   * A link that downloads a sheet, receipt and signature, as it came.
+   *
+   * :param signed: {receipt, signature}.
+   * :param text: The link's words.
+   * :param name: Its class, or none.
+   * :return: The link.
+   */
+  static downloadLink(signed, text, name = undefined) {
+    const link = App.element("a", text, name);
+    link.setAttribute("href", `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(signed, null, 2))}`);
+    link.setAttribute("download", `guild-street-sheet-${signed.receipt.id}.json`);
+    return link;
+  }
+
+  /**
+   * Draw the arbiter's sheet, whole, and show it.
+   *
+   * :param answer: From SettleTerms.readAnswer(), with a signed sheet.
+   * :param context: The step's context.
+   */
+  drawSheet(answer, context) {
+    const receipt = answer.signed.receipt;
+    const sheet = SettleTerms.sheet(receipt);
     // A sheet is shown as settled only when its signature checks with the pinned key and it
     // answers the request sent. Otherwise the title and the first line say not to rely on it, and
     // where the signature did not check, so does the letterhead.
@@ -915,7 +967,7 @@ export class SettleStep {
       look = "is-unverified";
     }
     this.result.className = `sheet result ${look}`;
-    // Only a signature that checks with the pinned key shows the sheet is Tally House's.
+    // Only a signature that checks with the pinned key shows that Tally House signed the sheet.
     document.querySelector("#result-from-text").textContent = signatureOk ? SettleStep.FROM : SettleStep.FROM_UNVERIFIED;
     document.querySelector("#settle-result-title").textContent = trusted ? said : (signatureOk ? "Not this request" : "Not verified");
     // Who issued it and when, in words, on one line; the sheet's id and its exact time are
@@ -958,17 +1010,15 @@ export class SettleStep {
     // was checked beside it. The chirograph's place moves into the sheet's body, in reading order.
     // A sheet that settled nothing, or that does not check, is not cut: its signature line stands by
     // itself.
-    const chiro = document.querySelector("#settle-chiro");
-    if (chiro) {
-      chiro.replaceChildren(...(settled ? SettleStep.chirographParts(words, letters, signed) : []));
-      chiro.hidden = !settled;
-      parts.push(chiro);
-    }
-    if (!settled || !chiro) {
+    this.chiro.replaceChildren(...(settled ? SettleStep.chirographParts(words, letters, signed) : []));
+    this.chiro.hidden = !settled;
+    parts.push(this.chiro);
+    if (!settled) {
       parts.push(...signed);
     }
     // A difference in dates is said right above the schedule it is about. In a recorded run
     // they always differ, and the band says why at every step.
+    this.answer.differences = sheet.outcome === "deal" ? SettleTerms.dateDifferences(receipt, context.option) : [];
     const line = this.page.replay ? "" : SettleTerms.differenceLine(this.answer.differences);
     if (line) {
       schedule.unshift(App.element("p", line, "dates-differ"));
@@ -1209,7 +1259,8 @@ export class SettleStep {
   }
 
   /**
-   * The signature lines: who signed, the check in this browser, and how anyone can check.
+   * The signature lines: that anyone can check it, the check in this browser, and how. Who signed is
+   * the sheet's letterhead (FROM).
    *
    * :param signed: {receipt, signature}.
    * :param check: From check().
@@ -1219,15 +1270,7 @@ export class SettleStep {
    */
   verifyParts(signed, check, words = null, price = "") {
     const block = App.element("div", undefined, check.ok ? "verify" : "verify is-unverified");
-    const says = App.element("p", check.ok ? undefined : SettleTerms.NOT_SIGNED, check.ok ? "verified" : "unverified");
-    if (check.ok) {
-      // each sentence on a line of its own where the two do not fit on one
-      const [who, anyone] = SettleTerms.SIGNED.split(/(?<=\.) /);
-      const line = App.element("span", undefined, "signed-by");
-      line.append(App.element("span", who), " ", App.element("span", anyone));
-      says.append(line);
-    }
-    block.append(says);
+    block.append(App.element("p", check.ok ? SettleTerms.SIGNED : SettleTerms.NOT_SIGNED, check.ok ? "verified" : "unverified"));
     // A check that failed, and published keys that differ, are said in the open. A check
     // that passed, the download and how anyone can check it fold under one line: the
     // signature line above already says it is signed and can be checked.
@@ -1257,10 +1300,7 @@ export class SettleStep {
     }
     // The sheet's id and the exact time it was issued, as the receipt has them.
     how.append(App.element("p", `Term sheet ${signed.receipt.id}, issued at ${signed.receipt.issuedAt}.`, "result-proof"));
-    const download = App.element("a", check.ok ? "Download the signed sheet (JSON)" : "Download the sheet as it came (JSON)", "btn btn-secondary btn-sm");
-    download.setAttribute("href", `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(signed, null, 2))}`);
-    download.setAttribute("download", `guild-street-sheet-${signed.receipt.id}.json`);
-    how.append(download);
+    how.append(SettleStep.downloadLink(signed, check.ok ? "Download the signed sheet (JSON)" : "Download the sheet as it came (JSON)", "btn btn-secondary btn-sm"));
     how.append(App.element("p", `Anyone can check it: with the arbiter's public keys at ${SettleTerms.ARBITER}keys and its verify.js, or by posting it to ${SettleTerms.ARBITER}verify.`, "fineprint"));
     block.append(how);
     return [block];

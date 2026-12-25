@@ -98,7 +98,7 @@ export class LotControl {
     card: "Your shop",
     line: "Only in this browser. No address, not listed.",
     recorded: "No AI model runs here now, so it can't be asked yet.",
-    how: "On a job, its agent answers beside the other shops, by your rate and rules.",
+    how: "On a job, its agent answers by your rate and rules.",
     cant: "This browser can't run your shop's agent, so it can't be asked here.",
     job: "Put your shop on a job",
     board: "See your shop on the board",

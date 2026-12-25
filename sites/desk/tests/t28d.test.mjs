@@ -24,6 +24,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 import { PAGE_HTML } from "./site_harness.mjs";
+import { MemberData } from "../js/member-data.js";
 import { MyShop } from "../js/my-shop.js";
 import { ShopMove } from "../js/shop-move.js";
 import { MOVE_TEMPLATE } from "../js/shop-move-template.js";
@@ -454,7 +455,7 @@ test("hostile shop values stay escaped in the downloaded site, and the hosted ch
   assert.ok(page.includes("which the arbiter reads to work out quotes</li>"));
   // The changed texts themselves, once each.
   assert.equal(page.split("To chat with this agent, connect your own AI account").length, 2);
-  assert.equal(page.split("<li><a href=\"member.json\">member.json</a>: Zoë's public data</li>").length, 2);
+  assert.equal(page.split(`<li><a href="member.json">member.json</a>: ${MemberData.escapeHtml(HOSTILE.name)}'s public data</li>`).length, 2);
   // JSON files: the values word for word.
   const manifest = JSON.parse(files.get("agent-manifest.json"));
   assert.equal(manifest.brand, `${HOSTILE.name}'s agent`);

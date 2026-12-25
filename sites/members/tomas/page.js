@@ -582,7 +582,7 @@ export class HouseFront {
    */
   static namesFor(name) {
     const rows = HouseFront.rowsFor(name);
-    const first = name.split(/\s+/)[0];
+    const first = MemberRules.shortName({name: name});
     return rows === null ? [] : [rows, first !== name ? HouseFront.rowsFor(first) : null].filter(Boolean);
   }
 
@@ -688,7 +688,7 @@ export class HouseFront {
     // the undercoat takes one art pixel after the last letter
     let rows = HouseFront.namesFor(name).find((r) => r.width + 1 <= forName) || null;
     if (rows === null) {
-      const small = [name, name.split(/\s+/)[0]].map((words) => PlankLetters.layout(words, forName - 1))
+      const small = [name, MemberRules.shortName({name: name})].map((words) => PlankLetters.layout(words, forName - 1))
         .filter((r) => r && r.lines.length <= HouseFront.NAME_LINES);
       const chosen = small.find((r) => !r.broken) || small[0];
       rows = chosen ? { ...chosen, small: true } : null;

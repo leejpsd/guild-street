@@ -72,7 +72,7 @@ function inWindow(asks, check) {
 test("a deal is there part by part: the price on its string, then the words as the shears run, the seal and the signature", () => {
   const at = DealStage.DEAL;
   const firsts = Object.fromEntries(DealStage.PARTS.map((part) => [part, Array.from({length: at.done + 1}, (_, n) => n).find((n) => !DealStage.held(n).includes(part))]));
-  assert.deepEqual(firsts, {price: 22, why: 44, terms: 44, seal: 59, signed: 62, from: 44});
+  assert.deepEqual(firsts, {price: 22, why: 44, terms: 44, seal: 59, signed: 62, from: 62});   // the letterhead says who signed: after the seal
   // once there, a part stays
   for (const part of DealStage.PARTS) {
     for (let n = firsts[part]; n <= at.done; n += 1) {
@@ -94,7 +94,8 @@ test("a deal is there part by part: the price on its string, then the words as t
   assert.deepEqual(DealStage.HANGS.at(-1), [0, 1]);
   // a price that hangs from no letters (the public quotes, the budget shared) has nothing to string: it
   // is on the sheet from the start
-  assert.deepEqual(DealStage.held(at.back, false), ["seal", "signed"]);
+  assert.deepEqual(DealStage.held(at.back, false), ["seal", "signed", "from"]);
+  assert.deepEqual(DealStage.held(at.back, true, false), ["why", "terms", "seal", "signed"]);
   // the price is alone on the sheet for a third of a second before the shears lead the eye away
   assert.ok((at.back - at.price) / 30 >= 0.3);
   // about two seconds, and the quiet ending less than one

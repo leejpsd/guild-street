@@ -461,8 +461,9 @@ without tripping this check.
    with the shared runtime fixes laid on (`shared/runtime-fixes/README.md`; today upstream
    PR #213, which keeps the visitor's key out of a provider's error, PRs #293 and #175, which
    close two ways past the consent card and the peer policy, and Guild Street's own: the relay's
-   marked refusal, and a notice in the chat when a message ends without an answer, because the
-   agent used up its steps or the model's last message was empty), the agentify skill's test helpers (`stub_*.mjs`, `scripted_model.mjs`)
+   marked refusal, a notice in the chat when a message ends without an answer, because the
+   agent used up its steps or the model's last message was empty, the agent's name in the chat's
+   working line, and a log that rests where an answer starts), the agentify skill's test helpers (`stub_*.mjs`, `scripted_model.mjs`)
    in `tests/`, each template file filled in, `member-data.js` (the data file as a
    module), `member.json` (the data file as plain JSON, for servers such as the arbiter)
    and, with a private file, `sealed-terms.json` (the terms sealed to the key in

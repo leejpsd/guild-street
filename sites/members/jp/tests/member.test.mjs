@@ -496,6 +496,20 @@ class MemberSiteTest {
   }
 
   /**
+   * A first name is used only of a name that reads as a person's; any other is used whole.
+   */
+  static testShortName() {
+    const short = (name) => MemberRules.shortName({name: name});
+    for (const [name, first] of [["Mina Park", "Mina"], ["Tomás Rivera", "Tomás"], ["Noor Haddad", "Noor"], ["Anne-Marie O'Neill", "Anne-Marie"], ["Sam Test", "Sam"], [" Noor  Haddad ", "Noor"]]) {
+      assert.equal(short(name), first);
+    }
+    for (const name of ["Demo Shop", "demo shop", "Test Name", "Claire's Bakery", "Claire's Corner", "9 Lives Studio", "The Harbor", "Studio Noor", "Kitchen Web Co", "Mina", "김민아", "Maria del Carmen", "Harbor & Sons", "noor haddad"]) {
+      assert.equal(short(name), name, `"${name}" is not a person's name for sure`);
+    }
+    assert.equal(MemberRules.shortName({name: "Demo Shop", shortName: "Demo"}), "Demo", "what the member calls themselves goes first");
+  }
+
+  /**
    * A quote by size uses this member's own hours for that package and size, and says so.
    * A size whose hours are below the minimum is refused with the hours in the reason.
    */
@@ -1818,6 +1832,7 @@ test("get_profile gives the public profile, the rules as written and today", Mem
 test("the package kinds and sizes are the shared table's", MemberSiteTest.testPackageKindsAreTheSharedTable);
 test("get_availability gives the start and the earliest finish", MemberSiteTest.testAvailability);
 test("quote_work matches a day-by-day calculation around every boundary", MemberSiteTest.testQuotes);
+test("a first name is used of a person only, never the first word of a shop's name", MemberSiteTest.testShortName);
 test("a quote by size uses the member's own hours", MemberSiteTest.testQuoteBySizeUsesOwnHours);
 test("quote_work refuses with the site's reason, and the schema refuses bad input", MemberSiteTest.testQuoteRefusals);
 test("the bridge shares exactly the three reads with every site", MemberSiteTest.testBridgeSharesTheThreeReads);
