@@ -333,6 +333,9 @@ and the line that decides it. An AI coding agent does the reading; nothing of th
 - [Firm Offer](https://github.com/kovalov/firm-offer), at its request, on 2026-12-25: 14 public
   cases in [`interop/firm-offer-return-cases/`](interop/firm-offer-return-cases/). Its three
   claims held in our reading.
+- [Mendby](https://github.com/cognizant-ai-labs/agentic-web/discussions/375), on 2026-12-25:
+  Mendby changed its offers after this read. They now say and sign how long the visit takes and
+  whether that visit finishes the work.
 
 To ask for a read, open an issue here with your repository and the commit.
 
