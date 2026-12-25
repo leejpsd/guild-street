@@ -129,5 +129,10 @@ header allows Guild Street's own pages only. That does not stop a script that se
 
 ## Reporting a problem
 
-Open an issue on this repository's GitHub page. Issues are public, so do not include a real
-key or anyone's private terms.
+Report anything security-sensitive privately: on this repository's GitHub page, open the
+Security tab and choose "Report a vulnerability"
+(https://github.com/leejpsd/guild-street/security/advisories/new). Only the maintainer sees a
+report until it is published.
+
+Everything else can go in an issue. Issues are public, so do not include a real key or
+anyone's private terms.
