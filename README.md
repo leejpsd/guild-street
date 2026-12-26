@@ -28,6 +28,13 @@ Live:
 - Two sellers that are not freelancers: <https://harbor-inn.guildstreet.site/>,
   <https://lantern-walks.guildstreet.site/>
 
+**The example, end to end, with no key.** On the desk take the example note, then press "Pin
+it", "Find members", "Ask 3 agents", "See teams" and "Choose". Enter a budget of 3800, set the
+upfront payment to "Up to 50%", tick the box that settles without the privacy notice, and press
+"Settle terms": $3,726 instead of $4,140, signed. With no upfront payment allowed, a $3,800
+budget gives "No deal", and the page lists the kinds of change that might help without naming
+anyone's limit. "Recorded run" replays one real run instead.
+
 The six agent sites are published as an AI Catalog at
 <https://guildstreet.site/.well-known/ai-catalog.json>, and the domain is listed in the
 [NANDA Index](https://nandaindex.org/) as `urn:air:guildstreet.site:catalog:root` (checked
