@@ -33,7 +33,8 @@ it", "Find members", "Ask 3 agents", "See teams" and "Choose". Enter a budget of
 upfront payment to "Up to 50%", tick the box that settles without the privacy notice, and press
 "Settle terms": $3,726 instead of $4,140, signed. With no upfront payment allowed, a $3,800
 budget gives "No deal", and the page lists the kinds of change that might help without naming
-anyone's limit. "Recorded run" replays one real run instead.
+anyone's limit. When the AI cannot be reached, the page offers a recorded run of the same
+example instead.
 
 The six agent sites are published as an AI Catalog at
 <https://guildstreet.site/.well-known/ai-catalog.json>, and the domain is listed in the
