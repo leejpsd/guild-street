@@ -340,6 +340,16 @@ tests with our consent and published them in its own
   $192. From the three receipts it could narrow the shop's sealed maximum discount only to a
   band (20% to under 22.5%), not to a value. All three receipts verified offline against the
   arbiter's public key, and copies with an altered total failed 3 of 3.
+
+On 2026-12-26 (15:40 UTC) Mandate Desk merged a change that goes one step further
+([pull request 3](https://github.com/JM-03/mandate-desk/pull/3), written by us, merged by its
+maker): its buyer desk now asks `jp.guildstreet.site` for a quote through the bridge, behind
+its own consent card. That is another entry's site calling this one's `quote_work` action, no
+longer a static read. We visited its live page once as a visitor four minutes after the merge
+([record](interop/mandate-desk-calls-us/)): the card read "Allow Mandate Desk to
+contact https://jp.guildstreet.site once with exactly: quote_work
+{"packageId":"frontend","size":"standard"} — no max_price", and the answer was $2,448. Its
+page's code makes the call, not a model, and nothing was booked.
 - It asked 3 questions, inside the 5 a day one address gets, so it did not test the counting.
   What repeated asking gives away is in "What was measured" above.
 

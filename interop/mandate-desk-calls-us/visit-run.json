@@ -1,0 +1,35 @@
+{
+ "url": "https://jm-03.github.io/mandate-desk/",
+ "startedAt": "2026-12-26T15:44:16.954Z",
+ "consents": [
+  "Allow Mandate Desk to contact https://jp.guildstreet.site once with exactly: quote_work {\"packageId\":\"frontend\",\"size\":\"standard\"} — no max_price. Your ceiling and private data are not included."
+ ],
+ "ours": [
+  "GET /agent-manifest.json",
+  "GET /bridge/action-bridge.html",
+  "GET /runtime/action-bridge.js",
+  "GET /bridge/agent-manifest.json",
+  "GET /bridge/bridge-actions.js",
+  "GET /runtime/actions.js",
+  "GET /runtime/form-actions.js",
+  "GET /runtime/discovered-actions.js",
+  "GET /runtime/web-crypto.js",
+  "GET /runtime/trusted-types.js",
+  "GET /runtime/action-transport.js",
+  "GET /member-actions.js",
+  "GET /member-data.js",
+  "GET /member-rules.js",
+  "GET /package-kinds.js"
+ ],
+ "errs": [],
+ "failed": [],
+ "item": "standard front-end package",
+ "ceiling": "2600",
+ "routeNote": "Only peers that sell this kind of thing are contacted — a museum mandate never asks ride or linen shops to bid.",
+ "peers": "● MetroPass Experiences & City Curations: peer policy open, shared reads callable by any site ● CityGlide Autonomous Fleet & Airport Transfers: peer policy open, shared reads callable by any site ● Harbor Goods Assistant: peer policy closed, shared reads callable by any site ● Linen and Clay Assistant: peer policy closed, shared reads callable by any site ● North Loom Assistant: peer policy closed, shared reads callable by any site ● Eddy Lee's agent: peer policy closed, shared reads callable by any site",
+ "bids": "Eddy quote Eddy · winner $2448 routing: contacted only: Eddy Lee, front-end developer This site only quotes. Nothing was booked, and there is nothing to approve here.",
+ "verdict": "Award: Eddy — $2448 · ceiling stayed private · approval: human-required · the model holds no order tool",
+ "out": "",
+ "proof": "Measured, not claimed Every number on this page reproduces from the public repo. Settlement executed on Base Sepolia testnet, no real money. Open Stall interop 20 sealed bids from 5 peers, award $12, an $89 bid rejected over a ceiling that was never sent. Firm Offer interop Signed offers €149 / €145, Ed25519 verified against each shop's own key, award €145. ShambaLink trap exchange Reciprocal adversarial testing with a third entrant: 14 cases, 8 baseline traps held, findings published in the challenge discussion. Their return cases are pending. Adopt it Two-line library or dependency-free MCP ",
+ "endedAt": "2026-12-26T15:44:32.228Z"
+}
