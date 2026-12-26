@@ -11,6 +11,14 @@ freelancers are asked. Tally House is an arbiter that any site can call: code se
 price halfway between what the buyer's budget needs and the most the sellers' sealed terms
 allow, in public 2.5% steps, and signs the term sheet.
 
+**How it works.** Six websites, each at its own address with its own Neuro SAN agent network
+(the desk, four freelancers and Tally House), run in the visitor's browser by the organizers'
+runtime. The desk's two agents split a request into packages. The client approves who is asked
+and the exact words; then the page loads each freelancer's network from that freelancer's own
+site and asks it. Code compares the prices, hours and dates in every answer with that site's
+own data and rejects an answer that gets one wrong. Nothing is asked or settled until the
+client presses the button.
+
 Live:
 
 - The desk: <https://guildstreet.site/>
@@ -239,8 +247,12 @@ my own address**. The folder carries what Vercel, Netlify, Cloudflare Pages and 
 need to serve it as it is, and a `README.txt` that tells the whole way; a desk can then ask the
 shop through **Add a member by address** ([`PROTOCOL.md`](PROTOCOL.md), section 8). The seal
 page takes the folder's `member.json` too, for a private lowest rate. On 2026-12-25 this path
-was walked end to end on stand-ins for those four hosts on one machine, not yet on the hosts
-themselves.
+was walked end to end on stand-ins for those four hosts on one machine, and on GitHub Pages
+itself with a test shop
+([guild-street-moved-shop-test](https://github.com/leejpsd/guild-street-moved-shop-test)):
+the live desk added it by address, its agent answered from the GitHub Pages origin, and the
+live arbiter read it and signed a settlement for it. Vercel, Netlify and Cloudflare Pages were
+not tried on the hosts themselves.
 
 ### What is where
 
