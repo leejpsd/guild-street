@@ -251,8 +251,11 @@ was walked end to end on stand-ins for those four hosts on one machine, and on G
 itself with a test shop
 ([guild-street-moved-shop-test](https://github.com/leejpsd/guild-street-moved-shop-test)):
 the live desk added it by address, its agent answered from the GitHub Pages origin, and the
-live arbiter read it and signed a settlement for it. Vercel, Netlify and Cloudflare Pages were
-not tried on the hosts themselves.
+live arbiter read it and signed a settlement for it. On 2026-12-26 the maker's own shop was
+made the same way and put on Vercel under his own domain, <https://agent.eddy-dev.xyz>: the
+live arbiter's check found it ready, and the live desk added it by address and its agent took
+a job (Landing page build, $2,448). Netlify and Cloudflare Pages were not tried on the hosts
+themselves.
 
 ### What is where
 
