@@ -16,7 +16,7 @@ allow, in public 2.5% steps, and signs the term sheet.
 runtime. The desk's two agents split a request into packages. The client approves who is asked
 and the exact words; then the page loads each freelancer's network from that freelancer's own
 site and asks it. Code compares the prices, hours and dates in every answer with that site's
-own data and rejects an answer that gets one wrong. Nothing is asked or settled until the
+own data and rejects the answer when it finds a wrong one. Nothing is asked or settled until the
 client presses the button.
 
 Live:
