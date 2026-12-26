@@ -185,6 +185,8 @@ test("a shop's site is the shop's data filled into the template, with sample fal
   assert.ok(network.tools[0].instructions.startsWith("\nYou are the agent of Noor Haddad"));
   // A real person's agent has no sample line.
   assert.ok(!/invented, a sample profile/.test(network.tools[0].instructions));
+  // A shop's agent, too, makes up no way to reach its owner (the member template's words).
+  assert.ok(JSON.stringify(network).includes("The page has no contact details, email address, phone number, messaging or booking."));
   assert.deepEqual(JSON.parse(files.get("member.json")), SHOP);
   assert.ok(!files.has("sealed-terms.json"));
   assert.ok(!files.get("index.html").includes("sealed-terms.json"));

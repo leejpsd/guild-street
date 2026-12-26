@@ -178,6 +178,8 @@ class DeskSiteTest {
     }
     assert.ok(!instructions.includes("Partner tools ask another site's assistant"), "The desk calls no partner, so it needs no partner rules.");
     assert.ok(instructions.includes(CANNOT));
+    // A member's site has no way to reach them, so the guildmaster names none (p55).
+    assert.ok(instructions.includes("Then give what the page offers instead: its board, or a member's site, from website_find_members: quotes, but no contact details or booking."));
     // The front agent's own lines name no website_* tool: the tool descriptions say when.
     const howToWork = instructions.slice(instructions.indexOf("How to work:"), instructions.indexOf("PRESENTATION:"));
     assert.ok(!/website_[a-z]/.test(howToWork), "The front agent's How to work lines name a website_* tool.");

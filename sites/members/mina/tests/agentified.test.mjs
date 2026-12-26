@@ -121,6 +121,15 @@ class AgentifiedSiteTest {
     // What the site cannot do.
     const name = MemberRules.shortName(MEMBER);
     assert.ok(instructions.includes(`This site cannot book ${name} or hold dates, sign a contract, take a payment or deposit, change or discount ${name}'s prices, or pass a message to ${name}.`));
+    // Nor does it make up a way to reach the member: the page has none, and hiring happens on the
+    // street's board. A real model once named "contact details" here, beside the page's link.
+    assert.ok(instructions.includes("The page has no contact details, email address, phone number, messaging or booking."));
+    assert.ok(instructions.includes(`Never say or hint that it has, never tell anyone to contact ${name}, and never promise that ${name} will reply or get in touch.`));
+    assert.ok(instructions.includes(`If asked how to hire or reach ${name}, the next step is the board on Guild Street, https://guildstreet.site/, where a client puts ${name} on a team and settles the terms.`));
+    assert.ok(!instructions.includes("page link"));
+    // That is true of the page: no address to write to, no number to call, and no form but the quote's.
+    assert.doesNotMatch(PAGE_HTML, /mailto:|tel:|sms:|type="(?:email|tel)"/);
+    assert.equal(PAGE_HTML.match(/<form\b/g).length, 1);
     // How the agent answers whether the member can take a piece of work.
     assert.ok(instructions.includes(`apply ${name}'s working rules from website_get_profile`));
     assert.ok(instructions.includes(`what ${name} takes, what ${name} does not take, and the conditions`));
