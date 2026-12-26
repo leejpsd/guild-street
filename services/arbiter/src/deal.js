@@ -53,6 +53,7 @@ import {
   loadMember,
   memberPackages,
   memberSeller,
+  paymentNote,
   planError,
   planMembers,
   withSteps,
@@ -620,6 +621,8 @@ function termsOf(deal, sellers, requested) {
     portfolio: combo.portfolio,
     nonRefundable: combo.nonRefundable,
   };
+  // A member's own rule on payment can stand beside the agreed share (sellers/member.js).
+  const note = changed.upfront ? paymentNote(sellers.filter((seller) => seller.kind !== "offer"), combo.upfrontPct) : "";
   // A changed term's sentence; when it applies to only some of the sellers, it names them.
   const sentence = (id, all, some) => {
     const list = appliesTo(id);
@@ -636,7 +639,7 @@ function termsOf(deal, sellers, requested) {
     upfront: changed.upfront
       ? {changed: true, pct: combo.upfrontPct, appliesTo: ids(appliesTo("upfront")), text: sentence("upfront",
         `${combo.upfrontPct}% of each seller's amount is paid upfront.`,
-        (names, count) => `For ${names} only: ${combo.upfrontPct}% of ${count === 1 ? "the" : "each one's"} amount is paid upfront.`)}
+        (names, count) => `For ${names} only: ${combo.upfrontPct}% of ${count === 1 ? "the" : "each one's"} amount is paid upfront.`) + note}
       : {changed: false, appliesTo: ids(appliesTo("upfront")), text: usual},
     revisions: entry("revisions", sentence("revisions",
       "One round of revisions instead of each seller's usual.",

@@ -548,6 +548,12 @@ async function testWholeRun() {
   assert.equal(deadlineLine.children[1], `${dayWords(REPLAYED.due)}: 28 days from today`);
   // The one deadline: what is sent is what the board showed.
   assert.equal($("#request-summary-due").textContent, `Due ${Figures.dayText(sent.deadline)}`);
+  // Mina's rule on payment is in the recorded read of her site, so the terms say it and carry it, with
+  // no new recording.
+  const pays = "I start after 50% is paid upfront.";
+  assert.equal($("#settle-conditions").hidden, false);
+  assert.deepEqual(texts($("#settle-conditions")), [`Mina Park's condition: “${pays}”`]);
+  assert.deepEqual(sent.scope.map((item) => item.conditions), [[pays], undefined, undefined, undefined]);
   assert.equal(run.nextStep().id, "settle");
   // The recorded terms keep a note: the recorded visitor's inputs, which can be changed
   // (QA D2, defect 9).
@@ -607,6 +613,8 @@ async function testWholeRun() {
   assert.equal(receipt.publicTotal.display, "$4,140");
   assert.equal(receipt.total.display, "$3,726");
   assert.equal(receipt.discount.pct, 10);
+  assert.deepEqual(receipt.members.map((member) => member.packages.map((item) => item.conditions)), [[[pays]], [undefined], [undefined]]);
+  assert.ok(texts($("#settle-result-body")).includes(`Mina Park, for ${chosen.work[0].package}: “${pays}”`), texts($("#settle-result-body")).join("\n"));
   // The one term that changed is one this request allowed, and the sheet says so ("Changed:
   // 50% of each member's amount..." did not say who changed it, or from what).
   assert.deepEqual([receipt.terms.upfront.changed, receipt.terms.upfront.pct, answer.body.mandate.canGive.upfrontUpToPct], [true, 50, 50]);

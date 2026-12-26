@@ -31,6 +31,11 @@ from the current code and compared with the old ones: only JP's `name` (now "Edd
 receipt id moved (`scene-a`, here, and `members` and `members-no-deal` in /4); every price,
 hour and date is unchanged.
 
+p56 (12/26): Mina's rule on payment became one of the `conditions` of her packages. The pins stay as
+they were taken: the tests take the conditions out of the receipt, give what is left its id and compare
+that (`withoutConditions()` in `../helpers.mjs`), then check that her rule is all they took out
+(`scene-a`, here, and `members` in /4).
+
 ## `receipt-v4-pinned.json`
 
 The same for `POST /deal` and receipt `/4`: nine fixed requests, listed in

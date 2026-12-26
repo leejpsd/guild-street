@@ -35,6 +35,7 @@ import {
   makeDeps,
   makeKeys,
   MINA,
+  MINA_PAYS,
   NOW,
   sample,
   SCENE_LABELS,
@@ -45,6 +46,7 @@ import {
   sampleWeb,
   teamRequest,
   TOMAS,
+  withoutConditions,
 } from "./helpers.mjs";
 
 /**
@@ -1381,7 +1383,7 @@ test("T52: a real member whose terms are sealed to another arbiter is not guarde
   assert.deepEqual([...deps.sellerAttempts.attempts.keys()], ["seller:mina"]);
 });
 
-test("receipt /3, byte for byte: the canonical JSON of seven answers equals the pinned bytes (QA T40b, defect 4)", async () => {
+test("receipt /3, byte for byte: the canonical JSON of seven answers equals the pinned bytes, but for Mina's rule on payment (QA T40b, defect 4; p56)", async () => {
   const pinned = JSON.parse(await readFile(new URL("fixtures/receipt-v3-pinned.json", import.meta.url), "utf8"));
   const keys = await makeKeys();
   const scene = await sceneWeb(keys);
@@ -1403,7 +1405,10 @@ test("receipt /3, byte for byte: the canonical JSON of seven answers equals the 
     const answer = await settle(request, makeDeps(keys, web, {now: now}), {caller: "pin"});
     assert.equal(answer.status, pinned[name].status, name);
     if (answer.status === 200) {
-      assert.equal(canonicalJson(answer.body.receipt), pinned[name].canonical, name);
+      // Her rule goes with her part of every deal, and it moves no amount, date or term.
+      const {receipt, conditions} = await withoutConditions(answer.body.receipt);
+      assert.deepEqual(conditions, answer.body.receipt.outcome === "deal" ? [["mina", "design", MINA_PAYS]] : [], name);
+      assert.equal(canonicalJson(receipt), pinned[name].canonical, name);
       // The rest of the answer is the signature over exactly those bytes, and nothing else.
       assert.deepEqual(Object.keys(answer.body).sort(), ["receipt", "signature"], name);
       assert.deepEqual(Object.keys(answer.body.signature).sort(), ["alg", "kid", "value"], name);

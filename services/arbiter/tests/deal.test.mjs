@@ -29,6 +29,7 @@ import {
   makeDeps,
   makeKeys,
   MINA,
+  MINA_PAYS,
   NOW,
   sample,
   SCENE_LABELS,
@@ -38,6 +39,7 @@ import {
   sellerWeb,
   teamRequest,
   TOMAS,
+  withoutConditions,
 } from "./helpers.mjs";
 import { receiptV4Cases } from "./receipt-v4-cases.mjs";
 
@@ -731,7 +733,7 @@ test("T52 on POST /deal: with SELLER_LIMIT, the 101st question refuses for the r
   assert.deepEqual([...deps.sellerAttempts.attempts.keys()], ["seller:offer:harbor-inn"]);
 });
 
-test("receipt /4, byte for byte: the canonical JSON of nine answers equals the pinned bytes, taken before T52", async () => {
+test("receipt /4, byte for byte: the canonical JSON of nine answers equals the pinned bytes, taken before T52, but for Mina's rule on payment (p56)", async () => {
   const pinned = JSON.parse(await readFile(new URL("fixtures/receipt-v4-pinned.json", import.meta.url), "utf8"));
   const keys = await makeKeys();
   const cases = await receiptV4Cases(helpers, keys);
@@ -740,7 +742,9 @@ test("receipt /4, byte for byte: the canonical JSON of nine answers equals the p
     const answer = await deal(request, makeDeps(keys, web, {now: now}), {caller: "pin"});
     assert.equal(answer.status, pinned[name].status, name);
     if (answer.status === 200) {
-      assert.equal(canonicalJson(answer.body.receipt), pinned[name].canonical, name);
+      const {receipt, conditions} = await withoutConditions(answer.body.receipt);
+      assert.deepEqual(conditions, name === "members" ? [["mina", "design", MINA_PAYS]] : [], name);
+      assert.equal(canonicalJson(receipt), pinned[name].canonical, name);
       assert.deepEqual(Object.keys(answer.body).sort(), ["receipt", "signature"], name);
       assert.equal((await verifyReceipt(answer.body, keys.keySet)).ok, true, name);
     } else {

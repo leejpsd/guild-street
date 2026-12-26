@@ -88,6 +88,13 @@ export class SettleTerms {
   static NOT_ON_SHEET = "Shown before settling. The signed sheet does not hold it.";
 
   /**
+   * After a member's rule on payment, on the terms, while the most the client says they can pay upfront
+   * is not known to cover it: that choice is what Tally House may trade for a lower price, and it takes
+   * nothing from the rule.
+   */
+  static STILL_APPLIES = "It applies whatever upfront payment you choose here.";
+
+  /**
    * What a nonce must be: the arbiter's rule for it, on POST /settle and POST /deal.
    */
   static NONCE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -219,8 +226,9 @@ export class SettleTerms {
    * carries none. Each package goes with the chosen team's label for it, which ends with the
    * language of its words when that is the member's one language (MemberRound.wordsIn()): the
    * receipt signs the label, so the signed sheet says it. A package taken under a rule of the
-   * member's that the board's label leaves open carries that rule in "conditions", as the visitor
-   * was shown it, and the arbiter signs it with the package.
+   * member's that the board's label leaves open, or by a member with a rule about paying them,
+   * carries that rule in "conditions", as the visitor was shown it, and the arbiter signs it with the
+   * package.
    *
    * :param input: {packages, deadline, option, mandate, nonce}: the round's packages in
    *   board order ({kind, size, label, follows}); its deadline as YYYY-MM-DD or ""; the
@@ -284,14 +292,51 @@ export class SettleTerms {
   }
 
   /**
-   * The members' own rules that go with an option's work, as the visitor was shown them
-   * (MemberRound.wordsIn()).
+   * The members' own rules that go with an option's work, as the visitor was shown them: one that the
+   * label leaves open (MemberRound.wordsIn()), and those about paying the member, which go with each of
+   * their packages (MemberRules.paymentRules()).
    *
    * :param option: The option.
    * :return: A list of {kind, member, label, rule}, in the option's order.
    */
   static rulesOf(option) {
-    return option.work.filter((entry) => entry.rule).map((entry) => ({kind: entry.kind, member: entry.member, label: entry.package, rule: entry.rule}));
+    return option.work.flatMap((entry) => [...new Set([...(entry.rule ? [entry.rule] : []), ...(entry.paymentRules || [])])]
+      .map((rule) => ({kind: entry.kind, member: entry.member, label: entry.package, rule: rule})));
+  }
+
+  /**
+   * Say a rule once that goes with several packages of one member.
+   *
+   * :param entries: A list of {member, label, rule, signed}, signed optional.
+   * :return: The list with those entries as one, whose label names all its packages.
+   */
+  static once(entries) {
+    const list = [];
+    for (const entry of entries) {
+      const same = list.find(([first]) => first.member === entry.member && first.rule === entry.rule && first.signed === entry.signed);
+      if (same) {
+        same.push(entry);
+      } else {
+        list.push([entry]);
+      }
+    }
+    return list.map((same) => ({...same[0], label: SettleTerms.listText(same.map((entry) => entry.label))}));
+  }
+
+  /**
+   * The members' rules on payment, for the terms before they are sent.
+   *
+   * :param option: The option.
+   * :param upfrontUpToPct: The most the client says they can pay upfront, in percent.
+   * :return: One line for each member's rule.
+   */
+  static paymentLines(option, upfrontUpToPct) {
+    const rules = option.work.flatMap((entry) => (entry.paymentRules || []).filter((rule) => rule !== entry.rule).map((rule) => ({member: entry.member, label: "", rule: rule})));
+    return SettleTerms.once(rules).map((entry) => {
+      const share = MemberRules.upfrontShare(entry.rule);
+      const covered = share !== null && share <= upfrontUpToPct;
+      return `${entry.member}'s condition: “${entry.rule}”${covered ? "" : ` ${SettleTerms.STILL_APPLIES}`}`;
+    });
   }
 
   /**
@@ -317,7 +362,7 @@ export class SettleTerms {
 
   /**
    * The conditions of a deal: those the receipt signs with each package, then those the client was
-   * shown that it does not hold.
+   * shown that it does not hold. A member's rule that goes with several of their packages is one.
    *
    * :param receipt: The receipt.
    * :param shown: From rulesOf().
@@ -332,7 +377,7 @@ export class SettleTerms {
       }
     }
     const missing = shown.filter((entry) => !list.some((other) => other.kind === entry.kind && other.rule === entry.rule));
-    return [...list, ...missing.map((entry) => ({...entry, signed: false}))];
+    return SettleTerms.once([...list, ...missing.map((entry) => ({...entry, signed: false}))]);
   }
 
   /**

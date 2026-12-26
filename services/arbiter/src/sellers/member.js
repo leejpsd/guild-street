@@ -172,8 +172,8 @@ function quotableRules(data) {
 /**
  * The member's own rules that go with a package in a receipt, so that nobody signs for the work
  * without them: those the client was shown and sent with it (POST /settle, "conditions"), then
- * those that limit what the client gets and that the package's label leaves open
- * (MemberRules.openRules(), where what settles a rule is written down).
+ * those that limit what the client gets and that the package's label leaves open, and those about
+ * paying the member (MemberRules.openRules(), where what settles a rule is written down).
  *
  * :param data: The member's public data.
  * :param item: The package: {packageId, label, conditions}, conditions optional.
@@ -185,6 +185,26 @@ export function conditionsOf(data, item) {
     .map((entry) => entry.rule)
     .filter((rule) => rules.includes(rule));
   return [...new Set([...(item.conditions || []), ...open])];
+}
+
+/**
+ * What an agreed upfront share leaves standing. The share is one for the whole deal, and a member may
+ * state another: "I start after 50% is paid upfront." beside 25%. The sentence on the share then says
+ * whose own condition holds beside it; the condition itself is with their packages. It gives no figure.
+ *
+ * :param members: The loaded members.
+ * :param pct: The agreed share, in percent.
+ * :return: The sentence, with a space before it, or "" when no member states a rule on payment, or
+ *   each one's rule asks for exactly this share upfront.
+ */
+export function paymentNote(members, pct) {
+  const names = members
+    .filter((member) => MemberRules.paymentRules(quotableRules(member.data)).some((rule) => MemberRules.upfrontShare(rule) !== pct))
+    .map((member) => `${MemberRules.shortName(member.data)}'s`);
+  if (!names.length) {
+    return "";
+  }
+  return ` ${MemberRules.listText(names)} own ${names.length === 1 ? "condition on payment still holds" : "conditions on payment still hold"}.`;
 }
 
 /**

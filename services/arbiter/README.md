@@ -604,7 +604,7 @@ which nobody asked him. Abridged; the test `settle.test.mjs` pins every field:
 | `request` | What was asked: `scope` (each `{packageId, size, label, follows}`, `null` when not given), `notCovered` (ids, `[]` when none), `deadline`, `team`, and `nonce` only when the request had one. |
 | `notCovered` | Deal and no deal: each package nobody on the team takes, with its size, the request's label (or `null`) and a sentence. `[]` when none. |
 | `terms.deadline` | The agreed date, and `requested`: the request's deadline, so a page can strike the old one through. |
-| `members[].packages[]` | Each package the member takes: `hours`, `waitsFor` (each `{packageId, because}`, where `because` lists `request` for the request's `follows`, `member-rule` for the member's own `startsAfter`, `same-member` for the member's previous package), `start`, `earliestFinish`, `rush` and `publicQuote`. `conditions` only when there are any: the member's own working rules that limit what the client gets from this package, word for word. They are the request's `conditions`, then those the package's label leaves open: "Menu copy" from a member who writes copy in Japanese only gets that rule, "Menu copy in Japanese" does not. `MemberRules.openRules()` in `members/template/member-rules.js` says which rules, and what settles each. |
+| `members[].packages[]` | Each package the member takes: `hours`, `waitsFor` (each `{packageId, because}`, where `because` lists `request` for the request's `follows`, `member-rule` for the member's own `startsAfter`, `same-member` for the member's previous package), `start`, `earliestFinish`, `rush` and `publicQuote`. `conditions` only when there are any: the member's own working rules that limit what the client gets from this package, or that say how the member is paid, word for word. They are the request's `conditions`, then those the package's label leaves open: "Menu copy" from a member who writes copy in Japanese only gets that rule, "Menu copy in Japanese" does not. A rule on payment ("I start after 50% is paid upfront.") goes with every package of that member, whatever the label, the budget and the allowances: `MemberRules.paymentRules()` reads which rules are on payment from their own words. `MemberRules.openRules()` in `members/template/member-rules.js` says which rules, and what settles each. |
 | `members[]` | `hours` (the sum), `start` (the earliest package start), `earliestFinish` (the latest package finish), `rush` (any package), `publicQuote` (the sum) and `amount`. |
 | `publicTotal` | Deals only: the sum of the public quotes, beside `total`. |
 | `discount` | Deals only, new in version 3: `pct`, the discount off every public quote in percent (a whole number of steps; `0` at the public quotes; `null` when the budget was shared); `stepPct`, the step (`2.5`); and `text`, a sentence saying how the price was set. |
@@ -674,7 +674,18 @@ so a request whose labels settle every rule gets the same bytes as before. An ar
 it drops the request's field unread and signs a receipt without it, so a caller that showed its
 client a condition should look for it in the receipt and say when it is not there. Guild Street's
 sheet does (`SettleTerms.conditionsOf()`).
-It has no imports and runs in Node 22 and in browsers;
+
+A member's rule on payment is among the `conditions` since then too (p56): a receipt with Mina in it
+has the field whatever the labels say, and nothing else in it moved. An arbiter from between the two
+signs that rule when the request gives it, and leaves it out when the request does not. The field is
+the same, so every copy of `verify.js` that checked a receipt before checks this one.
+
+`terms.upfront.text` says "… is paid before work starts." of the one share agreed for the whole deal.
+When a member's rule on payment asks for another share, or for none that can be compared, the sentence
+ends "Mina's own condition on payment still holds." (`paymentNote()` in `src/sellers/member.js`; `/deal`
+too). The rule is not worked into the price, and the sentence gives no figure of it.
+
+`verify.js` has no imports and runs in Node 22 and in browsers;
 `tools/gen-shared.mjs` copies it into the desk as `sites/desk/js/verify-receipt.js`, so the
 settle step checks a receipt in the visitor's browser with this same file:
 

@@ -2,12 +2,14 @@
 // writes copy in Japanese only; a bakery asked for "Menu and opening hours text" and saw a green
 // "Takes", settled $540 of it, and nothing on the terms step or the signed sheet gave her rule. Code
 // finds the rule in what the member's site gives (member-rules.js, openRules()): no model decides it
-// or words it, and it holds for any member, a visitor's own shop included.
+// or words it, and it holds for any member, a visitor's own shop included. A rule on payment, which no
+// label settles, is in payment-rule.test.mjs; Mina is on the settled team here and has one.
 // Run from the repository root: node --test "sites/desk/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import test from "node:test";
 import { App, DeskHarness, SettleStep, SettleTerms } from "./site_harness.mjs";
-import { named, Visit } from "./settled_visit.mjs";
+import { conditionRows, named, Visit } from "./settled_visit.mjs";
+import { MINA_PAYS } from "../../../services/arbiter/tests/helpers.mjs";
 import { RealRuns } from "./real_runs.mjs";
 import { MemberRules } from "../js/member-rules.js";
 import { MemberRound } from "../js/member-round.js";
@@ -19,7 +21,7 @@ const TRANSLATES = "I translate from English into Japanese only.";
 const LEGAL = "I don't translate legal or medical text.";
 const AIKO = RealRuns.DATA.aiko;
 const MANDATE = {cap: 5000, extraDays: 0, upfrontUpToPct: 0, oneRevisionRound: false, showInPortfolio: false};
-const rulesOpen = (member, kind, label) => MemberRules.openRules(member, kind, label).map((entry) => entry.rule);
+const rulesOpen = (member, kind, label) => MemberRules.openRules(member, kind, label).filter((entry) => !entry.payment).map((entry) => entry.rule);
 const pack = (kind, label) => ({kind: kind, size: "small", label: label, follows: null});
 const texts = (node) => DeskHarness.allTexts(node);
 
@@ -158,33 +160,38 @@ async function settled(how = "") {
   return {visit: visit, option: option, before: before, receipt: answer.signed.receipt, body: body};
 }
 
-/** The rows a sheet calls "Condition", as they are read. */
-const conditionRows = (node) => DeskHarness.find(node, (each) => each.tag === "div" && each.children[0]?.textContent === "Condition").map((each) => texts(each.children[1]).join(""));
+/** What the sheet and the paper say of Mina's rule on payment, signed or not. */
+const PAYS = `Mina Park, for Landing page design: “${MINA_PAYS}”`;
 
 test("the terms, the signed sheet and the printed page give it, and the receipt holds it", async () => {
   const {visit, option, before, receipt, body} = await settled();
-  assert.deepEqual(before, [`Aiko Tanaka's condition: “${RULE}” So the words of “Menu copy” will be in Japanese.`]);
-  assert.match(SettleStep.sendsSentence(body, option), /^your team, Aiko Tanaka's condition, the deadline /);
+  assert.deepEqual(before, [`Aiko Tanaka's condition: “${RULE}” So the words of “Menu copy” will be in Japanese.`, `Mina Park's condition: “${MINA_PAYS}” ${SettleTerms.STILL_APPLIES}`]);
+  assert.match(SettleStep.sendsSentence(body, option), /^your team, Mina Park's and Aiko Tanaka's conditions, the deadline /);
   assert.deepEqual(body.scope.find((item) => item.packageId === "copy").conditions, [RULE]);
   const signed = receipt.members.flatMap((member) => member.packages).filter((item) => item.conditions);
-  assert.deepEqual(signed.map((item) => [item.packageId, item.conditions]), [["copy", [RULE]]]);
-  const said = [`Aiko Tanaka, for Menu copy in Japanese: “${RULE}”`];
+  assert.deepEqual(signed.map((item) => [item.packageId, item.conditions]), [["design", [MINA_PAYS]], ["copy", [RULE]]]);
+  const said = [PAYS, `Aiko Tanaka, for Menu copy in Japanese: “${RULE}”`];
   assert.deepEqual(conditionRows(visit.$("settle-result")), said);
   assert.deepEqual(conditionRows(KeepSheet.ready.article), said);
 });
 
-test("an arbiter from before it signed conditions: the sheet and the paper say that it does not hold hers", async () => {
+test("an arbiter from before it signed conditions: the sheet and the paper say that it does not hold them", async () => {
   const {visit, receipt} = await settled("before-conditions");
   assert.equal(receipt.outcome, "deal");
-  assert.equal(JSON.stringify(receipt).includes(RULE), false);
-  const said = [`Aiko Tanaka, for Menu copy in Japanese: “${RULE}” ${SettleTerms.NOT_ON_SHEET}`];
+  assert.doesNotMatch(JSON.stringify(receipt), /"conditions"|I start after/);
+  const said = [PAYS, `Aiko Tanaka, for Menu copy in Japanese: “${RULE}”`].map((text) => `${text} ${SettleTerms.NOT_ON_SHEET}`);
   assert.deepEqual(conditionRows(visit.$("settle-result")), said);
   assert.deepEqual(conditionRows(KeepSheet.ready.article), said);
 });
 
-test("with no such rule nothing is added: not to the terms, the request, the receipt, the sheet or the paper", async () => {
+test("a team with no such rule: nothing is added to the terms, the request, the receipt, the sheet or the paper", async () => {
   const visit = new Visit();
-  await visit.settle(3800);
+  // Tomás does the design as well, which takes longer.
+  const {work} = visit.board.round.option("tomas");
+  work[0] = {...work[1], kind: work[0].kind, package: work[0].package};
+  visit.board.round.deadline = "2027-02-15";
+  visit.board.choose("tomas");
+  await visit.settle(5000);
   assert.equal(visit.$("settle-conditions").hidden, true);
   const {body, answer} = visit.step.answer;
   assert.doesNotMatch(JSON.stringify([body, answer.signed.receipt]), /"conditions"/);

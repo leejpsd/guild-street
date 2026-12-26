@@ -1,7 +1,8 @@
 // A member's own rule that limits what the client gets is signed with the package it is about
 // (sellers/member.js, conditionsOf()): when the request's label leaves the rule open, and when the
 // request gives it as the client was shown it ("conditions"). What settles a rule is in the member
-// sites' own rules module (member-rules.js, openRules()).
+// sites' own rules module (member-rules.js, openRules()). A member's rule about paying them, such as
+// Mina's "I start after 50% is paid upfront.", goes with all their work: no label settles it.
 // Run from the repository root: node --test "services/arbiter/tests/*.test.mjs"
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -9,7 +10,7 @@ import { MemoryAttemptCounter } from "../src/attempts.js";
 import { deal, quoteSellers } from "../src/deal.js";
 import { settle } from "../src/settle.js";
 import { verifyReceipt } from "../src/verify.js";
-import { makeDeps, makeKeys, sample, SCENE_NOW, SCENE_SITES, sceneRequest, sceneWeb } from "./helpers.mjs";
+import { makeDeps, makeKeys, MINA_PAYS, sample, SCENE_NOW, SCENE_SITES, sceneRequest, sceneWeb } from "./helpers.mjs";
 
 const RULE = "I write copy in Japanese only.";
 const TRANSLATES = "I translate from English into Japanese only.";
@@ -144,4 +145,92 @@ test("POST /deal and POST /quote give a member's open rule the same way", async 
     const quoted = await quoteSellers(body(label), deps(), {caller: "client"});
     assert.deepEqual(quoted.body.sellers[0].packages[0].conditions, rules, String(label));
   }
+});
+
+/** Every condition a receipt gives, as [handle, packageId, rule]. */
+const signedRules = (receipt) => (receipt.members || receipt.sellers).flatMap((member) => member.packages.flatMap((item) => (item.conditions || []).map((rule) => [member.handle || member.id, item.packageId, rule])));
+const OWN_TERMS = "As each member's own terms say.";
+const HALF = "50% of each member's amount is paid before work starts.";
+const settledAt = async (body, on = web) => {
+  const answer = await ask(body, on);
+  assert.equal(answer.status, 200, JSON.stringify(answer.body));
+  assert.equal(answer.body.receipt.outcome, "deal");
+  assert.equal((await verifyReceipt(answer.body, keys.keySet)).ok, true);
+  return answer.body.receipt;
+};
+
+test("a member's rule on payment is signed whatever the cap and the upfront share the client allows", async () => {
+  // Mina, Tomás and Aiko, 21 days out. At $3,800 the price needs half upfront. At $3,877 it does not,
+  // and the sheet said only "As each member's own terms say." (QA gate 16, defect 3).
+  for (const [cap, upTo, total, text] of [
+    [3800, 50, "$3,726", HALF],
+    [3800, 100, "$3,726", HALF],
+    [3877, 50, "$3,877", OWN_TERMS],
+    [3877, 0, "$3,877", OWN_TERMS],
+    [5000, 50, "$4,036.50", OWN_TERMS],
+  ]) {
+    const receipt = await settledAt(sceneRequest("2027-01-25", cap, {upfrontUpToPct: upTo}, null, "tomas"));
+    const said = `${cap}, up to ${upTo}%`;
+    assert.deepEqual([receipt.total.display, receipt.terms.upfront.text], [total, text], said);
+    assert.deepEqual(signedRules(receipt), [["mina", "design", MINA_PAYS]], said);
+  }
+  // It goes with each package of hers, and a team without her has no such rule.
+  const own = {...sceneRequest("2027-01-25", 5000), scope: [{packageId: "design", size: "standard", label: "Landing page design"}, {packageId: "logo", size: "small", label: null}], notCovered: [], team: [{site: SCENE_SITES.mina, packages: ["design", "logo"]}]};
+  assert.deepEqual(signedRules(await settledAt(own)), [["mina", "design", MINA_PAYS], ["mina", "logo", MINA_PAYS]]);
+  const without = sceneRequest("2027-01-25", 5000, {upfrontUpToPct: 50}, null, "tomas");
+  without.team = [{site: SCENE_SITES.tomas, packages: ["design", "frontend"]}, without.team[2]];
+  without.deadline = "2027-02-15";
+  assert.deepEqual(signedRules(await settledAt(without)), []);
+});
+
+test("a rule on payment the client was shown is signed once; another member's, or one changed by a letter, is refused", async () => {
+  const body = (packageId, rule) => {
+    const scene = sceneRequest("2027-01-25", 3800, {upfrontUpToPct: 50}, null, "tomas");
+    scene.scope.find((item) => item.packageId === packageId).conditions = [rule];
+    return scene;
+  };
+  assert.deepEqual(signedRules(await settledAt(body("design", MINA_PAYS))), [["mina", "design", MINA_PAYS]]);
+  for (const [packageId, rule, member] of [["design", "I start after 25% is paid upfront.", "mina"], ["design", MINA_PAYS.slice(0, -1), "mina"], ["frontend", MINA_PAYS, "tomas"]]) {
+    const {status, body: refused} = await ask(body(packageId, rule));
+    assert.deepEqual([status, refused.error.code, refused.error.member, refused.error.packageId], [422, "rule-unknown", member, packageId], rule);
+  }
+});
+
+/**
+ * Mina and a stranger, who gives 9% for a fifth of the money upfront.
+ */
+async function withStranger(rules, upTo, minPct = 20) {
+  const own = await sceneWeb(keys);
+  const {data, terms} = await sample("tomas");
+  Object.assign(data, {handle: "noor", name: "Noor Haddad", workingRules: rules});
+  await own.publish(SCENE_SITES.tomas, data, {...terms, handle: "noor", floorRate: {...terms.floorRate, amount: 50}, concessions: {upfrontPayment: {minPct: minPct, discountPct: 9}}}, keys);
+  const mandate = {budgetCap: {amount: 3140, currency: "USD"}, canGive: {upfrontUpToPct: upTo}};
+  const scope = [{packageId: "design", size: "standard", label: "Landing page design"}, {packageId: "frontend", size: "standard", label: "Landing page build"}];
+  const team = [{site: SCENE_SITES.mina, packages: ["design"]}, {site: SCENE_SITES.tomas, packages: ["frontend"]}];
+  return {
+    settle: () => settledAt({scope: scope, deadline: "2027-01-25", team: team, mandate: mandate}, own),
+    deal: async () => {
+      const sellers = team.map(({site, packages: [id]}) => ({site: site, items: [{id: id, size: "standard", label: "Landing page"}]}));
+      const answer = await deal({sellers: sellers, deadline: "2027-01-25", mandate: {...mandate, canGive: {upfront: {upToPct: upTo}}}}, makeDeps(keys, own, {now: SCENE_NOW}), {caller: "client"});
+      assert.equal(answer.status, 200, JSON.stringify(answer.body));
+      return answer.body.receipt;
+    },
+  };
+}
+
+test("an agreed share that is not the one a member's rule asks for says that the rule still holds", async () => {
+  const quarter = "25% of each member's amount is paid before work starts.";
+  // The arbiter takes the smallest share that gives the price, so 25% can be agreed beside her 50%.
+  const receipt = await (await withStranger(["I don't work weekends."], 50)).settle();
+  assert.equal(receipt.terms.upfront.text, `${quarter} Mina's own condition on payment still holds.`);
+  assert.deepEqual(signedRules(receipt), [["mina", "design", MINA_PAYS]]);
+  // How much the client allowed is not in it: the same receipt comes for 25% and for 50%.
+  assert.deepEqual(await (await withStranger(["I don't work weekends."], 25)).settle(), receipt);
+  // A rule with no share to compare is said to hold too, and one the share meets is not.
+  assert.equal((await (await withStranger(["Invoices are paid within 14 days."], 50)).settle()).terms.upfront.text, `${quarter} Mina's and Noor's own conditions on payment still hold.`);
+  assert.equal((await (await withStranger(["A 25% deposit holds the date."], 50)).settle()).terms.upfront.text, `${quarter} Mina's own condition on payment still holds.`);
+  assert.equal((await (await withStranger(["Invoices are paid within 14 days."], 50, 50)).settle()).terms.upfront.text, `${HALF} Noor's own condition on payment still holds.`);
+  const dealt = await (await withStranger(["I don't work weekends."], 50)).deal();
+  assert.equal(dealt.terms.upfront.text, "25% of each seller's amount is paid upfront. Mina's own condition on payment still holds.");
+  assert.deepEqual(signedRules(dealt), [["mina", "design", MINA_PAYS]]);
 });

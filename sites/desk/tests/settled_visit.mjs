@@ -7,8 +7,9 @@ import { LivePage } from "./live_page.mjs";
 import { StubDocument } from "./stub_document.mjs";
 import { StubElement } from "./stub_element.mjs";
 import { MemoryAttemptCounter } from "../../../services/arbiter/src/attempts.js";
+import { signReceipt } from "../../../services/arbiter/src/receipt.js";
 import { settle } from "../../../services/arbiter/src/settle.js";
-import { makeDeps, makeKeys, SCENE_LABELS, SCENE_NOW, SCENE_SITES, sceneWeb } from "../../../services/arbiter/tests/helpers.mjs";
+import { makeDeps, makeKeys, MINA_PAYS, SCENE_LABELS, SCENE_NOW, SCENE_SITES, sceneWeb, withoutConditions } from "../../../services/arbiter/tests/helpers.mjs";
 
 const { Letters } = await import("../js/letters.js");
 const { Figures } = await import("../js/figures.js");
@@ -41,8 +42,12 @@ StubElement.prototype.getClientRects = () => [];
 export const find = (node, wanted) => DeskHarness.find(node, wanted);
 export const named = (node, name) => find(node, (each) => String(each.className || "").split(" ").includes(name));
 
+/** The rows a sheet, or its printed page, calls "Condition", as they are read. */
+export const conditionRows = (node) => find(node, (each) => each.tag === "div" && each.children[0]?.textContent === "Condition").map((each) => DeskHarness.allTexts(each.children[1]).join(""));
+
 /**
- * The board as the settle step reads it: two teams, with Tomás or with JP on the front end.
+ * The board as the settle step reads it: two teams, with Tomás or with JP on the front end. Mina is in
+ * both, with her site's rule on payment, as MemberRound.optionState() gives it.
  */
 export class Board {
   constructor(replay = null) {
@@ -59,7 +64,7 @@ export class Board {
     const work = (kind, handle, member, start, finish) => ({kind: kind, package: SCENE_LABELS[kind], member: member, siteUrl: SCENE_SITES[handle], start: Figures.day(start), finish: Figures.day(finish)});
     const option = (id, member, price, finish) => ({
       id: id, labels: [], price: price, currency: "USD", finish: Figures.day(finish),
-      work: [work("design", "mina", "Mina Park", "2027-01-04", "2027-01-08"), work("frontend", id, member, "2027-01-11", finish), work("copy", "aiko", "Aiko Tanaka", "2027-01-04", "2027-01-06")],
+      work: [{...work("design", "mina", "Mina Park", "2027-01-04", "2027-01-08"), paymentRules: [MINA_PAYS]}, work("frontend", id, member, "2027-01-11", finish), work("copy", "aiko", "Aiko Tanaka", "2027-01-04", "2027-01-06")],
       notCovered: [{kind: "translation", label: SCENE_LABELS.translation}],
     });
     const teams = [option("tomas", "Tomás Rivera", "$4,140", "2027-01-18"), option("jp", "Eddy Lee", "$4,388", "2027-01-15")];
@@ -127,7 +132,7 @@ export class Visit {
    * :param how: "" for Tally House's own answer; "down", it cannot be reached; "refused", it answers
    *   HTTP 400; "forged", its sheet was changed on the way; "stranger", its key is not the pinned one;
    *   "older", its sheet answers another request; "before-conditions", an arbiter from before it
-   *   read "conditions", which drops them unread.
+   *   read "conditions": it drops them unread and signs none of its own.
    * :return: What the visitor has before them (seen()).
    */
   async settle(cap, how = "") {
@@ -145,10 +150,10 @@ export class Visit {
       }
       const asked = JSON.parse(init.body);
       const deps = makeDeps(keys, web, {now: SCENE_NOW, attempts: new MemoryAttemptCounter({limit: 1000})});
+      let {status, body} = await settle(how === "older" ? {...asked, nonce: undefined} : asked, deps, {caller: "desk"});
       if (how === "before-conditions") {
-        asked.scope.forEach((item) => delete item.conditions);
+        body = await signReceipt((await withoutConditions(body.receipt)).receipt, keys.signing);
       }
-      const {status, body} = await settle(how === "older" ? {...asked, nonce: undefined} : asked, deps, {caller: "desk"});
       if (how === "forged") {
         body.receipt.total.display = "$1";
       }

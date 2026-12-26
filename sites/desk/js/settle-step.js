@@ -264,7 +264,7 @@ export class SettleStep {
     };
     const team = body.team.map((member) => `${name(member.site)} (${SettleTerms.listText(member.packages.map(label))})`);
     const without = body.notCovered.map(label);
-    const rules = SettleTerms.rulesOf(option).filter((entry) => SettleTerms.isRule(entry.rule));
+    const rules = SettleTerms.once(SettleTerms.rulesOf(option).filter((entry) => SettleTerms.isRule(entry.rule)));
     return [
       ["To", `Tally House, the arbiter, at ${target}`],
       ["Team", team.join("; ")],
@@ -300,7 +300,7 @@ export class SettleStep {
   static sendsSentence(body, option) {
     const given = body.mandate.canGive;
     const parts = ["your team"];
-    const rules = SettleTerms.rulesOf(option).filter((entry) => SettleTerms.isRule(entry.rule));
+    const rules = SettleTerms.once(SettleTerms.rulesOf(option).filter((entry) => SettleTerms.isRule(entry.rule)));
     if (rules.length) {
       const whose = [...new Set(rules.map((entry) => `${entry.member}'s`))];
       parts.push(`${SettleTerms.listText(whose)} condition${rules.length === 1 ? "" : "s"}`);
@@ -678,11 +678,13 @@ export class SettleStep {
       lines.push(App.element("li", SettleTerms.leftOutText(option.notCovered, everyoneAnswered, nobodyAsked, yoursTook), "option-not-covered"));
     }
     document.querySelector("#settle-team-work").replaceChildren(...lines);
-    // A rule of a member's that decides what the client gets, in their own words, before the terms
-    // are sent (MemberRound.wordsIn()). Their agents' own conditions stay with the team options.
-    const rules = (option.conditions || []).filter((entry) => entry.site);
+    // A rule of a member's that decides what the client gets, or how the member is paid, in their own
+    // words, before the terms are sent (MemberRound.wordsIn(), SettleTerms.paymentLines()). Their
+    // agents' own conditions stay with the team options.
+    const rules = (option.conditions || []).filter((entry) => entry.site).map((entry) => `${entry.member}'s condition: ${entry.condition}`);
+    rules.push(...SettleTerms.paymentLines(option, this.mandate().upfrontUpToPct));
     const list = document.querySelector("#settle-conditions");
-    list.replaceChildren(...rules.map((entry) => App.element("li", `${entry.member}'s condition: ${entry.condition}`)));
+    list.replaceChildren(...rules.map((text) => App.element("li", text)));
     list.hidden = rules.length === 0;
   }
 
@@ -826,7 +828,7 @@ export class SettleStep {
     } else {
       const verified = await verifyReceipt(signed, pinned);
       result = verified.ok
-        ? {ok: true, kid: kid, text: `Checked in this browser with the arbiter's signing key ${kid}, the one this site was built with: the signature matches this sheet.`}
+        ? {ok: true, kid: kid, text: `The signature matches this sheet. Checked in this browser with Tally House's signing key ${kid}, the one this site was built with.`}
         : {ok: false, kid: kid, text: `The signature does not check: ${verified.reason} Do not rely on this sheet.`};
     }
     result.keysNote = await this.publishedKeysNote(pinned);

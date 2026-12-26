@@ -953,6 +953,56 @@ export class MemberRules {
   }
 
   /**
+   * Words for paying the member, in a working rule.
+   */
+  static PAY_WORDS = /\b(?:pay(?:s|ing|able|ments?)?|paid|prepa(?:y|id|yments?)|deposits?|retainers?|invoic(?:e|es|ed|ing)|bill(?:s|ed|ing)?|instal?lments?|escrow|(?:non)?refund(?:s|ed|able)?|fees?|charg(?:e|es|ed)|paypal|(?:bank|wire)\s+transfers?)\b/i;
+
+  /**
+   * The same words where they name the work and not what is paid for it: a payment page, paid ads.
+   */
+  static PAY_WORK = /\b(?:paid|pay(?:ments?)?|billing|invoic(?:e|ing)|deposits?|refunds?|fees?|paypal)[\s-]+(?:ads?|adverti\w+|media|search|social|campaigns?|traffic|per[\s-]+click|pages?|forms?|gateways?|integrations?|systems?|providers?|flows?|screens?|buttons?|features?|process(?:ing|ors?)|plugins?|modules?|software|apps?|(?:web)?sites?|code)\b|\bpay(?:s|ing)?\s+(?:\w+\s+)?attention\b|\bin\s+charge\b/gi;
+
+  /**
+   * A share or an amount of money, and when it is due before or on something, for a rule that names
+   * neither with a word for paying: "50% before I start, the rest on delivery."
+   */
+  static PAY_SHARE = /\d\s?%|\p{Sc}\s?\d|\b(?:half|third|quarter|full\s+(?:amount|price|sum|total))\b/iu;
+  static PAY_WHEN = /\bup[\s-]?front\b|\bin\s+advance\b|\bbefore\s+(?:I|we|any|the\s+work|work)\b|\bon\s+(?:delivery|completion|approval|signature|booking)\b/i;
+
+  /**
+   * The working rules about paying the member: when, how much first, or what else is owed. They go
+   * with every package the member takes, whatever its label says, since no label pays anybody.
+   *
+   * No field of member.json says which rule is one, so it is read from the rule's own words, in
+   * English, by the fixed lists above and never by a model. A rule is only ever quoted, whole, so one
+   * read as such by mistake ("Half the texts before I start.") is still the member's own rule, true
+   * as it stands. A rule about building a payment page is about the work, not about paying for it.
+   *
+   * :param rules: The working rules.
+   * :return: Those rules as written, in their order, each once.
+   */
+  static paymentRules(rules) {
+    return [...new Set(rules)].filter((rule) => {
+      const said = rule.replace(MemberRules.PAY_WORK, " ");
+      return MemberRules.PAY_WORDS.test(said) || (MemberRules.PAY_SHARE.test(said) && MemberRules.PAY_WHEN.test(said));
+    });
+  }
+
+  /**
+   * The share a payment rule asks for before the work starts, when it says so with one percentage:
+   * 50 for "I start after 50% is paid upfront." It is only compared with the upfront share of a deal,
+   * never written anywhere: where the two are the same, there is nothing more to say of the rule.
+   *
+   * :param rule: A rule from paymentRules().
+   * :return: The percentage, or null when the rule gives none, several, or not before the work.
+   */
+  static upfrontShare(rule) {
+    const shares = rule.match(/\d+(?:\.\d+)?(?=\s?%)/g) || [];
+    const first = /\bup[\s-]?front\b|\bin\s+advance\b|\bbefore\s+(?:I|we|the\s+work|work)\s+(?:start|begin)s?\b|\bdeposit\b/i;
+    return shares.length === 1 && first.test(rule) ? Number(shares[0]) : null;
+  }
+
+  /**
    * The working rules that limit what a client gets from a package the member takes, and that the
    * package's label leaves open. Whoever shows or signs that the member takes it shows these with
    * it, in the member's own words (docs/08-member-reply-protocol.md, sections 3 and 7).
@@ -967,15 +1017,17 @@ export class MemberRules {
    *   legal or medical text."): any label. One that names such work is refused (labelRule()), and
    *   one that passes the member's own list of words names other work, from which the rule takes
    *   nothing. With no label nothing was checked, so the rule stays open.
+   * - A rule about paying the member (paymentRules()): nothing in a label.
    *
-   * A rule in plain words that is neither (a visitor's shop, whose rules carry no kinds and no
+   * A rule in plain words that is none of these (a visitor's shop, whose rules carry no kinds and no
    * words) is not in the list: no data says which work it limits. The member's agent reads it.
    *
    * :param member: {workingRules, packages, labelRules}: the member's public data, or what a caller
    *   read of it. labelRules is optional.
    * :param packageId: The package's kind.
    * :param label: The package's label from the request, or undefined or null.
-   * :return: A list of {rule, languages}, languages empty for a rule about something else.
+   * :return: A list of {rule, languages}, languages empty for a rule about something else, and
+   *   payment: true on a rule about paying the member, which come last.
    */
   static openRules(member, packageId, label) {
     const named = typeof label === "string" && label.trim() ? MemberRules.labelLanguages(label, packageId) : null;
@@ -995,6 +1047,11 @@ export class MemberRules {
         if (entry.kinds.includes(packageId) && !open.some((other) => other.rule === entry.rule)) {
           open.push({rule: entry.rule, languages: []});
         }
+      }
+    }
+    for (const rule of MemberRules.paymentRules(member.workingRules)) {
+      if (!open.some((other) => other.rule === rule)) {
+        open.push({rule: rule, languages: [], payment: true});
       }
     }
     return open;

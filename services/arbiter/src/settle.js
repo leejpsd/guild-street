@@ -70,6 +70,7 @@ import {
   memberPackages,
   memberSeller,
   minimumCents,
+  paymentNote,
   planError,
   planMembers,
   withSteps,
@@ -419,11 +420,12 @@ async function hintsFor(members, request, team, nowMs) {
  * Describe the agreed terms.
  *
  * :param deal: The deal.
+ * :param members: The loaded members: a rule of theirs on payment can stand beside an upfront share.
  * :param requested: The client's deadline.
  * :return: {changed, deadline, upfront, revisions, portfolio}. deadline also gives the
  *   requested date, so a page can show what changed.
  */
-function termsOf(deal, requested) {
+function termsOf(deal, members, requested) {
   const combo = deal.combo;
   const usual = "As each member's own terms say.";
   const changed = {
@@ -436,7 +438,7 @@ function termsOf(deal, requested) {
     changed: TERM_IDS.filter((id) => changed[id]),
     deadline: Object.assign({changed: changed.deadline}, MemberRules.day(deal.deadline), {requested: MemberRules.day(requested)}),
     upfront: changed.upfront
-      ? {changed: true, pct: combo.upfrontPct, text: `${combo.upfrontPct}% of each member's amount is paid before work starts.`}
+      ? {changed: true, pct: combo.upfrontPct, text: `${combo.upfrontPct}% of each member's amount is paid before work starts.${paymentNote(members, combo.upfrontPct)}`}
       : {changed: false, text: usual},
     revisions: changed.revisions
       ? {changed: true, text: "One round of revisions."}
@@ -673,7 +675,7 @@ export async function settle(input, deps, context = {}) {
         outcome: "deal",
         basis: deal.basis,
         discount: discountOf(deal, members),
-        terms: termsOf(deal, request.deadline),
+        terms: termsOf(deal, members, request.deadline),
         members: members.map((member, index) => memberDeal(member, deal.quotes[index].parts, deal.publicCents[index], deal.amounts[index], currency)),
         publicTotal: money(deal.publicCents.reduce((sum, value) => sum + value, 0), currency),
         total: money(deal.total, currency),

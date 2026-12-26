@@ -18,7 +18,7 @@ import { DemoFixtures } from "./demo_fixtures.mjs";
 import { MemoryAttemptCounter } from "../../../services/arbiter/src/attempts.js";
 import { settle } from "../../../services/arbiter/src/settle.js";
 import { sealingKeyOf } from "../../../services/arbiter/src/keys.js";
-import { makeDeps, makeKeys, ROOT, SCENE_NOW, SCENE_SITES, sceneRequest, sceneWeb } from "../../../services/arbiter/tests/helpers.mjs";
+import { makeDeps, makeKeys, MINA_PAYS, ROOT, SCENE_NOW, SCENE_SITES, sceneRequest, sceneWeb } from "../../../services/arbiter/tests/helpers.mjs";
 import { attemptsHeaders } from "../../../services/arbiter/server.mjs";
 import { ARBITER_SIGNING_KEYS, ARBITER_URL } from "../js/arbiter-config.js";
 
@@ -424,7 +424,8 @@ class DemoTest {
       assert.match(nonce, /^[A-Za-z0-9_-]{22}$/);
       assert.deepEqual(asked, {
         scope: [
-          {packageId: "design", size: "standard", label: "Landing page design", follows: null},
+          // Mina's own rule on payment goes with her work, as the terms above say it.
+          {packageId: "design", size: "standard", label: "Landing page design", follows: null, conditions: [MINA_PAYS]},
           {packageId: "frontend", size: "standard", label: "Landing page build", follows: "design"},
           {packageId: "copy", size: "standard", label: "Japanese landing page copy", follows: null},
           {packageId: "translation", size: "small", label: "Privacy notice in Japanese", follows: null},
@@ -447,12 +448,14 @@ class DemoTest {
       // request folded under it: the same body in plain words, written by code from it, with
       // every figure the visitor typed and none typed by hand.
       const sentence = document.getElementById("settle-sentence").textContent;
-      assert.equal(sentence, "your team, the deadline Thu, Jan 14, 2027, your $4,500 cap and up to 7 days more.");
+      assert.equal(sentence, "your team, Mina Park's condition, the deadline Thu, Jan 14, 2027, your $4,500 cap and up to 7 days more.");
+      assert.deepEqual(DeskHarness.allTexts(document.getElementById("settle-conditions")), [`Mina Park's condition: “${MINA_PAYS}” ${SettleTerms.STILL_APPLIES}`]);
       assert.deepEqual([document.getElementById("settle-what").hidden, document.getElementById("settle-approval").hidden], [false, false]);
       assert.equal(sentence, SettleStep.sendsSentence(JSON.parse(shown), App.page.round.optionState(App.page.round.option(App.page.round.chosen))));
       assert.deepEqual(document.getElementById("settle-sends").children.map((item) => DeskHarness.childTexts(item)), [
         ["To:", "Tally House, the arbiter, at http://127.0.0.1:8090/settle"],
         ["Team:", "Mina Park (Landing page design); Eddy Lee (Landing page build); Aiko Tanaka (Japanese landing page copy)"],
+        ["Condition:", `Mina Park, for Landing page design: “${MINA_PAYS}”`],
         ["Deadline:", "Thu, Jan 14, 2027"],
         ["Your budget cap:", "$4,500 in US dollars"],
         ["Upfront payment you can give:", "none"],
@@ -512,6 +515,7 @@ class DemoTest {
       const tiles = DemoTest.find(body, (node) => node.tag === "div" && /^trade/.test(node.className)).map((tile) => [tile.className, DemoTest.plain(tile)]);
       assert.deepEqual(tiles, [
         ["trade moved", "DeadlineYou allowed this: was Thu, Jan 14, 2027, now Thu, Jan 21, 2027"],
+        ["trade is-condition", `ConditionMina Park, for Landing page design: “${MINA_PAYS}”`],
         ["trade", "UpfrontAs each member's own terms say."],
         ["trade", "RevisionsAs each member's own terms say."],
         ["trade", "PortfolioNot agreed: members ask before showing this work."],
@@ -531,7 +535,7 @@ class DemoTest {
       ]) {
         assert.ok(texts.includes(text), `The sheet does not show "${text}".`);
       }
-      assert.ok(texts.some((text) => /^Checked in this browser with the arbiter's signing key \S+, the one this site was built with: the signature matches this sheet\.$/.test(text)), texts.join("\n"));
+      assert.ok(texts.some((text) => /^The signature matches this sheet\. Checked in this browser with Tally House's signing key \S+, the one this site was built with\.$/.test(text)), texts.join("\n"));
       // Nothing was hidden from the client here, and no letter is drawn that says so.
       assert.ok(!texts.some((text) => /you never saw it|halfway/i.test(text)), texts.join("\n"));
       // The sheet's order, as a screen reader meets it: what you pay, the amounts, the terms, not
@@ -671,7 +675,7 @@ class DemoTest {
       assert.equal(DemoTest.text(body.children[0]), "Tally House signed this sheet, but for another request: its deadline, packages or team differ. Do not rely on it.");
       const texts = DeskHarness.allTexts(body);
       assert.ok(texts.includes(SettleTerms.SIGNED), texts.join("\n"));
-      assert.ok(texts.some((text) => text.endsWith("the signature matches this sheet.")), texts.join("\n"));
+      assert.ok(texts.some((text) => text.startsWith("The signature matches this sheet.")), texts.join("\n"));
       const shown = [document.getElementById("result-from-text").textContent, document.getElementById("settle-result-id").textContent, ...texts].join("\n");
       assert.doesNotMatch(shown, /unverified|not verified|said to be|did not check/i);
       // and nothing on it looks settled
@@ -789,7 +793,7 @@ class DemoTest {
       assert.ok(texts.includes("Signature could not be checked: this arbiter's key is not the one this site was built with. Do not rely on this sheet."), texts.join("\n"));
       assert.ok(texts.includes("The arbiter at http://127.0.0.1:8090/keys now publishes a different signing key from the one this site was built with. The check above used the built-in key."), texts.join("\n"));
       assert.equal(DemoTest.find(body, (node) => node.className === "verify is-unverified").length, 1);
-      assert.ok(!texts.some((text) => text.endsWith("the signature matches this sheet.")));
+      assert.ok(!texts.some((text) => text.startsWith("The signature matches this sheet.")));
       DemoTest.assertUnverified("Deal");
     } finally {
       restore();
@@ -831,7 +835,7 @@ class DemoTest {
       await DemoTest.pressSettle();
       const body = document.getElementById("settle-result-body");
       const texts = DeskHarness.allTexts(body);
-      assert.ok(texts.some((text) => text.endsWith("the one this site was built with: the signature matches this sheet.")), texts.join("\n"));
+      assert.ok(texts.some((text) => text.startsWith("The signature matches this sheet. Checked in this browser with Tally House's signing key")), texts.join("\n"));
       assert.deepEqual(DemoTest.find(body, (node) => node.className === "verify-keys").map((node) => node.textContent), [
         "The arbiter at http://127.0.0.1:8090/keys now publishes a different signing key from the one this site was built with. The check above used the built-in key.",
       ]);
@@ -844,7 +848,7 @@ class DemoTest {
       await DemoTest.pressSettle();
       const body = document.getElementById("settle-result-body");
       const texts = DeskHarness.allTexts(body);
-      assert.ok(texts.some((text) => text.endsWith("the signature matches this sheet.")), texts.join("\n"));
+      assert.ok(texts.some((text) => text.startsWith("The signature matches this sheet.")), texts.join("\n"));
       assert.deepEqual(DemoTest.find(body, (node) => node.className === "verify-keys").map((node) => node.textContent), [
         "The arbiter's published keys at http://127.0.0.1:8090/keys could not be read. The check above used the key this site was built with.",
       ]);
@@ -896,7 +900,7 @@ class DemoTest {
       assert.ok(texts.includes("Tally House names no one's limit, only changes that might help:"));
       assert.equal(DemoTest.find(body, (node) => /two-letters/.test(node.className)).length, 0);
       assert.ok(texts.includes("Not covered: Privacy notice in Japanese."));
-      assert.ok(texts.some((text) => text.endsWith("the signature matches this sheet.")));
+      assert.ok(texts.some((text) => text.startsWith("The signature matches this sheet.")));
       // No amount, date or cap in the words of a no-deal answer. (The download link holds
       // the signed answer, with the request's deadline; "How it was checked" gives the
       // sheet's id and when it was issued, which is no term.)

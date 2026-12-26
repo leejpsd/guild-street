@@ -514,6 +514,8 @@ export class MemberRound {
    * for "Menu and opening hours text" mostly takes it without a word about the language, and the
    * client of an English or Portuguese site would settle for Japanese copy without having read so.
    * Code finds the rule in what the member's site gives, and never asks the agent or a model.
+   * A rule about paying the member is not about what this package is: it goes to the terms step with
+   * all their work (optionState(), paymentRules).
    *
    * :param member: The member, read and checked.
    * :param item: A package they take.
@@ -529,7 +531,7 @@ export class MemberRound {
       return null;
     }
     const data = {workingRules: member.siteRules, packages: [{id: item.kind, ...(quote.language ? {language: quote.language} : {})}]};
-    const [open] = MemberRules.openRules(data, item.kind, item.label);
+    const [open] = MemberRules.openRules(data, item.kind, item.label).filter((entry) => !entry.payment);
     if (open === undefined) {
       return null;
     }
@@ -1203,6 +1205,7 @@ export class MemberRound {
       work: combination.work.map((entry) => {
         const member = this.memberOf(entry.handle);
         const quoteArgs = this.quoteArgs(this.packageOf(entry.kind), entry.notBefore || null);
+        const paymentRules = MemberRules.paymentRules(member.siteRules);
         return {
           package: entry.label,
           kind: entry.kind,
@@ -1220,6 +1223,8 @@ export class MemberRound {
           // The member's rule the client accepts with it (wordsIn()): the request to the arbiter
           // names it, and the signed sheet holds it.
           ...(entry.rule ? {rule: entry.rule} : {}),
+          // Their site's rules about paying them, whatever their agent wrote: they go the same way.
+          ...(paymentRules.length ? {paymentRules: paymentRules} : {}),
           waitsFor: entry.waitsFor.map((wait) => ({kind: wait.kind, label: wait.label, because: [...wait.because]})),
           quoteArgs: quoteArgs,
         };

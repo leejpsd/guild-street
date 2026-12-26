@@ -756,6 +756,35 @@ rule is not guessed at: no data says which work it limits, and a warning over th
 the page's invention. The shop's agent reads those, and its condition shows as it always did.
 `tests/standing-rule.test.mjs`, and `services/arbiter/tests/conditions.test.mjs`.
 
+### A member's rule on payment stands with all their work
+
+"I start after 50% is paid upfront." was on Mina's page and on her answer card, and not on the terms;
+and a sheet settled without an upfront share said only "As each member's own terms say." (p56). It is a
+condition of her part of the deal whatever cap and share the client gives, so it goes the way above,
+from the terms on:
+
+- `MemberRules.paymentRules()` reads which working rules are on paying the member. No field of
+  `member.json` says so, so it reads the rule's own words, in English, by fixed lists: a word for paying
+  ("paid", "deposit", "invoice"), or a share or an amount with when it is due ("Half upfront, half on
+  delivery."); a payment page or paid ads are the work, not the pay. A shop's rules in free text are
+  read the same way. A rule in another language, or in words outside the lists, is not found: the
+  member's agent still reads it, and it shows on the card if the agent gives it. The rule is quoted
+  whole and never worked into a figure;
+- it goes with every package the member takes, since no label settles it (`optionState()`,
+  `work[].paymentRules`), whether their agent wrote it or not. The card and Teams are as they were:
+  it says nothing of what one package is;
+- on the terms, `#settle-conditions` has "Mina Park's condition: “I start after 50% is paid upfront.”",
+  and "It applies whatever upfront payment you choose here." after it while the most the client says
+  they can pay upfront is less than the share the rule names, or the rule names none
+  (`SettleTerms.paymentLines()`);
+- in the request, the receipt, the sheet and the kept page it is a condition like the others. One that
+  goes with several packages of one member is said once, naming them (`SettleTerms.once()`).
+
+The upfront line stays what the settlement agreed: "50% of each member's amount is paid before work
+starts.", or "As each member's own terms say.", with the member's own terms now in the row above it.
+Where a share is agreed that is not the one a member's rule asks for (25% beside Mina's 50%), Tally House
+ends the sentence "Mina's own condition on payment still holds." `tests/payment-rule.test.mjs`.
+
 ## What a member is sent
 
 One sentence per member, under `docs/08-member-reply-protocol.md`, section 1, written by
@@ -1345,8 +1374,8 @@ names follow `design/mock-settle.html`.
 3. **What goes to Tally House**, a stone strip right under the private terms (v3, B1): one
    sentence after the heading, written by code from the body the button sends
    (`SettleStep.sendsSentence`), such as "What goes to Tally House: your team, the deadline Tue,
-   Jan 12, 2027, your $3,800 cap and up to 50% upfront.", with a member's rule that decides the work
-   where there is one; which packages, and which one it goes without, are in the box ticked above and
+   Jan 12, 2027, your $3,800 cap and up to 50% upfront.", with "Mina Park's condition" after the team where a member's
+   rule goes with the work; which packages, and which one it goes without, are in the box ticked above and
    in the list; under it, one approval line, "Settle terms is
    your approval to send exactly this to arbiter.guildstreet.site.", with Back and **Settle
    terms** beside it. Folded under **Show what it carries**: `POST …/settle`, the same

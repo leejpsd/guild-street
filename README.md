@@ -175,7 +175,7 @@ Node.js 22 or later. There are no dependencies to install.
 npm run keys:arbiter   # first, on a fresh clone: your own development keys for the arbiter
 npm run build          # then: regenerates the sites and seals the sample terms to your key
 npm run check          # fails if a generated file differs from its source
-npm test               # the Node tests of every site and the arbiter (1,441 on 2026-12-26)
+npm test               # the Node tests of every site and the arbiter (1,451 on 2026-12-26)
 ```
 
 The committed generated files are sealed to the maker's development key, whose private half is

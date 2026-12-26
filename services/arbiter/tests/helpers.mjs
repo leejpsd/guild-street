@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { MemoryAttemptCounter } from "../src/attempts.js";
 import { generateKeyJwks, importArbiterKeys, publicKeySet, sealingKeyOf } from "../src/keys.js";
 import { sealablePart } from "../src/private-terms.js";
+import { receiptId } from "../src/receipt.js";
 import { sealTerms } from "../src/sealed-terms.js";
 
 /**
@@ -170,6 +171,31 @@ export async function sampleWeb(keys, changes = {}) {
     people[handle] = person;
   }
   return Object.assign({web: web}, people);
+}
+
+/**
+ * What Mina's page says about paying her: it goes with her packages in every deal since p56.
+ */
+export const MINA_PAYS = "I start after 50% is paid upfront.";
+
+/**
+ * Take the members' conditions out of a receipt, to compare it with one the arbiter wrote before a
+ * rule on payment went with a member's packages. The pinned receipts are from before that.
+ *
+ * :param receipt: The receipt (/3 or /4).
+ * :return: {receipt, conditions}: the receipt without them, with the id of what is left, and each
+ *   condition taken out, as [handle or id, packageId, rule].
+ */
+export async function withoutConditions(receipt) {
+  const {id, ...rest} = structuredClone(receipt);
+  const conditions = [];
+  for (const member of rest.members || rest.sellers || []) {
+    for (const item of member.packages || []) {
+      conditions.push(...(item.conditions || []).map((rule) => [member.handle || member.id, item.packageId, rule]));
+      delete item.conditions;
+    }
+  }
+  return {receipt: {...rest, id: await receiptId(rest)}, conditions: conditions};
 }
 
 /**
