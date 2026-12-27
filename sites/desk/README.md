@@ -764,26 +764,28 @@ condition of her part of the deal whatever cap and share the client gives, so it
 from the terms on:
 
 - `MemberRules.paymentRules()` reads which working rules are on paying the member. No field of
-  `member.json` says so, so it reads the rule's own words, in English, by fixed lists: a word for paying
-  ("paid", "deposit", "invoice"), or a share or an amount with when it is due ("Half upfront, half on
-  delivery."); a payment page or paid ads are the work, not the pay. A shop's rules in free text are
-  read the same way. A rule in another language, or in words outside the lists, is not found: the
-  member's agent still reads it, and it shows on the card if the agent gives it. The rule is quoted
-  whole and never worked into a figure;
+  `member.json` says so, so it reads the rule's own words, in English, by the shape of its sentences
+  (`PaymentWords` in `member-rules.js`, p57): it has to say plainly when, how or how much the client pays
+  the member ("Net 30.", "Half upfront, half on delivery.", "The balance is due at handover."). A word
+  for money is not enough: "I don't integrate payments." and "I don't translate invoices." are about the
+  work, "I keep 20% of my week free" about the member's time. A shop's rules in free text are read the
+  same way. Where it is not sure it says no, so a rule in another language or in an unusual wording is
+  not found: the member's agent still reads it, and it shows on the card if the agent gives it. The rule
+  is quoted whole and never worked into a figure;
 - it goes with every package the member takes, since no label settles it (`optionState()`,
   `work[].paymentRules`), whether their agent wrote it or not. The card and Teams are as they were:
   it says nothing of what one package is;
 - on the terms, `#settle-conditions` has "Mina Park's condition: “I start after 50% is paid upfront.”",
-  and "It applies whatever upfront payment you choose here." after it while the most the client says
-  they can pay upfront is less than the share the rule names, or the rule names none
-  (`SettleTerms.paymentLines()`);
+  and "The upfront payment you choose does not change it." after it, unless that choice is at least the
+  one share the rule asks for upfront (`MemberRules.upfrontCovers()`, `SettleTerms.paymentLines()`). It is
+  true of any rule, also one for some clients or some work only (p58);
 - in the request, the receipt, the sheet and the kept page it is a condition like the others. One that
   goes with several packages of one member is said once, naming them (`SettleTerms.once()`).
 
 The upfront line stays what the settlement agreed: "50% of each member's amount is paid before work
 starts.", or "As each member's own terms say.", with the member's own terms now in the row above it.
-Where a share is agreed that is not the one a member's rule asks for (25% beside Mina's 50%), Tally House
-ends the sentence "Mina's own condition on payment still holds." `tests/payment-rule.test.mjs`.
+Where the agreed share does not cover a member's rule (25% beside Mina's 50%), Tally House adds "This
+does not change Mina's own conditions." `tests/payment-rule.test.mjs`.
 
 ## What a member is sent
 

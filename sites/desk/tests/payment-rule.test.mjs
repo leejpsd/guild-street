@@ -12,6 +12,8 @@ import { RealRuns } from "./real_runs.mjs";
 import { verifyReceipt } from "../js/verify-receipt.js";
 import { MemberRules } from "../js/member-rules.js";
 import { MINA_PAYS } from "../../../services/arbiter/tests/helpers.mjs";
+import { MAX_RULE } from "../../../services/arbiter/src/policy.js";
+import { LIMITED, PAYMENT, QA_PAYMENT, QA_WORK, ROUNDS, WORK } from "./payment-sentences.mjs";
 
 const { KeepSheet } = await import("../js/keep-sheet.js");
 
@@ -48,6 +50,59 @@ test("a shop's rules in free text: one on payment is read as one, and one on the
   }
 });
 
+test("a rule is on payment when it plainly says when, how or how much the client pays, and not for a word in it", () => {
+  // QA gate 20, defect 1: "I don't integrate payments." was read as payment, and "Net 30." was not.
+  for (const rule of [...QA_PAYMENT, ...PAYMENT]) {
+    assert.deepEqual(MemberRules.paymentRules([rule]), [rule], rule);
+  }
+  for (const rule of [...QA_WORK, ...WORK]) {
+    assert.deepEqual(MemberRules.paymentRules([rule]), [], rule);
+  }
+  // As people type them on a phone, and with a second sentence about something else.
+  for (const rule of ["net 30, no exceptions", "HALF UPFRONT", "I don’t start until you’ve paid the deposit.", "I design logos. 50 % up front.", "Payment (by bank transfer) within 14 days"]) {
+    assert.deepEqual(MemberRules.paymentRules([rule]), [rule], rule);
+  }
+  // An aside in brackets does not hide whose money it is, or what the rule is about.
+  for (const rule of ["The deposit (to the print shop) is due before we start.", "I don't build shops (with payments).", "I need the photos (in full) before I start."]) {
+    assert.deepEqual(MemberRules.paymentRules([rule]), [], rule);
+  }
+});
+
+test("a rule longer than a shop or the arbiter takes is not read, so a long one from another site cannot hold the page", () => {
+  assert.equal(MemberRules.MAX_RULE, MAX_RULE);
+  const rule = (length) => `50% upfront. ${"x".repeat(length)}`.slice(0, length);
+  assert.deepEqual([rule(200).length, MemberRules.paymentRules([rule(200), rule(201)])], [200, [rule(200)]]);
+  // 16,000 digits took 0.8 s in Chromium and 10 s in WebKit (QA gate 21); 64 KB is all a site can send.
+  const since = performance.now();
+  assert.deepEqual(MemberRules.paymentRules(["1".repeat(16000), "1".repeat(64000), MINA_PAYS]), [MINA_PAYS]);
+  assert.ok(performance.now() - since < 100, `${performance.now() - since} ms`);
+});
+
+test("on the terms our sentence speaks of the upfront payment only, and follows every rule the choice does not cover", () => {
+  assert.equal(SettleTerms.STILL_APPLIES, "The upfront payment you choose does not change it.");
+  const lines = (rule, upTo) => SettleTerms.paymentLines({work: [{kind: "design", package: "Menu design", member: "Noor Haddad", siteUrl: "http://noor.test/", paymentRules: [rule]}]}, upTo);
+  // A rule for some clients or some work only: nothing says that it applies to this job (QA gate 21). A
+  // rule that also gives the rounds of revisions: the client can trade those here, and it is not said
+  // that they cannot. A rule that asks for no one share upfront has the sentence at every choice.
+  const rounds = ROUNDS.map((rule) => [rule, null]);
+  const others = [["Net 30, no exceptions.", null], ["Half upfront, half on delivery.", null], ["Half upfront.", 50], ["50% up front, the rest on delivery.", 50], ["A 30% deposit holds the date.", 30], ["100% in advance.", 100]];
+  for (const [rule, share] of [...Object.entries(LIMITED), ...rounds, ...others]) {
+    assert.deepEqual(MemberRules.paymentRules([rule]), [rule], rule);
+    assert.equal(MemberRules.upfrontShare(rule), share, rule);
+    for (const upTo of [0, 25, 50, 75, 100]) {
+      const covered = share !== null && upTo >= share;
+      assert.deepEqual(lines(rule, upTo), [`Noor Haddad's condition: “${rule}”${covered ? "" : " The upfront payment you choose does not change it."}`], `${upTo}`);
+    }
+  }
+  // Whatever was read as a rule on payment, right or wrong, has that sentence after it or nothing.
+  for (const rule of [...QA_PAYMENT, ...PAYMENT, ...QA_WORK, ...WORK]) {
+    for (const upTo of [0, 25, 50, 75, 100]) {
+      const [line] = lines(rule, upTo);
+      assert.ok([`Noor Haddad's condition: “${rule}”`, `Noor Haddad's condition: “${rule}” ${SettleTerms.STILL_APPLIES}`].includes(line), line);
+    }
+  }
+});
+
 test("the round gives the rule with her work, from her site's page, though her agent wrote no condition", async () => {
   const packages = [["design", "Landing page design"], ["logo", "Bakery logo"], ["frontend", "Landing page build"]].map(([kind, label]) => ({kind: kind, size: "small", label: label, follows: null}));
   const takes = (kinds) => ({kinds: kinds, answer: `TAKES: ${kinds.join(", ")}\nDECLINES: none\nCONDITIONS: none`});
@@ -71,7 +126,7 @@ test("the terms say it before Settle, and what they carry is what is sent", asyn
   const visit = new Visit();
   const list = visit.$("settle-conditions");
   // In sight as the step opens, outside every fold, with nothing typed yet.
-  assert.deepEqual([list.hidden, texts(list)], [false, [`${LINE} It applies whatever upfront payment you choose here.`]]);
+  assert.deepEqual([list.hidden, texts(list)], [false, [`${LINE} The upfront payment you choose does not change it.`]]);
   for (let node = list; node; node = node.parentElement) {
     assert.notEqual(node.tag, "details");
   }
@@ -79,6 +134,10 @@ test("the terms say it before Settle, and what they carry is what is sent", asyn
     visit.set("settle-upfront", upTo);
     assert.deepEqual(texts(list), [said], upTo);
   }
+  // The other choices of the step leave the line as it is.
+  visit.set("settle-revisions", true);
+  assert.deepEqual(texts(list), [`${LINE} ${SettleTerms.STILL_APPLIES}`]);
+  visit.set("settle-revisions", false);
   visit.set("settle-cap", "3877", "input");
   visit.set("settle-without", true);
   assert.match(visit.$("settle-sentence").textContent, /^your team, Mina Park's condition, the deadline /);

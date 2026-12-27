@@ -190,21 +190,20 @@ export function conditionsOf(data, item) {
 /**
  * What an agreed upfront share leaves standing. The share is one for the whole deal, and a member may
  * state another: "I start after 50% is paid upfront." beside 25%. The sentence on the share then says
- * whose own condition holds beside it; the condition itself is with their packages. It gives no figure.
+ * whose own conditions it does not change; those are with their packages. It gives no figure, and does not
+ * say that a rule applies to this deal. The other agreed terms, such as one round of revisions, may change
+ * what a rule says besides: "this" is the share alone.
  *
  * :param members: The loaded members.
  * :param pct: The agreed share, in percent.
- * :return: The sentence, with a space before it, or "" when no member states a rule on payment, or
- *   each one's rule asks for exactly this share upfront.
+ * :return: The sentence, with a space before it, or "" when the share covers every rule on payment
+ *   (MemberRules.upfrontCovers()).
  */
 export function paymentNote(members, pct) {
   const names = members
-    .filter((member) => MemberRules.paymentRules(quotableRules(member.data)).some((rule) => MemberRules.upfrontShare(rule) !== pct))
+    .filter((member) => MemberRules.paymentRules(quotableRules(member.data)).some((rule) => !MemberRules.upfrontCovers(rule, pct)))
     .map((member) => `${MemberRules.shortName(member.data)}'s`);
-  if (!names.length) {
-    return "";
-  }
-  return ` ${MemberRules.listText(names)} own ${names.length === 1 ? "condition on payment still holds" : "conditions on payment still hold"}.`;
+  return names.length ? ` This does not change ${MemberRules.listText(names)} own conditions.` : "";
 }
 
 /**

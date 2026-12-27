@@ -525,9 +525,10 @@ what settles them, is in the rules module the member sites run (member-rules.js,
 A quote gives them the same way. A package with none has no "conditions".
 A working rule about paying the member, such as "I start after 50% is paid upfront.", is one of
 them for every package that member takes, whatever its label says. It is read as one by the words
-of the rule itself (paymentRules() in the same module), and is only ever quoted. The arbiter does
-not work it into the price, and an agreed upfront share does not take its place: where the two may
-differ, the sentence on the share says that the member's own condition on payment still holds.
+of the rule itself (paymentRules() in the same module), when it plainly says when, how or how much
+the client pays, and is only ever quoted. The arbiter does not work it into the price, and an agreed
+upfront share does not take its place: the sentence on the share says that it does not change the
+member's own conditions, unless it is at least the one share a rule asks for upfront.
 
 THE RECEIPT
 Every answer to a settlement, deal or not, is a receipt signed with this arbiter's key

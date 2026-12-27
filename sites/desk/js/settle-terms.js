@@ -88,11 +88,13 @@ export class SettleTerms {
   static NOT_ON_SHEET = "Shown before settling. The signed sheet does not hold it.";
 
   /**
-   * After a member's rule on payment, on the terms, while the most the client says they can pay upfront
-   * is not known to cover it: that choice is what Tally House may trade for a lower price, and it takes
-   * nothing from the rule.
+   * After a member's rule on payment, on the terms, unless the client's choice covers it
+   * (MemberRules.upfrontCovers()): that choice is what Tally House may trade for a lower price, and it
+   * takes nothing from the rule. It does not say that the rule applies to this job, which is not known,
+   * and speaks of the upfront payment only: the other choices of this step can change what a rule says
+   * besides, such as its rounds of revisions.
    */
-  static STILL_APPLIES = "It applies whatever upfront payment you choose here.";
+  static STILL_APPLIES = "The upfront payment you choose does not change it.";
 
   /**
    * What a nonce must be: the arbiter's rule for it, on POST /settle and POST /deal.
@@ -324,7 +326,8 @@ export class SettleTerms {
   }
 
   /**
-   * The members' rules on payment, for the terms before they are sent.
+   * The members' rules on payment, for the terms before they are sent, each as written, with
+   * STILL_APPLIES after it unless the client's choice covers it.
    *
    * :param option: The option.
    * :param upfrontUpToPct: The most the client says they can pay upfront, in percent.
@@ -333,8 +336,7 @@ export class SettleTerms {
   static paymentLines(option, upfrontUpToPct) {
     const rules = option.work.flatMap((entry) => (entry.paymentRules || []).filter((rule) => rule !== entry.rule).map((rule) => ({member: entry.member, label: "", rule: rule})));
     return SettleTerms.once(rules).map((entry) => {
-      const share = MemberRules.upfrontShare(entry.rule);
-      const covered = share !== null && share <= upfrontUpToPct;
+      const covered = MemberRules.upfrontCovers(entry.rule, upfrontUpToPct);
       return `${entry.member}'s condition: “${entry.rule}”${covered ? "" : ` ${SettleTerms.STILL_APPLIES}`}`;
     });
   }

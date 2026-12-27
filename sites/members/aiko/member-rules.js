@@ -953,53 +953,58 @@ export class MemberRules {
   }
 
   /**
-   * Words for paying the member, in a working rule.
+   * The longest rule paymentRules() reads, in characters: a shop's form and the arbiter take none longer
+   * (services/arbiter/src/policy.js, MAX_RULE). A rule comes from somebody else's site, and one of
+   * thousands of digits held the visitor's tab for seconds.
    */
-  static PAY_WORDS = /\b(?:pay(?:s|ing|able|ments?)?|paid|prepa(?:y|id|yments?)|deposits?|retainers?|invoic(?:e|es|ed|ing)|bill(?:s|ed|ing)?|instal?lments?|escrow|(?:non)?refund(?:s|ed|able)?|fees?|charg(?:e|es|ed)|paypal|(?:bank|wire)\s+transfers?)\b/i;
+  static MAX_RULE = 200;
 
   /**
-   * The same words where they name the work and not what is paid for it: a payment page, paid ads.
-   */
-  static PAY_WORK = /\b(?:paid|pay(?:ments?)?|billing|invoic(?:e|ing)|deposits?|refunds?|fees?|paypal)[\s-]+(?:ads?|adverti\w+|media|search|social|campaigns?|traffic|per[\s-]+click|pages?|forms?|gateways?|integrations?|systems?|providers?|flows?|screens?|buttons?|features?|process(?:ing|ors?)|plugins?|modules?|software|apps?|(?:web)?sites?|code)\b|\bpay(?:s|ing)?\s+(?:\w+\s+)?attention\b|\bin\s+charge\b/gi;
-
-  /**
-   * A share or an amount of money, and when it is due before or on something, for a rule that names
-   * neither with a word for paying: "50% before I start, the rest on delivery."
-   */
-  static PAY_SHARE = /\d\s?%|\p{Sc}\s?\d|\b(?:half|third|quarter|full\s+(?:amount|price|sum|total))\b/iu;
-  static PAY_WHEN = /\bup[\s-]?front\b|\bin\s+advance\b|\bbefore\s+(?:I|we|any|the\s+work|work)\b|\bon\s+(?:delivery|completion|approval|signature|booking)\b/i;
-
-  /**
-   * The working rules about paying the member: when, how much first, or what else is owed. They go
-   * with every package the member takes, whatever its label says, since no label pays anybody.
+   * The working rules about paying the member: when, how, or how much. They go with every package the
+   * member takes, whatever its label says, since no label pays anybody.
    *
    * No field of member.json says which rule is one, so it is read from the rule's own words, in
-   * English, by the fixed lists above and never by a model. A rule is only ever quoted, whole, so one
-   * read as such by mistake ("Half the texts before I start.") is still the member's own rule, true
-   * as it stands. A rule about building a payment page is about the work, not about paying for it.
+   * English, by the shape of its sentences and never by a model (PaymentWords.isPayment()). A rule about
+   * work that has to do with payments is about the work. A rule is only ever quoted, whole.
    *
    * :param rules: The working rules.
-   * :return: Those rules as written, in their order, each once.
+   * :return: Those rules as written, in their order, each once; none longer than MAX_RULE.
    */
   static paymentRules(rules) {
-    return [...new Set(rules)].filter((rule) => {
-      const said = rule.replace(MemberRules.PAY_WORK, " ");
-      return MemberRules.PAY_WORDS.test(said) || (MemberRules.PAY_SHARE.test(said) && MemberRules.PAY_WHEN.test(said));
-    });
+    return [...new Set(rules)].filter((rule) => rule.length <= MemberRules.MAX_RULE && PaymentWords.isPayment(rule));
   }
 
   /**
-   * The share a payment rule asks for before the work starts, when it says so with one percentage:
-   * 50 for "I start after 50% is paid upfront." It is only compared with the upfront share of a deal,
-   * never written anywhere: where the two are the same, there is nothing more to say of the rule.
+   * The share a payment rule asks for before the work starts, when it has one share in it: 50 for "I
+   * start after 50% is paid upfront.", and for "New clients pay half upfront." too, whoever the client
+   * is. So it is never written anywhere; only upfrontCovers() uses it.
    *
    * :param rule: A rule from paymentRules().
    * :return: The percentage, or null when the rule gives none, several, or not before the work.
    */
   static upfrontShare(rule) {
-    const shares = rule.match(/\d+(?:\.\d+)?(?=\s?%)/g) || [];
-    const first = /\bup[\s-]?front\b|\bin\s+advance\b|\bbefore\s+(?:I|we|the\s+work|work)\s+(?:start|begin)s?\b|\bdeposit\b/i;
-    return shares.length === 1 && first.test(rule) ? Number(shares[0]) : null;
+    const text = PaymentWords.plain(rule);
+    const shares = text.match(/\d+(?:\.\d+)?%|\bhalf\b/g) || [];
+    const first = /\bupfront\b|\bin advance\b|\bbefore (?:i|we|work|the work) (?:start|begin)s?\b|\bdeposit\b/;
+    if (shares.length !== 1 || !first.test(text)) {
+      return null;
+    }
+    return shares[0] === "half" ? 50 : Number.parseFloat(shares[0]);
+  }
+
+  /**
+   * Tell whether an upfront share is all a rule on payment asks for. Beside every other rule, the terms
+   * (of the client's choice) and the signed sheet (of the agreed share) say that the share does not
+   * change it. That is true of any rule, whomever it is for and even if it was read as one on payment by
+   * mistake, so a wrong answer here can leave the sentence out and never makes it untrue.
+   *
+   * :param rule: A rule from paymentRules().
+   * :param pct: The upfront share, in percent.
+   * :return: True when the rule asks for one share upfront and this one is at least that.
+   */
+  static upfrontCovers(rule, pct) {
+    const share = MemberRules.upfrontShare(rule);
+    return share !== null && share <= pct;
   }
 
   /**
@@ -1259,5 +1264,256 @@ export class MemberRules {
       priceIsFor: priceIsFor,
       today: MemberRules.day(today),
     });
+  }
+}
+
+/**
+ * Reads whether a working rule says when, how or how much the client pays the member, from the shape
+ * of its sentences and never from one word: "I don't translate invoices." has the word and is about the
+ * work, "Net 30, no exceptions." has none and is about paying. English only, fixed patterns, no model.
+ *
+ * How one sentence is read (saysPayment(), with the lists of patterns()):
+ *
+ * 1. It is left out when the money in it is somebody else's (ELSEWHERE): "Your customers pay on delivery."
+ * 2. What the member does is taken out of it (member), up to the next "until", "before", "once" and the
+ *    like. "I don't build stores that take payments" leaves nothing; "I send the files once the invoice
+ *    is paid" leaves "once the invoice is paid". Where what they do is to ask for the money (asks), or to
+ *    say how they take it or give it back (takes), the rule is on payment.
+ * 3. What is left must have the shape of a term of payment (shapes, portions). A word for money has to
+ *    stand by itself in it: "a deposit before", never "a deposit slip"; "half the fee", never "half the texts".
+ *
+ * Where it is not sure it says no. A rule it misses is on the member's page and with their agent, as
+ * every rule is; one it takes by mistake would be on a signed sheet as a condition on payment. The
+ * sentences it is held to are in sites/desk/tests/payment-sentences.mjs: add the one it got wrong there
+ * before changing a pattern.
+ */
+class PaymentWords {
+  /**
+   * The patterns, put together from the words they share. They read what plain() gives: lower case,
+   * single spaces, "50%", "upfront".
+   *
+   * :return: {member, asks, takes, shapes, portions, material}: regular expressions, and lists of them.
+   */
+  static patterns() {
+    const currency = "(?:(?:us |swiss )?(?:dollars?|francs?)|usd|chf|euros?|eur|pounds?|gbp|yen|cents?)";
+    const amount = `(?:\\p{Sc} ?\\d[\\d.,]*k?|(?:\\d[\\d.,]*k?|five|ten|twenty|fifty|hundred) ${currency})(?![\\w%])`;
+    const price = "(?:price|fee|rate|total|amount|sum|cost|quote|estimate|budget|invoice|bill|balance|money|payment)";
+    const part = "(?<![\\w.,])(?:\\d+(?:\\.\\d+)?%|(?:one )?half|(?:a|one|two|three) quarters?|(?:a|one|two|three|first|second|final|last) thirds?)";
+    // "50%", "a third of the fee", "half"; not "half-finished". What follows a share has to fit as well.
+    const share = `${part}(?: (?:of )?(?:(?:the|my|your|our|each|agreed|total|quoted|full|whole|final|project) )*${price}| of it)?(?![\\w%-])`;
+    const full = `(?:full|whole|entire|remaining) (?:\\w+ )?${price}`;
+    const money = `(?:${share}|${full}|${amount})`;
+    const deposit = "(?:deposits?|retainers?|prepayments?|(?:down|upfront|advance|initial|first|full|final|last|milestone) payments?"
+      + "|(?:upfront|booking|cancellation|kill|late|no-show|flat|fixed|rush|licen[cs]e|transfer) fees?|(?:flat|fixed) (?:price|rate))";
+    // What the client pays: "the balance", "half the fee", "the whole thing".
+    const owed = `(?:the |an? |your |my )?(?:rest|deposit|invoice|bill|balance|remainder|money|fee|whole \\w+|${money})`;
+    const method = "(?:paypal|venmo|wise|revolut|stripe|cash|cheques?|checks?|(?:(?:credit|debit|bank) )?cards?"
+      + `|(?:bank|wire) transfers?|${currency})(?![\\w-])`;
+    const methods = `(?:by |via |in )?${method}(?:(?:, or|,| or| and) (?:by |via |in )?(?:${method}|crypto(?![\\w-])))*`;
+    const number = "(?:\\d+|an?|one|two|three|four|five|six|seven|ten|fourteen|thirty|sixty)";
+    const event = "(?:delivery|completion|approval|signature|signing|booking|kickoff|launch|start|beginning|end|handover|acceptance|signoff|receipt|release"
+      + "|midpoint|halfway|milestones?|drafts?|sketch(?:es)?|proofs?|contract|agreement|files|shoot|concepts?|month|week)";
+    // When: "upfront", "on delivery", "before I start", "within 14 days".
+    const when = "(?:upfront|in advance|beforehand|down|midway|halfway|to (?:start|begin|book|reserve|hold|secure|confirm)"
+      + "|(?:now|first|later|today|before|after|afterwards?)(?= and | for |[,:]|$)"
+      + `|(?:on|upon|at|by|before|after|with|from) (?:(?:the|your|my|our|each|every|any|an?|project|final|first|last|signed|rough) )*${event}`
+      + "|(?:before|after|when|once|until|as soon as) (?:i|we|you|work|any|anything)|(?:when|once|until|as soon as) the"
+      + `|(?:within|in|inside|after) ${number} (?:\\w+ )?(?:days?|weeks?|months?|hours)|\\d+ (?:\\w+ )?days (?:after|from))(?![\\w-])`;
+    // When, or how: "monthly", "by the hour", "in three instalments", "by bank transfer", "at cost".
+    const how = `(?:${when}|(?:hourly|daily|weekly|monthly|per|every|each|separately|automatically|extra|late|as|like)(?![\\w-])|net \\d`
+      + "|the (?:\\w+ )?(?:\\w*day|week|month|moment)(?!\\w)|(?:before|after) the|(?:through|via) \\w+"
+      + `|at (?:cost|half|double|time and|${amount}|\\d+%|(?:my|the|an?) (?:\\w+ )*(?:rate|price|fee))`
+      + "|for (?:the |each |every |what |as )?(?:hours|time|days|words|you|i)(?!\\w)"
+      + "|by (?:the |each )?(?:hour|day|word|page|piece|project|milestone|minute|image|line|\\d+(?:st|th))"
+      + "|on (?:the )?(?:\\d+(?:st|nd|rd|th)|(?:first|last) \\w+|\\w+days?|time)"
+      + `|in (?:one go|full|halves|thirds|(?:${number}|equal|monthly|weekly) (?:\\w+ )?(?:parts?|halves|instal?lments?|payments?|stages?|milestones?))`
+      + `|(?:by|via|in|with|through) ${method})`;
+    // What may come after a word that stands by itself: "a deposit before", never "a deposit slip".
+    const end = "(?= ?(?:$|[,:]))";
+    const next = "(?= ?(?:$|[,:])| (?:(?:is|are)(?! (?:shown|displayed|designed|drawn|written|translated|built|coded|tested|checked|explained|handled|printed|set)\\b)"
+      + "|has|have|must|before|after|until|when|once|if|on|at|in|within|upfront|by|for|from|to|with|without|due|paid|required|needed|only|per|every|first|then|as|and an?|and the"
+      + "|holds|books|secures|reserves|confirms|covers|stays|goes|comes|lands|gets|starts?|plus|of (?:\\p{Sc}|\\d))(?!\\w))";
+    const be = "(?: (?:is|are|gets?|must|has|have|to|be|been|needs?|should|will|falls?|comes?|becomes?|shows?|as|still|always|only|all|then|fully|actually|more|than|up|days?|weeks?|months?|\\d+|an?))*";
+    const client = "(?:you|(?:\\w+ )?(?:clients?|customers|companies|agencies|startups|no-shows)|first-timers|everyone|they)";
+    const clientDoes = `(?:(?:^|[,:] |please |then |just |and |but |so )|\\b${client}(?:'ll)?(?: (?:can|may|must|should|have|has|need|needs|always|only|will|usually|still|to|don't|do not))* )`;
+    const list = (texts) => texts.map((text) => new RegExp(text, "u"));
+    return {
+      // From "I" or "we" to where the sentence turns to something else
+      member: new RegExp("\\b(?:i|we)\\b(?: once)?.*?(?=$|[,:]| (?:before|after|until|till|unless|once|when|while|if|without|but|because|so|than|otherwise)(?!\\w)"
+        + "| and (?:i|we|you|the|half|expect|ask|take|need|invoice|bill|charge|get|\\d+%)(?!\\w)"
+        + `|(?<!ask|work|you) (?:with|for|against|on|at) (?:an? |the )?(?:(?:\\S+ )?${deposit}|${money}))`, "gu"),
+      // What the member asks for, after "I"; not after "I don't", unless an "until" or the like follows
+      asks: list([
+        // "need half the money", "ask for a retainer"
+        "^ (?:need|want|like|require|expect|ask|ask (?:you )?for|take|get|receive|collect|request|accept|prefer|work on|work with)(?: only| at least| about| just)? (?:.* and an? )?"
+          + `(?:(?:the|an?|my|your|any|non-refundable|refundable|small|flat|monthly|weekly|\\d+%|${amount}) )*(?:${money}|${deposit}|payment|(?<=(?:the|my|your|any) )(?:money|balance|fee))${next}`,
+        // "keep the deposit", "keep half if you cancel", "have a 25% cancellation fee"
+        `^ (?:keep|have|hold) (?:(?:the|an?|my|your|any|\\d+%|${amount}) )*(?:${deposit}${next}|${money}(?= ?$| (?:if|when|once|even)(?!\\w)))`,
+        // "charge per word", "invoice monthly"
+        "^ (?:\\w+ and )?(?:charge|bill|invoice)(?!\\w)(?! (?:myself|nothing|no|my|your|into|through|ahead)(?!\\w))",
+        // "send one invoice at the end"
+        `^ (?:send|issue) (?:(?:one|an?|my|the|single|final|weekly|monthly) )*(?:invoice|bill)s?${next}`,
+        // "get paid on delivery"
+        "^ (?:(?:count|insist) on )?(?:(?:be|been|being|get|getting) )?paid(?! to )",
+        // "ask clients to pay half upfront"
+        "^ (?:ask|want|need|require|expect|like|prefer) (?:\\w+ ){1,3}to (?:pay|settle|prepay)(?! attention)(?!\\w)",
+        // "add VAT to every invoice"
+        `^ add (?:${amount}|vat|gst|tax|${share} (?:to|on|for|per|an?|if|when|every) |(?:it|that|this|them) to (?:the|your) ${price})`,
+      ]),
+      // How they take it or give it back, after "I" and after "I don't" alike
+      takes: list([
+        // "accept card or PayPal", "take payment in euros"
+        `^ (?:accept|take)(?: only)? (?:payments? (?:in|by|via|with|through) |.* as payment(?!\\w)|${methods}(?= ?$|[,:] ?(?:in|no|not|never|just|only)(?!\\w)| (?:only|in|for payment|if|when|on)(?!\\w)))`,
+        // "offer refunds"
+        "^ (?:refund|(?:give|offer|do|issue|make|allow) (?:(?:no|partial|full|any) )*refunds?)(?!\\w)",
+        // "do net 60"
+        "^ (?:(?:accept|offer|work on) )?net \\d",
+      ]),
+      // What the rest of the sentence says
+      shapes: list([
+        // "net 30"; not ".NET 10"
+        "(?<![.\\w])net[ -]?(?:7|\\d\\d)(?!\\w)",
+        // "paid in three instalments", "billed at cost", "once you've paid"; not "paid ads"
+        `\\b(?:(?:pre)?paid(?: for(?= \\w))?|payable|prepay|billed|invoiced|(?<!batter.*)charged)(?= ?(?:$|[,:])| (?:for (?:as|each|every|when) |(?:(?:to )?(?:me|us)|it|${how}|${owed})(?!\\w)|(?:only|all) ))`,
+        // "priced per page"
+        "\\bpriced (?:per|by the) ",
+        // "you pay half", "new clients pay in advance", "please pay within a week"; not "pay attention"
+        `${clientDoes}(?:pays?|owes?) (?:me|us|up|only|everything|it all|nothing|on|in|by|(?:my|our) \\w+|for (?:what|(?:the |${number} )(?:\\w+ )?(?:hours|days|time|session|work))|${owed}|${how})(?!\\w)`,
+        // "settle the invoice", "transfer the balance", "fund the milestone"
+        `${clientDoes}(?:settles? (?:up|within|(?:every |each )?${owed})|(?:wire|transfer) (?:me |us )?${owed}|fund (?:the|each|every|your) (?:\\w+ )?milestone)(?!\\w)`,
+        // "as soon as you pay", "seven days to pay", "send payment"
+        `\\b${client} pays?${end}`,
+        `\\b${number} (?:\\w+ )?(?:days|weeks) to (?:pay|settle)(?!\\w)`,
+        `\\bsend (?:me |us )?(?:the |your )?payments?${next}`,
+        // "the balance is due", "half is still owed", "when the money lands"
+        `(?:${money}|\\b(?:${deposit}|payments?|invoices?|bills?|balance|amount|instal?lments?|fees?|money|transfer))${be} (?:due|paid|payable|owed|settled|collected|received|required`
+          + "|cleared|closed|outstanding|overdue|unpaid|late|arrives?|arrived|clears?|lands?|landed|comes in|(?<=is )in(?= ?(?:$|[,:]))|in my|reaches me|(?:not |non-?)?refund(?:able|ed))(?![\\w-])",
+        // "payment on delivery", "invoices every two weeks"; not "payments via Stripe need two days of testing"
+        `(?:^|[,:] )(?:(?:full|final|all|the|my|your|our|each|first|partial|${part}) )*(?:payments?|billing|invoic(?:e|es|ing)|balance(?! comes?| first| is first))`
+          + `(?: is| are| comes?| goes?| go)?(?: out)?(?: only)? ${how}(?!.* (?:needs?|takes?|tested|testing|plugin|setup|integration)(?!\\w))`,
+        // "after payment"; not where a page of a shop is what comes after it
+        "^(?!.*\\b(?:page|screen|checkout|button|form|flow|email)\\b).*\\b(?:after|before|until|till|once|without|unless|on|upon|for|receipt of) (?:(?:an?|the|any|your|my|complete) )*payment"
+          + "(?= ?(?:$|[,:])| (?:is|has|lands|clears|arrives|of|for|in|from|by)(?!\\w))",
+        // "a deposit books the week", "a rush fee applies"; not "the printer's deposit", "no rush fees"
+        `(?<!'s |\\bno )\\b${deposit}(?! (?:on|in|from|for|to) your (?:shop|store|site|app))(?:${next}| (?:applies|apply)(?!\\w))`,
+        // "no deposit, no start", "money first"
+        "(?:^|[,:] )(?:no (?:money|payment|deposit), no |money(?: [\\w-]+){0,5} first(?= ?(?:$|[,:])))",
+        // "a 25% fee", "a fee of 2%"
+        `(?:${part}|${amount}) (?:[a-z-]+ ){0,2}(?:fee|surcharge|deposit)(?!\\w)`,
+        `\\b(?:fee|advance) of (?:${part}|${amount})`,
+        // "extra rounds are $80 each", "logos start at $600"
+        `(?:^|[,:] |\\b(?:is|are|that's|it's|costs?|runs?|adds?|another|extra|flat|minimum|fee|rate|starts? at|from|plus|then) )(?:(?:an?|another|extra|flat|only|about) )*${amount}`,
+        `(?<!\\b(?:of|under|over|above|below) )${amount} (?:each|apiece|per|extra|flat|minimum|(?:hour|dai|week|month)ly|an? \\w+)(?!\\w)`,
+        // "costs 25% more, due in advance"
+        `\\bcosts? .*, (?:due|paid|payable) ${when}`,
+        // "bank transfer only", "card or PayPal", "cash is fine", "in escrow"
+        `^(?:payment by |only )?${methods},? (?:only|please|preferred|${when})`,
+        `^(?:payment by )?${method}(?: or| and|, or|,) ${methods}${end}`,
+        `\\b${method}(?: payments?)?(?: on the day)? (?:is|are) (?:fine|ok|okay|best|preferred)(?!\\w)`,
+        "\\b(?:in|into|via|through) escrow\\b",
+        // "no refunds once work starts", "half your money back"
+        "(?:^|[,:] )(?:no|full|partial) refunds?(?= ?(?:$|,)| (?:once|after|on|for|if|when|unless)(?!\\w))",
+        "(?:^|[,:] )refunds? (?:(?:are |is )?(?:only|possible|available|given|not (?:possible|available|given))|stop|end|cover|apply|until|before)(?!\\w)",
+        `(?:${money}|\\b(?:money|deposit|fee)) back(?!\\w)`,
+        // "VAT is added", "prices include VAT"
+        "\\b(?:vat|gst|sales tax)(?: is| are)? (?:added|extra|on top|charged|not included|excluded|comes)(?! by )",
+        "\\b(?:prices?|rates?|quotes?|invoices?) (?:include|exclude|don't include|do not include|are (?:before|without|plus)) (?:vat|gst|tax)",
+        // "three payments", "payment is split", "payment terms: 14 days"
+        "\\b(?:two|three|four|\\d) (?:equal |monthly )?(?:payments|instal?lments)|\\bpayments?(?: is| are)? split",
+        `\\bpayment (?:terms|schedule)(?::| (?:is|are) (?:\\d|${number} |net|half|on|due|upfront|monthly|weekly))`,
+        // "added to your final invoice", "you'll get an invoice after", "overdue invoices pause the work"
+        `(?:\\b(?:added|goes|go|put|comes?) (?:on|to|onto|on to)|\\byou(?:'ll| will)? (?:get|receive)) (?:an|my|one|the|your) (?:(?:final|next) )?(?:invoice|bill)${next}`,
+        "(?:^|[,:] |\\b(?:two|if|when|and|on|to) )(?:late|overdue|unpaid) (?:payments|invoices|bills)",
+      ]),
+      // A share or an amount and when it is due. A share can be of something else: see material.
+      portions: list([
+        // "half upfront", "$200 in advance"
+        `(?<!\\b(?:at|on|in|of|be|is|are) (?:(?:the|my|your) )?(?:(?:first|second|other|last|final) )?)${money} (?:upfront|in advance|down|to start)(?!\\w)|^in full, (?:and )?(?:upfront|in advance)`,
+        // "50% before I start", "half on delivery"; not "tested 100% before launch"
+        `(?:^|[,:…] ?|\\b(?:and|then|plus|or|with|for|needs?|requires?|takes?|costs?|pays?|just|only|another) )(?:(?:the|my|your) )?(?:(?:first|second|other|remaining|last|final) )?${money}`
+          + `(?: comes?| goes?| is| are)? ${when}`,
+      ]),
+      // A share of what the client sends: "I need the photos, at least half upfront", "first half of the text now, half later"
+      material: new RegExp(`\\b(?:need|send|give|want|get|have|show|share|expect)\\b[^,:]*[,:] (?:and )?(?:at least |around |about )?${share}`
+        + "|^(?!.*\\b(?:upfront|in advance|down)\\b).*\\b(?:texts?|manuscript|chapters?|photos?|footage|feedback|book|pages|recordings)\\b", "u"),
+    };
+  }
+
+  static PATTERNS = PaymentWords.patterns();
+
+  /**
+   * The member, up to the verb: "we", "I don't", "I'd rather".
+   */
+  static SUBJECT = /^(?:i|we)(?:'(?:m|re|ve|ll|d))?(?: (?:do|don't|not|never|won't|can|can't|cannot|will|would|may|must|am|are|have|only|always|usually|also|normally|just|generally|then|typically|still|rather|like to|prefer to|need to|expect to)(?!\w))*/;
+
+  /**
+   * Money that is not between the client and the member: the client's own customers, a printer, a host.
+   */
+  static ELSEWHERE = new RegExp(["\\byour (?:shop|store|site|app) (?:takes?|sells?|charges?|collects?|accepts?)\\b",
+    "(?<!client|month|week|project|job|milestone|chapter)'s (?:own )?(?:deposit|invoice|fee|bill)s?\\b",
+    "\\b(?:hosting|domains?)(?: fees?| renewals?| names?)? (?:is|are|costs?|gets?|runs?)\\b",
+    "\\b(?:your|their) (?:own )?(?:customers?|buyers?|shoppers?|users?|visitors?|guests?|subscribers?|readers?|donors?|members?|accounts?|card)\\b",
+    "\\b(?:shoppers|buyers|donors|subscribers|guests|users|visitors)\\b",
+    "\\byourself\\b|\\b(?:your|their) own\\b|\\bto the (?:print|host|foundry|shop|platform)"].join("|"));
+
+  /**
+   * Whole tens in words, as people write them before "percent".
+   */
+  static TENS = {"ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "a hundred": 100, "one hundred": 100};
+
+  /**
+   * Write a rule the one way the patterns read.
+   *
+   * :param rule: The rule as the member wrote it.
+   * :return: It in lower case, with single spaces, "50%" for "fifty per cent" and "upfront" for "up front".
+   */
+  static plain(rule) {
+    return rule.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim()
+      .replace(/\b(?:ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|(?:(?:a|one) )?hundred)(?= ?(?:%|per ?cent\b))/g, (word) => PaymentWords.TENS[word])
+      .replace(/ ?(?:%|\bper ?cent\b)/g, "%")
+      .replace(/\bup[ -]front\b/g, "upfront")
+      .replace(/\b(money|payment|deposit|invoice|bill|balance|fee|half|everything)'s(?= (?:in|due|late|paid|cleared|arrived|settled|landed|through|all)\b)/g, "$1 is")
+      .replace(/\b(kick|sign)[ -]off\b/g, "$1off");
+  }
+
+  /**
+   * Tell whether a rule says when, how or how much the client pays the member.
+   *
+   * :param rule: The rule as the member wrote it.
+   * :return: True when one of its sentences plainly does.
+   */
+  static isPayment(rule) {
+    return PaymentWords.plain(rule)
+      // "Payment (by bank transfer) within 14 days" reads on through its brackets; other asides stand apart.
+      .replace(/\(((?:by|via|in|with|through) [^()]*)\)/g, "$1")
+      .replace(/ ?[()] ?/g, ", ")
+      .split(/[.;!?]+(?= |$)| [–—-] |—/)
+      .some((sentence) => PaymentWords.saysPayment(sentence.trim()));
+  }
+
+  /**
+   * Tell the same of one sentence.
+   *
+   * :param sentence: A sentence of plain() text.
+   * :return: True when it plainly does.
+   */
+  static saysPayment(sentence) {
+    const {member, asks, takes, shapes, portions, material} = PaymentWords.PATTERNS;
+    if (PaymentWords.ELSEWHERE.test(sentence)) {
+      return false;
+    }
+    let asked = false;
+    const rest = sentence.replace(member, (clause, at) => {
+      const [subject] = clause.match(PaymentWords.SUBJECT);
+      const does = clause.slice(subject.length);
+      // "I don't charge for a first call" asks for nothing; "I don't charge until you approve" does.
+      const refuses = /(?:not|never|n't)(?!\w)/.test(subject)
+        && !/^ (?:before|until|till|unless|without|after|once)(?!\w)/.test(sentence.slice(at + clause.length));
+      asked = asked || takes.some((shape) => shape.test(does)) || (!refuses && asks.some((shape) => shape.test(does)));
+      // The subject stays, for "50% before I start".
+      return `${clause.match(/^\w+/)[0]} …`;
+    });
+    return asked || shapes.some((shape) => shape.test(rest))
+      || (portions.some((shape) => shape.test(rest)) && !material.test(sentence));
   }
 }
