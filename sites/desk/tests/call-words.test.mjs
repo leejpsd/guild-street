@@ -65,12 +65,18 @@ class CallWordsTest {
   }
 
   /**
-   * The example's four packages (recordings/scene-one.json): each name, the kind where the name
-   * does not say it, each size when they differ, and what comes after what.
+   * The example's four packages, as one run recorded them (Dec 25, 2026): each name, the kind
+   * where the name does not say it, each size when they differ, and what comes after what. They
+   * stand here word for word, because a model names and sizes them a little differently in every
+   * run; of the recording in use only this is asked, that no package keeps the exact call open.
    */
   static async testTheExamplesPackages() {
-    const recording = JSON.parse(await readFile(new URL("../recordings/scene-one.json", import.meta.url), "utf8"));
-    const packages = recording.scope.packages.map(({follows, ...rest}) => (follows ? {...rest, follows: follows} : rest));
+    const packages = [
+      {kind: "design", size: "standard", label: "Landing page design"},
+      {kind: "frontend", size: "standard", label: "Landing page build", follows: "design"},
+      {kind: "copy", size: "standard", label: "Landing page copy in Japanese"},
+      {kind: "translation", size: "small", label: "Privacy notice in Japanese"},
+    ];
     assert.equal(CallWordsTest.words("set_work_packages", {packages: packages}), [
       "Landing page design (standard).",
       "Landing page build (front-end development, standard) after Landing page design.",
@@ -84,7 +90,11 @@ class CallWordsTest {
       "Privacy notice in Japanese (translation).",
       "All standard size.",
     ].join("\n"));
-    assert.deepEqual(CallWordsTest.notice("set_work_packages", {packages: packages}).open, false);
+    const recording = JSON.parse(await readFile(new URL("../recordings/scene-one.json", import.meta.url), "utf8"));
+    const recorded = recording.scope.packages.map(({follows, ...rest}) => (follows ? {...rest, follows: follows} : rest));
+    for (const list of [packages, recorded]) {
+      assert.deepEqual(CallWordsTest.notice("set_work_packages", {packages: list}).open, false);
+    }
   }
 
   /**

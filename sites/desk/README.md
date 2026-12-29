@@ -2027,7 +2027,7 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   recording's `source`; the recording's own deadline and this page's, which dates count from which day, and what is live; it opens over the step's
   tabs and heading, so it folds again when the visitor goes on, by Next step or any change of
   step: `App.foldHow()`). Under the line, always
-  visible and not folded, one sentence: "The AI's words were recorded on Fri, Dec 25, 2026; member
+  visible and not folded, one sentence: "The AI's words were recorded on Tue, Dec 29, 2026; member
   sites and Tally House answer live, today." (`RecordedRun.whatText()`, `#replay-what`):
   one line from 1340 px at every outcome, two or three below that. At the video's size
   (1536x864) that one line keeps the line beside the seal in the window when the
@@ -2038,8 +2038,8 @@ are whose, so the sheet does not repeat it. The price does not depend on the day
   live, just now." beside it, people who saw it for the first time could not say what was recorded. The sentence stays
   in view all the while the settlement is performed.
 - **The run's status is said there and nowhere else** (12/24). The band is in view at every
-  step, so the steps say only what they alone know: the day over a sentence ("Was sent on Fri,
-  Dec 25, 2026:", which its `due 2027-01-22` counts from, while the request above counts from
+  step, so the steps say only what they alone know: the day over a sentence ("Was sent on Tue,
+  Dec 29, 2026:", which its `due 2027-01-26` counts from, while the request above counts from
   today; "Not in the recording:" over one the visitor's change made, `App.askLabel()`), what the
   button does, how many answers were checked now. The one repeat is `#result-recorded`, on a
   phone's agreement only, where the band has scrolled away: over a deal's two letters, where the page
