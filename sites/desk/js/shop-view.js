@@ -5,7 +5,8 @@
 // generator's own rules (js/member-data.js); beside it, the shop's own page as the member
 // template makes it (js/shop-preview.js), live. "Open my shop" keeps it in this browser
 // (js/my-shop.js); after that the view is "Your shop": Save changes, and Remove from this
-// browser with an inline confirm. Nothing is published or listed, and the view says so.
+// browser with an inline confirm. Opening it publishes nothing. "Put your shop online" does, when
+// its maker presses it: js/online-panel.js, which this view asks to follow its state.
 //
 // Not built in part A (see the desk README, "Open a shop"): "Draft from my intro" (cut first,
 // as docs/11 4-3 allows), the lot on the street and its house (part B), and the shop on the
@@ -15,12 +16,15 @@
 // - ShopView.view.showJob(onClick): shows "Put your shop on a job" once a shop is open;
 // - ShopView.view.focusTitle(): after FrontDoor.show("shop", true), for the lot's way in.
 // Part D adds "Move to my own address" under the shop's actions once a shop is open: it
-// downloads the shop as a zip of a complete member site (js/shop-move.js). Nothing is uploaded.
+// downloads the shop as a zip of a complete member site (js/shop-move.js). The download uploads
+// nothing.
 // Page code only: js/front-door.js starts it.
 import { App } from "./board.js";
 import { Directory } from "./directory.js";
 import { MemberRules } from "./member-rules.js";
 import { MyShop } from "./my-shop.js";
+import { OnlinePanel } from "./online-panel.js";
+import { OnlineShop } from "./online-shop.js";
 import { ShopData } from "./shop-data.js";
 import { ShopMove } from "./shop-move.js";
 import { ShopPreview } from "./shop-preview.js";
@@ -43,8 +47,13 @@ export class ShopView {
    * The view's words that change with its state (README section 5).
    */
   static WORDS = {
-    here: "It lives only in this browser: not published, not listed.",
+    here: "It opens in this browser, for you alone. You can put it online after.",
+    open: "Open in this browser since {since}.",
+    alone: "For you alone, until you put it online.",
+    online: "Others can open it too, at its address.",
+    maybe: "It may be online too.",
     keep: "Kept in this browser's storage. Clearing your browsing data removes it.",
+    keepOnline: "Kept in this browser's storage. Clearing your browsing data removes it, and then you can't change your page online or take it offline.",
     session: "This browser won't keep it: its storage is off. Your shop lasts until you close this tab.",
     memory: "This browser won't keep it: its storage is off. Your shop lasts until you leave or reload this page.",
     opened: "Your shop is open in this browser.",
@@ -63,7 +72,7 @@ export class ShopView {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         languages: typeof navigator !== "undefined" ? [...(navigator.languages || [navigator.language])] : [],
       };
-      ShopView.view = new ShopView(document, MyShop.start(), browser);
+      ShopView.view = new ShopView(document, MyShop.start(), browser, OnlineShop.start());
       ShopView.view.mount();
     }
     return ShopView.view;
@@ -75,8 +84,10 @@ export class ShopView {
    * :param doc: The page's document.
    * :param shop: The store (MyShop).
    * :param browser: {timeZone, languages}.
+   * :param online: What is known of the page others can open (OnlineShop); one that keeps
+   *   nothing by default.
    */
-  constructor(doc, shop, browser) {
+  constructor(doc, shop, browser, online = new OnlineShop()) {
     this.doc = doc;
     this.shop = shop;
     this.browser = browser;
@@ -100,6 +111,7 @@ export class ShopView {
       this.el[id] = doc.getElementById(id);
     }
     this.days = [...doc.querySelectorAll("#f-days button")];
+    this.panel = new OnlinePanel(this, online);
   }
 
   /**
@@ -163,6 +175,7 @@ export class ShopView {
       this.el["move-button"].addEventListener("click", () => this.onMove());
       this.el["move-change"].addEventListener("click", () => this.changeFacts());
     }
+    this.panel.mount();
     this.shop.events.addEventListener("change", (event) => this.onShopChange(event.detail));
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(() => this.fitFrame()).observe(this.el["shop-preview-frame"]);
@@ -216,10 +229,14 @@ export class ShopView {
    * Say, in place of "Put your shop on a job", that this browser can't run the shop's agent
    * (T28 fix D3: no service worker; js/shop-host.js, unhostable).
    *
-   * :param cant: True when this browser can't run it.
+   * :param cant: True when this browser can't run it, or the board has no work of its kinds.
+   * :param words: The sentence that says which, or "" to leave it.
    */
-  showCant(cant) {
+  showCant(cant, words = "") {
     this.cant = Boolean(cant);
+    if (words && this.el["shop-cant"]) {
+      this.el["shop-cant"].textContent = words;
+    }
     this.renderState();
   }
 
@@ -533,7 +550,7 @@ export class ShopView {
         option.disabled = option.value !== "" && option.value !== select.value && chosen.includes(option.value);
       }
     });
-    this.el["add-work"].hidden = works.length >= MemberRules.PACKAGE_IDS.length;
+    this.el["add-work"].hidden = works.length >= ShopData.KINDS.length;
     const rules = [...this.el["rule-rows"].children];
     rules.forEach((row, index) => {
       const box = row.querySelector("textarea");
@@ -595,6 +612,9 @@ export class ShopView {
   setConfirm(open) {
     this.el["shop-confirm"].hidden = !open;
     this.el["remove-button"].setAttribute("aria-expanded", String(open));
+    if (!open) {
+      this.panel.staying();
+    }
   }
 
   /**
@@ -624,6 +644,10 @@ export class ShopView {
    */
   onEdit(event) {
     const target = event.target;
+    // The address the shop goes online at is not one of the shop's own fields.
+    if (target && target.id === "online-name") {
+      return;
+    }
     if (target && target.classList && target.classList.contains("work-kind")) {
       this.renumber();
       const kinds = ShopData.kindsOf(this.readForm());
@@ -654,48 +678,95 @@ export class ShopView {
 
   /**
    * "Open my shop" or "Save changes": check the whole form, show every problem at once,
-   * or keep the shop.
+   * or keep the shop. With the shop online, saving updates the page others open as well.
    *
    * :param event: The submit event.
    */
   onSubmit(event) {
     event.preventDefault();
-    this.tried = true;
-    const form = this.readForm();
-    const {data, problems} = ShopData.check(form, this.handle(form));
-    this.showProblems(problems, true);
-    if (problems.length) {
-      return;
-    }
     const opening = !this.shop.record();
-    try {
-      if (opening) {
-        this.shop.open(data);
-      } else {
-        this.shop.save(data);
-      }
-    } catch (error) {
-      this.el["shop-status"].textContent = error.message;
+    if (!this.keep()) {
       return;
     }
-    this.dirty = false;
-    this.tried = false;
-    this.renderState();
-    this.render();
     if (opening) {
       this.el["shop-status"].textContent = ShopView.WORDS.opened;
       this.el["shop-title"].focus({preventScroll: true});
       this.el["shop-title"].scrollIntoView({block: "nearest"});
-    } else {
-      const saved = this.make("span", {class: "shop-saved"}, "Saved.");
-      this.el["shop-status"].replaceChildren(saved, ` ${ShopView.WORDS.saved}`);
+      return;
     }
+    const saved = () => this.el["shop-status"].replaceChildren(this.make("span", {class: "shop-saved"}, "Saved."), ` ${ShopView.WORDS.saved}`);
+    if (!this.panel.online.record()) {
+      saved();
+      return;
+    }
+    this.panel.saved().then((text) => {
+      // Taken offline while this waited: then it is saved here, as any shop. Removed: nothing is.
+      if (text === null && this.shop.record()) {
+        saved();
+      }
+    });
   }
 
   /**
-   * "Remove my shop": remove it from this browser, and start the form again.
+   * Check the whole form, and show every problem at once.
+   *
+   * :return: The member data, or null when there is a problem in it.
+   */
+  checked() {
+    const form = this.readForm();
+    const {data, problems} = ShopData.check(form, this.handle(form));
+    this.tried = problems.length > 0;
+    this.showProblems(problems, true);
+    return problems.length ? null : data;
+  }
+
+  /**
+   * Check the whole form, and show every problem at once or keep the shop in this browser.
+   *
+   * :return: True when it is kept.
+   */
+  keep() {
+    const data = this.checked();
+    if (data === null) {
+      return false;
+    }
+    try {
+      if (this.shop.record()) {
+        this.shop.save(data);
+      } else {
+        this.shop.open(data);
+      }
+    } catch (error) {
+      this.el["shop-status"].textContent = error.message;
+      return false;
+    }
+    this.dirty = false;
+    this.renderState();
+    this.render();
+    return true;
+  }
+
+  /**
+   * "Remove my shop": remove it from this browser, and start the form again. A shop that is, or
+   * may be, online is taken offline first; while that fails it stays here too, because its maker
+   * can take it down only from here, and the panel says why and what "Remove it anyway" leaves.
+   *
+   * :return: A promise of the end when it may be online, else nothing.
    */
   onRemove() {
+    const going = this.panel.removing();
+    if (going === null) {
+      this.removeHere();
+      return undefined;
+    }
+    return going.then((gone) => (gone ? this.removeHere() : this.renderState()));
+  }
+
+  /**
+   * Remove the shop from this browser: its page is not online, or its maker let it go.
+   */
+  removeHere() {
+    this.panel.reset();
     this.shop.remove();
     this.tail = ShopData.newTail();
     this.setConfirm(false);
@@ -737,6 +808,7 @@ export class ShopView {
         this.fill(ShopData.defaults(this.browser));
       }
     }
+    this.panel.elsewhereChanged();
     this.renderState();
     this.render();
   }
@@ -777,7 +849,10 @@ export class ShopView {
   markFields(problems) {
     const form = this.el["shop-form"];
     for (const field of form.querySelectorAll("[aria-invalid]")) {
-      field.removeAttribute("aria-invalid");
+      // The address the shop goes online at says its own problems (js/online-panel.js).
+      if (field.id !== "online-name") {
+        field.removeAttribute("aria-invalid");
+      }
     }
     for (const message of form.querySelectorAll(".field-message")) {
       message.textContent = "";
@@ -852,12 +927,14 @@ export class ShopView {
   renderState() {
     const record = this.shop.record();
     const kept = this.shop.kept;
-    const keptText = kept === "local" ? ShopView.WORDS.keep : ShopView.WORDS[kept];
+    const online = Boolean(record && this.panel.online.record());
+    const maybe = Boolean(record && !online && this.panel.online.waiting());
+    const keptText = kept === "local" ? (online || maybe ? ShopView.WORDS.keepOnline : ShopView.WORDS.keep) : ShopView.WORDS[kept];
     const here = this.el["shop-here"];
     const key = this.make("span", {"class": "pine-key", "aria-hidden": "true"});
     if (record) {
       const since = ShopData.sinceText(record.openedAt, record.data.timezone, MemberRules.today(record.data.timezone));
-      here.replaceChildren(key, this.make("b", {}, `Open only in this browser since ${since}.`), " Not published, not listed.");
+      here.replaceChildren(key, this.make("b", {}, ShopView.WORDS.open.replace("{since}", since)), ` ${online ? ShopView.WORDS.online : maybe ? ShopView.WORDS.maybe : ShopView.WORDS.alone}`);
     } else {
       here.replaceChildren(key, ShopView.WORDS.here);
     }
@@ -885,6 +962,7 @@ export class ShopView {
         this.el["move-status"].textContent = "";
       }
     }
+    this.panel.render();
     if (!record) {
       this.setConfirm(false);
     }

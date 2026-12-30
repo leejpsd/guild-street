@@ -504,7 +504,7 @@ body[data-view="street"] { overflow-x: clip; }
 /* ------------------------------------------------------------ T28, part B: the lot you build on
    design/t28/t28.css section E (street/lot.js). Pointed at, the lot shows a pale preview of your
    house; built, the house stands there in the street's own pixels. The sign keeps the pine: pine on
-   the street means "only in this browser", and where a member's sign has its address, yours says so.
+   the street means "in this browser", and where a member's sign has its address, yours says so.
    Layers over the picture: signs 2, the sheet 3, the tag and the touch button 4, the card 5, the
    veil 20. */
 
@@ -570,6 +570,8 @@ body[data-view="street"] { overflow-x: clip; }
 #street .lot-card-foot .lot-card-cant { flex: 1 1 100%; }   /* T28 fix D3: in place of the job button */
 #street .lot-card .wood { font-size: 1rem; padding: .62rem 1rem .7rem; min-height: 44px; }
 #street .lot-card .example { font-size: .9375rem; display: inline-flex; align-items: center; }
+#street .lot-card #lot-online.wood { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+#street .lot-card #lot-online.example { overflow-wrap: anywhere; }   /* once online, the shop's address */
 
 /* Hung from your sign: two strings from the plank's ends down to the card's top edge. */
 #street .lot-card[data-place="sign"]::before, #street .lot-card[data-place="sign"]::after {
@@ -615,6 +617,22 @@ body[data-view="street"] { overflow-x: clip; }
     & :is(.pin-close, .example) { justify-self: end; min-height: 24px; padding: 0; font-size: .875rem; }
     & .pin-close { grid-area: 1 / 3 / span 3; align-self: start; }
     & .example { grid-area: 1 / 3 / span 3; align-self: end; }
+    /* "Put it online" beside the job, the two links a column on; closer together, so the strip
+       still hangs under your sign and clear of Eddy's */
+    &:has(#lot-online:not([hidden])) {
+      grid-template-columns: repeat(4, max-content);
+      gap: 0 12px;
+      & .wood { padding-inline: .6rem; }
+      @media (max-width: 1365px) {
+        gap: 0 10px;
+        padding-inline: 12px 10px;
+        & .lot-card-title { font-size: .9375rem; }
+        & .lot-card-line { width: 14.5rem; }
+        & .wood { padding-inline: .5rem; font-size: .875rem; }
+      }
+      & #lot-online { grid-column: 3; }
+      & :is(.pin-close, #lot-edit, #lot-own-ai) { grid-column: 4; }
+    }
   }
   /* D1 (pre-deploy QA 12/17): on the tall street of a desktop window the card is the phone's
      sheet (street/lot.js placeCard()), so it runs the window's whole width, as a phone's does */
@@ -624,6 +642,12 @@ body[data-view="street"] { overflow-x: clip; }
   /* the button and its link on one row, so the sheet leaves your sign in view above it */
   #street .lot-card .lot-card-foot { gap: .25rem .625rem; }
   #street .lot-card .lot-card-foot .wood { flex: 1 1 auto; padding-inline: .5rem; }
+  /* with "Put it online", or the shop's address, the links take a row of their own. To make room for it,
+     so your sign stays in view above the sheet: the title of the card just built goes on one line, and
+     the card later leaves out what a job does, which the first one said. */
+  #street .lot-card:has(#lot-online:not([hidden])) { padding-block: 10px calc(8px + env(safe-area-inset-bottom)); gap: .375rem; }
+  #street .lot-card[data-kind="note"]:has(#lot-online:not([hidden])) .lot-card-title { font-size: 1.0625rem; }
+  #street .lot-card[data-kind="card"]:has(#lot-online:not([hidden])) #lot-card-how { display: none; }
 }
 @media (forced-colors: active) {
   #street .lot-tip, #street .lot-card { border: 2px solid CanvasText; }

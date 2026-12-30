@@ -166,7 +166,7 @@ test("every pixel the same size: nothing on the street turns or scales; motion s
 
 test("the signs' words are pixel letters: both hands carry every letter the street's words need", () => {
   // names, the production and local addresses, Tally House, the lot, a built shop's line
-  const words = { sign: ["Mina", "Tomás", "Aiko", "Eddy", "Open a shop", "Tally House"], plate: ["Tally House", "only in this browser"] };
+  const words = { sign: ["Mina", "Tomás", "Aiko", "Eddy", "Open a shop", "Tally House"], plate: ["Tally House", "in this browser"] };
   for (const m of MEMBERS) {
     words.sign.push(new URL(m.siteUrl).host);
     words.plate.push(new URL(m.siteUrl).host);

@@ -19,6 +19,8 @@ import { Directory } from "./directory.js";
 import { MemberData } from "./member-data.js";
 import { MemberRules } from "./member-rules.js";
 import { ShopData } from "./shop-data.js";
+import { SHOP_KINDS } from "./shop-kinds.js";
+import { TeamOptions } from "./team-options.js";
 import { MoreTries } from "../runtime/more-tries.js";
 
 /**
@@ -57,14 +59,15 @@ export class MemberAddress {
   static READS = ["get_profile", "quote_work"];
 
   /**
-   * The generator's checks, with the member template's rules.
+   * The generator's checks, with the member template's rules. A visitor's shop may name, under
+   * "alsoTakes", work of the kinds only shops take (shared/shop-kinds.json).
    */
-  static CHECK = new MemberData(MemberRules);
+  static CHECK = new MemberData(MemberRules, {alsoTakes: SHOP_KINDS.map((kind) => kind.id)});
 
   /**
    * Every kind of failure, for tests and the page: what could not be done.
    */
-  static KINDS = ["address", "duplicate", "clash", "full", "unreachable", "blocked", "not-member", "invalid", "too-large", "timeout"];
+  static KINDS = ["address", "duplicate", "clash", "full", "unreachable", "blocked", "not-member", "invalid", "no-work", "too-large", "timeout"];
 
   /**
    * Make a failure.
@@ -250,6 +253,16 @@ export class MemberAddress {
       return MemberAddress.failure("clash", `This site's member has the handle "${handle}", the same as ${other.name} (${Directory.addressText(other.siteUrl)}). Two members on one board can't share a handle: Tally House tells them apart by it. ${fix}`);
     }
     return null;
+  }
+
+  /**
+   * Name the work a shop takes that this board has none of.
+   *
+   * :param data: The member's checked data.
+   * :return: Such as "product planning", or "" when it names none.
+   */
+  static alsoTakes(data) {
+    return TeamOptions.listText((data.alsoTakes || []).map((item) => ShopData.kind(item.id).label.toLowerCase()));
   }
 
   /**
@@ -609,6 +622,9 @@ export class MemberAddress {
     const clash = MemberAddress.handleTaken(data);
     if (clash) {
       return clash;
+    }
+    if (!data.packages.length) {
+      return MemberAddress.failure("no-work", `Found ${data.name} at ${siteText}. They take ${MemberAddress.alsoTakes(data)} only, and this board has no such work, so they can't be asked here. Ask them on their own page.`);
     }
     const entry = Directory.addedFrom(data, site);
     return {

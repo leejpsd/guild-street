@@ -9,7 +9,7 @@
 // The private budget cap is NOT part of this page object. It lives in
 // js/private-budget.js, which this module never imports, so getState() cannot return it.
 //
-// T28 part C: the visitor's shop, opened only in this browser, is one more candidate, under
+// T28 part C: the visitor's shop, opened in this browser, is one more candidate, under
 // the board's handle Directory.YOURS ("yours"), matched, ticked, asked and checked by this same
 // code through the same connector (design/t28/README.md, 4.2 to 4.9). What differs is said
 // where it shows: its card, its row in "Who will be asked", its answer's sign, its teams (never
@@ -807,14 +807,14 @@ export class App {
     why: "Pinned for you: your shop, and one member per package, a different one where possible, at the lowest total public price.",
     askNote: "Your shop's agent works the same way, from your shop's page in this browser.",
     askAddress: "your shop, in this browser",
-    cardLine: "Your shop · only in this browser",
+    cardLine: "Your shop · in this browser",
     recorded: "Not in the recording: your shop opened after it was made.",
     ownAi: "Use your own AI",
     ownAiAfter: "to ask it live.",
     answersNote: "Prices, hours and dates come from each member's own site, and your shop's from its page here, read by the same code. An answer whose text states a figure its page did not give is rejected.",
-    blocked: "Can't be settled: Tally House reads every member's terms from their own site, and your shop has no site.",
-    teams: "Teams with your shop show how it compares. Only teams of members with their own sites can be settled.",
-    mark: "Your shop · only in this browser",
+    blocked: "Can't be settled: Tally House reads every member's terms from their own site, and your shop is asked in this browser.",
+    teams: "Teams with your shop show how it compares. Only teams of members asked at their own sites can be settled.",
+    mark: "Your shop · in this browser",
     openShopAsk: "Do this work yourself?",
     openShop: "Open a shop",
   };
@@ -4281,7 +4281,7 @@ export class App {
   static answerCard(answer, track = null, earlier = false) {
     const waiting = answer.status === "waiting" || answer.status === "reading";
     const declinedAll = answer.status === "stands" && answer.takes.length === 0;
-    // T28 part C: the visitor's shop hangs the same sign in pine, "only in this browser"
+    // T28 part C: the visitor's shop hangs the same sign in pine, "in this browser"
     // where a member's has its address, and its words are "your" where a member's are "their".
     const yours = answer.yours === true;
     const their = yours ? "your shop's page" : "their site";

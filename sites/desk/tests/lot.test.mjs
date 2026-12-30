@@ -5,7 +5,7 @@
 // - the way into the shop view: the camera and the colour, and "go" at 300ms on the same clock;
 // - the build: only startReturn() starts it, and only js/lot-link.js calls that, on the shop's
 //   "open" event from this tab; its frames, camera, colour, dust and events at the spec's
-//   moments; the sign "<name> / only in this browser"; the card;
+//   moments; the sign "<name> / in this browser"; the card;
 // - a reload, a save, a removal and another tab's change: the house or the empty lot, no build;
 // - reduced motion: the preview at once, the shop view at once, the end state of the build;
 // - the card's words in a live and a recorded run, and that part B offers no job (part C);
@@ -269,12 +269,12 @@ test("the build runs only from startReturn(): frames, camera, colour, dust and e
   assert.deepEqual(lot.step(160 + 1400), ["finish"]);
   assert.equal(lot.built, true);
   assert.equal(at(1400).frame, null, "The frame was drawn over the painted house.");
-  assert.deepEqual(lot.signView(), {kind: "button", who: "Noor Haddad", dom: "only in this browser", label: "Noor Haddad, your shop, only in this browser", expanded: false, hover: false});
-  assert.equal(lot.streetLabel(), "The street: four shops, each on its own site; your shop, only in this browser; and Tally House, the arbiter, at the end");
+  assert.deepEqual(lot.signView(), {kind: "button", who: "Noor Haddad", dom: "in this browser", label: "Noor Haddad, your shop, in this browser", expanded: false, hover: false});
+  assert.equal(lot.streetLabel(), "The street: four shops, each on its own site; your shop, in this browser; and Tally House, the arbiter, at the end");
   assert.equal(lot.cardView(), null);
   // 1580: the card says so; 1800: the end.
   assert.deepEqual(lot.step(160 + 1580), ["note"]);
-  assert.deepEqual(lot.cardView(), {kind: "note", title: "Your shop is open in this browser", line: false, how: false, recorded: false, cant: false, job: null, edit: true, ownAi: false, close: true});
+  assert.deepEqual(lot.cardView(), {kind: "note", title: "Your shop is open in this browser", line: false, how: false, recorded: false, cant: false, job: null, online: null, edit: true, ownAi: false, close: true});
   assert.equal(lot.signView().expanded, true);
   assert.deepEqual(lot.step(160 + 1800), ["end"]);
   assert.deepEqual([lot.seq, lot.state], [null, "built"]);
@@ -313,8 +313,8 @@ test("reduced motion: the preview at once, the shop view at once, the build's en
 test("the card: live and recorded, just built and later; part B offers no job", () => {
   const W = LotControl.WORDS;
   assert.deepEqual([W.note, W.card, W.line, W.recorded, W.edit, W.where], [
-    "Your shop is open in this browser", "Your shop", "Only in this browser. No address, not listed.",
-    "No AI model runs here now, so it can't be asked yet.", "Edit your shop", "only in this browser",
+    "Your shop is open in this browser", "Your shop", "Only you see it on this street.",
+    "No AI model runs here now, so it can't be asked yet.", "Edit your shop", "in this browser",
   ]);
   // Part B: the shop is not a candidate on the board yet, so no job and no "Use your own AI".
   for (const recorded of [false, true]) {
@@ -327,21 +327,21 @@ test("the card: live and recorded, just built and later; part B offers no job", 
   }
   // A recorded run: the no-model line, just built and later alike (T28 fix N1).
   assert.deepEqual(LotControl.cardFor({kind: "note", recorded: true, askable: false, pinned: true}),
-    {kind: "note", title: W.note, line: false, how: false, recorded: true, cant: false, job: null, edit: true, ownAi: false, close: true});
+    {kind: "note", title: W.note, line: false, how: false, recorded: true, cant: false, job: null, online: null, edit: true, ownAi: false, close: true});
   assert.deepEqual(LotControl.cardFor({kind: "card", recorded: true, askable: false, pinned: false}),
-    {kind: "card", title: W.card, line: true, how: false, recorded: true, cant: false, job: null, edit: true, ownAi: false, close: false});
+    {kind: "card", title: W.card, line: true, how: false, recorded: true, cant: false, job: null, online: null, edit: true, ownAi: false, close: false});
   assert.deepEqual(LotControl.cardFor({kind: "card", recorded: false, askable: false, pinned: false}).recorded, false);
   assert.deepEqual(LotControl.cardFor({kind: "note", recorded: false, askable: false, pinned: true}).recorded, false);
   // Part C turns askable on: the spec's buttons.
   assert.equal(LotControl.cardFor({kind: "note", recorded: false, askable: true}).job, "Put your shop on a job");
   assert.deepEqual(LotControl.cardFor({kind: "note", recorded: true, askable: true}),
-    {kind: "note", title: W.note, line: false, how: false, recorded: true, cant: false, job: "See your shop on the board", edit: false, ownAi: true, close: false});
+    {kind: "note", title: W.note, line: false, how: false, recorded: true, cant: false, job: "See your shop on the board", online: null, edit: false, ownAi: true, close: false});
   // T28 fix N1: the card later, in a recorded run, has the no-model line and "Use your own AI"
   // too, and "Edit your shop" stays (README 4.1, 4.8).
   assert.deepEqual(LotControl.cardFor({kind: "card", recorded: true, askable: true}),
-    {kind: "card", title: W.card, line: true, how: false, recorded: true, cant: false, job: "See your shop on the board", edit: true, ownAi: true, close: false});
+    {kind: "card", title: W.card, line: true, how: false, recorded: true, cant: false, job: "See your shop on the board", online: null, edit: true, ownAi: true, close: false});
   assert.deepEqual(LotControl.cardFor({kind: "card", recorded: false, askable: true}),
-    {kind: "card", title: W.card, line: true, how: true, recorded: false, cant: false, job: "Put your shop on a job", edit: true, ownAi: false, close: false});
+    {kind: "card", title: W.card, line: true, how: true, recorded: false, cant: false, job: "Put your shop on a job", online: null, edit: true, ownAi: false, close: false});
   // A recorded build says so on its card.
   const lot = emptyLot({still: true, recorded: true});
   lot.startReturn(NOOR, null);
@@ -353,7 +353,7 @@ test("your house later: pointing or focus shows the card, a click pins it, Escap
   assert.deepEqual([lot.built, lot.state, lot.card], [true, "built", null]);
   // Pointing at the house: the card, unpinned; leaving: the page waits GRACE ms, then it closes.
   lot.enter("mouse", 0);
-  assert.deepEqual(lot.cardView(), {kind: "card", title: "Your shop", line: true, how: false, recorded: false, cant: false, job: null, edit: true, ownAi: false, close: false});
+  assert.deepEqual(lot.cardView(), {kind: "card", title: "Your shop", line: true, how: false, recorded: false, cant: false, job: null, online: null, edit: true, ownAi: false, close: false});
   assert.equal(lot.signView().hover, true);
   assert.equal(lot.leave("mouse", 10), true);
   lot.enter("mouse", 100);
@@ -596,7 +596,7 @@ test("the lot's markup: the sign is the one control; the plot is a pointer targe
   assert.ok(street.includes('<a class="wood lot-go" id="lot-go" href="#shop" hidden>Build your shop here</a>'));
   assert.ok(street.includes('<section class="lot-card" id="lot-card" aria-labelledby="lot-card-title" data-kind="card" hidden>'));
   assert.ok(street.includes('<h2 class="lot-card-title" id="lot-card-title" tabindex="-1">Your shop</h2>'));
-  assert.ok(street.includes('<span class="pine-key" aria-hidden="true"></span>Only in this browser. No address, not listed.</p>'));
+  assert.ok(street.includes('<span class="pine-key" aria-hidden="true"></span>Only you see it on this street.</p>'));
   assert.ok(street.includes('<p class="lot-card-line" id="lot-card-recorded" hidden>No AI model runs here now, so it can\'t be asked yet.</p>'));
   assert.ok(street.includes('<button class="wood" id="lot-job" type="button" hidden>Put your shop on a job</button>'), "The job shows before part C.");
   assert.ok(street.includes('<a class="example" id="lot-edit" href="#shop">Edit your shop</a>'));

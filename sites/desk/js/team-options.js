@@ -22,8 +22,8 @@
 //   the days past the deadline: it needs a later deadline, which the client may or may
 //   not give (docs/08-member-reply-protocol.md, section 3).
 // - A combination with the visitor's shop (T28 part C; a member marked yours) is worked out
-//   the same way and marked withYours. Tally House cannot settle it (the shop has no site to
-//   read terms from), so it is compared only with others like it: it never counts as beating
+//   the same way and marked withYours. Tally House cannot settle it (the shop is asked in
+//   this browser, at no site it could read terms from), so it is compared only with others like it: it never counts as beating
 //   a team that can be settled, and never hides one. Its labels are its own pool's
 //   (yoursLabels). unbeatenOverall compares every team, for the chart of every team.
 // - A package only the visitor's shop took (yoursOnly) puts the shop in every team, so nothing

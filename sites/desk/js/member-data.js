@@ -37,8 +37,8 @@ export class MemberData {
    * own address and the sites that read its files. {name} is the shop's short name.
    */
   static SHOP_WORDS = {
-    address: "only in this browser",
-    files: "Only this browser has them. This page and Guild Street's board run {name}'s agent from these files, here in this browser.",
+    address: "in this browser",
+    files: "They are in this browser. This page and Guild Street's board run {name}'s agent from them, here.",
   };
 
   /**
@@ -63,6 +63,7 @@ export class MemberData {
     availableFrom: true,
     minHours: true,
     packages: true,
+    alsoTakes: false,
     workingRules: true,
     labelRules: false,
     portfolio: true,
@@ -80,12 +81,45 @@ export class MemberData {
   static MAX_LABEL_WORDS = 60;
 
   /**
-   * Keep the member template's rules module.
+   * Keep the member template's rules module, and which kinds of work beyond the shared table's
+   * are taken. A member's data has none; a visitor's shop may have those of
+   * shared/shop-kinds.json, which Guild Street's board and Tally House have no work of:
+   * - the shop itself, as its form makes it and its own page uses it, has them among its packages;
+   * - the member.json it publishes (publicData()) has them apart, under "alsoTakes", so "packages"
+   *   there is what every reader of a member's data knows, and nobody asks for work they cannot
+   *   settle.
    *
    * :param rules: MemberRules, from members/template/member-rules.js or a copy of it.
+   * :param more: {packages, alsoTakes}: the ids "packages" may have besides the shared table's, and
+   *   those "alsoTakes" may have; none by default.
    */
-  constructor(rules) {
+  constructor(rules, more = {}) {
     this.rules = rules;
+    this.packageIds = [...rules.PACKAGE_IDS, ...(more.packages || [])];
+    this.alsoIds = more.alsoTakes || [];
+  }
+
+  /**
+   * A shop's data as its member.json has it: the kinds of work beyond the shared table's under
+   * "alsoTakes". Data with none is given back as it is.
+   *
+   * :param data: The shop's data.
+   * :return: The public data.
+   */
+  publicData(data) {
+    const known = data.packages.filter((item) => this.rules.PACKAGE_IDS.includes(item.id));
+    if (known.length === data.packages.length) {
+      return data;
+    }
+    const out = {};
+    for (const [key, value] of Object.entries(data)) {
+      out[key] = value;
+      if (key === "packages") {
+        out.packages = known;
+        out.alsoTakes = data.packages.filter((item) => !known.includes(item));
+      }
+    }
+    return out;
   }
 
   /**
@@ -117,7 +151,7 @@ export class MemberData {
       return [{field: "", kind: "shape", text: "the file must hold one JSON object."}];
     }
     for (const key of Object.keys(data)) {
-      if (!Object.hasOwn(MemberData.FIELDS, key)) {
+      if (!Object.hasOwn(MemberData.FIELDS, key) || (key === "alsoTakes" && !this.alsoIds.length)) {
         add(key, "unknown", `unknown field "${key}". Public data takes only the fields in members/README.md; private terms go in members/private/.`);
       }
     }
@@ -167,7 +201,7 @@ export class MemberData {
       add("availableFrom", "date", "\"availableFrom\" must be a date, YYYY-MM-DD.");
     }
     check.integer("minHours", data.minHours, 1, rules.MAX_HOURS);
-    this.checkPackages(data.packages, add, check, data.workingRules);
+    this.checkPackages(data, add, check);
     if (Array.isArray(data.workingRules)) {
       check.texts("workingRules", data.workingRules, 0, 12, 200);
     } else {
@@ -375,22 +409,39 @@ export class MemberData {
   }
 
   /**
-   * Check the packages.
+   * Check the packages, and a shop's work of the kinds only shops take.
    *
+   * :param data: The member's public data.
+   * :param add: Adds a problem: add(field, kind, text).
+   * :param check: The checks from checker().
+   */
+  checkPackages(data, add, check) {
+    // With other work under "alsoTakes", a shop may take none of the shared table's.
+    this.checkPackageList("packages", data.packages, this.packageIds, data.alsoTakes === undefined ? 1 : 0, add, check, data.workingRules);
+    if (data.alsoTakes !== undefined && this.alsoIds.length) {
+      this.checkPackageList("alsoTakes", data.alsoTakes, this.alsoIds, 1, add, check, data.workingRules);
+    }
+  }
+
+  /**
+   * Check one list of packages.
+   *
+   * :param field: Its field's name.
    * :param packages: The package list.
+   * :param ids: The kinds it may have.
+   * :param least: The fewest packages it may have.
    * :param add: Adds a problem: add(field, kind, text).
    * :param check: The checks from checker().
    * :param workingRules: The member's working rules, for a package with a language.
    */
-  checkPackages(packages, add, check, workingRules) {
-    const ids = this.rules.PACKAGE_IDS;
-    if (!Array.isArray(packages) || !packages.length || packages.length > ids.length) {
-      add("packages", "count", `"packages" must list 1 to ${ids.length} packages.`);
+  checkPackageList(field, packages, ids, least, add, check, workingRules) {
+    if (!Array.isArray(packages) || packages.length < least || packages.length > ids.length) {
+      add(field, "count", `"${field}" must list ${least} to ${ids.length} packages.`);
       return;
     }
     const seen = new Set();
     packages.forEach((item, index) => {
-      const where = `packages[${index}]`;
+      const where = `${field}[${index}]`;
       if (item === null || typeof item !== "object" || Array.isArray(item)) {
         add(where, "shape", `"${where}" must be {id, label, hours} and optionally language and startsAfter.`);
         return;
@@ -614,10 +665,10 @@ export class MemberData {
 
   /**
    * The line under the name that says where the page is served. On a member's site
-   * page.js fills it with the page's own host. The visitor's shop has no address of its own
-   * (it is kept only in their browser), so its line says that; page.js still writes the host
-   * into its own element, which stays hidden. page.js is copied unchanged to every member
-   * site, so the shop's line is made here, not there.
+   * page.js fills it with the page's own host. The visitor's shop as their own
+   * browser serves it to them has no address, so its line says where it is; page.js still
+   * writes the host into its own element, which stays hidden. page.js is copied unchanged to
+   * every member site, so the shop's line is made here, not there.
    *
    * :param shop: True for the visitor's shop.
    * :return: The markup.
@@ -831,7 +882,8 @@ export const MEMBER = ${JSON.stringify(data, null, 2)};
    * rule for a shop's house (sites/desk/js/street-panel.js kindOf()): words, then someone who both
    * draws and builds, then someone who draws, and a workshop for the rest. The street's rule names
    * design alone; a logo and an illustration are drawn too, and their shops hang the same
-   * compass, so they open on the studio.
+   * compass, so they open on the studio. A shop that only plans writes for its living, as far as a
+   * room shows it: it opens on the words.
    *
    * :param packages: The member's packages, each with its kind as id.
    * :return: "words", "build", "studio" or "workshop".
@@ -844,6 +896,9 @@ export const MEMBER = ${JSON.stringify(data, null, 2)};
     const draws = ["design", "logo", "illustration"].some((kind) => kinds.has(kind));
     if (draws && kinds.has("frontend")) {
       return "build";
+    }
+    if (!draws && kinds.has("planning") && kinds.size === 1) {
+      return "words";
     }
     return draws ? "studio" : "workshop";
   }

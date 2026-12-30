@@ -13,8 +13,8 @@
 //   hosts ignore it). The page fills it with the shop's values, as the generator does.
 // - llmRouter: the agentify template's own "llm_router" block
 //   (tools/agentify/templates/agent-manifest.json): each visitor brings their own key, with no
-//   router the site pays for. A downloaded shop must not point at Guild Street's relay, whose
-//   CORS and limits serve guildstreet.site addresses only.
+//   router the site pays for. A downloaded shop must not point at Guild Street's relay, which
+//   answers the pages of a fixed list of sites only (Guild Street's own).
 // tools/gen-member.mjs writes the module as sites/desk/js/shop-move-template.js (npm run build)
 // and checks it (npm run check), so a change to the runtime, the desk's copy, the template or
 // the agentify template makes the check fail until the build runs again.

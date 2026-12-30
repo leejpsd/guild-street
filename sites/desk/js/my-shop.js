@@ -1,6 +1,7 @@
 // The visitor's shop, kept in this browser (T28, part A; design/t28/README.md, section 3).
 // Nothing here is published or listed: the shop is a member data file in this browser's
-// storage, and other visitors never see it.
+// storage, and other visitors never see this copy. Its maker can put it online
+// (js/online-shop.js), which leaves this record as it is.
 //
 // - One shop per browser, under localStorage["guildstreet.shop"]: {v: 1, openedAt, updatedAt,
 //   data}, data being the member data (members/data/*.json shape, sample false). It is read
@@ -21,8 +22,8 @@
 //   function a member's site and agent quote with. Never a number from anywhere else.
 // No DOM: storage objects are passed in, so tests give stand-ins. In a browser,
 // MyShop.start() makes the page's one store from localStorage and sessionStorage.
-import { MemberData } from "./member-data.js";
 import { MemberRules } from "./member-rules.js";
+import { ShopData } from "./shop-data.js";
 
 /**
  * The visitor's shop in this browser's storage.
@@ -41,7 +42,7 @@ export class MyShop {
   /**
    * The generator's checks, with the member template's rules.
    */
-  static MEMBER_DATA = new MemberData(MemberRules);
+  static MEMBER_DATA = ShopData.MEMBER_DATA;
 
   /**
    * The page's store, once MyShop.start() made it.

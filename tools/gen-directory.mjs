@@ -466,9 +466,10 @@ export class DirectoryGenerator {
       return ["the file must hold one JSON object."];
     }
     // "arbiter" is the desk's arbiter address and "desk" the desk's own: tools/gen-shared.mjs
-    // checks them. "arbiterService" is tools/gen-arbiter-site.mjs's.
+    // checks them, and "shops", where visitors' shops are. "arbiterService" is
+    // tools/gen-arbiter-site.mjs's.
     for (const key of Object.keys(addresses)) {
-      if (!["about", "use", "desk", "local", "production", "arbiter", "arbiterService"].includes(key)) {
+      if (!["about", "use", "desk", "local", "production", "arbiter", "arbiterService", "shops"].includes(key)) {
         errors.push(`unknown field "${key}".`);
       }
     }

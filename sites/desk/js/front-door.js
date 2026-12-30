@@ -28,12 +28,15 @@ import { KeptRequest } from "./kept-request.js";
 import { ModelAccess } from "./model-access.js";
 import { RecordedRun } from "./recorded-run.js";
 import { RelayCalls } from "./relay-calls.js";
+import { LotControl } from "./lot-control.js";
 import { LotLink } from "./lot-link.js";
 import { MyShop } from "./my-shop.js";
 import { PinMoment } from "./pin-moment.js";
+import { ShopData } from "./shop-data.js";
 import { ShopHost } from "./shop-host.js";
 import { ShopView } from "./shop-view.js";
 import { StreetPanel } from "./street-panel.js";
+import { TeamOptions } from "./team-options.js";
 import { MoreTries } from "../runtime/more-tries.js";
 import { setKeptFiles } from "../runtime/remote.js";
 import { Lot } from "../street/lot.js";
@@ -141,6 +144,7 @@ export class FrontDoor {
       shop: LotLink.shopOf(shop.record()),
       go: () => FrontDoor.lotLink.intoShop(),
       edit: () => FrontDoor.lotLink.editShop(),
+      putOnline: () => FrontDoor.lotLink.putOnline(),
       job: (from) => FrontDoor.putOnJob(from),
       ownAi: FrontDoor.ownAi,
     });
@@ -158,6 +162,7 @@ export class FrontDoor {
     }
     FrontDoor.lotLink = new LotLink({
       shop: shop,
+      online: FrontDoor.shopView.panel.online,
       lot: FrontDoor.lot,
       views: FrontDoor,
       shopView: FrontDoor.shopView,
@@ -518,20 +523,24 @@ export class FrontDoor {
   static syncYours() {
     const host = FrontDoor.host;
     const data = MyShop.page ? MyShop.page.data() : null;
+    const entry = data && host && host.ready ? Directory.yoursFrom(data, host.networkUrl()) : null;
     if (data && host && host.ready) {
-      Directory.setYours(Directory.yoursFrom(data, host.networkUrl()));
+      Directory.setYours(entry);
     } else if (!data || !host || ["off", "failed", "empty"].includes(host.state)) {
       Directory.setYours(null);
     }
     // While a save rewrites its files the shop stays listed as it was.
-    const askable = Boolean(data && host && host.ready);
+    const askable = entry !== null;
     // T28 fix D3: where this browser can't run the shop's site, the lot's card and the shop
-    // view say so in place of the job.
-    const cant = Boolean(data && host && host.unhostable);
+    // view say so in place of the job. So they do for a shop that takes only work the board has
+    // none of (shared/shop-kinds.json).
+    const off = Boolean(data) && !data.packages.some((item) => ShopData.onBoard(item.id));
+    const words = off ? LotControl.WORDS.offBoard.replace("{work}", TeamOptions.listText(data.packages.map((item) => item.label.toLowerCase()), "or")) : LotControl.WORDS.cant;
+    const cant = Boolean(host) && (off || Boolean(data && host.unhostable));
     if (FrontDoor.lot) {
       FrontDoor.lot.setAskable(askable);
       if (typeof FrontDoor.lot.setUnhostable === "function") {
-        FrontDoor.lot.setUnhostable(cant);
+        FrontDoor.lot.setUnhostable(cant, words);
       }
     }
     const asked = document.querySelector("#yours-asked");
@@ -540,7 +549,7 @@ export class FrontDoor {
     }
     if (FrontDoor.shopView) {
       FrontDoor.shopView.showJob(askable ? () => FrontDoor.putOnJob() : null);
-      FrontDoor.shopView.showCant(cant);
+      FrontDoor.shopView.showCant(cant, words);
       const button = document.querySelector("#shop-job");
       if (button) {
         button.textContent = FrontDoor.decision && FrontDoor.decision.mode === "recorded" ? "See your shop on the board" : "Put your shop on a job";
@@ -592,7 +601,7 @@ export class FrontDoor {
     } catch (error) {
       example = "";
     }
-    const job = StreetPanel.jobFor(data.packages.map((item) => item.id), example);
+    const job = StreetPanel.jobFor(Directory.yours.kinds, example);
     FrontDoor.show("street", true);
     FrontDoor.street.panel.write(job.text, {from: [from, document.querySelector("#lot-next")], asked: job.line});
   }

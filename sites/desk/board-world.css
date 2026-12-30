@@ -324,7 +324,7 @@ body[data-view] #desk > #settle, body[data-view] #desk > #sent-panel {
 #desk .quest-tabs > li[data-state="not-asked"] { border-image-source: url("assets/qb/tab-old.png"); }
 
 /* the sealed letter: private terms; folded, a wax wafer at its top */
-#desk .private-box, #shop-view .shop-remove .shop-confirm {
+#desk .private-box, #shop-view :is(.shop-remove, .shop-online) .shop-confirm {
   position: relative;
   border: solid transparent;
   border-width: calc(9 * var(--u)) calc(11 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u));
@@ -383,10 +383,11 @@ body[data-view] #shop-view :where(button:not(.linkish, [data-day], .add-more)):a
 body[data-view] #desk :where(button:not(.step-link, .step-back, [class*="ns-"])):active,
 body[data-view] #shop-view :where(button):active { transform: translateY(var(--u)); }
 /* the way on, one per step: madder, a size up. In the shop view js/shop-view.js says which it is:
-   "Open my shop", then "Put your shop on a job"; saving and moving are oak ones beside it. On a
+   "Open my shop", then "Put it online" at the top and "Put your shop on a job" at the foot; saving
+   and moving are oak ones beside it. On a
    sheet with no deal it is "Change my terms". */
 body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child),
-body[data-view] #shop-view :is(#shop-submit, #shop-job).primary {
+body[data-view] #shop-view :is(#shop-submit, #shop-job, #online-go).primary {
   border-image-source: url("assets/qb/plank-red.png");
   color: var(--qb-cream);
   min-height: 52px;
@@ -399,21 +400,22 @@ body[data-view] #shop-view :is(#shop-submit, #shop-job).primary {
 /* Where an art pixel is small (a phone's: js/board-grid.js), 7 of them are too low to read: the planks
    take the headings' 11, and a long one stands on two lines in a plank of the same height. */
 body[data-view] #desk[data-fine] :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child),
-body[data-view] #shop-view[data-fine] :is(#shop-submit, #shop-job).primary {
+body[data-view] #shop-view[data-fine] :is(#shop-submit, #shop-job, #online-go).primary {
   font: 700 calc(16 * var(--px))/calc(14 * var(--px)) var(--qb-lettering);
   white-space: normal;
   text-wrap: balance;
   justify-content: center;
 }
 body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child):hover,
-body[data-view] #shop-view :is(#shop-submit, #shop-job).primary:hover { border-image-source: url("assets/qb/plank-red-hover.png"); }
+body[data-view] #shop-view :is(#shop-submit, #shop-job, #online-go).primary:hover { border-image-source: url("assets/qb/plank-red-hover.png"); }
 body[data-view] #desk :is(#find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, .replay-next, .option-foot > button, .nodeal-actions > button:first-child):active,
-body[data-view] #shop-view :is(#shop-submit, #shop-job).primary:active { border-image-source: url("assets/qb/plank-red-down.png"); }
+body[data-view] #shop-view :is(#shop-submit, #shop-job, #online-go).primary:active { border-image-source: url("assets/qb/plank-red-down.png"); }
 /* the recorded run's band keeps its one line */
 body[data-view] #desk .replay.is-folded .replay-next { min-height: 44px; }
 /* off: the plank taken down. Its words stay readable (5:1 on the bleached wood). */
 body[data-view] #desk :is(button:not(.step-link, .step-back, [class*="ns-"]), #find-members, #ask-button, #see-teams, #teams-forward, #settle-button, #keep-sheet, #add-member-button, .replay-next, .option-foot > button, .nodeal-actions > button:first-child):is(:disabled, [aria-disabled="true"]),
-body[data-view] #shop-view :is(#shop-submit, #shop-job, #move-button):disabled {
+body[data-view] #shop-view :is(#shop-submit, #shop-job, #move-button):disabled,
+body[data-view] #shop-view .shop-online button[aria-disabled="true"] {
   border-image-source: url("assets/qb/plank-off.png");
   color: var(--qb-ink-3);
   cursor: not-allowed;

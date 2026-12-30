@@ -129,7 +129,7 @@ var MyShopWorker = {
    * :return: A 404 Response.
    */
   missing: function () {
-    return new Response("No shop file here. A shop opened on Guild Street lives only in the browser that opened it.", {status: 404, headers: {"Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff"}});
+    return new Response("No shop file here. A shop opened on Guild Street is here only in the browser that opened it.", {status: 404, headers: {"Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff"}});
   },
 };
 

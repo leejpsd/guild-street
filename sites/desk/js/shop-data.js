@@ -5,8 +5,9 @@
 //   shape (design/t28/README.md, sections 2.2 and 2.3). "sample" is always false.
 // - check() runs MemberData.problems() (js/member-data.js, the same code tools/gen-member.mjs
 //   runs on every member's data file) and puts each problem on the field it is about, in the
-//   visitor's words (README 2.6). It adds no rule of its own about the data: only that a row
-//   of hours needs a kind of work.
+//   visitor's words (README 2.6). It adds that a row of hours needs a kind of work, and what
+//   can't go online (offline()): a character nobody can see, a very long link. The publishing
+//   service (services/shops/) asks offline() too, so nobody meets either first at the server.
 // - defaults() is what code fills in from the browser: today, Monday to Friday, the time
 //   zone, the browser's languages, no rush fee, a smallest job of 1 hour. None is a claim
 //   about the person: each is read from the browser, derived from what they typed, or the
@@ -25,6 +26,7 @@
 import { MemberData } from "./member-data.js";
 import { MemberRules } from "./member-rules.js";
 import { PACKAGE_KINDS } from "./package-kinds.js";
+import { SHOP_KINDS } from "./shop-kinds.js";
 
 /**
  * The shop's form and its member data.
@@ -33,12 +35,23 @@ export class ShopData {
   /**
    * The generator's checks and page values, with the member template's rules.
    */
-  static MEMBER_DATA = new MemberData(MemberRules);
+  static MEMBER_DATA = new MemberData(MemberRules, {packages: SHOP_KINDS.map((kind) => kind.id)});
 
   /**
-   * The kinds of work, from Guild Street's shared table (shared/package-kinds.json).
+   * The kinds of work a shop may take: Guild Street's shared table (shared/package-kinds.json),
+   * then those only shops take (shared/shop-kinds.json), which the board has no packages of.
    */
-  static KINDS = PACKAGE_KINDS.kinds;
+  static KINDS = [...PACKAGE_KINDS.kinds, ...SHOP_KINDS];
+
+  /**
+   * Say whether Guild Street's board has packages of a kind of work.
+   *
+   * :param id: The kind's id.
+   * :return: False for one only shops take.
+   */
+  static onBoard(id) {
+    return PACKAGE_KINDS.kinds.some((kind) => kind.id === id);
+  }
 
   /**
    * The role a kind of work gives the shop until the visitor writes their own.
@@ -51,6 +64,7 @@ export class ShopData {
     copy: "Copywriter",
     translation: "Translator",
     illustration: "Illustrator",
+    planning: "Product planner",
   };
 
   /**
@@ -84,6 +98,48 @@ export class ShopData {
    */
   static UNSAFE = "Remove the brackets or backticks: your page can't show them.";
   static TODO = "Your page can't show the word TODO.";
+
+  /**
+   * The longest link on a shop's page. The generator's rules set none.
+   */
+  static MAX_LINK = 500;
+
+  /**
+   * Characters that show nothing: control characters, half a surrogate pair, line and paragraph
+   * separators, and all that Unicode calls ignorable (zero-width and direction marks, the soft
+   * hyphen, Hangul fillers, tag characters, variation selectors, joiners), with the marks of
+   * annotations. Text can be hidden in them, turned around, or made to look like another.
+   */
+  static HIDDEN = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\ufff9-\ufffc]/u;
+
+  /**
+   * Where such a character belongs, each once, after what it changes: the three flags spelled with
+   * tag characters; a joiner or a variation selector in an emoji; a joiner in the scripts whose
+   * letters join; a variation selector after a Han character, as some Japanese names have; and
+   * Mongolian's own.
+   */
+  static BELONGS = new RegExp([
+    "\\u{1f3f4}\\u{e0067}\\u{e0062}(?:\\u{e0065}\\u{e006e}\\u{e0067}|\\u{e0073}\\u{e0063}\\u{e0074}|\\u{e0077}\\u{e006c}\\u{e0073})\\u{e007f}",
+    "\\p{Extended_Pictographic}(?:\\ufe0f|[\\u{1f3fb}-\\u{1f3ff}])?\\u200d",
+    "\\p{Emoji}[\\ufe0e\\ufe0f]",
+    `[${["Arab", "Syrc", "Mand", "Nkoo", "Adlm", "Mong", "Deva", "Beng", "Guru", "Gujr", "Orya", "Taml", "Telu", "Knda", "Mlym", "Sinh", "Khmr", "Mymr", "Tibt", "Java", "Bali", "Sund", "Mtei", "Cakm", "Newa"].map((script) => `\\p{Script_Extensions=${script}}`).join("")}][\\u200c\\u200d]`,
+    "\\p{Script_Extensions=Han}[\\ufe00-\\ufe02\\u{e0100}-\\u{e01ef}]",
+    "\\p{Script_Extensions=Mong}[\\u180b-\\u180f]",
+  ].join("|"), "gu");
+
+  /**
+   * What each text of the form is called in "There's a hidden character in …".
+   */
+  static CALLED = {
+    name: "your name",
+    headline: "the line about your work",
+    location: "where you work",
+    languages: "your languages",
+    roles: "your roles",
+    skills: "your skills",
+    workingRules: "this rule",
+    portfolio: "this title",
+  };
 
   /**
    * What a field says when a number in it can't be read as written (unread()).
@@ -438,6 +494,57 @@ export class ShopData {
   }
 
   /**
+   * Say whether a text has a character in it that shows nothing, where none belongs.
+   *
+   * :param text: The text.
+   * :return: True when it has.
+   */
+  static hasHidden(text) {
+    return ShopData.HIDDEN.test(String(text).replace(ShopData.BELONGS, ""));
+  }
+
+  /**
+   * Say whether a text shows anything: a letter, a digit or a sign, not only spaces, marks and
+   * characters that look like a space.
+   *
+   * :param text: The text.
+   * :return: True when it does.
+   */
+  static shows(text) {
+    return /[\p{L}\p{N}\p{P}\p{S}]/u.test(String(text).replace(/[\p{Default_Ignorable_Code_Point}\u2800]/gu, ""));
+  }
+
+  /**
+   * What in a shop's data can't go online, although a member's file could have it: a text with a
+   * hidden character, or with nothing to see in it, and a link over MAX_LINK.
+   *
+   * :param data: The member data.
+   * :return: A list of {field, kind}, as MemberData.problems() gives: kind "hidden" or "longlink".
+   */
+  static offline(data) {
+    const found = [];
+    const look = (field, text) => {
+      // An empty text is the generator's to refuse.
+      if (typeof text === "string" && text && (ShopData.hasHidden(text) || !ShopData.shows(text))) {
+        found.push({field: field, kind: "hidden"});
+      }
+    };
+    for (const field of ["name", "headline", "location"]) {
+      look(field, data[field]);
+    }
+    for (const field of ["languages", "roles", "skills", "workingRules"]) {
+      data[field].forEach((text, index) => look(`${field}[${index}]`, text));
+    }
+    data.portfolio.forEach((item, index) => {
+      look(`portfolio[${index}]`, item.title);
+      if (item.url !== undefined && item.url.length > ShopData.MAX_LINK) {
+        found.push({field: `portfolio[${index}]`, kind: "longlink"});
+      }
+    });
+    return found;
+  }
+
+  /**
    * Split a comma-separated list, as typed.
    *
    * :param text: The field's text.
@@ -527,8 +634,8 @@ export class ShopData {
   }
 
   /**
-   * Check the form: make the member data and run the generator's checks on it, then put
-   * each problem on its field in the visitor's words.
+   * Check the form: make the member data and run the generator's checks on it, and offline(),
+   * then put each problem on its field in the visitor's words.
    *
    * :param form: The form.
    * :param handle: The shop's handle.
@@ -570,6 +677,9 @@ export class ShopData {
       if (!rows.length && problem.kind === "count" && (problem.field === "roles" || problem.field === "skills")) {
         continue;
       }
+      found.push(ShopData.say(problem, form, {work: rows, rule: ruleRows, shown: shownRows}));
+    }
+    for (const problem of ShopData.offline(data)) {
       found.push(ShopData.say(problem, form, {work: rows, rule: ruleRows, shown: shownRows}));
     }
     found.sort((a, b) => a.order - b.order);
@@ -628,7 +738,7 @@ export class ShopData {
   /**
    * Put one of the generator's problems in the visitor's words, on its field.
    *
-   * :param problem: {field, kind, text} from MemberData.problems().
+   * :param problem: {field, kind, text} from MemberData.problems(), or {field, kind} from offline().
    * :param form: The form.
    * :param rows: {work, rule, shown}: for each package, working rule and piece of work in the
    *   data, its row in the form.
@@ -636,7 +746,11 @@ export class ShopData {
    */
   static say(problem, form, rows) {
     const {field, kind} = problem;
+    const top = field.split(/[.[]/)[0];
     const text = (empty, long) => {
+      if (kind === "hidden") {
+        return `There's a hidden character in ${ShopData.CALLED[top]}. Clear the field and type it again.`;
+      }
       if (kind === "unsafe") {
         return ShopData.UNSAFE;
       }
@@ -645,7 +759,6 @@ export class ShopData {
       }
       return kind === "long" ? long : empty;
     };
-    const top = field.split(/[.[]/)[0];
     const index = Number((field.match(/^\w+\[(\d+)\]/) || [])[1] || 0);
     if (top === "name" || top === "handle") {
       return {...ShopData.place("name"), text: text("Add your name. It heads your page.", "Keep your name to 80 characters.")};
@@ -678,6 +791,9 @@ export class ShopData {
     }
     if (top === "workingRules") {
       return {...ShopData.place("rule", rows.rule[index] ?? 0), text: text("Write the rule in a sentence.", "Keep each rule to 200 characters.")};
+    }
+    if (kind === "longlink") {
+      return {...ShopData.place("shown", rows.shown[index] ?? 0, "url"), text: `Keep this link to ${ShopData.MAX_LINK} characters.`};
     }
     if (top === "portfolio") {
       return {...ShopData.place("shown", rows.shown[index] ?? 0, "title"), text: text("Add a title for this work, or remove it.", "Keep each title to 100 characters.")};

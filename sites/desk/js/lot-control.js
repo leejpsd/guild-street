@@ -10,8 +10,8 @@
 //
 // Honest by construction: the house is built only after "Open my shop" succeeded in this tab
 // (startReturn(), which js/lot-link.js calls on the shop's "open" event); a reload, a save or
-// another tab's change shows the house with no build (setShop()); the sign says "only in this
-// browser", never an address.
+// another tab's change shows the house with no build (setShop()); the sign says "in this
+// browser", and the card offers the shop's address only once its page is online (setOnline()).
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 const easeOut = (p) => 1 - (1 - p) ** 3;
@@ -93,20 +93,22 @@ export class LotControl {
     sign: "Open a shop",
     href: "#shop",
     tag: "Build your shop here",
-    where: "only in this browser",
+    where: "in this browser",
     note: "Your shop is open in this browser",
     card: "Your shop",
-    line: "Only in this browser. No address, not listed.",
+    line: "Only you see it on this street.",
     recorded: "No AI model runs here now, so it can't be asked yet.",
     how: "On a job, its agent answers by your rate and rules.",
     cant: "This browser can't run your shop's agent, so it can't be asked here.",
+    offBoard: "The board has no {work} jobs, so your shop can't be put on one here.",
     job: "Put your shop on a job",
     board: "See your shop on the board",
+    online: "Put it online",
     edit: "Edit your shop",
     ownAi: "Use your own AI",
     close: "Close",
     street: "The street: four shops, each on its own site, and Tally House, the arbiter, at the end",
-    streetYours: "The street: four shops, each on its own site; your shop, only in this browser; and Tally House, the arbiter, at the end",
+    streetYours: "The street: four shops, each on its own site; your shop, in this browser; and Tally House, the arbiter, at the end",
   });
 
   /**
@@ -115,7 +117,7 @@ export class LotControl {
    * :param options: {shop, recorded, askable, still}: the shop open in this browser ({name}),
    *   or null; whether the run is the recorded one (no AI model); whether the shop can be put
    *   on a job (part C; false until then); and a function that says whether the visitor asks
-   *   for reduced motion.
+   *   for reduced motion. The page others can open comes with setOnline().
    */
   constructor(options = {}) {
     this.shop = options.shop || null;
@@ -124,6 +126,8 @@ export class LotControl {
     this.askable = Boolean(options.askable);
     // T28 fix D3: this browser cannot run the shop's site (no service worker).
     this.unhostable = Boolean(options.unhostable);
+    // The page others can open: null where there can be none, {url: null} before, {url, shown} once online.
+    this.online = null;
     this.still = options.still || (() => false);
     // empty, preview, armed (a first touch), leaving, returning, building, built
     this.state = this.built ? "built" : "empty";
@@ -507,6 +511,15 @@ export class LotControl {
     this.finish();
   }
 
+  /**
+   * Whether the shop is online (js/online-shop.js).
+   *
+   * :param online: {url, shown}, {url: null} while it could be put online, or null.
+   */
+  setOnline(online) {
+    this.online = online || null;
+  }
+
   // ---------------------------------------------------------------- the card
 
   /**
@@ -532,12 +545,14 @@ export class LotControl {
   /**
    * What the card shows.
    *
-   * :param options: {kind, pinned, recorded, askable, unhostable, next}: next is true while the
-   *   plank under the sign (nextView()) holds the job, so the card does not say it twice.
-   * :return: {kind, title, line, how, recorded, cant, job, edit, ownAi, close}: the title; whether
-   *   "Only in this browser. No address, not listed." shows; whether the line on what a job does
+   * :param options: {kind, pinned, recorded, askable, unhostable, next, online}: next is true while
+   *   the plank under the sign (nextView()) holds the job, so the card does not say it twice; online
+   *   as setOnline() has it.
+   * :return: {kind, title, line, how, recorded, cant, job, online, edit, ownAi, close}: the title; whether
+   *   "Only you see it on this street." shows; whether the line on what a job does
    *   shows; whether the no-model line shows; whether the line that this browser can't run the
-   *   shop's agent shows; the job button's words or null; whether "Edit your shop" and "Use your own AI" show; whether "Close"
+   *   shop's agent shows; the job button's words or null; {words, url} for the way to put the
+   *   shop online (url null) or to its page, or null; whether "Edit your shop" and "Use your own AI" show; whether "Close"
    *   shows.
    */
   static cardFor(options) {
@@ -560,6 +575,7 @@ export class LotControl {
       recorded: Boolean(options.recorded) && !cant,
       cant: cant,
       job: job,
+      online: options.online ? {words: options.online.url ? options.online.shown : W.online, url: options.online.url} : null,
       edit: !(note && options.recorded && options.askable),
       ownAi: Boolean(options.recorded) && Boolean(options.askable),
       close: Boolean(options.pinned),
@@ -575,7 +591,7 @@ export class LotControl {
     if (!this.card) {
       return null;
     }
-    return LotControl.cardFor({kind: this.card.kind, pinned: this.card.pinned, recorded: this.recorded, askable: this.askable, unhostable: this.unhostable, next: Boolean(this.nextView())});
+    return LotControl.cardFor({kind: this.card.kind, pinned: this.card.pinned, recorded: this.recorded, askable: this.askable, unhostable: this.unhostable, next: Boolean(this.nextView()), online: this.online});
   }
 
   /**

@@ -94,7 +94,7 @@ export class ShopReadme {
    * :return: A list of lines.
    */
   static typed(data) {
-    const work = data.packages.map((item) => `${item.label}: ${MemberRules.SIZES.map((size) => `${size} ${MemberRules.hoursText(item.hours[size])}`).join(", ")} ("The work you take"; packages)`);
+    const work = data.packages.map((item) => `${item.label}: ${MemberRules.SIZES.map((size) => `${size} ${MemberRules.hoursText(item.hours[size])}`).join(", ")} ("The work you take"; ${ShopData.onBoard(item.id) ? "packages" : "alsoTakes"})`);
     const shown = data.portfolio.map((item) => `Work you have done: ${item.title}${item.url ? `, ${item.url}` : ""} ("Work you have done"; portfolio)`);
     const rules = data.workingRules.map((rule) => `Your rule: ${rule} ("A working rule"; workingRules)`);
     return [
@@ -110,6 +110,57 @@ export class ShopReadme {
   }
 
   /**
+   * How people find the shop. The board asks a member only about the kinds of work it has, so a
+   * kind only shops take (shared/shop-kinds.json) is asked about on the shop's own page.
+   *
+   * :param data: The shop's member data.
+   * :return: The text.
+   */
+  static found(data) {
+    const {fold, list} = ShopReadme;
+    const name = data.name;
+    const listed = (on) => MemberRules.listText(data.packages.filter((item) => ShopData.onBoard(item.id) === on).map((item) => item.label.toLowerCase()))
+      .replace(/ and ([^,]*)$/, " or $1");
+    const [kinds, own] = [listed(true), listed(false)];
+    const nowhere = "Your shop is not listed anywhere. Hosting it does not list it on Guild Street, Guild Street does not know its address, and the page asks search engines not to index it.";
+    if (!kinds) {
+      return fold(`${nowhere} Guild Street's board has no ${own} jobs, so nobody can add you there. Send people the address: they can work out a price on your page, and ask your agent there.`);
+    }
+    return [
+      fold(`${nowhere} Only people who have the address can add you. Try it yourself first, then send them the address and these steps:`),
+      list([
+        `Open https://guildstreet.site, write a job that needs ${kinds} work under "What needs doing?" and select "Pin it".`,
+        "When the work packages are on the board, select \"Find members for each package\" if the members are not there yet.",
+        "Under the members, in \"Add a member by address\", paste your address and select \"Add member\".",
+        `"Found ${name}" means that page read your files, checked them and put you on that board, in that browser only. "Ticked for" names the packages you will be asked about. If you are not ticked, the line says why.`,
+        "Ask. Your agent answers there from your files, by your rules. If they choose a team with you in it and settle, Tally House (Guild Street's arbiter) reads member.json from your address and works out your price from the rate and the hours in it.",
+      ], ""),
+      ...(own ? [fold(`Guild Street's board has no ${own} jobs. People ask you about that on your own page.`)] : []),
+      fold("Nobody tells you when someone asks or settles: there is no server behind this site to do it. The signed sheet is the client's until they send it to you."),
+    ].join("\n\n");
+  }
+
+  /**
+   * How to set a lowest price Tally House alone can read.
+   *
+   * :return: The section.
+   */
+  static lowest() {
+    const {fold, list} = ShopReadme;
+    return `A LOWEST PRICE ONLY YOU KNOW
+
+${fold("You can skip this. Without this step every team with you in it settles at its public quotes as they are, and when the client's cap is lower there is no deal. With it, Tally House can settle lower, down to the limits you typed, and shows them to nobody.")}
+
+${list([
+    `Open ${ShopReadme.SEAL_PAGE}, choose member.json from this folder and select "Read my file".`,
+    "Type the lowest hourly rate you would accept and any discounts you would give on top of it, and select \"Seal\". Nothing you type leaves that page.",
+    "Save sealed-terms.json in this folder, next to member.json, and publish the folder again. Only Tally House can open it.",
+  ], "")}
+
+${fold("The sealed file belongs to this exact member.json. After any change to member.json, and after a new download, seal again or delete sealed-terms.json: with an old one, Tally House refuses every team you are on.")}`;
+  }
+
+  /**
    * Write the file.
    *
    * :param data: The shop's member data.
@@ -120,7 +171,7 @@ export class ShopReadme {
     const name = data.name;
     const short = MemberRules.shortName(data);
     const network = `${data.handle}_agent`;
-    const kinds = MemberRules.listText(data.packages.map((item) => item.label.toLowerCase())).replace(/ and ([^,]*)$/, " or $1");
+    const asked = data.packages.filter((item) => ShopData.onBoard(item.id));
     const filled = ShopData.facts(data).map((fact) => `${fact.label}: ${fact.value} (${fact.key})`);
     return `${name}'s shop: a website with its own agent
 Made with Guild Street (https://guildstreet.site) from your shop's data.
@@ -167,23 +218,13 @@ ${fold("Opening index.html from your disk does not work: browsers do not run the
 
 HOW TO BE FOUND
 
-${fold("Your shop is not listed anywhere. Hosting it does not list it on Guild Street, Guild Street does not know its address, and the page asks search engines not to index it. Only people who have the address can add you. Try it yourself first, then send them the address and these steps:")}
-
-${list([
-    `Open https://guildstreet.site, write a job that needs ${kinds} work under "What needs doing?" and select "Pin it".`,
-    "When the work packages are on the board, select \"Find members for each package\" if the members are not there yet.",
-    "Under the members, in \"Add a member by address\", paste your address and select \"Add member\".",
-    `"Found ${name}" means that page read your files, checked them and put you on that board, in that browser only. "Ticked for" names the packages you will be asked about. If you are not ticked, the line says why.`,
-    "Ask. Your agent answers there from your files, by your rules. If they choose a team with you in it and settle, Tally House (Guild Street's arbiter) reads member.json from your address and works out your price from the rate and the hours in it.",
-  ], "")}
-
-${fold("Nobody tells you when someone asks or settles: there is no server behind this site to do it. The signed sheet is the client's until they send it to you.")}
+${ShopReadme.found(data)}
 
 WHOSE AI KEY
 
-${fold("Questions from Guild Street need no key of yours: they run on the AI in use on that page.")}
+${asked.length ? `${fold("Questions from Guild Street need no key of yours: they run on the AI in use on that page.")}
 
-${fold("The chat on your own page is different. Each visitor connects their own AI account in \"AI model settings\" on the page (Connect with Otari, or a key from another provider). The key is saved in that person's browser, and their messages go from there to the provider they choose. This site does not use Guild Street's AI relay, which serves guildstreet.site addresses only. \"llm_router\" in agent-manifest.json names the default router. The page and its quote form work without a key.")}
+` : ""}${fold(`${asked.length ? "The chat on your own page is different. " : ""}Each visitor connects their own AI account in "AI model settings" on the page (Connect with Otari, or a key from another provider). The key is saved in that person's browser, and their messages go from there to the provider they choose. This site does not use Guild Street's AI relay, which serves Guild Street's own pages only. "llm_router" in agent-manifest.json names the default router. The page and its quote form work without a key.`)}
 
 WHAT YOUR PAGE SAYS ABOUT YOU
 
@@ -195,19 +236,9 @@ ${fold("You may not have typed the next ones: they were filled in for you from y
 
 ${list(filled)}
 
-A LOWEST PRICE ONLY YOU KNOW
+${asked.length ? `${ShopReadme.lowest()}
 
-${fold("You can skip this. Without this step every team with you in it settles at its public quotes as they are, and when the client's cap is lower there is no deal. With it, Tally House can settle lower, down to the limits you typed, and shows them to nobody.")}
-
-${list([
-    `Open ${ShopReadme.SEAL_PAGE}, choose member.json from this folder and select "Read my file".`,
-    "Type the lowest hourly rate you would accept and any discounts you would give on top of it, and select \"Seal\". Nothing you type leaves that page.",
-    "Save sealed-terms.json in this folder, next to member.json, and publish the folder again. Only Tally House can open it.",
-  ], "")}
-
-${fold("The sealed file belongs to this exact member.json. After any change to member.json, and after a new download, seal again or delete sealed-terms.json: with an old one, Tally House refuses every team you are on.")}
-
-HOW TO UPDATE IT
+` : ""}HOW TO UPDATE IT
 
 ${fold("The easiest way: change your shop on Guild Street, in the same browser, then select \"Move to my own address\" again and replace the files on your host.")}
 

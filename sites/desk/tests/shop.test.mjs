@@ -729,7 +729,7 @@ test("the shop view's markup and copy follow the design", async () => {
   for (const words of [
     '<h2 id="shop-title" tabindex="-1">Open a shop</h2>',   // p2street2: the page's one h1 is the street's name
     "Your own page, and an agent that answers by your rules.",
-    '<span class="pine-key" aria-hidden="true"></span>It lives only in this browser: not published, not listed.',
+    '<span class="pine-key" aria-hidden="true"></span>It opens in this browser, for you alone. You can put it online after.',
     '<label for="shop-name">Your name</label>',
     '<input id="shop-name" name="name" autocomplete="name" maxlength="80"',
     '<label for="shop-headline">What you do, in one line</label>',
@@ -753,6 +753,9 @@ test("the shop view's markup and copy follow the design", async () => {
     '<button type="button" id="shop-job" hidden>Put your shop on a job</button>',
     '<p class="shop-status" id="shop-status" role="status"></p>',
     '<div class="form-problems" id="form-problems" role="alert" tabindex="-1" hidden>',
+    // the page others can open (js/online-panel.js; its own tests: tests/online-shop.test.mjs)
+    '<section class="shop-online" id="shop-online" aria-labelledby="online-title" hidden>',
+    '<button type="button" class="primary" id="online-go">Put it online</button>',
     'aria-expanded="false" aria-controls="shop-confirm">Remove from this browser</button>',
     "<b>Remove your shop from this browser?</b> Its page, its agent and its house go, and the lot is empty again. You can't undo this.",
     '<button type="button" class="danger" id="remove-yes">Remove my shop</button><button type="button" id="remove-no">Keep it</button>',
@@ -766,7 +769,7 @@ test("the shop view's markup and copy follow the design", async () => {
   // The work days are seven toggles, Monday to Friday on.
   assert.equal((view.match(/aria-pressed="true"/g) || []).length, 5);
   assert.equal((view.match(/aria-pressed="false"/g) || []).length, 2);
-  // Nothing says the shop is public or listed; no draft (not built in part A); no dashes.
+  // Nothing says a shop just opened is public or listed; no draft (not built in part A); no dashes.
   assert.doesNotMatch(view, /is (now )?(public|listed|published)|Draft from my intro|[–—]|https?:\/\//);
   // The view switch: the inline line before the modules, and the styles.
   assert.ok(PAGE_HTML.includes('<script src="js/early-press.js"></script>'), "The view an address shows: tests/early-press.test.mjs.");
@@ -779,7 +782,7 @@ test("the shop view's markup and copy follow the design", async () => {
   }
   // The view's words for its states.
   const code = await readFile(new URL("../js/shop-view.js", import.meta.url), "utf8");
-  for (const words of ["This browser won't keep it: its storage is off. Your shop lasts until you close this tab.", "Kept in this browser's storage. Clearing your browsing data removes it.", "Your page and your agent use it from now on.", "Open only in this browser since ${since}.", " Not published, not listed."]) {
+  for (const words of ["This browser won't keep it: its storage is off. Your shop lasts until you close this tab.", "Kept in this browser's storage. Clearing your browsing data removes it.", "Your page and your agent use it from now on.", "Open in this browser since {since}.", "For you alone, until you put it online.", "Others can open it too, at its address."]) {
     assert.ok(code.includes(words), words);
   }
 });

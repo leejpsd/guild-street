@@ -213,7 +213,7 @@ const HOSTILE = {
 };
 
 /**
- * A member's page as the shop's page says it (T28 fix D2): "only in this browser" where a
+ * A member's page as the shop's page says it (T28 fix D2): "in this browser" where a
  * member's page shows its host, who runs the agent from its files, and member.json without the
  * arbiter. Written out here, apart from the code that makes it.
  *
@@ -227,19 +227,19 @@ function shopPage(page, name) {
     return text.replace(from, () => to);
   };
   let out = swap(page, "<p id=\"site-address\" class=\"site-address\" hidden></p>",
-    "<p class=\"site-address\">only in this browser</p>\n          <!-- page.js writes the host this page is served from here. A shop has no address of its own, so it stays hidden. -->\n          <div hidden><p id=\"site-address\"></p></div>");
+    "<p class=\"site-address\">in this browser</p>\n          <!-- page.js writes the host this page is served from here. A shop has no address of its own, so it stays hidden. -->\n          <div hidden><p id=\"site-address\"></p></div>");
   out = swap(out, `Anyone can read them. Other agent sites run ${name}'s agent from these files, in their own visitor's browser.`,
-    `Only this browser has them. This page and Guild Street's board run ${name}'s agent from these files, here in this browser.`);
+    `They are in this browser. This page and Guild Street's board run ${name}'s agent from them, here.`);
   out = swap(out, `${name}'s public data, which the arbiter reads to work out quotes</li>`, `${name}'s public data</li>`);
   return out;
 }
 
-test("T28 fix D2: the shop's page says what is true of a site kept only in this browser; members' pages are unchanged", async () => {
+test("T28 fix D2: the shop's page says what is true of a site kept in this browser; members' pages are unchanged", async () => {
   const page = ShopSite.files(SHOP, SHOP_TEMPLATE).get("index.html");
   // The three lines, exactly.
-  assert.ok(page.includes("<p class=\"site-address\">only in this browser</p>"));
+  assert.ok(page.includes("<p class=\"site-address\">in this browser</p>"));
   assert.ok(page.includes("<div hidden><p id=\"site-address\"></p></div>"));
-  assert.ok(page.includes("<p class=\"card-note\">Only this browser has them. This page and Guild Street's board run Noor's agent from these files, here in this browser.</p>"));
+  assert.ok(page.includes("<p class=\"card-note\">They are in this browser. This page and Guild Street's board run Noor's agent from them, here.</p>"));
   assert.ok(page.includes("<li><a href=\"member.json\">member.json</a>: Noor's public data</li>"));
   // Nothing a member's page says that is untrue of a shop.
   for (const untrue of ["Anyone can read them", "Other agent sites run", "the arbiter", "sealed-terms.json"]) {
@@ -255,11 +255,11 @@ test("T28 fix D2: the shop's page says what is true of a site kept only in this 
     assert.ok(generated.includes("<p id=\"site-address\" class=\"site-address\" hidden></p>"), handle);
     assert.ok(generated.includes("Anyone can read them. Other agent sites run "), handle);
     assert.ok(generated.includes("which the arbiter reads to work out quotes"), handle);
-    assert.ok(!generated.includes("only in this browser"), handle);
+    assert.ok(!generated.includes("in this browser</p>"), handle);
   }
   // Part A's preview: no address, no agent's files, nothing about the arbiter.
   const preview = ShopPreview.documentHtml(SHOP, "2026-12-15");
-  for (const untrue of ["id=\"site-address\"", "class=\"site-address\"", "only in this browser", "{{", "Anyone can read them", "Other agent sites run", "arbiter", "This agent's files", "Network address"]) {
+  for (const untrue of ["id=\"site-address\"", "class=\"site-address\"", "in this browser", "{{", "Anyone can read them", "Other agent sites run", "arbiter", "This agent's files", "Network address"]) {
     assert.ok(!preview.includes(untrue), untrue);
   }
 });
@@ -638,7 +638,7 @@ test("Put your shop on a job ticks it with the default set; a normal visit lists
     // The bill: first in the row, pine, "Edit", no address, its own box.
     const card = document.getElementById("candidate-list").children[0];
     assert.equal(card.className, "member-card is-yours");
-    assert.ok(text(card).includes("Your shop · only in this browser"));
+    assert.ok(text(card).includes("Your shop · in this browser"));
     assert.ok(text(card).includes("Edit your shop"));
     const box = App.page.askBoxes.find((entry) => entry.handle === "yours");
     assert.equal(box.box.getAttribute("aria-label"), "Ask Noor Haddad, your shop (Landing page design)");
@@ -695,7 +695,7 @@ test("the round asks the shop through the same connector; its team never hides a
     assert.equal(document.getElementById("answers-note").textContent, App.YOURS_WORDS.answersNote);
     const sign = document.getElementById("answer-list").children[0].children[0];
     assert.equal(sign.className, "shop is-yours");
-    assert.equal(sign.getAttribute("aria-label"), "Noor Haddad, your shop, only in this browser");
+    assert.equal(sign.getAttribute("aria-label"), "Noor Haddad, your shop, in this browser");
     // The team with the shop is cheaper and sooner, and the members' team is still an option.
     const options = round.teams.options;
     const settleable = options.filter((option) => !option.withYours);
@@ -716,7 +716,7 @@ test("the round asks the shop through the same connector; its team never hides a
     assert.ok(!/The only team(?! you can settle)/.test(text(document.getElementById("team-options"))));
     assert.ok(rows[0].querySelectorAll("button")[0].getAttribute("aria-label").startsWith("Choose the only team you can settle: "));
     const yoursRow = rows.find((row) => row.className.includes("is-yours"));
-    assert.ok(text(yoursRow).includes("Can't be settled: Tally House reads every member's terms from their own site, and your shop has no site."));
+    assert.ok(text(yoursRow).includes("Can't be settled: Tally House reads every member's terms from their own site, and your shop is asked in this browser."));
     assert.ok(!yoursRow.querySelectorAll("button").length);
     assert.ok(rows.find((row) => !row.className.includes("is-yours")).querySelectorAll("button").length);
     // Choosing it is refused, with the reason; the members' team can be chosen.
@@ -938,7 +938,7 @@ test("a package no member takes offers Open a shop, unless a shop is open; then 
     Directory.setYours(Directory.yoursFrom(illustration, SHOP_URL));
     App.page.render();
     const listed = document.getElementById("candidate-list");
-    assert.ok(text(listed).includes("Your shop · only in this browser"));
+    assert.ok(text(listed).includes("Your shop · in this browser"));
     assert.ok(text(listed).includes("No member takes this yet"));
     assert.ok(!text(listed).includes("Open a shop"));
   } finally {

@@ -84,12 +84,13 @@
                 <h2 class="lot-card-title" id="lot-card-title" tabindex="-1">Your shop</h2>
                 <button class="pin-close" id="lot-card-close" type="button" hidden>Close</button>
               </div>
-              <p class="lot-card-line" id="lot-card-line"><span class="pine-key" aria-hidden="true"></span>Only in this browser. No address, not listed.</p>
+              <p class="lot-card-line" id="lot-card-line"><span class="pine-key" aria-hidden="true"></span>Only you see it on this street.</p>
               <p class="lot-card-line" id="lot-card-how" hidden>On a job, its agent answers by your rate and rules.</p>
               <p class="lot-card-line" id="lot-card-recorded" hidden>No AI model runs here now, so it can't be asked yet.</p>
               <div class="lot-card-foot">
                 <p class="lot-card-line lot-card-cant" id="lot-card-cant" hidden>This browser can't run your shop's agent, so it can't be asked here.</p>
                 <button class="wood" id="lot-job" type="button" hidden>Put your shop on a job</button>
+                <a class="wood" id="lot-online" href="#shop" hidden>Put it online</a>
                 <a class="example" id="lot-edit" href="#shop">Edit your shop</a>
                 <button class="example" id="lot-own-ai" type="button" hidden>Use your own AI</button>
               </div>
@@ -479,8 +480,32 @@
         <form method="dialog" class="shop-form" id="shop-form" novalidate>
           <h2 id="shop-title" tabindex="-1">Open a shop</h2>
           <p class="shop-lede" id="shop-lede">Your own page, and an agent that answers by your rules.</p>
-          <p class="shop-here" id="shop-here"><span class="pine-key" aria-hidden="true"></span>It lives only in this browser: not published, not listed.</p>
+          <p class="shop-here" id="shop-here"><span class="pine-key" aria-hidden="true"></span>It opens in this browser, for you alone. You can put it online after.</p>
           <p class="shop-here shop-nostore" id="shop-nostore" hidden></p>
+
+          <!-- Once a shop is open: the page others can open, at an address of its own
+               (js/online-panel.js, services/shops/). -->
+          <section class="shop-online" id="shop-online" aria-labelledby="online-title" hidden>
+            <h3 id="online-title" tabindex="-1">Put your shop online</h3>
+            <div id="online-before">
+              <label for="online-name">Its address</label>
+              <div class="online-address"><span id="online-prefix"></span><input id="online-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" aria-describedby="online-suffix online-message online-facts"><span id="online-suffix"></span></div>
+              <p class="online-message" id="online-message" role="status"></p>
+              <ul class="online-facts" id="online-facts"></ul>
+              <button type="button" class="primary" id="online-go">Put it online</button>
+            </div>
+            <div id="online-after" hidden>
+              <p class="online-link"><a id="online-link" target="_blank" rel="noopener"></a></p>
+              <div class="online-do"><button type="button" id="online-open">Open</button><button type="button" id="online-copy">Copy address</button><button type="button" id="online-update" hidden>Update it online</button></div>
+              <p class="online-until" id="online-until"></p>
+              <button type="button" class="linkish" id="online-off" aria-expanded="false" aria-controls="online-confirm">Take it offline</button>
+              <div class="shop-confirm" id="online-confirm" hidden>
+                <p id="online-confirm-text"></p>
+                <div class="row"><button type="button" class="danger" id="online-yes">Take it offline</button><button type="button" id="online-no">Keep it online</button></div>
+              </div>
+            </div>
+            <p class="online-status" id="online-status" role="status"></p>
+          </section>
 
           <div class="form-problems" id="form-problems" role="alert" tabindex="-1" hidden>
             <h2 id="problems-title">Things to fix</h2>
@@ -600,8 +625,11 @@
           <div class="shop-remove" id="shop-remove" hidden>
             <button type="button" class="linkish" id="remove-button" aria-expanded="false" aria-controls="shop-confirm">Remove from this browser</button>
             <div class="shop-confirm" id="shop-confirm" hidden>
-              <p><b>Remove your shop from this browser?</b> Its page, its agent and its house go, and the lot is empty again. You can't undo this.</p>
+              <p id="remove-text"><b>Remove your shop from this browser?</b> Its page, its agent and its house go, and the lot is empty again. You can't undo this.</p>
               <div class="row"><button type="button" class="danger" id="remove-yes">Remove my shop</button><button type="button" id="remove-no">Keep it</button></div>
+              <!-- Why its page online could not be taken down first (js/online-panel.js). -->
+              <p class="remove-status" id="remove-status" role="status"></p>
+              <button type="button" class="linkish" id="remove-anyway" hidden>Remove it anyway</button>
             </div>
           </div>
         </form>
@@ -610,7 +638,7 @@
       <aside class="shop-preview" aria-labelledby="preview-title">
         <div class="preview-head">
           <h2 id="preview-title">Your shop's page</h2>
-          <p class="preview-where"><span class="pine-key" aria-hidden="true"></span>No address yet</p>
+          <p class="preview-where" id="preview-where"><span class="pine-key" aria-hidden="true"></span>No address yet</p>
         </div>
         <p class="preview-note">Your agent answers from this page.</p>
         <div class="preview-scroll" id="shop-preview-box" tabindex="0" role="region" aria-label="Preview of your shop's page"><iframe class="preview-frame" id="shop-preview-frame" title="Preview of your shop's page" sandbox="allow-same-origin" tabindex="-1"></iframe></div>

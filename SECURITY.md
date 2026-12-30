@@ -64,6 +64,24 @@ host, large or slow files, and it sends no cookies.
 **Check.** `services/arbiter/tests/guard.test.mjs`, `services/arbiter/tests/deal.test.mjs`;
 `services/arbiter/README.md`, "Address guards".
 
+## A visitor's shop online
+
+- Putting a shop online sends what its maker typed in the form, and nothing else, to
+  `shops.guildstreet.site`. The form says so before the press. It is kept as one private file until
+  60 days after the last save, or until its maker takes it offline; then it is deleted. A copy may
+  still show for up to 5 minutes.
+- The service takes data, never a page, a file or a script. It checks every field and makes the page
+  itself, under `script-src 'self'`.
+- Only the browser that put a shop online can change it or take it offline: it holds a random token,
+  and the service keeps the token's SHA-256. There is no account, so a lost token cannot be given back.
+- Nobody checks who made a shop. Each page says so, has a link to report it, and asks search engines
+  not to list it. The maker of Guild Street can take any shop offline.
+- A shop's address gives it no rights: the relay, the settle window and the desk go by exact
+  origins, and no visitor's shop is among them. Its own chat needs the visitor's AI key.
+- Limits: 200 shops at once, 3 new shops and 20 saves a day from one network.
+
+How it is done: [`services/shops/README.md`](services/shops/README.md).
+
 ## Sealed limits
 
 A seller's lowest terms are encrypted in the seller's browser to the arbiter's public key

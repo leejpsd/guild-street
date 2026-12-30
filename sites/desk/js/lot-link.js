@@ -9,6 +9,8 @@
 //   house (lot.returnAndBuild). This is the only way the build runs.
 // - "save": the sign is renamed, with no build. "remove": the lot is empty again, with no
 //   animation. Another tab's change: the house or the lot, as it is now.
+// - The shop goes online or offline (js/online-shop.js): the card has the way to put it online, or
+//   its address. "Put it online" on the card opens the shop view at that panel.
 // - Into the shop view from the lot (after its camera) or from the card's "Edit your shop":
 //   the shop view, its title focused; from the lot, it comes up out of the colour.
 // No canvas: tests give a stand-in lot, views and shop view.
@@ -28,7 +30,27 @@ export class LotLink {
   }
 
   /**
-   * :param options: {shop, lot, views, shopView, later, still}: the store (MyShop), the lot
+   * The lot's view of the page others can open.
+   *
+   * :param shop: The store (MyShop).
+   * :param online: What this browser knows of that page (OnlineShop).
+   * :return: {url, shown} once it is there; {url: null} while the shop can be put online; null
+   *   without a shop, and in a browser that would not remember whose page it is.
+   */
+  static onlineOf(shop, online) {
+    if (!shop.record()) {
+      return null;
+    }
+    const page = online.record();
+    if (page) {
+      return {url: page.url, shown: page.shown};
+    }
+    return shop.kept === "local" ? {url: null} : null;
+  }
+
+  /**
+   * :param options: {shop, online, lot, views, shopView, later, still}: the store (MyShop), what
+   *   this browser knows of the shop's page online (OnlineShop; optional), the lot
    *   (Lot, or a stand-in with returnAndBuild(), setShop() and rest()), the views (show(view,
    *   push, options), as FrontDoor.show), the shop view (focusTitle()), a function that runs
    *   another function once the current one is done (setTimeout by default), and one that says
@@ -36,6 +58,7 @@ export class LotLink {
    */
   constructor(options) {
     this.shop = options.shop;
+    this.online = options.online || null;
     this.lot = options.lot;
     this.views = options.views;
     this.shopView = options.shopView;
@@ -59,6 +82,12 @@ export class LotLink {
         this.lot.setShop(LotLink.shopOf(event.detail.record));
       }
     });
+    if (this.online) {
+      const follow = () => this.lot.setOnline(LotLink.onlineOf(this.shop, this.online));
+      events.addEventListener("change", follow);
+      this.online.events.addEventListener("change", follow);
+      follow();
+    }
     return this;
   }
 
@@ -108,5 +137,13 @@ export class LotLink {
   editShop() {
     this.views.show("shop", true);
     this.shopView.focusTitle();
+  }
+
+  /**
+   * "Put it online" on the card: the shop view, at the panel that does it.
+   */
+  putOnline() {
+    this.views.show("shop", true);
+    this.shopView.panel.focusTitle();
   }
 }

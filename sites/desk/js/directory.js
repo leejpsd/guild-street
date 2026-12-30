@@ -46,9 +46,10 @@ export class Directory {
   static YOURS = "yours";
 
   /**
-   * Where a member card shows a site's address, the shop says it has none.
+   * Where a member card shows a site's address, the shop says where the board asks it: here,
+   * whether or not its page is online too.
    */
-  static YOURS_ADDRESS = "only in this browser";
+  static YOURS_ADDRESS = "in this browser";
 
   /**
    * The visitor's shop as one more entry, set by page code (js/front-door.js) while it can
@@ -71,21 +72,26 @@ export class Directory {
   /**
    * The shop's directory entry from its member data: its kinds, its own hours for each size,
    * its minimum and its public rate, as a member's entry has them (tools/gen-directory.mjs).
+   * A kind only shops take (shared/shop-kinds.json) is left out: the board has no such work.
    *
    * :param data: The shop's member data.
    * :param networkUrl: Its network address (js/shop-site.js).
-   * :return: The entry, for setYours().
+   * :return: The entry, for setYours(), or null when it takes nothing the board has work of.
    */
   static yoursFrom(data, networkUrl) {
     const hours = {};
-    for (const item of data.packages) {
+    const packages = data.packages.filter((item) => Packages.kind(item.id) !== null);
+    if (!packages.length) {
+      return null;
+    }
+    for (const item of packages) {
       hours[item.id] = {...item.hours};
     }
     return {
       name: data.name,
       roles: [...data.roles],
       skills: [...data.skills],
-      kinds: data.packages.map((item) => item.id),
+      kinds: packages.map((item) => item.id),
       hours: hours,
       minHours: data.minHours,
       rate: {amount: data.rate.amount, currency: data.rate.currency},

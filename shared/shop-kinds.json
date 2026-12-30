@@ -1,0 +1,15 @@
+{
+  "about": "Kinds of work a visitor's shop may take that Guild Street's board has no packages of: shops only. The shop form offers them after the kinds of shared/package-kinds.json, with the same three sizes. They are kept apart because everything on the board and at Tally House reads that table: the AI that splits a request, the board's own list, the members' checks and the arbiter's. The hours are Guild Street's own editorial range, as there. tools/gen-shared.mjs writes the desk's copy, sites/desk/js/shop-kinds.js.",
+  "kinds": [
+    {
+      "id": "planning",
+      "label": "Product planning",
+      "hint": "what to build, for whom and in what order",
+      "referenceHours": {
+        "small": [4, 10],
+        "standard": [10, 30],
+        "large": [30, 80]
+      }
+    }
+  ]
+}

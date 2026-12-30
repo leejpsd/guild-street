@@ -11,8 +11,8 @@
 //   built once with sentinel values and this module fills with the shop's own values. Byte
 //   for byte what tools/gen-member.mjs would write for the same data (tests/t28c.test.mjs
 //   checks it against every member's generated site), except three lines of the page, which
-//   say what is true of a site kept only in this browser (T28 fix D2, MemberData.values() with
-//   shop true): "only in this browser" for the address, who runs the agent from its files, and
+//   say what is true of the copy kept in this browser (T28 fix D2, MemberData.values() with
+//   shop true): "in this browser" for the address, who runs the agent from its files, and
 //   member.json without the arbiter, which reads members' sites only.
 // - The runtime is not among them: the shop's folder references this site's own runtime
 //   (my-shop-sw.js serves my-shop/runtime/ from runtime/).
@@ -22,7 +22,7 @@
 //   generator's own checks, so nothing from the shop's data can run as script.
 // No DOM, no storage, no network: js/shop-host.js writes the files to Cache Storage.
 import { MemberData } from "./member-data.js";
-import { MemberRules } from "./member-rules.js";
+import { ShopData } from "./shop-data.js";
 
 /**
  * Makes the shop's site files from its data.
@@ -41,7 +41,7 @@ export class ShopSite {
   /**
    * The generator's checks and page values, with the member template's rules.
    */
-  static MEMBER_DATA = new MemberData(MemberRules);
+  static MEMBER_DATA = ShopData.MEMBER_DATA;
 
   /**
    * The content type each kind of file is served with.
@@ -126,7 +126,7 @@ export class ShopSite {
    * :param sealed: True for a member whose site also has sealed-terms.json (a shop never
    *   has: it has no private terms), so its page lists it.
    * :param shop: True for the visitor's shop (files() sets it): the page then says what is
-   *   true of a site kept only in this browser, where a member's page names its own address
+   *   true of the copy kept in this browser, where a member's page names its own address
    *   and the sites that read its files (MemberData.values(), T28 fix D2). False gives a
    *   member's site byte for byte.
    * :return: As files().
@@ -144,7 +144,7 @@ export class ShopSite {
       files.set(ShopSite.outputName(relative, values.networkName), MemberData.fillFile(text, values, relative));
     }
     files.set("member-data.js", MemberData.dataModule(data));
-    files.set("member.json", `${JSON.stringify(data, null, 2)}\n`);
+    files.set("member.json", `${JSON.stringify(ShopSite.MEMBER_DATA.publicData(data), null, 2)}\n`);
     for (const [name, text] of Object.entries(template.built)) {
       files.set(name.replace("<network>", values.networkName), ShopSite.fillBuilt(text, name, values, data.handle, template));
     }

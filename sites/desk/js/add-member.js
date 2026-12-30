@@ -245,6 +245,20 @@ export class AddMember {
    * :return: The sentence.
    */
   static foundText(result, ticked, page) {
+    const also = MemberAddress.alsoTakes(result.data);
+    const text = AddMember.tickedText(result, ticked, page);
+    return also ? `${text} They also take ${also}: this board has no such work, so ask about it on their own page.` : text;
+  }
+
+  /**
+   * The sentence of foundText() about the work this board has.
+   *
+   * :param result: MemberAddress.read()'s result.
+   * :param ticked: The kinds they are ticked for.
+   * :param page: The board.
+   * :return: The sentence.
+   */
+  static tickedText(result, ticked, page) {
     const data = result.data;
     let text = `Found ${data.name} (${data.roles.join(" · ")}) at ${Directory.addressText(result.site)}.`;
     if (result.moved) {

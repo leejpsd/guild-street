@@ -5,8 +5,8 @@
 // the week) is written by the template's MemberRules, never typed by a model.
 //
 // What it leaves out, as design/t28/create/shop-page.js does: the agent's column (the chat and
-// its files), the quote form and the site address. The preview runs no script, and a shop in
-// this browser has no files at an address yet; the view says "No address yet" above it.
+// its files), the quote form and the site address. The preview runs no script. Above it the view
+// says "No address yet", or the shop's address once it is online (js/online-panel.js).
 // A field the visitor has not filled yet shows as a marked placeholder (class "ph": "Your
 // name", "Your rate"), never as a made-up value.
 // The trade sign under the shop's name (it once was "Eddy's key" on every shop). The
@@ -23,6 +23,7 @@
 import { MemberData } from "./member-data.js";
 import { MemberRules } from "./member-rules.js";
 import { MEMBER_PAGE, MEMBER_STYLES } from "./member-template.js";
+import { ShopData } from "./shop-data.js";
 
 /**
  * Makes the preview of a shop's page.
@@ -31,7 +32,7 @@ export class ShopPreview {
   /**
    * The generator's page values, with the member template's rules.
    */
-  static MEMBER_DATA = new MemberData(MemberRules);
+  static MEMBER_DATA = ShopData.MEMBER_DATA;
 
   /**
    * The preview's own styles, after the template's: the placeholders, and one column, since
@@ -62,12 +63,12 @@ h1 .ph { font-weight: 600; color: #f7ecd0; }
   /**
    * The trade sign for a kind of work, as the member template's styles pick it from the quote
    * form's first kind (members/template/styles.css): design, logo and illustration the
-   * compass; front-end and back-end the mallet; copy and translation the quill.
+   * compass; front-end and back-end the mallet; copy, translation and product planning the quill.
    */
   static TRADES = {
     design: "compass", logo: "compass", illustration: "compass",
     frontend: "mallet", backend: "mallet",
-    copy: "quill", translation: "quill",
+    copy: "quill", translation: "quill", planning: "quill",
   };
 
   /**

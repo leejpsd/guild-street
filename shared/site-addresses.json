@@ -32,5 +32,16 @@
         "production": "https://lantern-walks.guildstreet.site/"
       }
     }
+  },
+  "shops": {
+    "about": "The shops visitors put online (services/shops/). \"service\" is where the desk saves a shop and takes it offline. \"address\" is the pattern of the shops' own addresses, the one place that says which of its two forms is used: https://{name}.guildstreet.site/ gives every shop a host of its own, and https://shops.guildstreet.site/{name}/, the fallback, a folder of one host (services/shops/README.md). On this machine it is a folder, because the runtime takes plain http only on localhost, 127.0.0.1 and [::1]. tools/gen-shared.mjs writes both, with the names that are kept, into sites/desk/js/shops-config.js, which the desk and the service read.",
+    "service": {
+      "local": "http://127.0.0.1:8095/",
+      "production": "https://shops.guildstreet.site/"
+    },
+    "address": {
+      "local": "http://127.0.0.1:8095/{name}/",
+      "production": "https://{name}.guildstreet.site/"
+    }
   }
 }

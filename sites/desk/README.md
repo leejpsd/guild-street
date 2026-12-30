@@ -2502,14 +2502,16 @@ packages:
 The page's third view, `#shop` in the address (`body[data-view="shop"]`, like `#board`):
 a visitor opens a shop in this browser. It follows `design/t28/README.md` (sections 2, 3, 5
 and 6) and `design/t28/create/`; the lot on the street and its house (part B) and the shop
-on the board (part C) come later. **Nothing is published or listed**, and the view says so:
-"It lives only in this browser: not published, not listed."; the preview says "No
-address yet". It needs no AI model.
+on the board (part C) come later. **Opening it publishes nothing**, and the view says so: "It
+opens in this browser, for you alone. You can put it online after."; the preview says "No
+address yet". Putting it online is a press of its own (see "Put your shop online"). It needs no
+AI model.
 
 - **The form** (`js/shop-view.js`, `index.html` `#shop-view`): your name; what you do, in
   one line; the work you take (a kind of work from the shared table, and your hours for
   Small, Standard and Large, each with Guild Street's typical range under it; "Add another
-  kind of work", up to seven); your public rate in US dollars an hour; hours a week; working
+  kind of work", up to eight: the shared table's seven, then **Product planning**, which only shops
+  take, see below); your public rate in US dollars an hour; hours a week; working
   rules (up to three); where you work (pre-deploy QA 12/17: the visitor's own, never guessed
   from the time zone). **Filled in for you**, folded, with a summary line that names every
   value (`ShopData.summary()`): available from (today), work days (Monday to Friday, seven toggles), time zone (the browser's,
@@ -2564,8 +2566,8 @@ address yet". It needs no AI model.
   generator's checks again and not be a sample. Storage refused or full: session storage
   ("Your shop lasts until you close this tab."), then memory ("... until you leave or reload
   this page."). Another tab's change is read again (`storage` event).
-- **Your shop**: after "Open my shop" the view is "Your shop", "Open only in this browser
-  since Tue, Dec 15. Not published, not listed.", **Save changes** ("Saved. Your page and your
+- **Your shop**: after "Open my shop" the view is "Your shop", "Open in this browser
+  since Tue, Dec 15. For you alone, until you put it online.", **Save changes** ("Saved. Your page and your
   agent use it from now on."), "Kept in this browser's storage. Clearing your browsing data
   removes it.", and **Remove from this browser** with an inline confirm ("Remove my shop",
   "Keep it"). Removing empties the form.
@@ -2574,6 +2576,23 @@ address yet". It needs no AI model.
   then your house ("in this browser"). On phones it takes Tally House's place.
 - **Quotes**: only `MyShop.page.quote(args)`, which is the template's `MemberRules.quote()` on
   the shop's data, the same function a member's page and agent use.
+
+**Product planning** is a kind of work only a visitor's shop may take. It is in a table of its own,
+`shared/shop-kinds.json` (the desk's copy: `js/shop-kinds.js`), because everything that reads
+`shared/package-kinds.json` is on the way from a request to a signed price: the AI that splits a
+request, the board's list, the members' checks and Tally House's. None of those has it, or a copy of
+the table. It works on the shop's own page: its agent, its quote form and its files, here, downloaded
+and online. The shop's data has it among `packages`; the `member.json` it publishes has it apart,
+under `alsoTakes` (`MemberData.publicData()`), because Tally House refuses a member with a kind it
+does not know, and would then refuse the shop's design as well.
+
+- A desk that adds such a shop by address says so. With other work as well, the shop is asked for
+  that, and the line ends "They also take product planning: this board has no such work, so ask about
+  it on their own page." With planning alone, nobody is added: "… so they can't be asked here. Ask
+  them on their own page."
+- The maker's own board does the same: "Put your shop on a job" counts the other kinds only, and a
+  shop of planning alone has "The board has no product planning jobs, so your shop can't be put on
+  one here." where the button would be.
 
 Hooks for the next parts: `MyShop.page.events` fires `open` (part B builds the house),
 `save`, `remove` and `change` (`detail`: `type`, `record`, `data`, `kept`, `source`);
@@ -2594,9 +2613,9 @@ mapping, the visitor's words, quotes, the preview, storage and the markup;
 
 The street's empty lot is a place to build your shop, as a plot is in a city-builder game
 (`design/t28/README.md` 4.1; `docs/11` 4-3 item 4 and 4-4). **Your house exists only in this
-browser**: it is drawn from the shop kept in this browser's storage (`js/my-shop.js`), it has no
-address, its sign says "only in this browser", and nothing is published or listed. Other
-visitors see the empty lot.
+browser**: it is drawn from the shop kept in this browser's storage (`js/my-shop.js`), its
+sign says "in this browser", and it is not listed. Other visitors see the empty lot, also when the
+shop's page is online (see "Put your shop online").
 
 - **The empty lot**: stakes, string and the pine sign **Open a shop**, a link to `#shop` and the
   lot's one Tab stop. The plot itself (`#lot-hit`) is a pointer target only (`tabindex="-1"`,
@@ -2626,7 +2645,7 @@ visitors see the empty lot.
   (footings at 90ms, frame and scaffold at 360, walls under open rafters at 640, finished at 920),
   dust where each lands, the windows light at 1040; the camera pulls back (1040 to 1400, ease-out);
   at 1400 the house joins the painted street (its glass lit, its chimney smoking, the lot's stakes
-  gone) and the sign is hung: **Noor Haddad / only in this browser** (the shop's name; it swings
+  gone) and the sign is hung: **Noor Haddad / in this browser** (the shop's name; it swings
   up once, 420ms); at 1580 the card **Your shop is open in this browser**, focus on its title. In
   all about 1.74s from the street coming back to the card (measured: 1.74 to 1.75s, see
   `qa/dev-t28b/`). The picture with your house is painted ahead, under the colour (about 0.1s
@@ -2635,8 +2654,8 @@ visitors see the empty lot.
   shingled roof on the street (new pine, `SHINGLE` in `world.js`).
 - **Later** (a reload, another tab): the house stands, lit, its sign up; no build and no card.
   Pointing at the house or focusing its sign (a button, `aria-expanded`, "Noor Haddad, your shop,
-  only in this browser") shows the card **Your shop** / "Only in this browser. No address, not
-  listed." / "Edit your shop"; a click or touch pins it (with Close); it closes 260ms after the
+  in this browser") shows the card **Your shop** / "Only you see it on this street." / "Put it
+  online", or the shop's address once it is / "Edit your shop"; a click or touch pins it (with Close); it closes 260ms after the
   pointer leaves the house, its sign and the card, on Escape (focus back to the sign), or on a
   touch elsewhere. On phones the card is a sheet along the bottom and the page scrolls so the sign
   stays above it. **Save** renames the sign; **Remove** leaves the empty lot the next time the
@@ -2680,8 +2699,10 @@ the screenshots, the keyframe strips and a real-time recording of the build.
 ## Your shop on the board (T28, part C)
 
 A shop opened in this browser is asked as a real candidate on the board, through the same path as
-a member (`design/t28/README.md` 4.2 to 4.9). **Nothing is published**: its site is made and kept
-in this browser, and the board says "only in this browser" wherever it shows.
+a member (`design/t28/README.md` 4.2 to 4.9). **This publishes nothing**: the site the board asks is made
+and kept in this browser, and the board says "in this browser" wherever it shows. That stays so
+when the shop's page is online as well: the board asks the copy here, and other desks ask the page
+at its address, by "Add a member by address".
 
 - **Its site** (README 4.4). When the shop opens, is saved, or the page starts with a shop,
   `js/shop-host.js` writes its site files into Cache Storage (`guildstreet-my-shop`): exactly the
@@ -2728,7 +2749,7 @@ in this browser, and the board says "only in this browser" wherever it shows.
 - **The candidate** (4.3): `Directory.findMembers(kind, size, {yours: true})` lists the shop first
   in each package it takes (its own hours, minimum and rate, as a member's), under the board's
   handle `yours`. Its card is pine, with "Edit" (to the shop view, the board kept), its roles,
-  "Your shop · only in this browser" in place of an address, and "Ask Noor Haddad" (`aria-label`
+  "Your shop · in this browser" in place of an address, and "Ask Noor Haddad" (`aria-label`
   "Ask Noor Haddad, your shop (Landing page design)"). Arriving by "Put your shop on a job", the shop
   is ticked **in addition to** the default set (`App.withYours()`): at most four members; if that
   passes four, the shop takes the place of the default member for its own package. On a normal
@@ -2737,7 +2758,7 @@ in this browser, and the board says "only in this browser" wherever it shows.
   then its exact sentence; `#ask-note` adds "Your shop's agent works the same way, from your shop's
   page in this browser." A package no member takes offers "Do this work yourself? Open a shop"
   (a link to `#shop`) unless a shop is open.
-- **Its answer** (4.5): the same sign on the same arm, in pine, "only in this browser" where a
+- **Its answer** (4.5): the same sign on the same arm, in pine, "in this browser" where a
   member's has its address; "Condition, as your shop's page states it", "Your agent wrote:". The
   status line: "4 of 4 answered: three members from their own sites, your shop from this
   browser."; the note under the answers names the shop's page. The cast's house lights and says
@@ -2751,10 +2772,10 @@ in this browser, and the board says "only in this browser" wherever it shows.
   those with the shop (`withYours`). They are compared only with each other: a team with the shop
   never counts as beating a team that can be settled, so it never hides one, and has its own
   labels (named "Cheapest with your shop", or "The team with your shop"). Its row is pine, says
-  "Your shop · only in this browser", and in place of Choose: "Can't be settled: Tally House
-  reads every member's terms from their own site, and your shop has no site." (`.settle-blocked`;
+  "Your shop · in this browser", and in place of Choose: "Can't be settled: Tally House
+  reads every member's terms from their own site, and your shop is asked in this browser." (`.settle-blocked`;
   `chooseTeamOption()` refuses it with the same words). The summary adds "Teams with your shop show
-  how it compares. Only teams of members with their own sites can be settled." A package
+  how it compares. Only teams of members asked at their own sites can be settled." A package
   only the shop took (`yoursOnly`) is left out of a second set of teams, the members' own, which
   can be settled and say "Not covered: …" like any team without a package nobody took. When
   those cannot be dated either, and a member who takes the package was not asked, the next step
@@ -2790,6 +2811,56 @@ and takes the screenshots (`qa/dev-t28c/`).
 JavaScript; its scope (`my-shop/`) is under the script's folder, so no `Service-Worker-Allowed`
 header is needed, and `vercel.json` is unchanged. Service workers need a secure context:
 `https://guildstreet.site`, or `127.0.0.1`/`localhost` locally.
+
+## Put your shop online
+
+One press gives the shop a page anyone can open, at an address of its own under Guild Street's
+(`noorhaddad.guildstreet.site`), with its agent. The service that keeps and shows it is
+`services/shops/`, a site apart from this one; its README has the address forms, the limits and
+what is checked. This page only sends it the shop's data.
+
+- **The way there.** The street's card, just built and later, has **Put it online** (a plank that
+  is a link to `#shop`), and goes to the panel at the top of the shop view, `#shop-online`
+  (`js/online-panel.js`), under the shop's title. The panel shows only with a shop open.
+- **Before the press**: the address, with the name in a field of its own, filled in from the
+  person's name (`OnlineShop.suggest()`), and three lines: who can open it and that it is not on
+  the street; who keeps what was typed and until when it is deleted; when it goes offline and how
+  to do it sooner. Then **Put it online**. Changes not saved yet are saved with it, and the form
+  checks everything first: a hidden character or a link over 500 characters is refused on its field
+  (`ShopData.offline()`, which the service asks too), before anything is sent.
+- **After**: the address as a link, **Open**, **Copy address**, the day it goes offline (60 days
+  after the last save, `KEEP_DAYS` in `js/shop-address.js`), and **Take it offline** with a
+  confirm. **Save changes** updates the page online too, and says when it could not: then
+  **Update it online** sends it again. The street's card has the address in place of the plank.
+- **A name that is taken**, or that Guild Street keeps, is refused, and the field is filled in with
+  the shop's own handle, which ends in four characters of its own. A name Guild Street keeps
+  (`js/kept-names.js`, the one list, which the service reads as well) is never offered.
+- **What the panel says is true now.** A sentence goes at the next press, and when another tab changes
+  the shop or its page (`OnlinePanel.settle()`). "Saved, here and online." is said only when both are
+  the same. Without an answer the panel says that the shop may be online, also when the page is opened
+  again.
+- **Whose it is.** `js/online-shop.js` keeps `localStorage["guildstreet.shop.online"]`: `{v: 1,
+  name, token, from, askedAt, savedAt, expiresAt}`. The token, 32 random bytes made here, is the
+  maker's only right to change the page or take it down (Guild Street's operator can take it down
+  too); the service keeps its hash. There is no account
+  and no way to get a lost token back, which "Kept in this browser's storage…" says once a shop is
+  online. A browser that keeps nothing puts nothing online. The token is kept before it is sent, so
+  an answer lost on the way loses nothing: the same press finishes the same save. It is let go only
+  when no page can be there for it: a refusal after a lost answer keeps it. The browser's tabs ask one
+  after the other (Web Locks); without locks, a late answer writes nothing when the record is no longer
+  its own, and what it put online is taken down again.
+- **The shop itself is not touched.** `localStorage["guildstreet.shop"]` has the format it always
+  had, and a shop opened before this existed goes online with the same press
+  (`tests/shop_record_1229.json` is one, written by the code before it).
+- **Remove from this browser** takes the page offline first. While that fails, or can't be known, the
+  shop stays, and the panel says which of the two it is, what may stay online and until when, and
+  offers **Remove it anyway**.
+- Only the service's own address is asked, without cookies; `js/shops-config.js` has it, written by
+  `tools/gen-shared.mjs` from `shared/site-addresses.json` (`shops`).
+
+`tests/online-shop.test.mjs` runs the panel against the real service in a folder;
+`qa/share-link/run.mjs` runs the whole way in Chrome, with the shop from before, a desk that
+asks the new page by its address, lost answers and two tabs.
 
 ## Move to my own address (T28, part D)
 
@@ -3382,6 +3453,11 @@ Both say that three of the four members are sample profiles, counted from the me
   "Put your shop on a job" writes (T28, part C). No canvas.
 - `js/shop-site.js`, `js/shop-host.js`, `my-shop-sw.js`: the visitor's shop as a site in this
   browser, its Cache Storage and its service worker (T28, part C; see "Your shop on the board").
+- `js/shop-kinds.js` (generated): the kinds of work only a visitor's shop may take (see "Open a
+  shop").
+- `js/online-panel.js`, `js/online-shop.js`, `js/kept-names.js`, `js/shop-address.js`,
+  `js/shops-config.js` (generated): "Put your shop online" (see there). `services/shops/` reads the last
+  three as well.
 - `js/shop-move.js`, `js/shop-readme.js`, `js/zip.js`: "Move to my own address", the shop as a
   zip of a member site (T28, part D; see there).
 - `js/member-address.js`, `js/added-members.js`, `js/add-member.js`, `add-member.css`: "Add a
@@ -3824,7 +3900,9 @@ changes either breaks the round; the tests would show it.
   do not use up the limit, but several visitors from one address who each change the terms can
   reach it sooner than in a live run.
 - Your house on the street lives in this browser only (T28, part B): other visitors, another
-  browser, or this one after its data is cleared see the empty lot. Nothing is published.
+  browser, or this one after its data is cleared see the empty lot, also when the shop's page is
+  online. A maker who clears this browser's data can no longer change that page or take it offline:
+  it goes when its 60 days are over, or by the operator's hand (`services/shops/README.md`).
 - The shop view (`#shop`) and the board are two views of one page: below 1100px
   `board-world.css` gives `body[data-view] main#desk` `display: grid`, the same weight as
   skin.css's `body[data-view="shop"] > main#desk { display: none; }` and later, so the board

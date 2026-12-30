@@ -1541,7 +1541,7 @@ export function paintMarket(L, W, H, cam, signSizes, opt = {}) {
   // phase 2, the signs on the houses: a shop's board hangs from an iron bracket on a corner post of
   // its house (wallBracket()); Tally House's name is cut in the stone over its columns
   // (tallyHouse(), drawn with it); the empty lot's board is new pine nailed to a stake beside the
-  // lot, and it stays on its stake once your house stands there: a shop kept only in this browser
+  // lot, and it stays on its stake once your house stands there: a shop kept in this browser
   // has no bracket on the street. Each board's size is its HTML's, measured (signSizes: {w, h} in
   // art pixels, or a width alone).
   const shades = [];

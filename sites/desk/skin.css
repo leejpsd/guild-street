@@ -1359,8 +1359,8 @@ main#desk { padding-bottom: 24px; }
    preview (js/shop-preview.js).
 
    One idea runs through it: pine. On the street a member's sign is dark painted wood and
-   carries an address. A shop opened here lives only in this browser, so where your shop shows
-   it is new, unpainted pine, and where an address would be it says so. */
+   carries an address. A shop opened here stands on this street in this browser only, so where your
+   shop shows it is new, unpainted pine, and where an address would be it says so. */
 
 :root {
   --gs-pine: #d4aa70;        /* the lot's new plank (street.css --pine) */
@@ -1377,7 +1377,7 @@ html body[data-view="shop"] > main#desk { display: none; }
 body:not([data-view="shop"]) > #shop-view { display: none; }
 
 /* ------------------------------------------------------------------ A. the pine key
-   A tiny unpainted plank, the legend for "only in this browser". Used beside that phrase and
+   A tiny unpainted plank, the legend for "in this browser". Used beside that phrase and
    nowhere else, so it always means the same. */
 .pine-key {
   display: inline-block;

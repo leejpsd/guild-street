@@ -19,6 +19,12 @@ site and asks it. Code compares the prices, hours and dates in every answer with
 own data and rejects the answer when it finds a wrong one. Nothing is asked or settled until the
 client presses the button.
 
+**A shop of your own.** Fill in one form on the street ("Open a shop"), press "Put it online",
+and your page, with its agent, opens at `<name>.guildstreet.site`. It is free, with no account and
+no hosting to arrange. Any desk can ask it by that address. It stays up for 60 days after your last
+save, you can take it offline from the same browser, and the page says that a visitor made it and
+that Guild Street has not checked who they are. Or download it and host it yourself.
+
 Live:
 
 - The film, 1:49: <https://youtu.be/MMylqGzW1ro>
@@ -192,7 +198,7 @@ Node.js 22 or later. There are no dependencies to install.
 npm run keys:arbiter   # first, on a fresh clone: your own development keys for the arbiter
 npm run build          # then: regenerates the sites and seals the sample terms to your key
 npm run check          # fails if a generated file differs from its source
-npm test               # the Node tests of every site and the arbiter (1,457 on 2026-12-29)
+npm test               # the Node tests of every site, the arbiter and the shops' service (1,559 on 2026-12-30)
 ```
 
 The committed generated files are sealed to the maker's development key, whose private half is
@@ -210,6 +216,7 @@ Serve each site in its own terminal:
 | `npm run serve:aiko` | Aiko | <http://localhost:8084/> |
 | `npm run serve:jp` | JP | `http://[::1]:8085/` |
 | `npm run serve:arbiter` | Tally House, API and site; also the model relay | <http://127.0.0.1:8090/> |
+| `npm run serve:shops` | The service that puts visitors' shops online | <http://127.0.0.1:8095/> |
 | `npm run serve:harbor` | Harbor Inn | <http://127.0.0.1:8092/> |
 | `npm run serve:lantern` | Lantern Walks | `http://[::1]:8093/` |
 
@@ -223,8 +230,10 @@ turns on the relay for your local pages. Tally House's "Try it" needs no model a
 
 ### Deploy
 
-[`deploy/README.md`](deploy/README.md): the static sites on Vercel, the arbiter on Fly.io. It
-is written for `guildstreet.site`. For your own domain, change the production addresses in
+[`deploy/README.md`](deploy/README.md): the static sites on Vercel, the arbiter on Fly.io.
+[`services/shops/deploy/README.md`](services/shops/deploy/README.md): the visitors' shops, a
+Vercel project of their own with a private Blob store. Both are written for `guildstreet.site`.
+For your own domain, change the production addresses in
 [`shared/site-addresses.json`](shared/site-addresses.json) and
 [`sites/arbiter/registered-origins.json`](sites/arbiter/registered-origins.json), and the app
 name and issuer in [`deploy/fly/fly.toml`](deploy/fly/fly.toml). One test
@@ -251,8 +260,13 @@ The arbiter reads a seller from a folder on the seller's own site:
 Without the sealed file, a seller accepts only its public prices. The public arbiter reads
 public http and https addresses on ports 80 and 443.
 
-A freelancer's page can also be made on the desk ("Open a shop") and downloaded with **Move to
-my own address**. The folder carries what Vercel, Netlify, Cloudflare Pages and GitHub Pages
+A freelancer's page made on the desk ("Open a shop") can be put online at a `guildstreet.site`
+address with one press, or downloaded with **Move to my own address**. On 2026-12-30 a test shop
+was put online on the live site in 1.2 seconds, opened in another browser, added by address on a
+third browser's desk, where its agent answered on the real model (it took Landing page design for
+$990), and taken offline again ([`services/shops/`](services/shops/README.md)).
+
+The downloaded folder carries what Vercel, Netlify, Cloudflare Pages and GitHub Pages
 need to serve it as it is, and a `README.txt` that tells the whole way; a desk can then ask the
 shop through **Add a member by address** ([`PROTOCOL.md`](PROTOCOL.md), section 8). The seal
 page takes the folder's `member.json` too, for a private lowest rate. On 2026-12-25 this path
@@ -274,6 +288,7 @@ themselves.
 | `sites/members/` | One agentic website per member, generated. Do not edit by hand. |
 | `members/` | The members' public data, the site template with the quote rules, and the sample members' private terms. [README](members/README.md) |
 | `services/arbiter/` | Tally House: a Node HTTP service that settles terms and signs receipts. [README](services/arbiter/README.md) |
+| `services/shops/` | The service that puts visitors' shops online: what it takes, its limits, its deploy. [README](services/shops/README.md) |
 | `sites/arbiter/` | Tally House's own agentic site: "Try it", the settle window, the seal page. [README](sites/arbiter/README.md) |
 | `sites/arbiter-sellers/` | The two sample sellers. [README](sites/arbiter-sellers/README.md) |
 | `tools/` | The generators, and `agentify/`: the organizers' agentify skill, runtime and spec ([VENDORED.md](tools/agentify/VENDORED.md)). |

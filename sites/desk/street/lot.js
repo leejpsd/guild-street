@@ -13,11 +13,11 @@
 //   returning back from "Open my shop" (only then): the street, still close on the lot;
 //   building  four frames close up (footings, frame and scaffold, walls under open rafters,
 //             finished), dust where each lands, the windows light, the camera pulls back, the sign
-//             is hung: "<name> / only in this browser";
+//             is hung: "<name> / in this browser";
 //   built     the house is one of the street's houses (world.js paints it, its glass lit, its
 //             chimney smoking); pointing at it or focusing its sign shows the card.
-// The house has no address and nothing is published or listed: it is drawn from this browser's
-// storage only (js/my-shop.js), and other visitors see the empty lot.
+// The house is not listed: it is drawn from this browser's storage only (js/my-shop.js), and other
+// visitors see the empty lot. The card offers to put the shop online, then has its address.
 //
 // Everything that moves is a function of one clock (now()), so any moment can be drawn again
 // exactly: the developer's screenshots freeze it (?debug exposes window.__lot). Under
@@ -210,16 +210,17 @@ export function plotOutline(lot) {
  */
 export class Lot {
   /**
-   * :param options: {shop, recorded, askable, go, edit, job, ownAi}: the shop open in this
+   * :param options: {shop, recorded, askable, go, edit, putOnline, job, ownAi}: the shop open in this
    *   browser ({name}) or null; the run's mode; whether the shop can be put on a job (part C);
-   *   into the shop view (after the camera); "Edit your shop"; "Put your shop on a job" (part
-   *   C); "Use your own AI" (part C).
+   *   into the shop view (after the camera); "Edit your shop"; "Put your shop online";
+   *   "Put your shop on a job" (part C); "Use your own AI" (part C).
    */
   constructor(options = {}) {
     this.control = new LotControl({ shop: options.shop || null, recorded: options.recorded, askable: options.askable, still });
     this.go = options.go;
     this.edit = options.edit;
     this.job = options.job;
+    this.putOnline = options.putOnline;
     this.ownAi = options.ownAi;
     this.frozen = null;               // a fixed moment, for the developer's screenshots
     this.spr = null;
@@ -232,7 +233,7 @@ export class Lot {
     this.bring = false;
     this.marks = [];                  // when the motion reached each moment, for checks: [name, ms]
     const $ = (s) => document.querySelector(s);
-    this.el = { hit: $('#lot-hit'), tip: $('#lot-tip'), go: $('#lot-go'), card: $('#lot-card'), title: $('#lot-card-title'), line: $('#lot-card-line'), how: $('#lot-card-how'), next: $('#lot-next'), rec: $('#lot-card-recorded'), cant: $('#lot-card-cant'), jobBtn: $('#lot-job'), editLink: $('#lot-edit'), ownAi: $('#lot-own-ai'), close: $('#lot-card-close'), veil: $('#lot-veil'), world: $('#world') };
+    this.el = { hit: $('#lot-hit'), tip: $('#lot-tip'), go: $('#lot-go'), card: $('#lot-card'), title: $('#lot-card-title'), line: $('#lot-card-line'), how: $('#lot-card-how'), next: $('#lot-next'), rec: $('#lot-card-recorded'), cant: $('#lot-card-cant'), jobBtn: $('#lot-job'), online: $('#lot-online'), editLink: $('#lot-edit'), ownAi: $('#lot-own-ai'), close: $('#lot-card-close'), veil: $('#lot-veil'), world: $('#world') };
   }
 
   now() { return this.frozen ?? performance.now(); }
@@ -254,10 +255,18 @@ export class Lot {
     this.sync();
   }
 
+  /** The page others can open (js/online-shop.js): the card offers to put it there, or its address. */
+  setOnline(online) {
+    this.control.setOnline(online);
+    this.sync();
+  }
+
   /** T28 fix D3: this browser can't run the shop's site (no service worker), so the card says
-   *  so where the job would be. */
-  setUnhostable(unhostable) {
+   *  so where the job would be; or the board has no work of the kinds it takes, with the words
+   *  for that. */
+  setUnhostable(unhostable, words = LotControl.WORDS.cant) {
     this.control.unhostable = Boolean(unhostable);
+    if (this.el.cant) this.el.cant.textContent = words;
     this.sync();
   }
 
@@ -432,6 +441,8 @@ export class Lot {
     this.el.jobBtn.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(this.el.jobBtn); });
     this.el.next?.addEventListener('click', () => { c.closeCard(); this.changed(); this.job?.(this.el.next); });
     this.el.editLink.addEventListener('click', (ev) => { if (!ownTab(ev)) return; ev.preventDefault(); c.closeCard(); this.changed(); this.edit?.(); });
+    // before: into the shop view, at "Put your shop online"; once online: its page, in a new tab
+    this.el.online?.addEventListener('click', (ev) => { if (this.control.online?.url || !ownTab(ev)) return; ev.preventDefault(); c.closeCard(); this.changed(); this.putOnline?.(); });
     this.el.ownAi.addEventListener('click', () => { c.closeCard(); this.changed(); this.ownAi?.(); });
     // the card stays while the pointer is on it; leaving it for the street closes it unless pinned
     card.addEventListener('pointerenter', (ev) => { clearTimeout(this.graceT); c.enter(ev.pointerType, this.now()); });
@@ -466,7 +477,7 @@ export class Lot {
   }
 
   // The lot's sign: "Open a shop" (a link to the shop view) while the lot is empty; your name and
-  // "only in this browser" (a button that shows the card) once your house stands.
+  // "in this browser" (a button that shows the card) once your house stands.
   wireSign() {
     const box = document.querySelector('.sign[data-handle="lot"]');
     if (!box) return;
@@ -589,6 +600,7 @@ export class Lot {
     if (this.el.cant) this.el.cant.hidden = !view.cant;
     this.el.jobBtn.hidden = !view.job;
     this.el.jobBtn.textContent = view.job || W.job;
+    this.renderOnline(view.online);
     this.el.editLink.hidden = !view.edit;
     this.el.ownAi.hidden = !view.ownAi;
     this.el.close.hidden = !view.close;
@@ -599,6 +611,19 @@ export class Lot {
       const sheet = card.dataset.place === 'sheet';
       card.animate([{ opacity: sheet ? 1 : 0, translate: sheet ? '0 100%' : '0 4px' }, { opacity: 1, translate: '0 0' }], { duration: sheet ? 240 : 180, easing: 'cubic-bezier(.16, 1, .3, 1)' });
     }
+  }
+
+  // The card's way to the page others can open: a plank before it is there, its address after.
+  renderOnline(online) {
+    const link = this.el.online;
+    if (!link) return;
+    link.hidden = !online;
+    if (!online) return;
+    link.textContent = online.words;
+    link.href = online.url || LotControl.WORDS.href;
+    link.classList.toggle('wood', !online.url);
+    link.classList.toggle('example', Boolean(online.url));
+    if (online.url) { link.target = '_blank'; link.rel = 'noopener'; } else { link.removeAttribute('target'); link.removeAttribute('rel'); }
   }
 
   // Where a tag, a button or the card can go: the first of a few places that stays inside the

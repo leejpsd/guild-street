@@ -122,7 +122,7 @@ h1, h2 { --lh: 1.2; }
 /* A shop made on the desk gets the trade that fits its first kind of work. */
 .member-page:not([data-handle="mina"], [data-handle="tomas"], [data-handle="aiko"], [data-handle="jp"]):where(:has(#quote-package option:first-child:is([value="design"], [value="logo"], [value="illustration"]))) { --house-trade: var(--art-street-emblem-compass); --trade-display: block; }
 .member-page:not([data-handle="mina"], [data-handle="tomas"], [data-handle="aiko"], [data-handle="jp"]):where(:has(#quote-package option:first-child:is([value="frontend"], [value="backend"]))) { --house-trade: var(--art-street-emblem-mallet); --trade-display: block; }
-.member-page:not([data-handle="mina"], [data-handle="tomas"], [data-handle="aiko"], [data-handle="jp"]):where(:has(#quote-package option:first-child:is([value="copy"], [value="translation"]))) { --house-trade: var(--art-street-emblem-quill); --trade-display: block; }
+.member-page:not([data-handle="mina"], [data-handle="tomas"], [data-handle="aiko"], [data-handle="jp"]):where(:has(#quote-package option:first-child:is([value="copy"], [value="translation"], [value="planning"]))) { --house-trade: var(--art-street-emblem-quill); --trade-display: block; }
 
 /* ---- the frame ----
    Everything stands in one frame, a whole number of art pixels wide, in the middle of the window;

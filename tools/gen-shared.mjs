@@ -7,6 +7,8 @@
 // Street's reference hours for each. A site cannot import from outside its own folder,
 // so this script writes the same table as a JavaScript module into:
 //   sites/desk/js/package-kinds.js       the desk
+//   sites/desk/js/shop-kinds.js          the desk, from shared/shop-kinds.json: the kinds of work
+//                                        only a visitor's shop may take
 //   members/template/package-kinds.js    the member template; tools/gen-member.mjs copies it
 //                                        unchanged into every member site
 // So run it before tools/gen-member.mjs (npm run build does). Neither site keeps a list
@@ -29,6 +31,13 @@
 //   pinned: the settle step checks a signed term sheet with this key, not with whatever
 //   key the arbiter serves at the time. New keys (npm run keys:arbiter) or a new address
 //   need npm run build, and npm run check fails until then.
+//
+// And where the shops visitors put online are:
+//   shared/site-addresses.json ("use", "desk", "shops" and every site's address)
+//       -> sites/desk/js/shops-config.js
+//   the publishing service, the pattern of the shops' addresses, the desk that may save to it,
+//   and the names Guild Street's own addresses use, which no shop may take. The desk and
+//   services/shops/ read the same file, so they cannot disagree.
 //
 // And the model routers of the desk's manifest:
 //   shared/site-addresses.json ("use", "arbiter") -> "llm_router" in sites/desk/agent-manifest.json
@@ -59,6 +68,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ShopAddress } from "../sites/desk/js/shop-address.js";
 import { GeneratedFiles } from "./generated-files.mjs";
 import { TypeFace } from "./type-face.mjs";
 
@@ -83,6 +93,13 @@ export class SharedTables {
     path.join(ROOT, "sites/desk/js/package-kinds.js"),
     path.join(ROOT, "members/template/package-kinds.js"),
   ];
+
+  /**
+   * The kinds of work only a visitor's shop may take, and the desk's copy of them. Nothing else
+   * has one: not the members' sites, not the arbiter.
+   */
+  static SHOP_KINDS_SOURCE = path.join(ROOT, "shared/shop-kinds.json");
+  static SHOP_KINDS_TARGET = path.join(ROOT, "sites/desk/js/shop-kinds.js");
 
   /**
    * The arbiter's files the desk runs as copies, each with no imports: the source, the
@@ -121,6 +138,11 @@ export class SharedTables {
    * The desk's generated arbiter settings.
    */
   static ARBITER_TARGET = path.join(ROOT, "sites/desk/js/arbiter-config.js");
+
+  /**
+   * Where the shops visitors put online are, for the desk and the service.
+   */
+  static SHOPS_TARGET = path.join(ROOT, "sites/desk/js/shops-config.js");
 
   /**
    * The desk's manifest. This script writes its "llm_router" only, and
@@ -182,6 +204,25 @@ export class SharedTables {
         content: text,
       });
     }
+    console.log(`== shared/shop-kinds.json -> ${path.relative(ROOT, SharedTables.SHOP_KINDS_TARGET)}`);
+    let shopKinds;
+    try {
+      shopKinds = JSON.parse(await readFile(SharedTables.SHOP_KINDS_SOURCE, "utf8"));
+    } catch (error) {
+      console.log(`ERROR: cannot read shared/shop-kinds.json: ${error.message}`);
+      return 1;
+    }
+    const shopErrors = SharedTables.validateShopKinds(shopKinds, table);
+    if (shopErrors.length) {
+      for (const error of shopErrors) {
+        console.log(`ERROR: shared/shop-kinds.json: ${error}`);
+      }
+      return 1;
+    }
+    files.push({
+      file: SharedTables.SHOP_KINDS_TARGET,
+      content: SharedTables.shopKindsText(shopKinds),
+    });
     for (const copy of SharedTables.COPIES) {
       const source = path.relative(ROOT, copy.source);
       console.log(`== ${source} -> ${path.relative(ROOT, copy.target)}`);
@@ -213,6 +254,11 @@ export class SharedTables {
       file: SharedTables.ARBITER_TARGET,
       content: SharedTables.arbiterText(arbiter.url, arbiter.keys),
     });
+    console.log(`== shared/site-addresses.json -> ${path.relative(ROOT, SharedTables.SHOPS_TARGET)}`);
+    files.push({
+      file: SharedTables.SHOPS_TARGET,
+      content: SharedTables.shopsText(arbiter.shops),
+    });
     console.log(`== shared/site-addresses.json -> llm_router in ${path.relative(ROOT, SharedTables.DESK_MANIFEST)}`);
     let deskManifest;
     try {
@@ -242,9 +288,10 @@ export class SharedTables {
   }
 
   /**
-   * Read the arbiter's address and signing keys from the shared tables.
+   * Read the arbiter's address and signing keys, and where the shops are, from the shared
+   * tables.
    *
-   * :return: {ok: true, url, keys} or {ok: false, errors}.
+   * :return: {ok: true, url, keys, shops} or {ok: false, errors}.
    */
   static async arbiterConfig() {
     const errors = [];
@@ -261,6 +308,7 @@ export class SharedTables {
       errors.push(`cannot read shared/arbiter-keys.json (${error.code === "ENOENT" ? "it does not exist" : error.message}). Run npm run keys:arbiter.`);
     }
     let url = null;
+    let shops = null;
     if (addresses !== null) {
       addresses = SharedTables.withUse(addresses);
       const found = SharedTables.arbiterUrl(addresses);
@@ -271,6 +319,13 @@ export class SharedTables {
       const desk = SharedTables.deskUrl(addresses);
       if (desk.error) {
         errors.push(`shared/site-addresses.json: ${desk.error}`);
+      }
+      if (!found.error && !desk.error) {
+        const places = SharedTables.shopPlaces(addresses);
+        if (places.error) {
+          errors.push(`shared/site-addresses.json: ${places.error}`);
+        }
+        shops = places.shops;
       }
     }
     let keys = [];
@@ -285,7 +340,7 @@ export class SharedTables {
     if (errors.length) {
       return {ok: false, errors: errors};
     }
-    return {ok: true, url: url, keys: keys};
+    return {ok: true, url: url, keys: keys, shops: shops};
   }
 
   /**
@@ -378,6 +433,89 @@ export class SharedTables {
       return {url: null, error: "\"arbiter.production\" must be an https base URL ending in \"/\"."};
     }
     return {url: arbiter[addresses.use], error: ""};
+  }
+
+  /**
+   * Pick where the shops visitors put online are, and work out the names no shop may take
+   * because an address of Guild Street's own has them.
+   *
+   * :param addresses: The parsed shared/site-addresses.json, with "use" and "desk" checked.
+   * :return: {shops, error}: shops is {desk, service, address, kept}, or null and the problem.
+   */
+  static shopPlaces(addresses) {
+    const problems = [];
+    if (!SharedTables.checkKeys("shops", addresses.shops, ["about", "service", "address"], problems)) {
+      return {shops: null, error: problems[0]};
+    }
+    const {service, address} = addresses.shops;
+    for (const [name, block] of [["shops.service", service], ["shops.address", address]]) {
+      if (!SharedTables.checkKeys(name, block, ["local", "production"], problems)) {
+        return {shops: null, error: problems[0]};
+      }
+    }
+    for (const use of ["local", "production"]) {
+      if (!SharedTables.isBaseUrl(service[use]) || (use === "production" && !service[use].startsWith("https://"))) {
+        return {shops: null, error: `"shops.service.${use}" must be an ${use === "production" ? "https" : "http or https"} base URL ending in "/".`};
+      }
+      try {
+        const shop = new ShopAddress({service: service[use], address: address[use]});
+        if (!SharedTables.isBaseUrl(shop.url("shop")) || (use === "production" && !address[use].startsWith("https://"))) {
+          throw new Error("The shops' address must be a base URL, and https in production.");
+        }
+      } catch (error) {
+        return {shops: null, error: `"shops.address.${use}": ${error.message}`};
+      }
+    }
+    return {
+      shops: {
+        desk: addresses.desk[addresses.use],
+        service: service[addresses.use],
+        address: address[addresses.use],
+        kept: SharedTables.keptNames(addresses),
+      },
+      error: "",
+    };
+  }
+
+  /**
+   * The names Guild Street's own addresses use: every member's handle, and the first label of
+   * every production host in the table, with and without its hyphens. Read from the table, so
+   * a new site's name is kept from the day it has an address.
+   *
+   * :param addresses: The parsed shared/site-addresses.json.
+   * :return: The names, sorted.
+   */
+  static keptNames(addresses) {
+    const names = new Set(Object.keys(addresses.local || {}));
+    const walk = (node) => {
+      if (typeof node === "string" && /^https:\/\/[a-z0-9.-]+\/$/.test(node)) {
+        const label = new URL(node).hostname.split(".")[0];
+        names.add(label);
+        names.add(label.replaceAll("-", ""));
+      } else if (node !== null && typeof node === "object") {
+        Object.values(node).forEach(walk);
+      }
+    };
+    walk(addresses);
+    return [...names].filter((name) => ShopAddress.isName(name)).sort();
+  }
+
+  /**
+   * Write where the shops are, for the desk and the publishing service.
+   *
+   * :param shops: {desk, service, address, kept} from shopPlaces().
+   * :return: The module's text.
+   */
+  static shopsText(shops) {
+    return `// Generated by tools/gen-shared.mjs from shared/site-addresses.json. Do not edit: change that
+// file and run "npm run build" from the repository root.
+//
+// Where the shops visitors put online are: "service" saves them and takes them offline, for
+// pages of "desk" only; "address" is the pattern of their addresses (js/shop-address.js); "kept"
+// are the names Guild Street's own addresses use, which no shop may take. services/shops/ reads
+// this same file; js/kept-names.js has every other name that is kept.
+export const SHOPS = ${JSON.stringify(shops, null, 2)};
+`;
   }
 
   /**
@@ -519,6 +657,44 @@ export const ARBITER_SIGNING_KEYS = ${JSON.stringify({keys: keys}, null, 2)};
 // never as a quote: each member quotes from their own hours.
 export const PACKAGE_KINDS = ${JSON.stringify(table, null, 2)};
 `;
+  }
+
+  /**
+   * Write the desk's module of the kinds only a shop may take.
+   *
+   * :param table: The validated table.
+   * :return: The module's text.
+   */
+  static shopKindsText(table) {
+    return `// Generated by tools/gen-shared.mjs from shared/shop-kinds.json. Do not edit: change that
+// file and run "npm run build" from the repository root.
+//
+// The kinds of work only a visitor's shop may take, with Guild Street's own editorial hours.
+// js/shop-data.js offers them in the form. The board never reads this file: it has no such work.
+export const SHOP_KINDS = ${JSON.stringify(table.kinds, null, 2)};
+`;
+  }
+
+  /**
+   * Check the table of kinds only a shop may take: as shared/package-kinds.json's kinds, with
+   * its sizes, and none that is there already.
+   *
+   * :param table: The parsed shared/shop-kinds.json.
+   * :param shared: The validated shared/package-kinds.json.
+   * :return: The problems, empty when it is valid.
+   */
+  static validateShopKinds(table, shared) {
+    const errors = [];
+    if (!SharedTables.checkKeys("the file", table, ["about", "kinds"], errors)) {
+      return errors;
+    }
+    errors.push(...SharedTables.validate({about: table.about, sizes: shared.sizes, kinds: table.kinds}));
+    for (const kind of Array.isArray(table.kinds) ? table.kinds : []) {
+      if (kind && shared.kinds.some((own) => own.id === kind.id || own.label === kind.label)) {
+        errors.push(`"${kind.id}" is a kind of shared/package-kinds.json already.`);
+      }
+    }
+    return errors;
   }
 
   /**

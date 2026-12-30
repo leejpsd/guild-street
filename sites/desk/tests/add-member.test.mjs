@@ -64,6 +64,13 @@ const MEMBER = JSON.parse(await readFile(path.join(MOVED.folder, "member.json"),
 process.on("exit", () => rmSync(MOVED.root, {recursive: true, force: true}));
 
 /**
+ * The same shop, which also takes the kind of work only shops may (shared/shop-kinds.json).
+ */
+const PLANNING = {id: "planning", label: "Product planning", hours: {small: 6, standard: 20, large: 50}};
+const MOVED_TOO = await movedShop({...SHOP, packages: [PLANNING, ...SHOP.packages]});
+process.on("exit", () => rmSync(MOVED_TOO.root, {recursive: true, force: true}));
+
+/**
  * A web of JSON files for MemberAddress.read(), with every request logged.
  *
  * :param files: {url: value}: a value is JSON, or a function (init) => Response (or throws).
@@ -297,6 +304,9 @@ test("each failure says which it is and what to do next", async () => {
   await check("another network", shopFiles(site, {member: {...MEMBER, handle: "noor"}}), "invalid", "noor-shop.example's agent-manifest.json has no guild-member network named noor_agent, the one for the member in its member.json.");
   const unbridged = {...MANIFEST, actions: {...MANIFEST.actions, bridge: undefined}};
   await check("no bridge", shopFiles(site, {manifest: unbridged}), "invalid", "noor-shop.example's agent-manifest.json shares no bridge for get_profile and quote_work, so this page could not check its answers.");
+  // Only work the board has none of (tests/shop-kinds.test.mjs has the rest).
+  await check("no work of the board's", shopFiles(site, {member: {...MEMBER, packages: [], alsoTakes: [PLANNING]}}), "no-work",
+    "Found Noor Haddad at noor-shop.example. They take product planning only, and this board has no such work, so they can't be asked here. Ask them on their own page.");
   // Already on the board, or a handle the board has: Tally House tells members apart by it.
   const mina = Directory.MEMBERS.find((member) => member.handle === "mina");
   const before = await check("a street member", {}, "duplicate", `Mina Park is already on the street, at ${new URL(mina.siteUrl).host}.`, {typed: mina.siteUrl, page: LOCAL_PAGE});
@@ -610,13 +620,17 @@ async function startArbiter() {
   return {base: base, keys: keys, server: server};
 }
 
-for (const [where, sub] of [["at the top of another origin", ""], ["in a folder of another origin, as GitHub Pages puts it", "shops/noor/"]]) {
+for (const [where, sub, moved, more] of [
+  ["at the top of another origin", "", MOVED, ""],
+  ["in a folder of another origin, as GitHub Pages puts it", "shops/noor/", MOVED, ""],
+  ["that also takes product planning", "", MOVED_TOO, " They also take product planning: this board has no such work, so ask about it on their own page."],
+]) {
 test(`end to end: a moved shop ${where} is added by address, asked, teamed and settled, and the sheet checks`, async (t) => {
   // The moved shop, served as Vercel would serve it, or in a folder as GitHub Pages would.
-  let published = MOVED.folder;
+  let published = moved.folder;
   if (sub) {
-    published = path.join(MOVED.root, "published");
-    await cp(MOVED.folder, path.join(published, sub), {recursive: true});
+    published = path.join(moved.root, "published");
+    await cp(moved.folder, path.join(published, sub), {recursive: true});
   }
   const host = new MemberHost(published, sub ? {like: "github"} : {});
   const port = await host.listen(0, "127.0.0.1");
@@ -658,7 +672,7 @@ test(`end to end: a moved shop ${where} is added by address, asked, teamed and s
   // same reads, from the hosted copy's own bridge-actions.js, are registered for its origin, so
   // the connector's read (MemberCalls.readBridge) runs the shop's own code on the shop's data.
   const scope = {base: site.replace(/\/$/, ""), network: "noorhaddad_agent"};
-  const {registerActions} = await import(pathToFileURL(path.join(MOVED.folder, "bridge", "bridge-actions.js")).href);
+  const {registerActions} = await import(pathToFileURL(path.join(moved.folder, "bridge", "bridge-actions.js")).href);
   registerActions({register: (definition) => engine.actions.register(scope, definition)});
   engine.actions.remoteLoads = new Map([[`${scope.base}::${scope.network}`, Promise.resolve()]]);
 
@@ -679,7 +693,7 @@ test(`end to end: a moved shop ${where} is added by address, asked, teamed and s
   document.getElementById("add-member-form").dispatch("submit");
   const added = await view.finished;
   assert.equal(added.ok, true, added.reason);
-  assert.equal(document.getElementById("add-member-message").textContent, `Found Noor Haddad (Web designer) at ${shown}. Ticked for Landing page design.`);
+  assert.equal(document.getElementById("add-member-message").textContent, `Found Noor Haddad (Web designer) at ${shown}. Ticked for Landing page design.${more}`);
   assert.deepEqual(App.page.selected, [{handle: "noorhaddad", kinds: ["design"]}]);
   // What the step read: two files, GET, no cookies or credentials, the Referer left out.
   assert.deepEqual(host.requests.map((request) => [request.method, request.path]), [["GET", `/${sub}agent-manifest.json`], ["GET", `/${sub}member.json`]]);
