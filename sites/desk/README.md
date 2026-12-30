@@ -2543,6 +2543,10 @@ AI model.
   data's `portfolio`, which the member template already lists for a real person (titles, and a
   link with its host). In the preview the link goes nowhere, since a press would load that site in
   the preview's frame.
+- **A text over its limit is not cut without a word** (2026-12-31). The fields for the name, the line, the
+  place, the rules and the titles take up to 1,000 characters; one over its limit says so once
+  its field is left, with its length, and keeps counting while it is shortened: "Keep this line
+  to 140 characters. It has 173." Before, the browser cut a pasted text at the limit.
 - **A number is published as it was written, or refused** (p48). "68,50" was published as
   $6,850, because commas were dropped. The rate now takes digits with one dot before one or two
   digits of cents ("68.50", "1200", a "$" in front allowed), and the whole numbers digits only.

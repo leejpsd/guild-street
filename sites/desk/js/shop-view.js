@@ -476,7 +476,7 @@ export class ShopView {
   addRule(text) {
     const row = this.make("div", {class: "rule-row"});
     const label = this.make("label");
-    const box = this.make("textarea", {rows: "2", maxlength: "200"});
+    const box = this.make("textarea", {rows: "2", maxlength: "1000"});
     box.value = text;
     row.append(label, box, this.make("p", {class: "field-message"}));
     const remove = this.make("button", {type: "button", class: "add-more row-remove"}, "Remove this rule");
@@ -500,7 +500,7 @@ export class ShopView {
    */
   addShown(item) {
     const row = this.make("div", {class: "rule-row shown-row"});
-    const title = this.make("input", {autocomplete: "off", maxlength: "100"});
+    const title = this.make("input", {autocomplete: "off", maxlength: "1000"});
     title.value = item.title;
     const url = this.make("input", {autocomplete: "off", inputmode: "url", spellcheck: "false", placeholder: "https://"});
     url.value = item.url;
@@ -976,8 +976,9 @@ export class ShopView {
   /**
    * Make the preview, the summary line, the rate as it will be published and the source lines
    * follow the form; after a submit with problems, the problems follow too (without moving
-   * focus). Before one, only a number that can't be read as written says so, when its field
-   * is not the one being typed in.
+   * focus). Before one, only a number that can't be read as written and a text over its limit
+   * say so, when their field is not the one being typed in; a text keeps saying so while it is
+   * being shortened.
    */
   render() {
     clearTimeout(this.timer);
@@ -1001,7 +1002,12 @@ export class ShopView {
       this.showProblems(ShopData.check(form, handle).problems, false);
     } else {
       const here = this.doc.activeElement ? this.doc.activeElement.id : "";
-      this.markFields(ShopData.unread(form).filter((problem) => problem.id !== here));
+      // A text that is over its limit keeps its message, with the count, while it is shortened.
+      const said = (id) => this.doc.getElementById(id)?.getAttribute("aria-invalid") === "true";
+      this.markFields([
+        ...ShopData.unread(form).filter((problem) => problem.id !== here),
+        ...ShopData.tooLong(form).filter((problem) => problem.id !== here || said(problem.id)),
+      ]);
     }
     this.preview(data, today);
   }

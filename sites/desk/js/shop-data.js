@@ -105,6 +105,19 @@ export class ShopData {
   static MAX_LINK = 500;
 
   /**
+   * How long each text may be, as shared/member-data.js checks it. The page's own fields take
+   * 1,000 characters: a pasted text is never cut at the limit without a word (2026-12-31, the
+   * first shop a visitor put online ended in "user-centered desi").
+   */
+  static LIMITS = {
+    name: {max: 80, what: "your name"},
+    headline: {max: 140, what: "this line"},
+    location: {max: 80, what: "this"},
+    rule: {max: 200, what: "each rule"},
+    shown: {max: 100, what: "each title"},
+  };
+
+  /**
    * Characters that show nothing: control characters, half a surrogate pair, line and paragraph
    * separators, and all that Unicode calls ignorable (zero-width and direction marks, the soft
    * hyphen, Hangul fillers, tag characters, variation selectors, joiners), with the marks of
@@ -494,6 +507,40 @@ export class ShopData {
   }
 
   /**
+   * The texts in the form that are over their limit, each on its field, so that the field can
+   * say so as soon as it is left. The generator's own check finds the same ones (say()).
+   *
+   * :param form: The form.
+   * :return: A list of {id, msg, order, text}.
+   */
+  static tooLong(form) {
+    const found = [];
+    const look = (typed, limit, place) => {
+      const length = ShopData.oneLine(typed).length;
+      if (length > limit.max) {
+        found.push({...place, text: ShopData.over(limit, length)});
+      }
+    };
+    look(form.name, ShopData.LIMITS.name, ShopData.place("name"));
+    look(form.headline, ShopData.LIMITS.headline, ShopData.place("headline"));
+    look(form.location, ShopData.LIMITS.location, ShopData.place("location"));
+    form.rules.forEach((rule, index) => look(rule, ShopData.LIMITS.rule, ShopData.place("rule", index)));
+    form.shown.forEach((item, index) => look(item.title, ShopData.LIMITS.shown, ShopData.place("shown", index, "title")));
+    return found;
+  }
+
+  /**
+   * What a field says when its text is over the limit: the limit, and how much is there.
+   *
+   * :param limit: One of LIMITS.
+   * :param length: The text's length.
+   * :return: The message.
+   */
+  static over(limit, length) {
+    return `Keep ${limit.what} to ${limit.max} characters. It has ${length.toLocaleString("en-US")}.`;
+  }
+
+  /**
    * Say whether a text has a character in it that shows nothing, where none belongs.
    *
    * :param text: The text.
@@ -759,12 +806,13 @@ export class ShopData {
       }
       return kind === "long" ? long : empty;
     };
+    const over = (limit, typed) => ShopData.over(limit, ShopData.oneLine(typed ?? "").length);
     const index = Number((field.match(/^\w+\[(\d+)\]/) || [])[1] || 0);
     if (top === "name" || top === "handle") {
-      return {...ShopData.place("name"), text: text("Add your name. It heads your page.", "Keep your name to 80 characters.")};
+      return {...ShopData.place("name"), text: text("Add your name. It heads your page.", over(ShopData.LIMITS.name, form.name))};
     }
     if (top === "headline") {
-      return {...ShopData.place("headline"), text: text("Add one line about your work.", "Keep this line to 140 characters.")};
+      return {...ShopData.place("headline"), text: text("Add one line about your work.", over(ShopData.LIMITS.headline, form.headline))};
     }
     if (top === "packages") {
       if (field === "packages") {
@@ -790,16 +838,16 @@ export class ShopData {
       return {...ShopData.place("week"), text: "Add the hours you work a week, from 1 to 80."};
     }
     if (top === "workingRules") {
-      return {...ShopData.place("rule", rows.rule[index] ?? 0), text: text("Write the rule in a sentence.", "Keep each rule to 200 characters.")};
+      return {...ShopData.place("rule", rows.rule[index] ?? 0), text: text("Write the rule in a sentence.", over(ShopData.LIMITS.rule, form.rules[rows.rule[index] ?? 0]))};
     }
     if (kind === "longlink") {
       return {...ShopData.place("shown", rows.shown[index] ?? 0, "url"), text: `Keep this link to ${ShopData.MAX_LINK} characters.`};
     }
     if (top === "portfolio") {
-      return {...ShopData.place("shown", rows.shown[index] ?? 0, "title"), text: text("Add a title for this work, or remove it.", "Keep each title to 100 characters.")};
+      return {...ShopData.place("shown", rows.shown[index] ?? 0, "title"), text: text("Add a title for this work, or remove it.", over(ShopData.LIMITS.shown, (form.shown[rows.shown[index] ?? 0] || {}).title))};
     }
     if (top === "location" || top === "timezone") {
-      return {...ShopData.place("location"), text: text("Add where you work, such as your city.", "Keep this to 80 characters.")};
+      return {...ShopData.place("location"), text: text("Add where you work, such as your city.", over(ShopData.LIMITS.location, form.location))};
     }
     if (top === "languages") {
       const many = ShopData.list(form.languages).length > 12;

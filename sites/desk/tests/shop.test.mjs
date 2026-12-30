@@ -264,6 +264,63 @@ test("a number is published as it was written, or refused: never read as another
   assert.match(PAGE_HTML, /<input id="shop-rate"[^>]* aria-describedby="shop-rate-unit shop-rate-shown shop-rate-msg"/);
 });
 
+test("a text over its limit is never cut: its field says the limit and the length, the same before and after a submit (2026-12-31)", async () => {
+  const long = {name: "n".repeat(81), headline: "h".repeat(1000), location: "l".repeat(81), rules: ["Fine.", "r".repeat(201)], shown: [{title: "t".repeat(101), url: ""}]};
+  const over = [
+    ["shop-name", "shop-name-msg", "Keep your name to 80 characters. It has 81."],
+    ["shop-headline", "shop-headline-msg", "Keep this line to 140 characters. It has 1,000."],
+    ["f-location", "f-location-msg", "Keep this to 80 characters. It has 81."],
+    ["rule-1", "rule-1-msg", "Keep each rule to 200 characters. It has 201."],
+    ["shown-0-title", "shown-0-msg", "Keep each title to 100 characters. It has 101."],
+  ];
+  const seen = (problems) => problems.map(({id, msg, text}) => [id, msg, text]);
+  assert.deepEqual(seen(ShopData.tooLong(form({...NOOR, ...long}))), over);
+  assert.deepEqual(seen(ShopData.check(form({...NOOR, ...long}), "noorhaddad").problems), over);
+  // At the limit, spaces around it and a rule's line breaks not counted, nothing is said.
+  const fits = {name: ` ${"n".repeat(80)} `, headline: "h".repeat(140), location: "l".repeat(80), rules: [`${"r".repeat(100)}\n\n${"r".repeat(99)}`], shown: [{title: "t".repeat(100), url: ""}]};
+  assert.deepEqual(ShopData.tooLong(form({...NOOR, ...fits})), []);
+  assert.deepEqual(ShopData.check(form({...NOOR, ...fits}), "noorhaddad").problems, []);
+  // The fields take more than their limit, or the browser would cut a pasted text without a word.
+  const view = await readFile(new URL("../js/shop-view.js", import.meta.url), "utf8");
+  for (const id of ["shop-name", "shop-headline", "f-location"]) {
+    assert.match(PAGE_HTML, new RegExp(`<input id="${id}"[^>]* maxlength="1000"`), id);
+  }
+  assert.doesNotMatch(view, /maxlength: "(?:100|200)"/);
+});
+
+test("a text over its limit says so once its field is left, and keeps counting while it is shortened (2026-12-31)", async () => {
+  const { ShopView } = await import("../js/shop-view.js");
+  document.provide("#f-days button", []);
+  const view = new ShopView(document, new MyShop({local: new StubStorage()}), {timeZone: "UTC", languages: []});
+  view.preview = () => {};
+  const [line, message] = ["shop-headline", "shop-headline-msg"].map((id) => document.getElementById(id));
+  line.id = "shop-headline";
+  const marked = [];
+  document.getElementById("shop-form").provide("[aria-invalid]", marked);
+  document.getElementById("shop-form").provide(".field-message", [message]);
+  const values = form({...NOOR, headline: "h".repeat(173)});
+  view.readForm = () => values;
+  view.timezone = "UTC";
+  document.activeElement = line;
+  view.render();
+  assert.equal(message.textContent, "", "nothing is said while it is first typed or pasted");
+  document.activeElement = null;
+  view.render();
+  assert.equal(message.textContent, "Keep this line to 140 characters. It has 173.");
+  // Back in the field to shorten it: the message stays, and counts.
+  marked.push(line);
+  document.activeElement = line;
+  view.render();
+  assert.equal(message.textContent, "Keep this line to 140 characters. It has 173.");
+  values.headline = "h".repeat(141);
+  view.render();
+  assert.deepEqual([message.textContent, line.getAttribute("aria-invalid")], ["Keep this line to 140 characters. It has 141.", "true"]);
+  values.headline = "h".repeat(140);
+  view.render();
+  assert.deepEqual([message.textContent, line.getAttribute("aria-invalid")], ["", null]);
+  document.activeElement = null;
+});
+
 test("the view shows the rate as it will be published, and a number it can't read once its field is left (p48)", async () => {
   const { ShopView } = await import("../js/shop-view.js");
   document.provide("#f-days button", []);
@@ -376,7 +433,7 @@ test("work the person has done: a title and an https link, as written or refused
   for (const [rows, id, text] of [
     [[{title: "A", url: "example.com"}], place(0, "url"), "Write the link's whole address, starting with https://, or leave it empty."],
     [[{title: "A", url: ""}, {title: "", url: ""}, {title: "", url: "https://example.com/"}], place(2, "title"), "Add a title for this work, or remove it."],
-    [[{title: "x".repeat(101), url: ""}], place(0, "title"), "Keep each title to 100 characters."],
+    [[{title: "x".repeat(101), url: ""}], place(0, "title"), "Keep each title to 100 characters. It has 101."],
     [[{title: "<b>", url: ""}], place(0, "title"), ShopData.UNSAFE],
   ]) {
     const found = bad(rows);
@@ -731,9 +788,9 @@ test("the shop view's markup and copy follow the design", async () => {
     "Your own page, and an agent that answers by your rules.",
     '<span class="pine-key" aria-hidden="true"></span>It opens in this browser, for you alone. You can put it online after.',
     '<label for="shop-name">Your name</label>',
-    '<input id="shop-name" name="name" autocomplete="name" maxlength="80"',
+    '<input id="shop-name" name="name" autocomplete="name" maxlength="1000"',
     '<label for="shop-headline">What you do, in one line</label>',
-    '<input id="shop-headline" name="headline" maxlength="140"',
+    '<input id="shop-headline" name="headline" maxlength="1000"',
     "<legend>The work you take</legend>",
     "Add another kind of work",
     '<label for="shop-rate">Public rate</label>',
@@ -746,7 +803,7 @@ test("the shop view's markup and copy follow the design", async () => {
     "Code filled these from this browser and your answers above. They show on your page; change any.",
     // pre-deploy QA 12/17: where the visitor works is a field of their own, not filled in by code
     '<label for="f-location">Where you work</label>',
-    '<input id="f-location" name="location" maxlength="80" autocomplete="off" aria-describedby="f-location-msg">',
+    '<input id="f-location" name="location" maxlength="1000" placeholder="Your city" autocomplete="off" aria-describedby="f-location-msg">',
     "From your kind of work",
     "Add a rush fee",
     '<button type="submit" class="primary" id="shop-submit">Open my shop</button>',
