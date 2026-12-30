@@ -541,18 +541,21 @@ export class SettleTerms {
 
   /**
    * The arbiter's sentence for a package left out, without its own "Not covered:" start,
-   * since the sheet already heads the line with "Not covered: <label>".
+   * since the sheet already heads the line with "Not covered: <label>". The arbiter names the
+   * kind of work ("the Translation package"); a translator can be on the team for another piece,
+   * so after the heading, which names the piece itself, the line says "it". The signed receipt
+   * keeps the arbiter's words.
    *
    * :param text: The arbiter's sentence, such as "Not covered: nobody on this team takes
    *   the Translation package. It is not part of these terms."
-   * :return: Such as "Nobody on this team takes the Translation package. It is not part of
-   *   these terms.", or "" when there is none.
+   * :return: Such as "Nobody on this team takes it. It is not part of these terms.", or ""
+   *   when there is none.
    */
   static afterHeading(text) {
     if (typeof text !== "string") {
       return "";
     }
-    const rest = text.replace(/^\s*Not covered:\s*/i, "");
+    const rest = text.replace(/^\s*Not covered:\s*/i, "").replace(/ takes the [^.]+ package\./, " takes it.");
     return rest.charAt(0).toUpperCase() + rest.slice(1);
   }
 

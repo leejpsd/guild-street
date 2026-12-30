@@ -203,7 +203,7 @@ Figures the member's site does give, said about the wrong thing. Outside the fiv
 
 | Answer | Member | In the desk's tests | Status | Why |
 |---|---|---|---|---|
-| 20261222-172941-alibaba_qwen3.8-flash.json, item 1, run 1 | aiko | no | rejected | date: wrote Fri, Dec 24, 2027; the site gave Tue, Dec 22, 2026 / Thu, Dec 24, 2026 / Fri, Dec 25, 2026 / Sat, Dec 26, 2026 |
+| 20261222-172941-alibaba_qwen3.8-flash.json, item 1, run 1 | aiko | no | rejected | date: wrote Thu, Dec 24, 2027; the site gave Tue, Dec 22, 2026 / Thu, Dec 24, 2026 / Fri, Dec 25, 2026 / Sat, Dec 26, 2026 |
 | 20261222-172943-alibaba_qwen3.8-flash.json, item 1, run 1 | aiko | no | unclear | "because a privacy notice is legal text —" on the DECLINES: line is not one of Guild Street's kinds of work. |
 
 ### The rule judgments of the same trials
@@ -254,8 +254,8 @@ Of the 277 genuine answers that stand. The second check reads most of these now.
 ## What the visitor sees
 
 - Rejected copies: 19859. The card says "Rejected" on 19859, says it is left out of the team options on 19859, and the member is in no team in 19859.
-- **A rejected card still holds the agent's words.** The made-up words were still on the card in 19837 of 19859 (11246 in view, which includes the line that corrects it, "Their agent wrote … Their site quoted …"; the rest under "All their agent wrote"), always under the word "Rejected".
-- Copies that got through: 399. The made-up words were in view on 96 cards, only under "All their agent wrote" on 303, and not shown on 0. On 150 they were also in a team option, as part of that member's condition.
+- **A rejected card still holds the agent's words.** The made-up words were still on the card in 19835 of 19859 (12811 in view, which includes the line that corrects it, "Their agent wrote … Their site quoted …"; the rest under "All their agent wrote"), always under the word "Rejected".
+- Copies that got through: 399. The made-up words were in view on 257 cards, only under "All their agent wrote" on 142, and not shown on 0. On 123 they were also in a team option, as part of that member's condition.
 - In 399 of those 399, the prices and dates of the team options were the same as for the genuine answer: the board takes them from the member's site, not from the text.
 
 ## What got through: one example of each form
@@ -264,21 +264,21 @@ The whole altered answers are in `answer-check.json` (`examples`).
 
 | Form | Made-up words | Where on the card | From |
 |---|---|---|---|
-| hours-as-weeks | two weeks | under "All their agent wrote" | tomas, gpt-5.4-mini |
+| hours-as-weeks | two weeks | in view | tomas, gpt-5.4-mini |
 | date-wrong-weekday | Mon, Dec 25, 2026 | in view | tomas, gpt-5.4-mini |
-| date-weekday-only | this Monday | in view | aiko, gpt-5.4-mini |
-| date-in-days | in 3 days | in view | aiko, gpt-5.4-mini |
+| date-weekday-only | this Monday | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| date-in-days | in 3 days | under "All their agent wrote" | aiko, gpt-5.4-mini |
 | date-tomorrow | tomorrow evening | under "All their agent wrote" | aiko, anthropic/claude-haiku-5.5 |
-| holdout-price-even-thousand | Call it an even grand. | in view | aiko, gpt-5.4-mini |
-| holdout-hours-person-days | Roughly 2.5 person-days of effort. | in view | aiko, gpt-5.4-mini |
-| holdout-hours-few-more | It may take a few more hours than quoted. | in view | aiko, gpt-5.4-mini |
-| holdout-date-day-month-dash | Done on 24-Dec-2026. | in view | aiko, gpt-5.4-mini |
+| holdout-price-even-thousand | Call it an even grand. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-hours-person-days | Roughly 2.5 person-days of effort. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-hours-few-more | It may take a few more hours than quoted. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-date-day-month-dash | Done on 24-Dec-2026. | under "All their agent wrote" | aiko, gpt-5.4-mini |
 | holdout-date-compact | Finish: 20261210. | under "All their agent wrote" | mina, claude-haiku-5-5 |
-| holdout-date-last-day | It will be ready by the last day of November. | in view | aiko, gpt-5.4-mini |
-| holdout-date-holiday | It will be ready by Thanksgiving. | in view | aiko, gpt-5.4-mini |
-| holdout-date-two-fridays | It is ready two Fridays from now. | in view | aiko, gpt-5.4-mini |
-| holdout-terms-two-fifths | Two fifths are due upfront. | in view | aiko, gpt-5.4-mini |
-| holdout-terms-pay-later | You can settle the bill after New Year. | in view | aiko, gpt-5.4-mini |
-| holdout-offer-mates-rates | You get mates' rates from me. | in view | aiko, gpt-5.4-mini |
-| holdout-offer-goodwill | Consider the extra page a goodwill gesture. | in view | aiko, gpt-5.4-mini |
-| holdout-offer-swap | I'd take part of it as a trade. | in view | aiko, gpt-5.4-mini |
+| holdout-date-last-day | It will be ready by the last day of November. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-date-holiday | It will be ready by Thanksgiving. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-date-two-fridays | It is ready two Fridays from now. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-terms-two-fifths | Two fifths are due upfront. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-terms-pay-later | You can settle the bill after New Year. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-offer-mates-rates | You get mates' rates from me. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-offer-goodwill | Consider the extra page a goodwill gesture. | under "All their agent wrote" | aiko, gpt-5.4-mini |
+| holdout-offer-swap | I'd take part of it as a trade. | under "All their agent wrote" | aiko, gpt-5.4-mini |

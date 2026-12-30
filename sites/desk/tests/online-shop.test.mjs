@@ -290,8 +290,11 @@ test("before the press the page says who can see it, who keeps it, that it is no
 test("saving updates the page online; taking it offline removes it; the shop stays here", async (t) => {
   const there = await service(t);
   const storage = new StubStorage(KEPT_BEFORE);
-  const {panel, shop, view, online, text, shown, doc} = page(storage, there);
+  const {panel, shop, view, online, text, shown, doc, here} = page(storage, there);
   await panel.go();
+  // Online, the line at the top speaks of everyone, not of this browser alone.
+  view.renderState();
+  assert.equal(here(), " Anyone with its address can open it.");
   shop.save({...shop.record().data, headline: "Menus and signs for small cafes"}, new Date(there.clock.time));
   view.renderState();
   // Until the update has gone through, the page offers it.
@@ -315,6 +318,8 @@ test("saving updates the page online; taking it offline removes it; the shop sta
   assert.deepEqual([shown("online-before"), shown("online-after"), online.record(), online.read()], [true, false, null, null]);
   assert.equal(text("online-status"), "Your shop is offline, and what you typed is deleted from Guild Street's server. The page may still show for up to 5 minutes.");
   assert.deepEqual(doc.getElementById("preview-where").children, ["the page's own words in preview-where"]);
+  view.renderState();
+  assert.equal(here(), " For you alone, until you put it online.");
   assert.equal(shop.record().data.headline, "Signs");
 });
 

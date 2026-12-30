@@ -529,7 +529,7 @@ class DemoTest {
         "How Tally House put it: “At the public quotes: Eddy's site has no terms sealed for Tally House, so the public quotes are the price.”",
         "The work needs until Fri, Jan 15, 2027, so the deadline moved to Thu, Jan 21, 2027, within what you allowed.",
         "Not covered: Privacy notice in Japanese.",
-        " Nobody on this team takes the Translation package. It is not part of these terms.",
+        " Nobody on this team takes it. It is not part of these terms.",
         "Anyone can check the signature.",
         "Guild Street takes no fee. Payment and contract stay between you and each person. This sheet is a record of agreed terms, not a contract.",
       ]) {
@@ -547,7 +547,7 @@ class DemoTest {
       assert.deepEqual(order, ["price-why", "term-table term-amounts", "traded", "deadline-why", "not-covered", "#settle-chiro", "term-table term-work", "fineprint"]);
       // "Not covered" once, and no sample line on the sheet: the page's foot says it once.
       const notCovered = DemoTest.find(body, (node) => node.className === "not-covered").map((node) => DemoTest.plain(node));
-      assert.deepEqual(notCovered, ["Not covered: Privacy notice in Japanese. Nobody on this team takes the Translation package. It is not part of these terms."]);
+      assert.deepEqual(notCovered, ["Not covered: Privacy notice in Japanese. Nobody on this team takes it. It is not part of these terms."]);
       assert.doesNotMatch(DemoTest.text(body), /sample/i, "The sheet names sample profiles.");
       // Each data cell names its column, for the narrow screen's list.
       const workTable = DemoTest.find(body, (node) => node.className === "term-table term-work")[0];

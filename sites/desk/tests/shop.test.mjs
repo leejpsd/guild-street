@@ -782,7 +782,7 @@ test("the shop view's markup and copy follow the design", async () => {
   }
   // The view's words for its states.
   const code = await readFile(new URL("../js/shop-view.js", import.meta.url), "utf8");
-  for (const words of ["This browser won't keep it: its storage is off. Your shop lasts until you close this tab.", "Kept in this browser's storage. Clearing your browsing data removes it.", "Your page and your agent use it from now on.", "Open in this browser since {since}.", "For you alone, until you put it online.", "Others can open it too, at its address."]) {
+  for (const words of ["This browser won't keep it: its storage is off. Your shop lasts until you close this tab.", "Kept in this browser's storage. Clearing your browsing data removes it.", "Your page and your agent use it from now on.", "Open in this browser since {since}.", "For you alone, until you put it online.", "Open since {since}.", "Anyone with its address can open it."]) {
     assert.ok(code.includes(words), words);
   }
 });

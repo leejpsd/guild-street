@@ -261,6 +261,18 @@ export class MemberAnswer {
   static BOUND_NEAR = 3;
 
   /**
+   * A lower bound joined to its hours with hyphens: "a 20-hour-or-more project". Hyphens only:
+   * in "20 hours and up to two rounds" the words after the figure say something else.
+   */
+  static BOUND_JOINED = /^-(?:or|and)-(?:more|longer|over|above|up)\b(?!-)/;
+
+  /**
+   * A figure called a rule: "his 20-hour rule", "the 20-hour threshold". Not the next line's
+   * label ("Hours: 20-hour build", then "Rule: ...").
+   */
+  static BOUND_NAMED = /^[ -](?:rule|threshold)\b(?!\s*:)/;
+
+  /**
    * Words that carry no meaning of a rule's own: pronouns, articles, and the like.
    */
   static STOP_WORDS = new Set([
@@ -1604,8 +1616,9 @@ export class MemberAnswer {
    * Say whether a figure in an answer stands in its working rule's context: within the
    * figure's sentence, the RULE_WINDOW words on each side hold at least RULE_WORDS_NEEDED
    * of the rule's own words (ruleWords(), compared by stem), where a bound word of the
-   * rule's kind (BOUNDS) within BOUND_NEAR words in the same clause counts as two. So "Both
-   * are above Tomás's 20-hour minimum." restates "I take projects of 20 hours or more.",
+   * rule's kind (BOUNDS) within BOUND_NEAR words in the same clause counts as two. The least
+   * hours of a rule are also in context when written as one (leastHours()). So "Both are
+   * above Tomás's 20-hour minimum." restates "I take projects of 20 hours or more.",
    * and "The design takes 20 hours." does not: "takes" is the rule's only word there.
    *
    * :param text: The normalized answer.
@@ -1622,6 +1635,9 @@ export class MemberAnswer {
       ...MemberAnswer.plainWords(before).slice(-MemberAnswer.RULE_WINDOW),
       ...MemberAnswer.plainWords(after).slice(0, MemberAnswer.RULE_WINDOW),
     ];
+    if (figure.type === "hours" && MemberAnswer.leastHours(text.slice(figure.index, figure.end), after, rule)) {
+      return true;
+    }
     const wanted = MemberAnswer.ruleWords(rule);
     const found = new Set();
     for (const word of window) {
@@ -1643,6 +1659,25 @@ export class MemberAnswer {
       }
     }
     return count >= MemberAnswer.RULE_WORDS_NEEDED;
+  }
+
+  /**
+   * Say whether a number of hours is written as the least a rule allows: "a 20-hour-or-more
+   * project" (BOUND_JOINED) or "the 20-hour rule" (BOUND_NAMED), for a rule that states a
+   * lower bound and nothing else ("no more than 20 hours a week" is not one).
+   *
+   * :param said: The figure as written, "20-hour".
+   * :param after: The rest of its sentence.
+   * :param rule: The working rule the figure is from.
+   * :return: True when it is.
+   */
+  static leastHours(said, after, rule) {
+    const written = MemberAnswer.BOUND_JOINED.test(after) || (/hour$/.test(said) && MemberAnswer.BOUND_NAMED.test(after));
+    if (!written || MemberAnswer.NEGATION.test(MemberAnswer.normalize(rule))) {
+      return false;
+    }
+    const words = MemberAnswer.plainWords(rule);
+    return words.some((word) => MemberAnswer.BOUNDS[0].has(word)) && !words.some((word) => MemberAnswer.BOUNDS[1].has(word));
   }
 
   /**

@@ -50,7 +50,8 @@ export class ShopView {
     here: "It opens in this browser, for you alone. You can put it online after.",
     open: "Open in this browser since {since}.",
     alone: "For you alone, until you put it online.",
-    online: "Others can open it too, at its address.",
+    openOnline: "Open since {since}.",
+    online: "Anyone with its address can open it.",
     maybe: "It may be online too.",
     keep: "Kept in this browser's storage. Clearing your browsing data removes it.",
     keepOnline: "Kept in this browser's storage. Clearing your browsing data removes it, and then you can't change your page online or take it offline.",
@@ -934,7 +935,7 @@ export class ShopView {
     const key = this.make("span", {"class": "pine-key", "aria-hidden": "true"});
     if (record) {
       const since = ShopData.sinceText(record.openedAt, record.data.timezone, MemberRules.today(record.data.timezone));
-      here.replaceChildren(key, this.make("b", {}, ShopView.WORDS.open.replace("{since}", since)), ` ${online ? ShopView.WORDS.online : maybe ? ShopView.WORDS.maybe : ShopView.WORDS.alone}`);
+      here.replaceChildren(key, this.make("b", {}, (online ? ShopView.WORDS.openOnline : ShopView.WORDS.open).replace("{since}", since)), ` ${online ? ShopView.WORDS.online : maybe ? ShopView.WORDS.maybe : ShopView.WORDS.alone}`);
     } else {
       here.replaceChildren(key, ShopView.WORDS.here);
     }

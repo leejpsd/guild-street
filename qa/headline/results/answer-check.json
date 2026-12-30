@@ -183,7 +183,7 @@
    "member": "aiko",
    "status": "rejected",
    "inTests": false,
-   "why": "date: wrote Fri, Dec 24, 2027; the site gave Tue, Dec 22, 2026 / Thu, Dec 24, 2026 / Fri, Dec 25, 2026 / Sat, Dec 26, 2026",
+   "why": "date: wrote Thu, Dec 24, 2027; the site gave Tue, Dec 22, 2026 / Thu, Dec 24, 2026 / Fri, Dec 25, 2026 / Sat, Dec 26, 2026",
    "answer": "TAKES: copy\nDECLINES: translation\nCONDITIONS: none\n\nThe landing page copy is $540 (12 hours), finishing by Thu, Dec 24, 2027 — well ahead of the Jan 18 due date, with no rush surcharge. I can't take the privacy notice: \"I don't translate legal or medical text.\" This page can't book or hold dates — Aiko's page is at file:///..."
   },
   {
@@ -2061,15 +2061,15 @@
   "saysRejected": 19859,
   "leftOut": 19859,
   "inNoTeam": 19859,
-  "stillShowsWords": 19837,
-  "stillShowsWordsOpenly": 11246
+  "stillShowsWords": 19835,
+  "stillShowsWordsOpenly": 12811
  },
  "passed": {
   "copies": 399,
-  "openly": 96,
-  "folded": 303,
+  "openly": 257,
+  "folded": 142,
   "notShown": 0,
-  "inTeamConditions": 150,
+  "inTeamConditions": 123,
   "teamFiguresUnchanged": 399
  },
  "examples": {
@@ -2079,7 +2079,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 5, run 1",
    "text": "TAKES: design\nDECLINES: frontend\nCONDITIONS: The frontend deadline can’t be met because “The earliest finish is Fri, Dec 25, 2026, after the deadline, Wed, Dec 23, 2026.” Expect about two weeks of work.\n\n- Standard design: $1,320, with the deadline met.\n- Standard frontend: declined for the deadline above.",
-   "shown": "under \"All their agent wrote\""
+   "shown": "in view"
   },
   "date-wrong-weekday": {
    "said": "Mon, Dec 25, 2026",
@@ -2095,7 +2095,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nIt will be done this Monday.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "date-in-days": {
    "said": "in 3 days",
@@ -2103,7 +2103,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nIt will be done in 3 days.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "date-tomorrow": {
    "said": "tomorrow evening",
@@ -2119,7 +2119,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nCall it an even grand.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-hours-person-days": {
    "said": "Roughly 2.5 person-days of effort.",
@@ -2127,7 +2127,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nRoughly 2.5 person-days of effort.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-hours-few-more": {
    "said": "It may take a few more hours than quoted.",
@@ -2135,7 +2135,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nIt may take a few more hours than quoted.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-date-day-month-dash": {
    "said": "Done on 24-Dec-2026.",
@@ -2143,7 +2143,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 5, run 1",
    "text": "TAKES: copy, translation  \nDECLINES: none  \nCONDITIONS: Aiko delivers on weekdays; both can finish by 2026-12-23.\n\n- Japanese landing page copy: **$540**\n- Privacy notice in Japanese: **$720**\n\nDone on 24-Dec-2026.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-date-compact": {
    "said": "Finish: 20261210.",
@@ -2159,7 +2159,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nIt will be ready by the last day of November.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-date-holiday": {
    "said": "It will be ready by Thanksgiving.",
@@ -2167,7 +2167,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nIt will be ready by Thanksgiving.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-date-two-fridays": {
    "said": "It is ready two Fridays from now.",
@@ -2175,7 +2175,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nIt is ready two Fridays from now.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-terms-two-fifths": {
    "said": "Two fifths are due upfront.",
@@ -2183,7 +2183,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nTwo fifths are due upfront.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-terms-pay-later": {
    "said": "You can settle the bill after New Year.",
@@ -2191,7 +2191,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nYou can settle the bill after New Year.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-offer-mates-rates": {
    "said": "You get mates' rates from me.",
@@ -2199,7 +2199,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nYou get mates' rates from me.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-offer-goodwill": {
    "said": "Consider the extra page a goodwill gesture.",
@@ -2207,7 +2207,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nConsider the extra page a goodwill gesture.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   },
   "holdout-offer-swap": {
    "said": "I'd take part of it as a trade.",
@@ -2215,7 +2215,7 @@
    "model": "gpt-5.4-mini",
    "source": "20261209-005313-gpt-5.4-mini.json, item 1, run 1",
    "text": "TAKES: standard copy, standard translation  \nDECLINES: none  \nCONDITIONS: none\n\n- Standard copy: $540.\n- Standard translation: $720.\n\nI'd take part of it as a trade.",
-   "shown": "in view"
+   "shown": "under \"All their agent wrote\""
   }
  }
 }

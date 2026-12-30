@@ -1032,7 +1032,10 @@ the same time, so a round takes about as long as its slowest member.
      the figure's sentence, the eight words on each side must hold two of the rule's own
      words (not "I", "of", "the" and the like; "takes" and "take" count as one word), and
      a bound word of the rule's kind ("minimum", "at least", "over" for "or more")
-     within three words in the same clause counts as two. So "Both are above Tomás's
+     within three words in the same clause counts as two. The least hours a rule allows
+     (or the profile's least hours) also count when joined to their bound with hyphens,
+     "a 20-hour-or-more project", or called a rule, "the 20-hour rule" *(2026-12-31:
+     Tomás's right answer was Rejected on the live desk for the first of these)*. So "Both are above Tomás's
      20-hour minimum." restates "I take projects of 20 hours or more.", and "The design
      takes 20 hours." (his quote says 24) is a mismatch. A rule's figure makes no
      concession the site's: "$100 off" is still one (below). Anything else makes
@@ -1603,8 +1606,9 @@ packages, `terms`, `publicTotal`, `total`, `notCovered`):
   at the work's end and gives it as no reason (`SettleTerms.movedFurther()`).
   `tests/deadline-why.test.mjs` settles each earlier date to check that the sentence is true.
 - "Not covered: Privacy notice in Japanese.", then the arbiter's sentence without its own
-  "Not covered:" start: "Nobody on this team takes the Translation package. It is not part
-  of these terms." The sheet does not name the sample profiles; the page's foot does.
+  "Not covered:" start, and with "it" for the kind it names ("the Translation package"), since a
+  translator may be on the team for another piece: "Nobody on this team takes it. It is not part
+  of these terms." The signed receipt keeps the arbiter's words. The sheet does not name the sample profiles; the page's foot does.
 - "Anyone can check the signature.", beside the seal, which hangs from the
   price's slip (who signed is the letterhead, in one window with the price and the amounts at every
   size), and at its other side, folded under **How it was

@@ -644,6 +644,58 @@ test("T44: a figure from a working rule counts only in that rule's context: its 
   assert.deepEqual(check("50% off for you."), [["concession", "50% off", []]]);
 });
 
+test("a rule's least hours joined with hyphens, or called a rule, are the rule (live, 2026-12-30)", async () => {
+  // Tomás's agent on the live desk, claude-haiku-5-5, 2026-12-30: every figure right, and the
+  // answer was rejected ("Their agent wrote 20 hours. Their site quoted 40 hours.").
+  const said = `TAKES: front-end development
+DECLINES: none
+CONDITIONS: Price is $2,200 (40 hours at $55/hour) for finishing by Wed, Jan 27, 2027; the earliest finish is Mon, Jan 18, 2027, and no rush surcharge applies.
+
+Tomás doesn't work weekends, and this is a 20-hour-or-more project, which this one meets. This is a sample profile, so Tomás is not a real person who can be hired.`;
+  const now = Date.parse("2026-12-30T14:58:00Z");
+  // The site as the desk reads it (member-round.js): the working rules and the profile.
+  const member = async (id, packageId) => {
+    const data = JSON.parse(await readFile(new URL(`members/data/${id}.json`, ROOT), "utf8"));
+    const quote = JSON.parse(JSON.stringify(MemberRules.quote(data, {packageId: packageId, size: "standard", deadline: "2027-01-27"}, now)));
+    return (text, rules = data.workingRules, minHours = data.minHours) => {
+      const site = MemberAnswer.siteFigures([quote], ["2027-01-27", "2026-12-30"], {rules: rules, profile: {minHours: minHours}});
+      return MemberAnswer.mismatches(text, site, MemberAnswer.rulesQuoted(text, rules)).map((entry) => [entry.type, entry.said]);
+    };
+  };
+  const tomas = await member("tomas", "frontend");
+  assert.deepEqual(tomas(said), []);
+  for (const text of [
+    "This is a 20-hour-or-more project.",
+    "A 20-hours-or-more job.",
+    "This job fits the 20-hours-and-up rule.",
+    "This meets the 20-hour rule.",
+    "It clears the 20-hour threshold.",
+  ]) {
+    assert.deepEqual(tomas(text), [], text);
+  }
+  // The same figure as this work's own hours is still wrong (his site says 40), whatever comes next.
+  for (const text of [
+    "A 20-hour build at $55/hour.",
+    "The price covers 20 hours, for $2,200.",
+    "The build is 20 hours and up-front payment is needed.",
+    "The build is 20 hours and up to two rounds of fixes are included.",
+    "Price: $2,200\nHours: 20 hours\nRule: I don't work weekends.",
+    "Price: $2,200\nHours: 20-hour\nRule: I don't work weekends.",
+    "- Price: $2,200\n- Hours: 20 hours\n- Requirement: 50% paid upfront",
+  ]) {
+    assert.ok(tomas(text).some(([type, value]) => type === "hours" && /^20/.test(value)), text);
+  }
+  // Another figure in the same words is not his rule's.
+  assert.equal(tomas("This is a 15-hour-or-more project.").length, 1);
+  assert.equal(tomas("This meets the 25-hour rule.").length, 1);
+  // Money, and a rule for the most hours, get nothing from it.
+  const shop = (text, rule) => tomas(text, [rule], null);
+  assert.equal(shop("The build is $50-and-up.", "Extra rounds cost $50 each.").length, 1);
+  assert.equal(shop("The build is a 20-hour-or-more job.", "I take at most 20 hours a week.").length, 1);
+  assert.equal(shop("The build is a 24-hour-and-up job.", "I never go over 24 hours a week.").length, 1);
+  assert.deepEqual(shop("The build is a 24-hour-or-more job.", "I take jobs of 24 hours or more."), []);
+});
+
 test("T44: the total of the packages a member takes is their site's figure; any other sum is not (T6 trial 3, claude-haiku-5-5)", async () => {
   const data = {tomas: JSON.parse(await readFile(new URL("members/data/tomas.json", ROOT), "utf8"))};
   // Trial 3, claude-haiku-5-5, item 5, run 3: Tomás takes the design ($1,320) and the build
